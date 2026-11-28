@@ -10,9 +10,9 @@ Open a project from [Projects](/projects) to use the editor. This page explains 
 
 ## 語言 / Language
 
-標題列有 **Language**／**語言** 開關，選項只有 **English** 和 **繁體中文**。已登入時，同一個開關也在標題列的 **Account settings**（帳戶設定）裡，緊接在 **Save reminder**（儲存提醒）之前。唯讀專案一樣可以使用標題列的語言開關。選擇會記在這個瀏覽器裡，重新整理後仍會保留，並與使用手冊裡的語言按鈕共用同一項設定：改其中一個，另一個也會跟著變。官方介面（登入與帳戶列、專案列表、編輯器工作列與工具、以及原本中英並列的官方對話框與狀態文字）一次只顯示所選語言。本手冊也會跟從同一個選擇。
+標題列有 **Language**／**語言** 開關，選項只有 **English** 和 **繁體中文**。已登入時，同一個開關也在標題列的 **Account settings**（帳戶設定）裡，緊接在 **Save reminder**（儲存提醒）之前。唯讀專案一樣可以使用標題列的語言開關。選擇會記在這個瀏覽器裡，重新整理後仍會保留，並與使用手冊裡的語言按鈕共用同一項設定：改其中一個，另一個也會跟著變。官方介面（登入與帳戶列、專案列表、編輯器工作列與工具、工具旁的「？」說明、燈光模式的燈具庫、文件與匯出列，以及原本中英並列的官方對話框與狀態文字）一次只顯示所選語言。本手冊也會跟從同一個選擇。
 
-The header has a **Language** / **語言** control. The options are **English** and **繁體中文** only. When you are signed in, the same control is also in header **Account settings**, immediately before **Save reminder**. It stays available in the header on view-only projects. The choice is remembered in this browser after reload, and it is shared with the language buttons in the in-app user guide: changing either one updates the other. Official surfaces (sign-in and account chrome, the project list, the editor workflow and tools, and official dialogs or status text that already had English and Chinese) show only the selected language at a time. This guide follows the same choice.
+The header has a **Language** / **語言** control. The options are **English** and **繁體中文** only. When you are signed in, the same control is also in header **Account settings**, immediately before **Save reminder**. It stays available in the header on view-only projects. The choice is remembered in this browser after reload, and it is shared with the language buttons in the in-app user guide: changing either one updates the other. Official surfaces (sign-in and account chrome, the project list, the editor workflow and tools, the ? help tips beside tools, the fixture library in Light mode, Documentation & export chrome, and official dialogs or status text that already had English and Chinese) show only the selected language at a time. This guide follows the same choice.
 
 ## 開啟專案 / Open a project
 

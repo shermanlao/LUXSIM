@@ -1,4 +1,5 @@
 import { STOREY_METRICS_EXPLANATION } from "@luxsim/project-io";
+import { localizeBilingualText, type AppLang } from "@/lib/app-lang";
 import { LINE_ARRAY_PICK_HINT, LINE_ARRAY_SPACING_Y_REASON } from "@/lib/line-array-pick";
 import {
   CIRCLE_ARRAY_PICK_HINT,
@@ -16,138 +17,241 @@ import { PLAN_ISOLUX_HINT } from "@/lib/plan-isolux-display";
 export type UiTipSeed = {
   helpKey: string;
   title: string;
+  titleZh: string;
+  body: string;
+  /** When omitted, Traditional Chinese is taken from a bilingual body pair. */
+  bodyZh?: string;
+};
+
+export type OfficialTipCopy = {
+  helpKey: string;
+  title: string;
   body: string;
 };
+
+export type OfficialTipOverride = {
+  title: string;
+  body: string;
+  titleZh?: string;
+  bodyZh?: string;
+};
+
+/**
+ * Resolve official help-tip copy for the selected app language.
+ * Custom admin overrides (title/body different from the seed English) are shown
+ * as stored, unless they also include titleZh/bodyZh.
+ */
+export function resolveOfficialTip(
+  helpKey: string,
+  lang: AppLang,
+  override?: OfficialTipOverride | null
+): OfficialTipCopy | null {
+  const seed = UI_TIPS.find((tip) => tip.helpKey === helpKey);
+  if (!seed) return null;
+  const customized =
+    override != null && (override.title !== seed.title || override.body !== seed.body);
+  if (customized && override) {
+    if (lang === "zh" && override.titleZh && override.bodyZh) {
+      return { helpKey, title: override.titleZh, body: override.bodyZh };
+    }
+    return { helpKey, title: override.title, body: override.body };
+  }
+  if (lang === "zh") {
+    return {
+      helpKey,
+      title: seed.titleZh,
+      body: seed.bodyZh ?? localizeBilingualText("zh", seed.body),
+    };
+  }
+  return {
+    helpKey,
+    title: seed.title,
+    // When bodyZh is provided, body may contain mid-string bilingual labels;
+    // do not split it. Otherwise body is a single official EN/ZH pair.
+    body: seed.bodyZh ? seed.body : localizeBilingualText("en", seed.body),
+  };
+}
 
 export const UI_TIPS: UiTipSeed[] = [
   {
     helpKey: "tool.drawRoom",
     title: "Draw room (CAD)",
+    titleZh: "畫房（CAD）",
     body: "Left-click each corner. Type a length in mm to lock the next point onto a circle around the last corner. Shift constrains to 90°. Click near the first point (or press Enter when the pointer is within the close snap) to close the room. Closing uses the exact start point. Esc cancels; Backspace clears the typed length in one press, then removes the last corner. With a DXF underlay, or a converted DWG underlay, official Top picks snap to endpoints, midpoints, and the nearest point on a segment within 8 CSS pixels, except when the pointer is within the close snap of the first vertex.",
+    bodyZh: "逐點左鍵點選房間角點。輸入毫米長度，可把下一點鎖在上一角點的圓周上。按住 Shift 可限制為 90°。點近第一點（或指標在閉合吸附範圍內時按 Enter）即可閉合房間。閉合會使用精確起點。Esc 取消；Backspace 第一次清除已輸入的長度，再按則刪除上一角點。有 DXF 底圖，或已轉換的 DWG 底圖時，官方俯視點選會吸附端點、中點，以及 8 個 CSS 像素內線段上的最近点；但指標已在第一頂點閉合吸附範圍內時除外。",
   },
   {
     helpKey: "tool.drawStoreyContour",
     title: "Draw storey contour",
+    titleZh: "樓層輪廓",
     body: "Draw the floor-plate outline of the current storey by clicking corners, the same way as Draw room: type a length in mm to lock the next point, Shift constrains to 90°, click near the first point (or press Enter when the pointer is within the close snap) to close, Esc cancels, and Backspace clears a typed length then the last corner. Closing a valid outline creates or replaces the storey contour as one step; it is not a room, so it does not appear in the room list, luminaire schedule, or calculation. Invalid outlines (fewer than 3 unique corners, self-crossing, or area below 0.01 m²) are refused. You can still draw rooms directly without a contour. Undo and Redo include contour edits.",
+    bodyZh: "以與畫房相同的方式，點選角點繪製目前樓層的樓板外輪廓：輸入毫米長度鎖定下一點，Shift 限制為 90°，點近第一點（或在閉合吸附範圍內按 Enter）閉合，Esc 取消，Backspace 先清除已輸入長度再刪除上一角點。閉合有效輪廓時，會以一個步驟建立或取代樓層輪廓；它不是房間，不會出現在房間列表、燈具表或計算中。無效輪廓（少於 3 個不重複角點、自交，或面積小於 0.01 m²）會被拒絕。沒有輪廓仍可直接畫房。復原與重做包含輪廓編輯。",
   },
   {
     helpKey: "tool.drawRect",
     title: "Rectangle L×W",
+    titleZh: "矩形長×寬",
     body: "Enter length and width in millimetres (or with m / cm suffix) and create a rectangle at the storey origin (0, 0). Height comes from the standalone Room height field. After creation, select the room and drag a corner handle to stretch that vertex, or a mid-edge handle to insert a corner. Rooms and storeys are not translated by dragging the fill. Use Select / move to drag fixtures on their own. For irregular rooms, use Draw room instead.",
+    bodyZh: "輸入毫米為單位的長度與寬度（也可用 m / cm 後綴），在樓層原點 (0, 0) 建立矩形。高度取自獨立的「房間高度」欄。建立後，選取房間並拖動角點控制柄可拉伸該頂點，或拖動邊中點控制柄插入角點。房間與樓層不會因拖曳填色而平移。請用「選取／移動」單獨拖動燈具。不規則房間請改用畫房。",
   },
   {
     helpKey: "tool.createRoomsFromDxf",
     title: "Create rooms from DXF",
+    titleZh: "從 DXF 建立房間",
     body: "With a DXF underlay, or a converted DWG underlay that has linework, on the current storey, this first builds the storey contour from the outer boundary of the main visible linework cluster (it does not overwrite an existing contour), then looks for a room or architectural layout — not a lighting or ceiling grid — and creates rooms of at least 1 m² from closed polylines, simple closed loops, or wall-network faces on layout layers, or from room-sized closed shapes that are not a uniform small grid. A large regular grid of similar small rectangles is skipped. Official rooms are simple polygons without holes: if one room lies fully inside another with no connecting wall, only the inner room is kept. CIRCLE, ARC, ELLIPSE, SPLINE (including a spline that has only fit points), old POLYLINE, and LWPOLYLINE bulges are also traced (curves as polygons). A non-mesh 3D POLYLINE is traced in plan (Z is ignored). Paperspace entities (group 67 = 1) are not displayed, snapped, bounded, or used to create rooms. Polygon-mesh and polyface-mesh POLYLINE entities are also traced in plan (Z is ignored). A 3D extrusion (groups 210/220/230) on CIRCLE, ARC, ELLIPSE, LWPOLYLINE, and 2D POLYLINE is applied when tracing in plan. LINE, SPLINE, 3D POLYLINE, and mesh vertices stay in world coordinates; Z is still ignored after the transform. New rooms use the official defaults (maintenance factor 0.80, no EN template) and the Building Room height. Scale follows the current Calibrate scale. Existing rooms are left unchanged. If no room layout is found, the app tries AI analysis when a site administrator has enabled Room-analysis AI and saved an API key in Admin → Settings. If AI is not configured, the contour is kept and no junk rooms are added. The contour and any new rooms are one undo step.",
+    bodyZh: "目前樓層若有 DXF 底圖，或已轉換並含線稿的 DWG 底圖，此指令會先依主要可見線稿叢集的外邊界建立樓層輪廓（不會覆寫既有輪廓），再尋找房間或建築佈局——不是燈光或天花網格——並從佈局圖層上的封閉多段線、簡單封閉迴路或牆網面，或不是均勻小格網的房間大小封閉形狀，建立面積至少 1 m² 的房間。大型規則的相似小矩形網格會被略過。官方房間是沒有洞的簡單多邊形：若一間房完全落在另一間內且沒有連接牆，只保留內房。CIRCLE、ARC、ELLIPSE、SPLINE（只含擬合點的樣條亦同）、舊式 POLYLINE，以及 LWPOLYLINE 凸度也會描成多邊形。非網格的 3D POLYLINE 會以平面描繪（忽略 Z）。圖紙空間實體（組碼 67 = 1）不會顯示、吸附、取界或用來建房。多邊形網與多面網 POLYLINE 也會以平面描繪（忽略 Z）。CIRCLE、ARC、ELLIPSE、LWPOLYLINE 與 2D POLYLINE 的 3D 擠出（組碼 210/220/230）在平面描繪時會套用。LINE、SPLINE、3D POLYLINE 與網格頂點維持世界座標；變換後仍忽略 Z。新房間使用官方預設（維護係數 0.80、無 EN 範本）以及「房間高度」。比例跟隨目前的校正比例。既有房間不會被改動。若找不到房間佈局，而網站管理員已在管理設定啟用房間辨認 AI 並儲存 API 金鑰，應用程式會嘗試 AI 分析。若尚未設定 AI，會保留輪廓且不會加入雜亂房間。輪廓與任何新房間為一個復原步驟。",
   },
   {
     helpKey: "tool.unionRooms",
     title: "Union rooms",
+    titleZh: "聯集房間",
     body: "With Select idle, click Union rooms, then choose two rooms on the current storey. If a room is already selected, it is the first (surviving) room and you only pick the second. The first room keeps its name, maintenance factor, EN template, height, and other properties; the second is removed after a successful union. Rooms may overlap in area or share an edge. The command is refused when the rooms are on different storeys, are missing, only touch at a point or not at all, or the union would contain a hole or would not be a single simple room. Esc cancels the pick. Alignment is not included.",
+    bodyZh: "在選取閒置時按「聯集房間」，再於目前樓層選兩間房。若已選一間，它會作為第一間（保留的）房間，只需再選第二間。第一間保留名稱、維護係數、EN 範本、高度與其他屬性；聯集成功後第二間會被移除。兩房可重疊或共用一邊。若房間不在同一樓層、缺失、只在一點相觸或完全不相接，或聯集結果會出現洞或不是單一簡單房間，指令會被拒絕。Esc 取消點選。此指令不含對齊。",
   },
   {
     helpKey: "tool.subtractRooms",
     title: "Subtract rooms",
+    titleZh: "減去房間",
     body: "With Select idle, click Subtract rooms, then choose two rooms on the current storey. If a room is already selected, it is the first (kept) room and you only pick the cutter. The first room keeps its name, maintenance factor, EN template, height, and other properties; its outline becomes first minus second as a single simple ring. The cutter stays in place and is not deleted. The command is refused when the rooms are on different storeys, are missing, are the same room, do not overlap in area (edge-touch or disjoint is not a cut), or the result would be empty, would split into two or more pieces, would contain a hole, would cross itself, would have fewer than 3 unique vertices, or would have area below 0.01 m². Fixtures of the kept room whose XY no longer lie in the cut outline are unassigned; cutter fixtures are unchanged. Luminaires are not deleted. Esc cancels the pick. Alignment is not included.",
+    bodyZh: "在選取閒置時按「減去房間」，再於目前樓層選兩間房。若已選一間，它會作為第一間（保留的）房間，只需再選切割房。第一間保留名稱、維護係數、EN 範本、高度與其他屬性；輪廓變成「第一間減第二間」的單一簡單環。切割房留在原處，不會被刪除。若房間不在同一樓層、缺失、是同一間、面積沒有重疊（只貼邊或分離不算切割），或結果為空、裂成多塊、含洞、自交、少於 3 個不重複頂點，或面積小於 0.01 m²，指令會被拒絕。保留房內 XY 已不在切割後輪廓內的燈具會取消房間歸屬；切割房燈具不變。燈具本身不會被刪除。Esc 取消點選。此指令不含對齊。",
   },
   {
     helpKey: "tool.intersectRooms",
     title: "Intersect rooms",
+    titleZh: "相交房間",
     body: "With Select idle, click Intersect rooms, then choose two rooms on the current storey. If a room is already selected, it is the first (kept) room and you only pick the second. The first room keeps its name, maintenance factor, EN template, height, and other properties; its outline becomes the overlapping area as a single simple ring. The second room is removed after a successful intersect. The command is refused when the rooms are on different storeys, are missing, are the same room, do not overlap in area (edge-touch or disjoint is not an intersection), or the result would be empty, would split into two or more pieces, would contain a hole, would cross itself, would have fewer than 3 unique vertices, or would have area below 0.01 m². Fixtures of either room that still lie in the intersection are assigned to the surviving room; fixtures that fall outside stay on the storey with their room assignment cleared. Luminaires are not deleted. Esc cancels the pick. Alignment is not included.",
+    bodyZh: "在選取閒置時按「相交房間」，再於目前樓層選兩間房。若已選一間，它會作為第一間（保留的）房間，只需再選第二間。第一間保留名稱、維護係數、EN 範本、高度與其他屬性；輪廓變成重疊區域的單一簡單環。相交成功後第二間會被移除。若房間不在同一樓層、缺失、是同一間、面積沒有重疊（只貼邊或分離不算相交），或結果為空、裂成多塊、含洞、自交、少於 3 個不重複頂點，或面積小於 0.01 m²，指令會被拒絕。仍位於相交區域內的任一房燈具會歸給保留房；落在外面的燈具留在該樓層並清除房間歸屬。燈具本身不會被刪除。Esc 取消點選。此指令不含對齊。",
   },
   {
     helpKey: "tool.xorRooms",
     title: "XOR rooms",
+    titleZh: "互斥房間",
     body: "With Select idle, click XOR rooms, then choose two rooms on the current storey. If a room is already selected, it is the first (kept) room and you only pick the second. The first room keeps its name, maintenance factor, EN template, height, and other properties; its outline becomes the symmetric difference (first XOR second) as a single simple ring. The second room is removed after a successful XOR. The command is refused when the rooms are on different storeys, are missing, are the same room, do not overlap in area (edge-touch or disjoint is not an XOR), or the result would be empty, would split into two or more pieces (typical when both rooms have a remainder), would contain a hole (including a room strictly inside the other), would cross itself, would have fewer than 3 unique vertices, or would have area below 0.01 m². A bite that shares the outer boundary can succeed as a single ring. Fixtures of either room that still lie in the XOR outline are assigned to the surviving room; fixtures that fall outside stay on the storey with their room assignment cleared. Luminaires are not deleted. Esc cancels the pick. Alignment is not included.",
+    bodyZh: "在選取閒置時按「互斥房間」，再於目前樓層選兩間房。若已選一間，它會作為第一間（保留的）房間，只需再選第二間。第一間保留名稱、維護係數、EN 範本、高度與其他屬性；輪廓變成對稱差（第一間 XOR 第二間）的單一簡單環。成功後第二間會被移除。若房間不在同一樓層、缺失、是同一間、面積沒有重疊（只貼邊或分離不算 XOR），或結果為空、裂成多塊（兩房都有剩餘時很常見）、含洞（包括一房完全在另一房內）、自交、少於 3 個不重複頂點，或面積小於 0.01 m²，指令會被拒絕。沿著外邊界咬去一塊、仍是單一環時可以成功。仍位於 XOR 輪廓內的燈具會歸給保留房；外面的燈具留在該樓層並清除房間歸屬。燈具本身不會被刪除。Esc 取消點選。此指令不含對齊。",
   },
   {
     helpKey: "tool.alignRooms",
     title: "Align rooms",
+    titleZh: "對齊房間",
     body: "With Select idle, click Align rooms, then choose two rooms on the current storey. First pick an alignment: Left, Right, Top, Bottom, H centre, or V centre (Left is the default). If a room is already selected, it is the reference and stays put; you only pick the room to move. The second room is translated so the matching edge or centre of its bounding box lines up with the reference; its shape does not change. Both rooms are kept. Fixtures assigned to the moved room follow the same translation. Luminaires are not deleted. The command is refused when the rooms are on different storeys, are missing, are the same room, the room is already aligned, or the move would cross itself, would have fewer than 3 unique vertices, or would have area below 0.01 m². Esc cancels the pick. Even spacing / distribute is not included.",
+    bodyZh: "在選取閒置時按「對齊房間」，再於目前樓層選兩間房。先選對齊方式：左、右、上、下、水平中心或垂直中心（預設為左）。若已選一間，它是參考房且不會移動，只需再選要移動的房間。第二間會平移，使其外接矩形的對應邊或中心與參考房對齊；形狀不變。兩房都會保留。已歸屬於被移動房間的燈具會跟隨同一平移。燈具本身不會被刪除。若房間不在同一樓層、缺失、是同一間、已經對齊，或移動後會自交、少於 3 個不重複頂點，或面積小於 0.01 m²，指令會被拒絕。Esc 取消點選。此指令不含均勻分布。",
   },
   {
     helpKey: "tool.distributeRooms",
     title: "Distribute rooms",
+    titleZh: "均勻分布房間",
     body: "With Select idle, click Distribute rooms, then click at least three rooms on the current storey and press Enter. First pick an axis: Horizontal or Vertical (Horizontal is the default). If a room is already selected, it is the first room in the set. Rooms are ordered by the leading edge of the bounding box (min X or min Y). The first and last rooms in that order stay put; interior rooms translate so the gaps between consecutive bounding boxes are equal. Shapes do not change. Fixtures assigned to a moved room follow the same translation. Luminaires are not deleted. The command is refused when the rooms are on different storeys, a room is missing, fewer than three rooms are selected, the rooms are already evenly spaced, or a move would cross itself, would have fewer than 3 unique vertices, or would have area below 0.01 m². Esc cancels the pick. Clicking the button again cancels.",
+    bodyZh: "在選取閒置時按「均勻分布房間」，再於目前樓層至少點選三間房並按 Enter。先選軸向：水平或垂直（預設為水平）。若已選一間，它會作為集合中的第一間。房間依外接矩形的領先邊（最小 X 或最小 Y）排序。該順序的第一間與最後一間不動；中間的房間平移，使相鄰外接矩形之間的空隙相等。形狀不變。已歸屬於被移動房間的燈具會跟隨同一平移。燈具本身不會被刪除。若房間不在同一樓層、有房間缺失、選取少於三間、已經等距，或移動後會自交、少於 3 個不重複頂點，或面積小於 0.01 m²，指令會被拒絕。Esc 取消點選。再按一次按鈕也會取消。",
   },
   {
     helpKey: "tool.filletCorner",
     title: "Fillet corner",
+    titleZh: "圓角",
     body: "With Select idle, click Fillet corner, enter a radius in millimetres, and click a corner handle of a room on the current storey. If a room is already selected, you only pick the corner; otherwise pick the room first, then the corner. A mid-edge insert handle is not a fillet target. The sharp vertex is replaced by a tessellated circular arc. A straight wall can be filleted against an existing arc; official rooms stay plain polygons with no stored bulge. The command is refused when the radius is 0 or negative, the room or corner is missing, the room is on another storey, the corner is already straight, the radius is too large for the adjacent edges or arcs, or the result would cross itself, would have fewer than 3 unique vertices, would have area below 0.01 m², or would not be a single simple room. Fixtures assigned to the room whose XY no longer lie in the filleted outline have their room assignment cleared; fixtures still inside keep their assignment and are not moved. Luminaires are not deleted. Esc cancels the pick. Clicking the button again cancels. Use Fillet all corners to fillet every remaining sharp corner of one room in one command.",
+    bodyZh: "在選取閒置時按「圓角」，輸入毫米半徑，再點目前樓層某房間的角點控制柄。若已選房間，只需再選角點；否則先選房間再選角點。邊中點的插入控制柄不是圓角目標。尖角會被換成以多邊形逼近的圓弧。直線牆可對既有圓弧做圓角；官方房間仍是普通多邊形，不儲存凸度。若半徑為 0 或負值、房間或角點缺失、房間在其他樓層、該角已是直線、半徑對相鄰邊或弧太大，或結果會自交、少於 3 個不重複頂點、面積小於 0.01 m²，或不是單一簡單房間，指令會被拒絕。XY 已不在圓角後輪廓內的燈具會取消房間歸屬；仍在內部的燈具保留歸屬且不會被移動。燈具本身不會被刪除。Esc 取消點選。再按一次按鈕也會取消。若要一次處理房間剩餘的全部尖角，請用「全部圓角」。",
   },
   {
     helpKey: "tool.filletAllCorners",
     title: "Fillet all corners",
+    titleZh: "全部圓角",
     body: "With Select idle, click Fillet all corners and enter a radius in millimetres (or with an m / cm suffix; a bare number is millimetres) in the same radius field used by Fillet corner. If a room on the current storey is already selected, the command applies immediately; you do not pick a corner handle. If no room is selected, click a room on the current storey to apply. Mid-edge insert handles are not targets. Already-straight or already-filleted corners are skipped; remaining sharp corners, including line–arc and arc–arc junctions, are filleted in one result polygon, computed against the original outline. The room stays a simple polygon. The command is all-or-nothing: it is refused, with no partial fillet, when the radius is 0 or negative, the room is missing, the room is on another storey, every remaining corner is already straight (no sharp corner to fillet), the radius is too large for the adjacent edges or arcs (including when two fillets would overlap on the same edge or arc), or the result would cross itself, would have fewer than 3 unique vertices, would have area below 0.01 m², or would not be a single simple room. Fixtures assigned to the room whose XY no longer lie in the filleted outline have their room assignment cleared; fixtures still inside keep their assignment and are not moved. Luminaires are not deleted. Esc, or clicking the button again, cancels the pick.",
+    bodyZh: "在選取閒置時按「全部圓角」，並在與「圓角」相同的半徑欄輸入毫米半徑（也可用 m / cm 後綴；純數字視為毫米）。若已選目前樓層的房間，指令會立即套用，不必再點角點控制柄。若尚未選房間，請在目前樓層點選一間房。邊中點插入控制柄不是目標。已是直線或已做圓角的角會略過；剩餘尖角（包括線–弧與弧–弧交接）會依原始輪廓一次算成一個結果多邊形。房間仍是簡單多邊形。此指令採全部成功或全部拒絕：若半徑為 0 或負值、房間缺失、房間在其他樓層、剩餘角都已是直線（沒有可做的尖角）、半徑對相鄰邊或弧太大（包括同一邊或弧上兩段圓角會重疊），或結果會自交、少於 3 個不重複頂點、面積小於 0.01 m²，或不是單一簡單房間，則不會做部分圓角。XY 已不在圓角後輪廓內的燈具會取消房間歸屬；仍在內部的燈具保留歸屬且不會被移動。燈具本身不會被刪除。Esc，或再按一次按鈕，會取消點選。",
   },
   {
     helpKey: "tool.roomHeight",
     title: "Room height",
+    titleZh: "房間高度",
     body: "Standalone ceiling height in millimetres, under Building (default 2800). Visible before a room exists, and used for the next room you draw or create. If a room is selected, changing it also updates that room’s ceiling. Other rooms stay as they are.",
+    bodyZh: "獨立的樓底高度，單位毫米，位於「建築」之下（預設 2800）。在尚未有房間時即可看到，並用於你接下來繪製或建立的房間。若已選一間房，更改此值也會更新該房樓底。其他房間維持原樣。",
   },
   {
     helpKey: "tool.copyStorey",
     title: "Copy storey",
+    titleZh: "複製樓層",
     body: "Copies the current storey into a new storey in the same building. The source storey is left unchanged. The copy is named Copy of {name} (or Copy of {name} 2, 3, … if that name is taken) and is placed immediately above the source at source elevation + source storey height, so the new floor does not overlap the source slab. If another storey already occupies that elevation, the copy steps up by the source storey height until a free slot is found. Rooms are copied with the same plan polygons, heights, materials, maintenance factor, EN targets, and other official properties, but with new ids. Luminaires on the source storey are copied with the same plan position, mounting height, rotation, and photometry reference; room assignments are remapped to the new rooms. Underlays and calculation results are not copied — run Calculate on the new storey. After a successful copy, the new storey is selected. Ctrl+Z undoes the copy as one step.",
+    bodyZh: "把目前樓層複製為同一建築中的新樓層。來源樓層維持不變。複本命名為「Copy of {名稱}」（若已占用則為 Copy of {名稱} 2、3，…），並放在來源樓層正上方，標高為來源標高加來源樓層高度，因此新樓板不會與來源樓板重疊。若該標高已被其他樓層占用，會再依來源樓層高度往上找空位。房間會複製相同平面多邊形、高度、物料、維護係數、EN 目標與其他官方屬性，但使用新識別碼。來源樓層上的燈具會複製相同平面位置、安裝高度、旋轉與配光參照；房間歸屬會對應到新房間。底圖與計算結果不會複製——請在新樓層再按計算。複製成功後會選取新樓層。Ctrl+Z 可把整個複製作為一步復原。",
   },
   {
     helpKey: "tool.storeyHeight",
     title: "Storey elevation and height",
+    titleZh: "樓層標高與高度",
     body: STOREY_METRICS_EXPLANATION,
+    bodyZh: "樓層標高是此樓層的樓面高度。樓層高度是樓面至上一樓面的間距（預設 3.0 m）。新增樓層會把下一層放在此樓層標高加樓層高度之處。房間高度是房間內部的樓底高度（預設 2800 mm）。相差的 0.2 m 留給樓板／結構——不會自動建模。更改這些數值不會移動其他樓層或既有房間。",
   },
   {
     helpKey: "tool.lineArray",
     title: "Line array",
-    body: `${LINE_ARRAY_PICK_HINT} ${LINE_ARRAY_SPACING_Y_REASON}`,
+    titleZh: "直線排列",
+    body: `${localizeBilingualText("en", LINE_ARRAY_PICK_HINT)} ${localizeBilingualText("en", LINE_ARRAY_SPACING_Y_REASON)}`,
+    bodyZh: `${localizeBilingualText("zh", LINE_ARRAY_PICK_HINT)} ${localizeBilingualText("zh", LINE_ARRAY_SPACING_Y_REASON)}`,
   },
   {
     helpKey: "tool.circleArray",
     title: "Circular array",
-    body: `${CIRCLE_ARRAY_PICK_HINT} ${CIRCLE_ARRAY_ROTATION_REASON} ${CIRCLE_ARRAY_UNUSED_FIELDS_REASON}`,
+    titleZh: "圓形排列",
+    body: `${localizeBilingualText("en", CIRCLE_ARRAY_PICK_HINT)} ${localizeBilingualText("en", CIRCLE_ARRAY_ROTATION_REASON)} ${localizeBilingualText("en", CIRCLE_ARRAY_UNUSED_FIELDS_REASON)}`,
+    bodyZh: `${localizeBilingualText("zh", CIRCLE_ARRAY_PICK_HINT)} ${localizeBilingualText("zh", CIRCLE_ARRAY_ROTATION_REASON)} ${localizeBilingualText("zh", CIRCLE_ARRAY_UNUSED_FIELDS_REASON)}`,
   },
   {
     helpKey: "tool.polygonArray",
     title: "Polygon array",
-    body: `${POLYGON_ARRAY_HINT} ${POLYGON_ARRAY_ROTATION_REASON} ${POLYGON_ARRAY_UNUSED_FIELDS_REASON}`,
+    titleZh: "多邊形排列",
+    body: `${localizeBilingualText("en", POLYGON_ARRAY_HINT)} ${localizeBilingualText("en", POLYGON_ARRAY_ROTATION_REASON)} ${localizeBilingualText("en", POLYGON_ARRAY_UNUSED_FIELDS_REASON)}`,
+    bodyZh: `${localizeBilingualText("zh", POLYGON_ARRAY_HINT)} ${localizeBilingualText("zh", POLYGON_ARRAY_ROTATION_REASON)} ${localizeBilingualText("zh", POLYGON_ARRAY_UNUSED_FIELDS_REASON)}`,
   },
   {
     helpKey: "tool.automaticPlacement",
     title: "Automatic placement",
+    titleZh: "自動佈燈",
     body: AUTOMATIC_PLACEMENT_HINT,
   },
   {
     helpKey: "view.planIsolux",
     title: "Isolines and value labels",
+    titleZh: "等照度線與數值標籤",
     body: PLAN_ISOLUX_HINT,
+    bodyZh: "在俯視圖上，可對目前樓層已有計算結果的房間，分別開關偽彩、等照度線與數值標籤，不必先選房間。等照度線與數值標籤可疊在偽彩上。在 3D 視圖中，灰階與偽彩是唯一互斥的顯示模式，並共用同一條可互動的照度比例尺；等照度線與數值標籤使用相同按鈕樣式，可疊在兩種模式上，繪於該房工作面高度（同一等照度模型），若隱藏工作面則繪於樓面。工作面會立即跟隨「工作面（米）」，顯示或隱藏時不會隱藏樓面、牆或燈具，也不會隱藏灰階、偽彩、等照度線或數值標籤。偽彩、等照度線與數值標籤留在俯視與 3D 的疊圖上。等照度線數值在計算分頁右側屬性欄（整個專案共用；預設收合，點開後才展開），可維持自動（依結果範圍分階）或改為自訂勒克斯值。預設包括內建 100 / 200 / 300 / 500 與 300 / 500 / 750；可套用預設，也可儲存、重新命名或刪除專案中自訂的命名預設。內建預設不會被覆寫。空白或無效的自訂列表會被拒絕，並保留上一次有效設定。唯讀專案仍會顯示已儲存的自動或自訂等照度線；編輯數值或預設會隱藏。俯視、3D、既有完整 PDF 的 2D 等照度圖，以及完整 PDF 的 3D 等照度線章節使用同一組數值。照度比例尺不變。提交變更時可能顯示「正在更新等照度線…」；平移、縮放與編輯中輸入不會重建等照度模型。沒有結果的房間不會虛構數值。完整 PDF 報告會在工作面等照度圖上包含等照度線與數值標籤，並另有 3D 等照度線章節，以相同官方視點提供專案總覽與各房間靜幀；既有 2D 等照度快照與 3D 灰階／偽彩章節會保留。",
   },
   {
     helpKey: "room.maintenanceFactor",
     title: "Maintenance factor (CIE 97)",
+    titleZh: "維護係數（CIE 97）",
     body: "LLMF × LSF × LMF × RSMF (each 0.5–1), product clamped 0.5–1. Default product ≈ 0.80. Applies to maintained EN 12464 assist checks only — the lux solver uses initial lamp output.",
+    bodyZh: "LLMF × LSF × LMF × RSMF（各為 0.5–1），乘積限制在 0.5–1。預設乘積約 0.80。只用於維持照度的 EN 12464 輔助檢查——照度求解器使用初始光源輸出。",
   },
   {
     helpKey: "room.en12464",
     title: "EN 12464-1 assist",
+    titleZh: "EN 12464-1 輔助",
     body: "Optional maintained illuminance / uniformity / UGR targets for pass-fail hints after Calculate. Design assist only — not certification.",
+    bodyZh: "可選的維持照度／均勻度／UGR 目標，供計算後顯示通過或未通過提示。僅供設計輔助，並非認證。",
   },
   {
     helpKey: "light.placeFromPlanCodes",
     title: "Place from plan codes",
+    titleZh: "按圖則燈碼佈燈",
     body: "In Light mode, Place from plan codes reads lighting-code text (TEXT / MTEXT, including text exploded from INSERT blocks) from the imported DXF or converted DWG on the current storey and matches it with the project code map. Hidden layers are skipped. Accepted but unmapped or ambiguous rows block commit; the app does not guess. Points outside every room on this storey are skipped and are not placed in empty space. Rooms are not changed. Optional Replace prior plan-code fixtures (off by default) only replaces fixtures previously placed by this command on this storey; fixtures you placed by hand are kept. This does not replace Detect from plan (raster OCR) or Import schedule (CSV).",
+    bodyZh: "在燈光模式，「按圖則燈碼佈燈」會從目前樓層已匯入的 DXF 或已轉換 DWG 讀取燈碼文字（TEXT / MTEXT，包括從 INSERT 圖塊炸開的文字），並以專案代碼對應表匹配。隱藏圖層會略過。已接受但未對應或有多項匹配的列會阻止提交；應用程式不會猜測。位於本層所有房間之外的點會略過，不會放在空白處。房間不會被改動。可選的「取代先前按燈碼佈置的燈具」（預設關閉）只取代本層先前由此指令放置的燈具；人手放置的燈具會保留。此指令不會取代「從圖則偵測」（光柵 OCR）或「匯入 schedule」（CSV）。",
   },
   {
     helpKey: "calc.storey",
     title: "Calc storey",
+    titleZh: "計算樓層",
     body: "Calculates every room on the active storey with the same official client solver as Calc room and Calc all, including wall surfaces. Rooms on other storeys are not recalculated; their existing results are kept. Rooms with no fixtures or missing photometry are skipped and explained in the status, while calculable rooms on this storey still receive results. If the storey has no rooms, or nothing left that can be calculated, the command refuses with a bilingual status and writes nothing new. Hidden on a view-only project.",
+    bodyZh: "以與「計算房間」和「計算全部」相同的官方客戶端求解器，計算作用中樓層的每一間房，包括牆面。其他樓層的房間不會重算，既有結果會保留。沒有燈具或缺少配光的房間會被略過，並在狀態列說明；本層仍可計算的房間會得到結果。若該樓層沒有房間，或已沒有可計算的房間，指令會以雙語狀態拒絕，且不會寫入新結果。唯讀專案中會隱藏。",
   },
   {
     helpKey: "calc.discardResults",
     title: "Discard results",
+    titleZh: "捨棄結果",
     body: "Clears calculation results for the current room or for the whole project, after confirmation. False colour, isolines, value labels, and the results strip are cleared until you calculate again. Rooms, fixtures, and geometry are not deleted. If there are no results to discard, the command refuses with a bilingual status and does not open an empty confirm. Hidden on a view-only project.",
+    bodyZh: "確認後，清除目前房間或整個專案的計算結果。偽彩、等照度線、數值標籤與結果列會被清除，直到再計算。房間、燈具與幾何不會被刪除。若沒有可捨棄的結果，指令會以雙語狀態拒絕，且不會打開空白確認框。唯讀專案中會隱藏。",
   },
   {
     helpKey: "export.dialuxVerification",
     title: "Verification pack",
+    titleZh: "核對包",
     body: "Downloads rooms.json (height, ρ, MF 0.80 default), schedule.csv with rotation_deg, IES/LDT, geometry.dxf, and results CSV for an independent cross-check. Use closed rooms, normal luminaires, and match MF. Read README.txt inside the zip.",
+    bodyZh: "下載 rooms.json（高度、ρ、預設 MF 0.80）、含 rotation_deg 的 schedule.csv、IES/LDT、geometry.dxf，以及結果 CSV，供獨立核對。請使用封閉房間與正常燈具，並核對 MF。請閱讀壓縮檔內的 README.txt。",
   },
 ];

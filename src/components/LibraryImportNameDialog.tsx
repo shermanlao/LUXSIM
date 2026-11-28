@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import type { PendingPhotometryFile } from "@/lib/library-photometry-upload";
 
 type Props = {
@@ -19,6 +20,7 @@ export function LibraryImportNameDialog({
   onCancel,
   onConfirm,
 }: Props) {
+  const { tx } = useLocalizedText();
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -47,26 +49,26 @@ export function LibraryImportNameDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id={titleId} className="display">
-          {multi ? "Display names" : "Display name"}
+          {multi ? tx("Display names / 顯示名稱") : tx("Display name / 顯示名稱")}
         </h2>
         <p id={messageId}>
           {multi
-            ? "Optionally name each IES, LDT, or GLDF file. Leave a field empty to use the product name, photometry description, catalog number, or file name."
-            : "Optionally name this luminaire. Leave the field empty to use the photometry description, catalog number, or file name."}
+            ? tx("Optionally name each IES, LDT, or GLDF file. Leave a field empty to use the product name, photometry description, catalog number, or file name. / 可為每個 IES、LDT 或 GLDF 檔命名。欄位留空則使用產品名稱、配光說明、型號或檔名。")
+            : tx("Optionally name this luminaire. Leave the field empty to use the photometry description, catalog number, or file name. / 可為此燈具命名。欄位留空則使用配光說明、型號或檔名。")}
         </p>
         <div className="library-import-list">
           {items.map((item, index) => (
             <div key={`${item.fileName}-${index}`}>
               <p className="library-import-filename">{item.fileName}</p>
               <label className="label" htmlFor={`library-import-name-${index}`}>
-                Display name (optional)
+                {tx("Display name (optional) / 顯示名稱（選填）")}
               </label>
               <input
                 className="input"
                 id={`library-import-name-${index}`}
                 value={item.displayName}
                 onChange={(event) => onChangeName(index, event.target.value)}
-                placeholder="Office downlight 30W"
+                placeholder={tx("Office downlight 30W / 辦公室筒燈 30W")}
                 autoFocus={index === 0}
               />
             </div>
@@ -74,10 +76,10 @@ export function LibraryImportNameDialog({
         </div>
         <div className="library-import-actions">
           <button type="button" className="btn btn-secondary" onClick={onCancel}>
-            Cancel
+            {tx("Cancel / 取消")}
           </button>
           <button type="button" className="btn" onClick={onConfirm}>
-            Import
+            {tx("Import / 匯入")}
           </button>
         </div>
       </div>

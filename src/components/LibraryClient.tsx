@@ -40,7 +40,7 @@ async function postPhotometryFile(file: File, name: string) {
   const res = await fetch("/api/luminaires", { method: "POST", body: form });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    return { ok: false as const, error: (data.error as string) || "Upload failed" };
+    return { ok: false as const, error: (data.error as string) || "Upload failed / 上載失敗" };
   }
   return { ok: true as const, luminaireId: data.luminaire?.id as string | undefined };
 }
@@ -103,7 +103,7 @@ export function LibraryClient() {
   }
 
   async function remove(id: string) {
-    if (!confirm("Delete this luminaire?")) return;
+    if (!confirm(tx("Delete this luminaire? / 刪除此燈具？"))) return;
     await fetch(`/api/luminaires/${id}`, { method: "DELETE" });
     if (selected?.id === id) setSelected(null);
     await load();
@@ -218,8 +218,8 @@ export function LibraryClient() {
             <table className="w-full text-sm">
               <thead className="bg-[#eef3f6] text-left">
                 <tr>
-                  <th className="p-3">Name</th>
-                  <th className="p-3">Format</th>
+                  <th className="p-3">{tx("Name / 名稱")}</th>
+                  <th className="p-3">{tx("Format / 格式")}</th>
                   <th className="p-3">lm / W</th>
                   <th className="p-3" />
                 </tr>
@@ -250,7 +250,7 @@ export function LibraryClient() {
                         className="text-red-700 text-xs"
                         onClick={() => void remove(item.id)}
                       >
-                        Delete
+                        {tx("Delete / 刪除")}
                       </button>
                     </td>
                   </tr>
@@ -258,7 +258,7 @@ export function LibraryClient() {
                 {items.length === 0 && (
                   <tr>
                     <td colSpan={4} className="p-6 text-[var(--muted)]">
-                      No luminaires yet — import an IES, LDT, or GLDF, or generate a library cone.
+                      {tx("No luminaires yet — import an IES, LDT, or GLDF, or generate a library cone. / 尚未有燈具 — 請匯入 IES、LDT 或 GLDF，或產生資料庫配光錐。")}
                     </td>
                   </tr>
                 )}
@@ -285,10 +285,10 @@ export function LibraryClient() {
         >
           <div className="flex items-start justify-between gap-3 mb-4">
             <p className="text-sm text-[var(--muted)]">
-              Drop IES, LDT, or GLDF files here to import, or use Import.
+              {tx("Drop IES, LDT, or GLDF files here to import, or use Import. / 把 IES、LDT 或 GLDF 檔拖放到此處匯入，或使用「匯入」。")}
             </p>
             <button type="button" className="btn shrink-0" onClick={onImportClick} disabled={uploading}>
-              Import
+              {tx("Import / 匯入")}
             </button>
           </div>
           <input
@@ -299,40 +299,40 @@ export function LibraryClient() {
             multiple
             onChange={onFileInputChange}
           />
-          {error && <p className="text-sm text-red-700 mb-3 whitespace-pre-wrap">{error}</p>}
+          {error && <p className="text-sm text-red-700 mb-3 whitespace-pre-wrap">{tx(error)}</p>}
           {selected ? (
             <div>
               <h2 className="display text-2xl mb-1">{selected.name}</h2>
               <p className="text-sm text-[var(--muted)] mb-4">
                 {libraryConeLabel(selected)
                   ? tx(selectedLibraryConeDisclaimer(libraryConeLabel(selected) ?? ""))
-                  : `${selected.photometric.manufacturer || "Unknown manufacturer"} · ${selected.photometric.description}`}
+                  : `${selected.photometric.manufacturer || tx("Unknown manufacturer / 未知製造商")} · ${selected.photometric.description}`}
               </p>
               <p className="text-xs mb-3">
                 <a className="underline" href={`/api/luminaires/${selected.id}/ldt`}>
-                  Download .ldt
+                  {tx("Download .ldt / 下載 .ldt")}
                 </a>
                 <span className="text-zinc-500">·</span>
                 <a className="underline" href={`/api/luminaires/${selected.id}/gldf`}>
-                  Download .gldf
+                  {tx("Download .gldf / 下載 .gldf")}
                 </a>
               </p>
               <PolarPreview photo={selected.photometric} />
               <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <dt className="label">Flux</dt>
+                  <dt className="label">{tx("Flux / 光通量")}</dt>
                   <dd>{selected.photometric.luminousFlux?.toFixed(0) ?? "—"} lm</dd>
                 </div>
                 <div>
-                  <dt className="label">Watts</dt>
+                  <dt className="label">{tx("Watts / 功率")}</dt>
                   <dd>{selected.photometric.watts?.toFixed(1) ?? "—"} W</dd>
                 </div>
                 <div>
-                  <dt className="label">V angles</dt>
+                  <dt className="label">{tx("V angles / 垂直角")}</dt>
                   <dd>{selected.photometric.verticalAngles.length}</dd>
                 </div>
                 <div>
-                  <dt className="label">H angles</dt>
+                  <dt className="label">{tx("H angles / 水平角")}</dt>
                   <dd>{selected.photometric.horizontalAngles.length}</dd>
                 </div>
                 {photometricColorQualityFields(selected.photometric).map((field) => (
@@ -344,7 +344,7 @@ export function LibraryClient() {
               </dl>
             </div>
           ) : (
-            <p className="text-[var(--muted)]">Select a luminaire to preview its polar curve.</p>
+            <p className="text-[var(--muted)]">{tx("Select a luminaire to preview its polar curve. / 選取燈具以預覽配光曲線。")}</p>
           )}
         </div>
       </div>

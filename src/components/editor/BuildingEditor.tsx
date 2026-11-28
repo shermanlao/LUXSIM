@@ -4117,23 +4117,23 @@ export function BuildingEditor({
             {!readOnly && (
             <>
             <button className="btn btn-secondary w-full" onClick={() => void exportFullPdf()}>
-              Full PDF report
+              {tx("Full PDF report / 完整 PDF 報告")}
             </button>
             <button
               className="btn btn-secondary w-full"
               onClick={() => void saveOfficialLuxFile()}
             >
-              Save .lxm
+              {tx("Save .lxm / 儲存 .lxm")}
             </button>
             <button
               className="btn btn-accent w-full"
               data-help-key="export.dialuxVerification"
               onClick={() => void onExportDialuxVerification()}
             >
-              Verification pack (zip)
+              {tx("Verification pack (zip) / 核對包（zip）")}
             </button>
             <p className="text-[10px] text-[var(--muted)]">
-              Multi-room geometry, IES/LDT, DXF, and results CSV for an independent cross-check.
+              {tx("Multi-room geometry, IES/LDT, DXF, and results CSV for an independent cross-check. / 多房間幾何、IES/LDT、DXF 與結果 CSV，供獨立核對。")}
             </p>
             </>
             )}
@@ -5152,11 +5152,11 @@ export function BuildingEditor({
 
           {showRightFixtureLibrary && (
           <div className="border-t border-[#3d5563] pt-2 space-y-2" data-fixture-library="">
-            <p className="cad-section-title">Fixture library</p>
+            <p className="cad-section-title">{tx("Fixture library / 燈具庫")}</p>
 {!readOnly && (
             <>
           <div>
-            <label className="label">Add from org library</label>
+            <label className="label">{tx("Add from org library / 從機構燈具庫加入")}</label>
             <OfficialMaybeSelect
                   readOnly={readOnly}
               className="select"
@@ -5165,7 +5165,7 @@ export function BuildingEditor({
                 addFromLibrary(e.target.value);
                 e.target.value = "";
               }}>
-              <option value="">Select…</option>
+              <option value="">{tx("Select… / 選擇…")}</option>
               {library.map((l) => (
                 <option key={l.id} value={l.id}>
                   {luminaireListLabel(l.name, l)}
@@ -5191,17 +5191,17 @@ export function BuildingEditor({
               disabled={uploading}
               onClick={() => fileRef.current?.click()}
             >
-              Upload IES / LDT / GLDF
+              {tx("Upload IES / LDT / GLDF / 上載 IES / LDT / GLDF")}
             </button>
             <button
               type="button"
               className="btn btn-secondary w-full !text-xs"
               onClick={() => setGenerateLdtOpen(true)}
             >
-              Generate LDT
+              {tx("Generate LDT / 產生 LDT")}
             </button>
             <p className="text-[10px] text-[var(--muted)]">
-              Adds to list only — drag to place on the plan.
+              {tx("Adds to list only — drag to place on the plan. / 只加入列表 — 請拖到圖則上放置。")}
             </p>
           </div>
 
@@ -5226,7 +5226,7 @@ export function BuildingEditor({
                 <div className="text-[10px] text-[var(--muted)] mb-1">
                   {libraryConeLabel(lum) ? `${libraryConeLabel(lum)} · ` : ""}
                   {lum.lumens ? Math.round(lum.lumens) : "—"} lm ·{" "}
-                  {lum.watts ? Math.round(lum.watts) : "—"} W{readOnly ? "" : " · drag to plan"}
+                  {lum.watts ? Math.round(lum.watts) : "—"} W{readOnly ? "" : tx(" · drag to plan /  · 拖到圖則")}
                 </div>
                 {photoCache[lum.id] && (
                   <>

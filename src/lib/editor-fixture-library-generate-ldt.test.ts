@@ -15,7 +15,7 @@ describe("editor Fixture library Generate LDT dialog", () => {
   const librarySrc = readSrc("src/components/LibraryClient.tsx");
   const css = readSrc("src/app/globals.css");
 
-  const fixtureStart = editorSrc.indexOf('cad-section-title">Fixture library');
+  const fixtureStart = editorSrc.indexOf('tx("Fixture library / 燈具庫")');
   const fixtureSection = editorSrc.slice(
     fixtureStart,
     editorSrc.indexOf("</aside>", fixtureStart),
@@ -24,7 +24,7 @@ describe("editor Fixture library Generate LDT dialog", () => {
   it("keeps Add from org library and two buttons under it, without an always-visible parameter form", () => {
     expect(fixtureSection).toContain("Add from org library");
     expect(fixtureSection).toContain("Upload IES / LDT / GLDF");
-    expect(fixtureSection).toMatch(/>\s*Generate LDT\s*</);
+    expect(fixtureSection).toContain('tx("Generate LDT / 產生 LDT")');
     expect(fixtureSection).toContain("setGenerateLdtOpen(true)");
     expect(fixtureSection).toContain("fileRef.current?.click()");
     // Resting panel must not mount the parameter form or its field labels.
@@ -60,7 +60,7 @@ describe("editor Fixture library Generate LDT dialog", () => {
     const gated = fixtureSection.slice(fixtureSection.indexOf("{!readOnly && ("));
     expect(gated).toContain("Add from org library");
     expect(gated).toContain("Upload IES / LDT / GLDF");
-    expect(gated).toMatch(/>\s*Generate LDT\s*</);
+    expect(gated).toContain('tx("Generate LDT / 產生 LDT")');
     expect(editorSrc).toMatch(/\{!readOnly && \([\s\S]*?<GenerateLdtDialog/);
   });
 

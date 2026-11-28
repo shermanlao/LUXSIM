@@ -111,7 +111,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
     e.preventDefault();
     setError(null);
     if (!lumenOk || lumenValue == null) {
-      setError("Lumen output is required to generate an LDT file");
+      setError("Lumen output is required to generate an LDT file / 產生 LDT 檔需要光通量");
       return;
     }
     setSaving(true);
@@ -133,7 +133,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Generate failed");
+        setError(data.error || "Generate failed / 產生失敗");
         return;
       }
       const luminaire = data.luminaire as GeneratedLuminaireRow;
@@ -171,7 +171,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
       <div className={compact ? "space-y-2" : "grid sm:grid-cols-2 gap-3"}>
         <div>
           <label className="label" htmlFor="ldt-shape">
-            Shape
+            {tx("Shape / 形狀")}
           </label>
           <select
             id="ldt-shape"
@@ -180,16 +180,16 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
             onChange={(e) => onFamilyChange(e.target.value as PhotometricFamily)}
           >
             <option value="circular">
-              Circular cone{familyHint.family === "circular" ? " (recommended)" : ""}
+              {tx(familyHint.family === "circular" ? "Circular cone (recommended) / 圓形配光錐（建議）" : "Circular cone / 圓形配光錐")}
             </option>
             <option value="linear">
-              Linear / LED strip{familyHint.family === "linear" ? " (recommended)" : ""}
+              {tx(familyHint.family === "linear" ? "Linear / LED strip (recommended) / 線形／燈帶（建議）" : "Linear / LED strip / 線形／燈帶")}
             </option>
           </select>
         </div>
         <div>
           <label className="label" htmlFor="ldt-beam">
-            Library beam
+            {tx("Library beam / 資料庫光束")}
           </label>
           <select
             id="ldt-beam"
@@ -200,9 +200,9 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
             {beamKeys.map((key) => (
               <option key={key} value={key}>
                 {key}°{recommendation.beamDegrees === key && recommendation.kind !== "empty"
-                  ? " (recommended)"
+                  ? tx(" (recommended) / （建議）")
                   : recommendation.beamDegrees === key && recommendation.kind === "empty"
-                    ? " (default)"
+                    ? tx(" (default) / （預設）")
                     : ""}
               </option>
             ))}
@@ -212,7 +212,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
 
       <div>
         <label className="label" htmlFor="ldt-beam-hint">
-          Beam-angle hint (optional)
+          {tx("Beam-angle hint (optional) / 光束角提示（選填）")}
         </label>
         <div className="flex gap-2">
           <input
@@ -224,7 +224,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
           />
           {beamHint.trim() && (
             <button type="button" className="btn-secondary px-3 text-xs" onClick={applyRecommendedBeam}>
-              Use {recommendation.beamDegrees}°
+              {tx(`Use ${recommendation.beamDegrees}° / 使用 ${recommendation.beamDegrees}°`)}
             </button>
           )}
         </div>
@@ -236,26 +236,26 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
       <div className={compact ? "space-y-2" : "grid sm:grid-cols-2 gap-3"}>
         <div>
           <label className="label" htmlFor="ldt-name">
-            Display name
+            {tx("Display name / 顯示名稱")}
           </label>
           <input
             id="ldt-name"
             className="input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Office downlight 30W"
+            placeholder={tx("Office downlight 30W / 辦公室筒燈 30W")}
           />
         </div>
         <div>
           <label className="label" htmlFor="ldt-catalog">
-            Catalog / article (optional)
+            {tx("Catalog / article (optional) / 型號／貨號（選填）")}
           </label>
           <input
             id="ldt-catalog"
             className="input"
             value={catalogNumber}
             onChange={(e) => setCatalogNumber(e.target.value)}
-            placeholder="Used as the .ldt file name"
+            placeholder={tx("Used as the .ldt file name / 會用作 .ldt 檔名")}
           />
         </div>
       </div>
@@ -263,7 +263,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
       <div className={compact ? "space-y-2" : "grid sm:grid-cols-2 gap-3"}>
         <div>
           <label className="label" htmlFor="ldt-lumens">
-            Lumen (required)
+            {tx("Lumen (required) / 流明（必填）")}
           </label>
           <input
             id="ldt-lumens"
@@ -277,7 +277,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
         </div>
         <div>
           <label className="label" htmlFor="ldt-watts">
-            Wattage
+            {tx("Wattage / 瓦數")}
           </label>
           <input
             id="ldt-watts"
@@ -290,7 +290,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
         </div>
         <div>
           <label className="label" htmlFor="ldt-cct">
-            CCT (K)
+            {tx("CCT (K) / 色溫（K）")}
           </label>
           <input
             id="ldt-cct"
@@ -303,7 +303,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
         </div>
         <div>
           <label className="label" htmlFor="ldt-cri">
-            CRI
+            {tx("CRI / 演色性")}
           </label>
           <input
             id="ldt-cri"
@@ -318,7 +318,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
 
       <div>
         <label className="label" htmlFor="ldt-size">
-          Fixture / emission size
+          {tx("Fixture / emission size / 燈具／出光尺寸")}
         </label>
         <input
           id="ldt-size"
@@ -329,11 +329,11 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
         />
       </div>
 
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-sm text-red-700">{tx(error)}</p>}
 
       <div className="flex flex-wrap gap-2">
         <button className="btn" disabled={saving || !lumenOk}>
-          {saving ? "Generating…" : "Generate and save into library"}
+          {saving ? tx("Generating… / 正在產生…") : tx("Generate and save into library / 產生並儲入燈具庫")}
         </button>
         <button
           type="button"
@@ -341,7 +341,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
           disabled={!prepared.canDownload}
           onClick={downloadCurrent}
         >
-          Download .ldt
+          {tx("Download .ldt / 下載 .ldt")}
         </button>
       </div>
 

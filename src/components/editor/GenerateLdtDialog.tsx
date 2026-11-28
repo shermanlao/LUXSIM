@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import type { PhotometricData } from "@luxsim/photometry";
 import {
   GenerateLdtForm,
@@ -15,6 +16,7 @@ type Props = {
 
 /** Modal hosting the Generate LDT form in the editor Fixture library. */
 export function GenerateLdtDialog({ open, onClose, onCreated }: Props) {
+  const { tx } = useLocalizedText();
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -41,10 +43,10 @@ export function GenerateLdtDialog({ open, onClose, onCreated }: Props) {
       >
         <div className="generate-ldt-dialog-header">
           <h2 id={titleId} className="display">
-            Generate LDT
+            {tx("Generate LDT / 產生 LDT")}
           </h2>
           <button type="button" className="btn btn-secondary !text-xs" onClick={onClose}>
-            Cancel
+            {tx("Cancel / 取消")}
           </button>
         </div>
         <div className="generate-ldt-dialog-body">

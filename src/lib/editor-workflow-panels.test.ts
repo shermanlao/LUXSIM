@@ -137,7 +137,7 @@ describe("editor workflow panels are tab-specific", () => {
     );
     expect(leftRail).toContain("Import plan");
     expect(leftRail).toContain("showConstructionPlan && !readOnly");
-    expect(leftRail).toContain('<h3 className="font-semibold text-sm text-white/95">Tools</h3>');
+    expect(leftRail).toContain('<h3 className="font-semibold text-sm text-white/95">{tx("Tools / 工具")}</h3>');
     expect(leftRail).toContain("showConstructionTools &&");
     expect(leftRail).toContain("Room height (mm)");
     expect(leftRail).toContain("Add storey");
@@ -163,7 +163,7 @@ describe("editor workflow panels are tab-specific", () => {
     expect(fixtureLibrary).toContain("Fixture library");
     expect(fixtureLibrary).toContain("Add from org library");
     expect(fixtureLibrary).toContain("Upload IES / LDT / GLDF");
-    expect(fixtureLibrary).toMatch(/>\s*Generate LDT\s*</);
+    expect(fixtureLibrary).toContain('tx("Generate LDT / 產生 LDT")');
     expect(fixtureLibrary).toContain("setGenerateLdtOpen(true)");
     expect(fixtureLibrary).not.toContain("<GenerateLdtForm");
     expect(fixtureLibrary).not.toContain("Lumen (required)");
@@ -220,7 +220,7 @@ describe("editor workflow panels are tab-specific", () => {
     expect(editor).not.toContain("showRightDocumentation");
     expect(leftRail).toContain('data-documentation-export=""');
     expect(rightRail).not.toContain('data-documentation-export=""');
-    expect(documentation).toContain("Documentation &amp; export");
+    expect(documentation).toContain('tx("Documentation & export / 文件與匯出")');
     expect(documentation).toContain("ProjectSharePanel");
     expect(documentation).toContain("Full PDF report");
     expect(documentation).toContain("Save .lxm");
@@ -290,7 +290,7 @@ describe("editor workflow panels are tab-specific", () => {
     const gated = fixtureLibrary.slice(fixtureLibrary.indexOf("{!readOnly && ("));
     expect(gated).toContain("Add from org library");
     expect(gated).toContain("Upload IES / LDT / GLDF");
-    expect(gated).toMatch(/>\s*Generate LDT\s*</);
+    expect(gated).toContain('tx("Generate LDT / 產生 LDT")');
     expect(editor).toMatch(/\{!readOnly && \([\s\S]*?<GenerateLdtDialog/);
     expect(fixturesTable).toContain("{!readOnly && (");
     expect(fixturesTable).toContain("Remove");

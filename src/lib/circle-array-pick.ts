@@ -13,13 +13,13 @@ export const EMPTY_CIRCLE_PICK: CirclePickState = { centre: null };
  * radial pitch would be a different layout model, not this Circle array.
  */
 export const CIRCLE_ARRAY_UNUSED_FIELDS_REASON =
-  "Spacing X, Spacing Y and wall offset are used by Rectangular arrays. Circle mode places fixtures equally on one circle, so those fields stay disabled.";
+  "Spacing X, Spacing Y and wall offset are used by Rectangular arrays. Circle mode places fixtures equally on one circle, so those fields stay disabled. / 間距 X、間距 Y 與離牆用於矩形排列。圓形模式把燈具等距放在一個圓上，因此這些欄位會停用。";
 
 export const CIRCLE_ARRAY_ROTATION_REASON =
-  "Rotation is the fixture orientation, as in Line mode, and is also the start angle of the first point (0° is +X). Fixtures are not aimed at the centre or along the tangent.";
+  "Rotation is the fixture orientation, as in Line mode, and is also the start angle of the first point (0° is +X). Fixtures are not aimed at the centre or along the tangent. / 旋轉是燈具朝向，與直線模式相同，同時也是第一點的起始角（0° 為 +X）。燈具不會朝圓心或沿切線對準。";
 
 export const CIRCLE_ARRAY_PICK_HINT =
-  "Click once on the Top plan to set the circle centre. A later click replaces the centre. Esc cancels an unwanted centre pick without leaving fullscreen and returns to the room-centre fallback. If you do not pick a centre, Count, Radius and Rotation still place the circle on the room centre. Radius is the value shown in the Radius field.";
+  "Click once on the Top plan to set the circle centre. A later click replaces the centre. Esc cancels an unwanted centre pick without leaving fullscreen and returns to the room-centre fallback. If you do not pick a centre, Count, Radius and Rotation still place the circle on the room centre. Radius is the value shown in the Radius field. / 在俯視圖上點一下設定圓心。之後再點會取代圓心。Esc 可取消不想要的圓心點選，而不會離開全螢幕，並回到房間中心後備。若沒有點選圓心，盞數、半徑與旋轉仍會以房間中心放置圓形。半徑以半徑欄顯示的數值為準。";
 
 /** True once a centre has been picked. */
 export function isCircleCentrePicked(

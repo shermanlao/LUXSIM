@@ -15,10 +15,10 @@ export const EMPTY_LINE_PICK: LinePickState = { start: null, end: null };
  * different layout model, not this Line array.
  */
 export const LINE_ARRAY_SPACING_Y_REASON =
-  "Spacing Y is used by Rectangular arrays. Line mode places fixtures along one line only, so Spacing Y stays disabled.";
+  "Spacing Y is used by Rectangular arrays. Line mode places fixtures along one line only, so Spacing Y stays disabled. / 間距 Y 用於矩形排列。直線模式只沿一條線放置燈具，因此間距 Y 會停用。";
 
 export const LINE_ARRAY_PICK_HINT =
-  "Click two points on the Top plan to set the line start and end. The first click is the start; the second click completes the segment. A later click starts a new line. Esc cancels an unfinished start without leaving fullscreen. If you do not pick endpoints, Count, Spacing X and Rotation still place a line through the room centre.";
+  "Click two points on the Top plan to set the line start and end. The first click is the start; the second click completes the segment. A later click starts a new line. Esc cancels an unfinished start without leaving fullscreen. If you do not pick endpoints, Count, Spacing X and Rotation still place a line through the room centre. / 在俯視圖上點兩點設定線段起點與終點。第一下是起點，第二下完成線段。之後再點會開始新線段。Esc 可取消未完成的起點，而不會離開全螢幕。若沒有點選端點，盞數、間距 X 與旋轉仍會穿過房間中心放置一條直線。";
 
 /** True once both endpoints have been picked. */
 export function isLinePickComplete(

@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { UI_TIPS } from "@/lib/ui-tips";
-
-type Tip = { helpKey: string; title: string; body: string };
+import { useAppLang } from "@/components/AppLangProvider";
+import {
+  resolveOfficialTip,
+  type OfficialTipCopy,
+  type OfficialTipOverride,
+} from "@/lib/ui-tips";
 
 export function HelpTip({ helpKey }: { helpKey: string }) {
   const id = useId();
+  const { lang } = useAppLang();
   const [open, setOpen] = useState(false);
-  const [tip, setTip] = useState<Tip | null>(
-    () => UI_TIPS.find((t) => t.helpKey === helpKey) ?? null
-  );
+  const [override, setOverride] = useState<OfficialTipOverride | null>(null);
+  const tip: OfficialTipCopy | null = resolveOfficialTip(helpKey, lang, override);
 
   useEffect(() => {
     let cancelled = false;
@@ -18,7 +21,12 @@ export function HelpTip({ helpKey }: { helpKey: string }) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data?.helpKey) return;
-        setTip({ helpKey: data.helpKey, title: data.title, body: data.body });
+        setOverride({
+          title: String(data.title ?? ""),
+          body: String(data.body ?? ""),
+          titleZh: typeof data.titleZh === "string" ? data.titleZh : undefined,
+          bodyZh: typeof data.bodyZh === "string" ? data.bodyZh : undefined,
+        });
       })
       .catch(() => {
         /* keep seed fallback */

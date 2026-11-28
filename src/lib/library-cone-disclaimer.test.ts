@@ -57,7 +57,7 @@ describe("library-cone bilingual laboratory-file disclaimer", () => {
   it("shows the bilingual disclaimer on the Generate LDT form, including compact editor dialog reuse", () => {
     expect(formSrc).toContain("GENERATE_LDT_FORM_DISCLAIMER");
     expect(formSrc).toMatch(
-      /<p className=\{`text-\[var\(--muted\)\] \$\{compact \? "text-\[10px\]" : "text-sm"\}`\}>\s*\{GENERATE_LDT_FORM_DISCLAIMER\}\s*<\/p>/,
+      /<p className=\{`text-\[var\(--muted\)\] \$\{compact \? "text-\[10px\]" : "text-sm"\}`\}>\s*\{tx\(GENERATE_LDT_FORM_DISCLAIMER\)\}\s*<\/p>/,
     );
     // Compact typography still uses the same copy; there is no English-only branch.
     expect(formSrc).not.toMatch(/compact\s*\?\s*["'`][^"'`]*laboratory file/);
@@ -70,7 +70,7 @@ describe("library-cone bilingual laboratory-file disclaimer", () => {
   it("shows the bilingual disclaimer on the library intro and selected-cone line", () => {
     expect(librarySrc).toContain("LIBRARY_INTRO_DISCLAIMER");
     expect(librarySrc).toContain("selectedLibraryConeDisclaimer");
-    expect(librarySrc).toMatch(/\{LIBRARY_INTRO_DISCLAIMER\}/);
+    expect(librarySrc).toMatch(/\{tx\(LIBRARY_INTRO_DISCLAIMER\)\}/);
     expect(librarySrc).toMatch(
       /selectedLibraryConeDisclaimer\(libraryConeLabel\(selected\)/,
     );

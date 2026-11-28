@@ -1,8 +1,7 @@
 /**
- * Side-by-side English / Traditional Chinese copy for official Generate LDT
- * and library-cone disclaimers. This is not a language pack or switcher:
- * both languages stay visible at once, in the same style as editor buttons
- * such as “Arrange · array / 排列”.
+ * Official Generate LDT and library-cone disclaimers, stored as English /
+ * Traditional Chinese pairs. The app language switch shows one language at
+ * a time via localizeBilingualText / tx().
  */
 
 export const GENERATE_LDT_FORM_DISCLAIMER =
