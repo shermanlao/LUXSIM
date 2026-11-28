@@ -70,7 +70,7 @@ describe("fixture table, selected-fixture properties, and Construction status fo
     expect(editor).toContain('tx("Selected fixture / 所選燈具")');
     expect(editor).toContain('tx(`${axis.toUpperCase()} (m) / ${axis.toUpperCase()}（米）`)');
     expect(editor).toContain('tx("Rotation (°) / 旋轉（°）")');
-    expect(editor).toContain("{tx(status)}");
+    expect(editor).toContain("{tx(pairOfficialEditorStatus(status))}");
     expect(editor).toContain("Import failed / 匯入失敗");
     expect(editor).toContain("Plan layers updated / 已更新圖則圖層");
     expect(editor).toContain("PDF page raster failed / 無法產生 PDF 頁光柵");
@@ -78,8 +78,8 @@ describe("fixture table, selected-fixture properties, and Construction status fo
     expect(editor).toContain("${OFFICIAL_DWG_IMPORTED_STATUS} / 已從 DWG 匯入圖則。");
     expect(generate).not.toContain("familyHint.message");
     expect(guide).toMatch(/專案燈具表與所選燈具屬性/);
-    expect(guide).toMatch(/施工狀態列訊息/);
+    expect(guide).toMatch(/編輯器狀態列訊息/);
     expect(guide).toMatch(/Fixtures in project table and selected-fixture properties/);
-    expect(guide).toMatch(/Construction status-bar messages/);
+    expect(guide).toMatch(/editor status-bar messages/);
   });
 });

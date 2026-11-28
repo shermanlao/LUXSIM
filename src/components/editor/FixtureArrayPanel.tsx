@@ -523,7 +523,7 @@ export function FixtureArrayPanel({
             </div>
           )}
           <div>
-            <label className="label">Rotation (°)</label>
+            <label className="label">{tx("Rotation (°) / 旋轉（°）")}</label>
             <input
               className="input"
               value={rotationDeg}
@@ -534,11 +534,11 @@ export function FixtureArrayPanel({
       ) : mode === "rect" ? (
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="label">Rows</label>
+            <label className="label">{tx("Rows / 列")}</label>
             <input className="input" value={rows} onChange={(e) => setRows(e.target.value)} />
           </div>
           <div>
-            <label className="label">Cols</label>
+            <label className="label">{tx("Cols / 欄")}</label>
             <input className="input" value={cols} onChange={(e) => setCols(e.target.value)} />
           </div>
         </div>
@@ -546,7 +546,7 @@ export function FixtureArrayPanel({
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="label">Count</label>
+              <label className="label">{tx("Count / 數量")}</label>
               <input className="input" value={count} onChange={(e) => setCount(e.target.value)} />
             </div>
             <div>
@@ -582,7 +582,7 @@ export function FixtureArrayPanel({
       ) : mode === "polygon" ? (
         <div className="space-y-2">
           <div>
-            <label className="label">Count</label>
+            <label className="label">{tx("Count / 數量")}</label>
             <input className="input" value={count} onChange={(e) => setCount(e.target.value)} />
           </div>
           <p className="text-[10px] text-[#8fa3ad]">{tx(POLYGON_ARRAY_HINT)}</p>
@@ -621,7 +621,7 @@ export function FixtureArrayPanel({
       ) : (
         <div className="space-y-2">
           <div>
-            <label className="label">Count</label>
+            <label className="label">{tx("Count / 數量")}</label>
             <input className="input" value={count} onChange={(e) => setCount(e.target.value)} />
           </div>
           <p className="text-[10px] text-[#8fa3ad]">{tx(LINE_ARRAY_PICK_HINT)}</p>
@@ -676,7 +676,7 @@ export function FixtureArrayPanel({
               />
             </div>
             <div>
-              <label className="label">Spacing Y (m)</label>
+              <label className="label">{tx("Spacing Y (m) / 間距 Y（米）")}</label>
               <input
                 className="input"
                 value={spacingY}
@@ -688,7 +688,7 @@ export function FixtureArrayPanel({
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="label">Wall offset (m)</label>
+              <label className="label">{tx("Wall offset (m) / 離牆")}</label>
               <input
                 className="input"
                 value={wallOffset}
@@ -697,7 +697,7 @@ export function FixtureArrayPanel({
               />
             </div>
             <div>
-              <label className="label">Rotation (°)</label>
+              <label className="label">{tx("Rotation (°) / 旋轉（°）")}</label>
               <input
                 className="input"
                 value={rotationDeg}
@@ -733,10 +733,11 @@ export function FixtureArrayPanel({
 
       {(previewCount > 0 || previewSkippedOccupied > 0) && (
         <p className="text-[10px] text-[#8fa3ad]">
-          Preview: {previewCount} fixture(s) inside room
-          {previewSkippedOccupied > 0
-            ? ` · ${previewSkippedOccupied} skipped (already at that position)`
-            : ""}
+          {tx(
+            previewSkippedOccupied > 0
+              ? `Preview: ${previewCount} fixture(s) inside room · ${previewSkippedOccupied} skipped (already at that position) / 預覽：房間內 ${previewCount} 盞 · 已跳過 ${previewSkippedOccupied} 個既有位置`
+              : `Preview: ${previewCount} fixture(s) inside room / 預覽：房間內 ${previewCount} 盞`
+          )}
         </p>
       )}
 

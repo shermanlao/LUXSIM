@@ -315,6 +315,7 @@ import { AskBuildAfterPlanDialog } from "./AskBuildAfterPlanDialog";
 import { officialShouldAskBuildAfterPlanImport } from "@/lib/official-ask-build-after-plan";
 import { DiscardResultsDialog } from "./DiscardResultsDialog";
 import { useLocalizedText } from "@/components/AppLangProvider";
+import { pairOfficialEditorStatus } from "@/lib/official-editor-status-lang";
 import { SaveReminderDialog } from "./SaveReminderDialog";
 import { FixtureLightConePreview } from "./FixtureLightConePreview";
 import { PolarPreview } from "@/components/PolarPreview";
@@ -4075,7 +4076,7 @@ export function BuildingEditor({
               role="status"
               aria-live="polite"
             >
-              {tx(status)}
+              {tx(pairOfficialEditorStatus(status))}
             </span>
           )}
         </div>
@@ -5314,13 +5315,15 @@ export function BuildingEditor({
 
       <div className="cad-status-bar">
         {tx(
-          status ||
-            (readOnly
-              ? "View only · browse this project — editing is not allowed / 唯讀 · 可以瀏覽此專案，但不能編輯"
-              : "Click Save to keep your work · Undo / Redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) · Top view: drop fixtures into rooms / 按「儲存」保留工作 · 復原／重做（Ctrl+Z、Ctrl+Y 或 Ctrl+Shift+Z）· 俯視圖：把燈具放入房間")
+          pairOfficialEditorStatus(
+            status ||
+              (readOnly
+                ? "View only · browse this project — editing is not allowed / 唯讀 · 可以瀏覽此專案，但不能編輯"
+                : "Click Save to keep your work · Undo / Redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) · Top view: drop fixtures into rooms / 按「儲存」保留工作 · 復原／重做（Ctrl+Z、Ctrl+Y 或 Ctrl+Shift+Z）· 俯視圖：把燈具放入房間")
+          )
         )}
         {assets.length > 0 && (
-          <span className="ml-3 opacity-70">Assets: {assets.map((a) => a.fileName).join(", ")}</span>
+          <span className="ml-3 opacity-70">{tx("Assets: / 資產：")} {assets.map((a) => a.fileName).join(", ")}</span>
         )}
       </div>
       <BuildModelFirstDialog
