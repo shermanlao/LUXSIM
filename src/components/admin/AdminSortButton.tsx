@@ -1,6 +1,8 @@
 "use client";
 
 import type { AdminSortDir, AdminSortState } from "@/lib/admin-workspaces-sort";
+import { useLocalizedText } from "@/components/AppLangProvider";
+import { officialAdminSortAria } from "@/lib/official-admin-lang";
 
 type AdminSortButtonProps<K extends string> = {
   label: string;
@@ -15,6 +17,7 @@ export function AdminSortButton<K extends string>({
   current,
   onClick,
 }: AdminSortButtonProps<K>) {
+  const { lang } = useLocalizedText();
   const active = current.key === sortKey;
   const dir: AdminSortDir | undefined = active ? current.dir : undefined;
   return (
@@ -22,11 +25,7 @@ export function AdminSortButton<K extends string>({
       type="button"
       className={`admin-sort-btn${active ? " admin-sort-btn--active" : ""}`}
       aria-pressed={active}
-      aria-label={
-        active
-          ? `Sort by ${label}, currently ${dir === "asc" ? "ascending" : "descending"}`
-          : `Sort by ${label}`
-      }
+      aria-label={officialAdminSortAria(lang, label, active, dir)}
       onClick={() => onClick(sortKey)}
     >
       {label}

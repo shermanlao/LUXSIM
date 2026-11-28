@@ -389,17 +389,17 @@ describe("admin workspaces page sort wiring", () => {
   it("wires clickable workspace, member, and project sort controls with a visible direction", () => {
     expect(ui).toContain("AdminSortButton");
     expect(ui).toContain("Sort workspaces");
-    expect(ui).toContain('label: "Name"');
-    expect(ui).toContain('label: "Created"');
-    expect(ui).toContain('label: "Members"');
-    expect(ui).toContain('label: "Projects"');
-    expect(ui).toContain('label: "Luminaires"');
-    expect(ui).toContain('label: "Last project update"');
-    expect(ui).toContain('label="Email"');
-    expect(ui).toContain('label="Role"');
-    expect(ui).toContain('label="Status"');
-    expect(ui).toContain('label="Updated"');
-    expect(ui).toContain('label="Name"');
+    expect(ui).toContain('label: "Name / 名稱"');
+    expect(ui).toContain('label: "Created / 建立時間"');
+    expect(ui).toContain('label: "Members / 成員"');
+    expect(ui).toContain('label: "Projects / 專案"');
+    expect(ui).toContain('label: "Luminaires / 燈具"');
+    expect(ui).toContain('label: "Last project update / 最近專案更新"');
+    expect(ui).toContain('label={tx("Email / 電子郵件")}');
+    expect(ui).toContain('label={tx("Role / 角色")}');
+    expect(ui).toContain('label={tx("Status / 狀態")}');
+    expect(ui).toContain('label={tx("Updated / 更新時間")}');
+    expect(ui).toContain('label={tx("Name / 名稱")}');
     expect(ui).toContain("aria-sort");
     expect(ui).toContain("memberSort");
     expect(ui).toContain("projectSort");

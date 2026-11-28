@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AUTOSAVE_INTERVALS } from "@/lib/account-settings";
+import { useLocalizedText } from "@/components/AppLangProvider";
+import { officialAutosaveIntervalPair, pairOfficialAdminStatus } from "@/lib/official-admin-lang";
 
 type Settings = {
   publicRegistration: boolean;
@@ -21,6 +23,7 @@ async function readError(res: Response, fallback: string) {
 }
 
 export function SettingsAdminClient() {
+  const { tx } = useLocalizedText();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [websiteDraft, setWebsiteDraft] = useState("");
   const [aiEnabled, setAiEnabled] = useState(false);
@@ -99,18 +102,17 @@ export function SettingsAdminClient() {
   }
 
   if (loading || !settings) {
-    return <p className="text-[var(--muted)]">Loading…</p>;
+    return <p className="text-[var(--muted)]">{tx("Loading… / 載入中…")}</p>;
   }
 
   return (
     <div>
-      <h1 className="display text-4xl mb-2">Site settings</h1>
+      <h1 className="display text-4xl mb-2">{tx("Site settings / 網站設定")}</h1>
       <p className="text-[var(--muted)] mb-6">
-        Public registration, the default save reminder for new accounts, the website shown on lighting
-        report PDFs, room-analysis AI, and in-app help tips.
+        {tx("Public registration, the default save reminder for new accounts, the website shown on lighting report PDFs, room-analysis AI, and in-app help tips. / 公開註冊、新帳戶的預設儲存提醒、照明報告 PDF 上顯示的網站、房間辨認 AI，以及應用程式內說明提示。")}
       </p>
-      {error && <p className="text-sm text-red-700 mb-4">{error}</p>}
-      {saved && <p className="text-sm text-[var(--ok)] mb-4">{saved}</p>}
+      {error && <p className="text-sm text-red-700 mb-4">{tx(pairOfficialAdminStatus(error))}</p>}
+      {saved && <p className="text-sm text-[var(--ok)] mb-4">{tx(pairOfficialAdminStatus(saved))}</p>}
 
       <section className="panel p-5 mb-6 space-y-4">
         <label className="flex items-center gap-2">
@@ -119,14 +121,14 @@ export function SettingsAdminClient() {
             checked={settings.publicRegistration}
             onChange={(e) => void saveSettings({ publicRegistration: e.target.checked })}
           />
-          Public registration is open
+          {tx("Public registration is open / 開放公開註冊")}
         </label>
         <p className="text-sm text-[var(--muted)]">
-          When closed, new accounts can still be created from the Users page. Existing sign-in is unchanged.
+          {tx("When closed, new accounts can still be created from the Users page. Existing sign-in is unchanged. / 關閉後，仍可從「使用者」頁面建立新帳戶。現有登入方式不變。")}
         </p>
         <div className="max-w-xs">
           <label className="label" htmlFor="default-save-reminder">
-            Default save reminder for new users
+            {tx("Default save reminder for new users / 新使用者的預設儲存提醒")}
           </label>
           <select
             id="default-save-reminder"
@@ -136,7 +138,7 @@ export function SettingsAdminClient() {
           >
             {AUTOSAVE_INTERVALS.map((opt) => (
               <option key={opt.ms} value={opt.ms}>
-                {opt.label}
+                {tx(officialAutosaveIntervalPair(opt.ms))}
               </option>
             ))}
           </select>
@@ -149,7 +151,7 @@ export function SettingsAdminClient() {
           }}
         >
           <label className="label" htmlFor="report-website">
-            Lighting report website
+            {tx("Lighting report website / 照明報告網站")}
           </label>
           <input
             id="report-website"
@@ -162,21 +164,16 @@ export function SettingsAdminClient() {
             onChange={(e) => setWebsiteDraft(e.target.value)}
           />
           <p className="text-sm text-[var(--muted)]">
-            Printed as plain text in the footer of lighting report PDFs. Use an http(s) URL or a
-            host[:port]. Leave blank to hide it. When this has never been set, the server address
-            (AUTH_URL) is used.
+            {tx("Printed as plain text in the footer of lighting report PDFs. Use an http(s) URL or a host[:port]. Leave blank to hide it. When this has never been set, the server address (AUTH_URL) is used. / 以純文字印在照明報告 PDF 頁腳。請使用 http(s) 網址或主機[:連接埠]。留空則不顯示。若從未設定，則使用伺服器位址（AUTH_URL）。")}
           </p>
-          <button className="btn btn-accent !py-1.5 !px-3 !text-xs">Save website</button>
+          <button className="btn btn-accent !py-1.5 !px-3 !text-xs">{tx("Save website / 儲存網站")}</button>
         </form>
       </section>
 
       <section className="panel p-5 mb-6 space-y-4">
-        <h2 className="text-lg font-semibold">Room-analysis AI</h2>
+        <h2 className="text-lg font-semibold">{tx("Room-analysis AI / 房間辨認 AI")}</h2>
         <p className="text-sm text-[var(--muted)]">
-          When <strong>Create rooms from DXF</strong> or <strong>Create from plan</strong> cannot
-          find a room layout in the drawing, the editor can send a compact plan image to this
-          service to identify rooms. Only site administrators can see or change this setting.
-          Regular project users never see the key. The saved key is never shown again.
+          {tx("When Create rooms from DXF or Create from plan cannot find a room layout in the drawing, the editor can send a compact plan image to this service to identify rooms. Only site administrators can see or change this setting. Regular project users never see the key. The saved key is never shown again. / 當「從 DXF 建立房間」或「從圖則建立」無法在圖則中找到房間佈局時，編輯器可把精簡的圖則影像送到此服務以辨認房間。只有網站管理員可以查看或更改此設定。一般專案使用者看不到金鑰。已儲存的金鑰不會再次顯示。")}
         </p>
         <form
           className="max-w-md space-y-3"
@@ -197,11 +194,11 @@ export function SettingsAdminClient() {
               checked={aiEnabled}
               onChange={(e) => setAiEnabled(e.target.checked)}
             />
-            Enable room-analysis AI
+            {tx("Enable room-analysis AI / 啟用房間辨認 AI")}
           </label>
           <div>
             <label className="label" htmlFor="room-analysis-ai-provider">
-              Provider
+              {tx("Provider / 供應商")}
             </label>
             <select
               id="room-analysis-ai-provider"
@@ -226,7 +223,7 @@ export function SettingsAdminClient() {
           </div>
           <div>
             <label className="label" htmlFor="room-analysis-ai-model">
-              Model
+              {tx("Model / 模型")}
             </label>
             <input
               id="room-analysis-ai-model"
@@ -240,7 +237,7 @@ export function SettingsAdminClient() {
           </div>
           <div>
             <label className="label" htmlFor="room-analysis-ai-key">
-              API key
+              {tx("API key / API 金鑰")}
             </label>
             <input
               id="room-analysis-ai-key"
@@ -251,20 +248,20 @@ export function SettingsAdminClient() {
               placeholder={
                 settings.roomAnalysisAiKeyConfigured
                   ? settings.roomAnalysisAiKeyMasked || "••••"
-                  : "Not set"
+                  : tx("Not set / 尚未設定")
               }
               value={aiKeyDraft}
               onChange={(e) => setAiKeyDraft(e.target.value)}
             />
             <p className="text-sm text-[var(--muted)] mt-1">
               {settings.roomAnalysisAiKeyConfigured
-                ? `A key is saved (${settings.roomAnalysisAiKeyMasked || "••••"}). Leave this field blank to keep it, or enter a new key to replace it.`
-                : "No key is saved yet. Paste a key here to store it."}
+                ? tx(`A key is saved (${settings.roomAnalysisAiKeyMasked || "••••"}). Leave this field blank to keep it, or enter a new key to replace it. / 已儲存金鑰（${settings.roomAnalysisAiKeyMasked || "••••"}）。此欄留空則保留，或輸入新金鑰以取代。`)
+                : tx("No key is saved yet. Paste a key here to store it. / 尚未儲存金鑰。請在此貼上金鑰以儲存。")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-accent !py-1.5 !px-3 !text-xs" type="submit">
-              Save AI settings
+              {tx("Save AI settings / 儲存 AI 設定")}
             </button>
             {settings.roomAnalysisAiKeyConfigured && (
               <button
@@ -272,14 +269,14 @@ export function SettingsAdminClient() {
                 className="btn !py-1.5 !px-3 !text-xs"
                 onClick={() => void saveSettings({ clearRoomAnalysisAiKey: true })}
               >
-                Remove key
+                {tx("Remove key / 移除金鑰")}
               </button>
             )}
           </div>
         </form>
       </section>
 
-      <h2 className="display text-2xl mb-3">Help tips</h2>
+      <h2 className="display text-2xl mb-3">{tx("Help tips / 說明提示")}</h2>
       <div className="space-y-4">
         {tips.map((tip, index) => (
           <form
@@ -293,7 +290,7 @@ export function SettingsAdminClient() {
             <p className="text-xs uppercase tracking-wide text-[var(--muted)]">{tip.helpKey}</p>
             <div>
               <label className="label" htmlFor={`tip-title-${tip.helpKey}`}>
-                Title
+                {tx("Title / 標題")}
               </label>
               <input
                 id={`tip-title-${tip.helpKey}`}
@@ -306,7 +303,7 @@ export function SettingsAdminClient() {
             </div>
             <div>
               <label className="label" htmlFor={`tip-body-${tip.helpKey}`}>
-                Body
+                {tx("Body / 正文")}
               </label>
               <textarea
                 id={`tip-body-${tip.helpKey}`}
@@ -317,7 +314,7 @@ export function SettingsAdminClient() {
                 }
               />
             </div>
-            <button className="btn btn-accent !py-1.5 !px-3 !text-xs">Save tip</button>
+            <button className="btn btn-accent !py-1.5 !px-3 !text-xs">{tx("Save tip / 儲存提示")}</button>
           </form>
         ))}
       </div>

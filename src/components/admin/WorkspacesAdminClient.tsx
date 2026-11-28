@@ -3,6 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminSortButton, adminSortAria } from "@/components/admin/AdminSortButton";
+import { useLocalizedText } from "@/components/AppLangProvider";
+import {
+  officialAdminDateTime,
+  officialAdminRolePair,
+  officialAdminStatusPair,
+  officialWorkspaceSummary,
+  pairOfficialAdminStatus,
+} from "@/lib/official-admin-lang";
 import {
   type AdminMemberSortKey,
   type AdminProjectSortKey,
@@ -18,7 +26,6 @@ import {
   defaultDirForProjectKey,
   defaultDirForWorkspaceKey,
   lastProjectUpdateMs,
-  memberStatusLabel,
   nextAdminSortState,
   sortAdminMembers,
   sortAdminProjects,
@@ -30,12 +37,12 @@ type Project = AdminWorkspaceProject;
 type Workspace = AdminWorkspaceRow;
 
 const WORKSPACE_SORT_OPTIONS: { key: AdminWorkspaceSortKey; label: string }[] = [
-  { key: "name", label: "Name" },
-  { key: "createdAt", label: "Created" },
-  { key: "members", label: "Members" },
-  { key: "projects", label: "Projects" },
-  { key: "luminaires", label: "Luminaires" },
-  { key: "lastProjectUpdate", label: "Last project update" },
+  { key: "name", label: "Name / 名稱" },
+  { key: "createdAt", label: "Created / 建立時間" },
+  { key: "members", label: "Members / 成員" },
+  { key: "projects", label: "Projects / 專案" },
+  { key: "luminaires", label: "Luminaires / 燈具" },
+  { key: "lastProjectUpdate", label: "Last project update / 最近專案更新" },
 ];
 
 async function readError(res: Response, fallback: string) {
@@ -43,14 +50,8 @@ async function readError(res: Response, fallback: string) {
   return data.error || fallback;
 }
 
-function formatAdminDate(value: string | null | undefined): string {
-  if (!value) return "—";
-  const ms = Date.parse(value);
-  if (!Number.isFinite(ms)) return "—";
-  return new Date(ms).toLocaleString();
-}
-
 export function WorkspacesAdminClient() {
+  const { lang, tx } = useLocalizedText();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -140,7 +141,7 @@ export function WorkspacesAdminClient() {
   }
 
   async function removeMember(orgId: string, member: Member) {
-    if (!window.confirm(`Remove ${member.email} from this workspace? The account itself will not be deleted.`)) {
+    if (!window.confirm(tx(`Remove ${member.email} from this workspace? The account itself will not be deleted. / 要將 ${member.email} 移出此工作區嗎？帳戶本身不會被刪除。`))) {
       return;
     }
     setError(null);
@@ -154,10 +155,10 @@ export function WorkspacesAdminClient() {
 
   async function deleteWorkspace(ws: Workspace) {
     const ok = window.confirm(
-      `Delete workspace “${ws.name}” and all of its projects? This cannot be undone. Users will not be deleted.`
+      tx(`Delete workspace “${ws.name}” and all of its projects? This cannot be undone. Users will not be deleted. / 要刪除工作區「${ws.name}」及其所有專案嗎？此操作無法還原。使用者不會被刪除。`)
     );
     if (!ok) return;
-    const typed = window.prompt(`Type the workspace name to confirm: ${ws.name}`);
+    const typed = window.prompt(tx(`Type the workspace name to confirm: ${ws.name} / 請輸入工作區名稱以確認：${ws.name}`));
     if (typed !== ws.name) {
       setError("Workspace was not deleted — the name did not match.");
       return;
@@ -173,25 +174,23 @@ export function WorkspacesAdminClient() {
 
   return (
     <div>
-      <h1 className="display text-4xl mb-2">Workspaces</h1>
+      <h1 className="display text-4xl mb-2">{tx("Workspaces / 工作區")}</h1>
       <p className="text-[var(--muted)] mb-6">
-        Members, projects, and membership changes for each organisation. Opening a project uses the editor.
-        Click a heading to sort the workspace list, or a workspace’s members and projects. Click the same
-        heading again to switch ascending and descending.
+        {tx("Members, projects, and membership changes for each organisation. Opening a project uses the editor. Click a heading to sort the workspace list, or a workspace’s members and projects. Click the same heading again to switch ascending and descending. / 各機構的成員、專案與成員變更。開啟專案會進入編輯器。按標題可排序工作區列表，或某個工作區的成員與專案。再按同一標題可在升序與降序之間切換。")}
       </p>
-      {error && <p className="text-sm text-red-700 mb-4">{error}</p>}
+      {error && <p className="text-sm text-red-700 mb-4">{tx(pairOfficialAdminStatus(error))}</p>}
       {loading ? (
-        <p className="text-[var(--muted)]">Loading…</p>
+        <p className="text-[var(--muted)]">{tx("Loading… / 載入中…")}</p>
       ) : workspaces.length === 0 ? (
-        <div className="panel p-6 text-[var(--muted)]">No workspaces yet.</div>
+        <div className="panel p-6 text-[var(--muted)]">{tx("No workspaces yet. / 尚未有工作區。")}</div>
       ) : (
         <div className="space-y-5">
-          <div className="admin-sort-bar" role="group" aria-label="Sort workspaces">
-            <span className="admin-sort-bar__label">Sort workspaces</span>
+          <div className="admin-sort-bar" role="group" aria-label={tx("Sort workspaces / 排序工作區")}>
+            <span className="admin-sort-bar__label">{tx("Sort workspaces / 排序工作區")}</span>
             {WORKSPACE_SORT_OPTIONS.map((option) => (
               <AdminSortButton
                 key={option.key}
-                label={option.label}
+                label={tx(option.label)}
                 sortKey={option.key}
                 current={workspaceSort}
                 onClick={onWorkspaceSort}
@@ -210,13 +209,11 @@ export function WorkspacesAdminClient() {
                   <div>
                     <h2 className="display text-2xl">{ws.name}</h2>
                     <p className="text-sm text-[var(--muted)]">
-                      {ws.members.length} member{ws.members.length === 1 ? "" : "s"} · {ws.projects.length}{" "}
-                      project{ws.projects.length === 1 ? "" : "s"} · {ws.luminaireCount} luminaire
-                      {ws.luminaireCount === 1 ? "" : "s"}
+                      {officialWorkspaceSummary(lang, ws.members.length, ws.projects.length, ws.luminaireCount)}
                     </p>
                     <p className="text-sm text-[var(--muted)]">
-                      Created {formatAdminDate(ws.createdAt)} · Last project update{" "}
-                      {lastUpdateMs == null ? "—" : new Date(lastUpdateMs).toLocaleString()}
+                      {tx("Created / 建立於")} {officialAdminDateTime(ws.createdAt, lang)} · {tx("Last project update / 最近專案更新")}{" "}
+                      {lastUpdateMs == null ? "—" : officialAdminDateTime(new Date(lastUpdateMs).toISOString(), lang)}
                     </p>
                   </div>
                   <button
@@ -224,18 +221,18 @@ export function WorkspacesAdminClient() {
                     className="btn btn-secondary !py-1.5 !px-3 !text-xs"
                     onClick={() => void deleteWorkspace(ws)}
                   >
-                    Delete workspace
+                    {tx("Delete workspace / 刪除工作區")}
                   </button>
                 </div>
 
-                <h3 className="label">Members</h3>
+                <h3 className="label">{tx("Members / 成員")}</h3>
                 <div className="admin-table-wrap mb-4">
                   <table className="admin-table">
                     <thead>
                       <tr>
                         <th aria-sort={adminSortAria(membersOrder.key === "email", membersOrder.dir)}>
                           <AdminSortButton
-                            label="Email"
+                            label={tx("Email / 電子郵件")}
                             sortKey="email"
                             current={membersOrder}
                             onClick={(key) => onMemberSort(ws.id, key)}
@@ -243,7 +240,7 @@ export function WorkspacesAdminClient() {
                         </th>
                         <th aria-sort={adminSortAria(membersOrder.key === "name", membersOrder.dir)}>
                           <AdminSortButton
-                            label="Name"
+                            label={tx("Name / 名稱")}
                             sortKey="name"
                             current={membersOrder}
                             onClick={(key) => onMemberSort(ws.id, key)}
@@ -251,7 +248,7 @@ export function WorkspacesAdminClient() {
                         </th>
                         <th aria-sort={adminSortAria(membersOrder.key === "role", membersOrder.dir)}>
                           <AdminSortButton
-                            label="Role"
+                            label={tx("Role / 角色")}
                             sortKey="role"
                             current={membersOrder}
                             onClick={(key) => onMemberSort(ws.id, key)}
@@ -259,7 +256,7 @@ export function WorkspacesAdminClient() {
                         </th>
                         <th aria-sort={adminSortAria(membersOrder.key === "status", membersOrder.dir)}>
                           <AdminSortButton
-                            label="Status"
+                            label={tx("Status / 狀態")}
                             sortKey="status"
                             current={membersOrder}
                             onClick={(key) => onMemberSort(ws.id, key)}
@@ -279,18 +276,18 @@ export function WorkspacesAdminClient() {
                               value={m.role}
                               onChange={(e) => void setRole(ws.id, m.userId, e.target.value)}
                             >
-                              <option value="owner">Owner</option>
-                              <option value="member">Member</option>
+                              <option value="owner">{tx(officialAdminRolePair("owner"))}</option>
+                              <option value="member">{tx(officialAdminRolePair("member"))}</option>
                             </select>
                           </td>
-                          <td>{memberStatusLabel(m.disabled)}</td>
+                          <td>{tx(officialAdminStatusPair(m.disabled))}</td>
                           <td>
                             <button
                               type="button"
                               className="btn btn-secondary !py-1 !px-2 !text-xs"
                               onClick={() => void removeMember(ws.id, m)}
                             >
-                              Remove
+                              {tx("Remove / 移除")}
                             </button>
                           </td>
                         </tr>
@@ -307,7 +304,7 @@ export function WorkspacesAdminClient() {
                 >
                   <div>
                     <label className="label" htmlFor={`add-email-${ws.id}`}>
-                      Add existing account
+                      {tx("Add existing account / 加入現有帳戶")}
                     </label>
                     <input
                       id={`add-email-${ws.id}`}
@@ -324,17 +321,17 @@ export function WorkspacesAdminClient() {
                     value={addRole[ws.id] ?? "member"}
                     onChange={(e) => setAddRole((s) => ({ ...s, [ws.id]: e.target.value as "owner" | "member" }))}
                   >
-                    <option value="member">Member</option>
-                    <option value="owner">Owner</option>
+                    <option value="member">{tx(officialAdminRolePair("member"))}</option>
+                    <option value="owner">{tx(officialAdminRolePair("owner"))}</option>
                   </select>
                   <button className="btn btn-accent !py-1.5 !px-3 !text-xs" type="submit">
-                    Add
+                    {tx("Add / 加入")}
                   </button>
                 </form>
 
-                <h3 className="label">Projects</h3>
+                <h3 className="label">{tx("Projects / 專案")}</h3>
                 {ws.projects.length === 0 ? (
-                  <p className="text-sm text-[var(--muted)]">No projects in this workspace.</p>
+                  <p className="text-sm text-[var(--muted)]">{tx("No projects in this workspace. / 此工作區沒有專案。")}</p>
                 ) : (
                   <div className="admin-table-wrap">
                     <table className="admin-table">
@@ -342,7 +339,7 @@ export function WorkspacesAdminClient() {
                         <tr>
                           <th aria-sort={adminSortAria(projectsOrder.key === "name", projectsOrder.dir)}>
                             <AdminSortButton
-                              label="Name"
+                              label={tx("Name / 名稱")}
                               sortKey="name"
                               current={projectsOrder}
                               onClick={(key) => onProjectSort(ws.id, key)}
@@ -350,7 +347,7 @@ export function WorkspacesAdminClient() {
                           </th>
                           <th aria-sort={adminSortAria(projectsOrder.key === "updatedAt", projectsOrder.dir)}>
                             <AdminSortButton
-                              label="Updated"
+                              label={tx("Updated / 更新時間")}
                               sortKey="updatedAt"
                               current={projectsOrder}
                               onClick={(key) => onProjectSort(ws.id, key)}
@@ -366,7 +363,7 @@ export function WorkspacesAdminClient() {
                                 {p.name}
                               </Link>
                             </td>
-                            <td className="text-[var(--muted)]">{formatAdminDate(p.updatedAt)}</td>
+                            <td className="text-[var(--muted)]">{officialAdminDateTime(p.updatedAt, lang)}</td>
                           </tr>
                         ))}
                       </tbody>

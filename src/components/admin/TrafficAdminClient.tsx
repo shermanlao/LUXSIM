@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
+import { officialAdminDayLabel, pairOfficialAdminStatus } from "@/lib/official-admin-lang";
 
 type PeriodCounts = { visitors: number; pageViews: number };
 type DailyCounts = { date: string; visitors: number; pageViews: number };
@@ -22,16 +24,8 @@ function formatCount(value: number) {
   return value.toLocaleString("en-HK");
 }
 
-function formatDate(dateKey: string) {
-  const [year, month, day] = dateKey.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(year, month - 1, day));
-}
-
 export function TrafficAdminClient() {
+  const { lang, tx } = useLocalizedText();
   const [data, setData] = useState<TrafficSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,26 +47,25 @@ export function TrafficAdminClient() {
   }, [refresh]);
 
   if (loading && !data) {
-    return <p className="text-[var(--muted)]">Loading…</p>;
+    return <p className="text-[var(--muted)]">{tx("Loading… / 載入中…")}</p>;
   }
 
   const maxViews = Math.max(1, ...(data?.daily.map((row) => row.pageViews) ?? [1]));
   const periods = data
     ? [
-        { key: "today", title: "Today", note: formatDate(data.todayDate), counts: data.today },
-        { key: "7d", title: "Last 7 days", note: "Including today", counts: data.last7Days },
-        { key: "30d", title: "Last 30 days", note: "Including today", counts: data.last30Days },
+        { key: "today", title: tx("Today / 今天"), note: officialAdminDayLabel(data.todayDate, lang), counts: data.today },
+        { key: "7d", title: tx("Last 7 days / 最近 7 天"), note: tx("Including today / 包括今天"), counts: data.last7Days },
+        { key: "30d", title: tx("Last 30 days / 最近 30 天"), note: tx("Including today / 包括今天"), counts: data.last30Days },
       ]
     : [];
 
   return (
     <div>
-      <h1 className="display text-4xl mb-2">Traffic</h1>
+      <h1 className="display text-4xl mb-2">{tx("Traffic / 流量")}</h1>
       <p className="text-[var(--muted)] mb-6">
-        Visitors and page views for this LUXSIM site. Dates use Hong Kong time (UTC+8). Background
-        API calls, autosave, and static files are not counted.
+        {tx("Visitors and page views for this LUXSIM site. Dates use Hong Kong time (UTC+8). Background API calls, autosave, and static files are not counted. / 此 LUXSIM 網站的訪客與瀏覽次數。日期使用香港時間（UTC+8）。背景 API 呼叫、自動儲存與靜態檔不會計算在內。")}
       </p>
-      {error && <p className="text-sm text-red-700 mb-4">{error}</p>}
+      {error && <p className="text-sm text-red-700 mb-4">{tx(pairOfficialAdminStatus(error))}</p>}
 
       {data && (
         <>
@@ -83,42 +76,42 @@ export function TrafficAdminClient() {
                 <p className="traffic-period__note">{period.note}</p>
                 <div className="traffic-metric">
                   <p className="traffic-metric__value">{formatCount(period.counts.visitors)}</p>
-                  <p className="traffic-metric__label">Visitors</p>
+                  <p className="traffic-metric__label">{tx("Visitors / 訪客")}</p>
                 </div>
                 <div className="traffic-metric">
                   <p className="traffic-metric__value">{formatCount(period.counts.pageViews)}</p>
-                  <p className="traffic-metric__label">Page views</p>
+                  <p className="traffic-metric__label">{tx("Page views / 瀏覽次數")}</p>
                 </div>
               </article>
             ))}
           </section>
 
           <section className="panel p-5">
-            <h2 className="traffic-period__title">Last 14 days</h2>
+            <h2 className="traffic-period__title">{tx("Last 14 days / 最近 14 天")}</h2>
             <p className="text-sm text-[var(--muted)] mb-4">
-              Daily unique visitors and page views, Hong Kong time.
+              {tx("Daily unique visitors and page views, Hong Kong time. / 每日不重複訪客與瀏覽次數，香港時間。")}
             </p>
             <div className="admin-table-wrap">
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>Visitors</th>
-                    <th>Page views</th>
-                    <th>Views</th>
+                    <th>{tx("Date / 日期")}</th>
+                    <th>{tx("Visitors / 訪客")}</th>
+                    <th>{tx("Page views / 瀏覽次數")}</th>
+                    <th>{tx("Views / 次數")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {[...data.daily].reverse().map((row) => (
                     <tr key={row.date}>
-                      <td>{formatDate(row.date)}</td>
+                      <td>{officialAdminDayLabel(row.date, lang)}</td>
                       <td>{formatCount(row.visitors)}</td>
                       <td>{formatCount(row.pageViews)}</td>
                       <td>
                         <span
                           className="traffic-bar"
                           style={{ width: `${Math.round((row.pageViews / maxViews) * 100)}%` }}
-                          title={`${formatCount(row.pageViews)} page views`}
+                          title={tx(`${formatCount(row.pageViews)} page views / ${formatCount(row.pageViews)} 次瀏覽`)}
                         />
                       </td>
                     </tr>
