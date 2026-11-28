@@ -1,0 +1,368 @@
+/** Official Full PDF language. Follows the app language (`luxsim-guide-lang`); no second setting. */
+export type ReportLang = "en" | "zh";
+
+export function isReportLang(value: unknown): value is ReportLang {
+  return value === "en" || value === "zh";
+}
+
+export function resolveReportLang(value: unknown): ReportLang {
+  return value === "zh" ? "zh" : "en";
+}
+
+export function reportText(lang: ReportLang | undefined, en: string, zh: string): string {
+  return lang === "zh" ? zh : en;
+}
+
+export function reportDate(lang: ReportLang | undefined, date = new Date()): string {
+  return date.toLocaleDateString(lang === "zh" ? "zh-Hant-HK" : "en-HK", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function reportCalcType(lang: ReportLang | undefined): string {
+  return reportText(lang, "Perpendicular illuminance", "垂直照度");
+}
+
+export function reportDesignAssistDisclaimer(lang: ReportLang | undefined): string {
+  return reportText(
+    lang,
+    "Design-assist only. Not tender-certified. Verify critical projects in a certified lighting calculation tool.",
+    "僅供設計輔助。不是標書認證計算。重要專案請以認證照明計算工具核對。"
+  );
+}
+
+export function reportStoreyFallback(lang: ReportLang | undefined): string {
+  return reportText(lang, "Storey", "樓層");
+}
+
+export function reportWorkingPlaneName(lang: ReportLang | undefined, roomName: string): string {
+  return reportText(lang, `Working plane (${roomName})`, `工作面（${roomName}）`);
+}
+
+export function reportGeneratedWith(lang: ReportLang | undefined, version?: string): string {
+  if (version) {
+    return reportText(lang, `Generated with LUXSIM ${version}`, `由 LUXSIM ${version} 產生`);
+  }
+  return reportText(lang, "Generated with LUXSIM", "由 LUXSIM 產生");
+}
+
+export function reportScaleLabel(lang: ReportLang | undefined, scale: number): string {
+  return reportText(lang, `Scale 1:${scale}`, `比例 1:${scale}`);
+}
+
+export function reportPlanSymbolCaption(lang: ReportLang | undefined, scaleDenom: number): string {
+  return reportText(lang, `Plan symbol  1:${scaleDenom}`, `平面符號  1:${scaleDenom}`);
+}
+
+export function reportMountingHeightLabel(
+  lang: ReportLang | undefined,
+  min: number,
+  max: number,
+  typical: number
+): string {
+  if (max - min < 0.005) {
+    return reportText(lang, `Mounting height ${min.toFixed(2)} m`, `安裝高度 ${min.toFixed(2)} m`);
+  }
+  return reportText(
+    lang,
+    `Mounting height ${min.toFixed(2)}–${max.toFixed(2)} m (typical ${typical.toFixed(2)} m)`,
+    `安裝高度 ${min.toFixed(2)}–${max.toFixed(2)} m（典型 ${typical.toFixed(2)} m）`
+  );
+}
+
+/** Visible Full PDF chrome only. Numeric values and unit symbols stay as they are. */
+export const REPORT_CHROME = {
+  lightingReport: ["Lighting Report", "照明報告"],
+  organization: ["Organization", "機構"],
+  date: ["Date", "日期"],
+  viewThisProject: ["View this project", "檢視此專案"],
+  qrBrowseHint: [
+    "Open the link or scan the QR code to browse. Editing is not allowed.",
+    "開啟連結或掃描 QR 碼瀏覽。不可編輯。",
+  ],
+  cover: ["Cover", "封面"],
+  contents: ["Contents", "目錄"],
+  projectSummary: ["Project summary", "專案摘要"],
+  luminaireList: ["Luminaire list", "燈具列表"],
+  roomList: ["Room list", "房間列表"],
+  calculationObjects: ["Calculation objects", "計算物件"],
+  calculationObjectsSubtitle: ["Working planes and wall surfaces", "工作面與牆面"],
+  lightingPlan: ["Lighting Plan", "燈光平面圖"],
+  threeDViews: ["3D views", "3D 視圖"],
+  threeDIsolines: ["3D Isolines", "3D 等照度線"],
+  perRoomSummary: ["Per-room summary and working plane", "各房間摘要與工作面"],
+  productSheets: ["Product sheets", "產品頁"],
+  productSheet: ["Product sheet", "產品頁"],
+  luminaireSchedule: ["Luminaire schedule", "燈具明細表"],
+  summary: ["Summary", "摘要"],
+  summaryResults: ["Summary — Results", "摘要 — 結果"],
+  workingPlane: ["Working plane", "工作面"],
+  workplane: ["Workplane", "工作面"],
+  type: ["Type", "類型"],
+  height: ["Height", "高度"],
+  wallZone: ["Wall zone", "牆區"],
+  threeDGreyscale: ["3D greyscale", "3D 灰階"],
+  threeDFalseColour: ["3D false colour", "3D 偽彩"],
+  threeDIsolinesBody: ["3D isolines", "3D 等照度線"],
+  isoluxDiagram: ["Working plane — isolux diagram", "工作面 — 等照度圖"],
+  planView: ["Plan view", "平面圖"],
+  notCalculated: ["Not calculated", "尚未計算"],
+  results: ["Results", "結果"],
+  wallSurfaces: ["Wall surfaces — vertical illuminance", "牆面 — 垂直照度"],
+  properties: ["Properties", "屬性"],
+  luminousIntensity: ["Luminous intensity distribution", "光強分布"],
+  legend: ["Legend", "圖例"],
+  noRoomsOnStorey: ["No rooms on this storey.", "此樓層沒有房間。"],
+  illuminance: ["Illuminance", "照度"],
+  manufacturer: ["Manufacturer", "製造商"],
+  articleNo: ["Article No.", "型號"],
+  articleName: ["Article name", "產品名稱"],
+  article: ["Article", "產品"],
+  pcs: ["pcs.", "件數"],
+  flux: ["Flux", "光通量"],
+  p: ["P", "P"],
+  lmW: ["lm/W", "lm/W"],
+  surface: ["Surface", "表面"],
+  width: ["Width", "寬度"],
+  inset: ["Inset", "內縮"],
+  name: ["Name", "名稱"],
+  storey: ["Storey", "樓層"],
+  room: ["Room", "房間"],
+  rot: ["Rot", "旋轉"],
+  luminaireFlux: ["Luminaire luminous flux", "燈具光通量"],
+  connectedLoad: ["Connected load", "接入功率"],
+  luminousEfficacy: ["Luminous efficacy", "光效"],
+  dimensions: ["Dimensions", "尺寸"],
+  colourTemperature: ["Colour temperature", "色溫"],
+  catalogFlux: ["Catalog flux", "目錄光通量"],
+  na: ["n/a", "不適用"],
+} as const;
+
+export type ReportChromeKey = keyof typeof REPORT_CHROME;
+
+export function reportChrome(lang: ReportLang | undefined, key: ReportChromeKey): string {
+  const [en, zh] = REPORT_CHROME[key];
+  return reportText(lang, en, zh);
+}
+
+export function reportPhiTotal(lang: ReportLang | undefined, value: string): string {
+  return reportText(lang, `Phi total: ${value}`, `總光通量：${value}`);
+}
+
+export function reportPtotal(lang: ReportLang | undefined, value: string): string {
+  return reportText(lang, `Ptotal: ${value}`, `總功率：${value}`);
+}
+
+export function reportLuminousEfficacyValue(lang: ReportLang | undefined, value: string): string {
+  return reportText(lang, `Luminous efficacy: ${value}`, `光效：${value}`);
+}
+
+export function reportProjectSummaryLines(
+  lang: ReportLang | undefined,
+  args: {
+    storeys: number;
+    rooms: number;
+    instances: number;
+    products: number;
+    floorArea: string;
+    installedPower: string;
+    totalFlux: string | null;
+    efficacy: string | null;
+  }
+): string[] {
+  const flux =
+    args.totalFlux != null
+      ? reportText(lang, `Total luminous flux: ${args.totalFlux}`, `總光通量：${args.totalFlux}`)
+      : reportText(
+          lang,
+          "Total luminous flux: — (absolute photometry in project)",
+          "總光通量：—（專案為絕對配光）"
+        );
+  const efficacy =
+    args.efficacy != null
+      ? reportText(lang, `Overall luminous efficacy: ${args.efficacy}`, `整體光效：${args.efficacy}`)
+      : reportText(lang, "Overall luminous efficacy: —", "整體光效：—");
+  return [
+    reportText(lang, `Storeys: ${args.storeys}`, `樓層數：${args.storeys}`),
+    reportText(lang, `Rooms: ${args.rooms}`, `房間數：${args.rooms}`),
+    reportText(lang, `Fixture instances: ${args.instances}`, `燈具實例：${args.instances}`),
+    reportText(lang, `Distinct products in library: ${args.products}`, `燈具庫內不同產品：${args.products}`),
+    reportText(lang, `Total floor area (polygon): ${args.floorArea}`, `總樓面面積（多邊形）：${args.floorArea}`),
+    reportText(lang, `Installed power: ${args.installedPower}`, `裝置功率：${args.installedPower}`),
+    flux,
+    efficacy,
+  ];
+}
+
+export function reportRoomListStats(
+  lang: ReportLang | undefined,
+  args: { pTotal: string; area: string; lpd: string; lpdPer100: string; ePerp: string }
+): string[] {
+  return [
+    reportPtotal(lang, args.pTotal),
+    reportText(lang, `ARoom: ${args.area}`, `房間面積：${args.area}`),
+    reportText(lang, `LPD: ${args.lpd} (= ${args.lpdPer100} room)`, `LPD：${args.lpd}（= ${args.lpdPer100} 房間）`),
+    reportText(lang, `E perpendicular: ${args.ePerp}`, `垂直照度：${args.ePerp}`),
+  ];
+}
+
+export function reportWorkplaneTableHead(lang: ReportLang | undefined): string {
+  return reportText(
+    lang,
+    "Workplane  Type  Height  Wall zone  Eavg  Emin  Emax  Uo (g1)  g2",
+    "工作面  類型  高度  牆區  Eavg  Emin  Emax  Uo (g1)  g2"
+  );
+}
+
+export function reportHeightAndWallZone(
+  lang: ReportLang | undefined,
+  height: string,
+  wallZone: string
+): string {
+  return reportText(
+    lang,
+    `Height: ${height} m, Wall zone: ${wallZone} m`,
+    `高度：${height} m，牆區：${wallZone} m`
+  );
+}
+
+export function reportRoomSummaryLeft(
+  lang: ReportLang | undefined,
+  args: { area: string; ceiling: string; walls: string; floor: string; mf: string; maintainedEm?: string }
+): string[] {
+  const lines = [
+    reportText(lang, `Ground area: ${args.area}`, `地面面積：${args.area}`),
+    reportText(
+      lang,
+      `Reflection factors — Ceiling: ${args.ceiling} · Walls: ${args.walls} · Floor: ${args.floor}`,
+      `反射係數 — 天花：${args.ceiling} · 牆面：${args.walls} · 地面：${args.floor}`
+    ),
+    reportText(lang, `Maintenance factor: ${args.mf}`, `維護係數：${args.mf}`),
+  ];
+  if (args.maintainedEm) {
+    lines.push(reportText(lang, `Maintained Em: ${args.maintainedEm}`, `維持照度 Em：${args.maintainedEm}`));
+  }
+  return lines;
+}
+
+export function reportRoomSummaryRight(
+  lang: ReportLang | undefined,
+  args: { clearance: string; mount: string; wpHeight: string; wallZone: string }
+): string[] {
+  return [
+    reportText(lang, `Clearance height: ${args.clearance}`, `淨高：${args.clearance}`),
+    reportText(lang, `Mounting height (typical): ${args.mount}`, `安裝高度（典型）：${args.mount}`),
+    reportText(lang, `Height (working plane): ${args.wpHeight}`, `高度（工作面）：${args.wpHeight}`),
+    reportText(lang, `Wall zone (working plane): ${args.wallZone}`, `牆區（工作面）：${args.wallZone}`),
+  ];
+}
+
+export function reportResultsRows(
+  lang: ReportLang | undefined,
+  args: {
+    ePerp: string;
+    maintainedEm: string;
+    uo: string;
+    lpd: string;
+    lpdWp: string;
+    lpdRoom: string;
+    ugr?: string;
+  }
+): string[] {
+  const rows = [
+    reportText(lang, `E perpendicular (working plane): ${args.ePerp}`, `垂直照度（工作面）：${args.ePerp}`),
+    reportText(lang, `Maintained Em: ${args.maintainedEm}`, `維持照度 Em：${args.maintainedEm}`),
+    reportText(lang, `Uo (g1): ${args.uo}`, `Uo (g1)：${args.uo}`),
+    reportText(
+      lang,
+      `Lighting power density: ${args.lpd} (= ${args.lpdWp} working plane)`,
+      `照明功率密度：${args.lpd}（= ${args.lpdWp} 工作面）`
+    ),
+    reportText(
+      lang,
+      `Room lighting power density: ${args.lpd} (= ${args.lpdRoom} room)`,
+      `房間照明功率密度：${args.lpd}（= ${args.lpdRoom} 房間）`
+    ),
+  ];
+  if (args.ugr) {
+    rows.push(`UGR: ${args.ugr}`);
+  }
+  return rows;
+}
+
+export function reportRoomListColumnHead(lang: ReportLang | undefined): string {
+  return reportText(lang, "pcs.  Manufacturer  Article  Flux  P", "件數  製造商  產品  光通量  P");
+}
+
+export function reportResultsColumnHead(lang: ReportLang | undefined): string {
+  return reportText(
+    lang,
+    "pcs.  Manufacturer  Article name  Flux  P  Efficacy",
+    "件數  製造商  產品名稱  光通量  P  光效"
+  );
+}
+
+/** All Traditional Chinese glyphs used in official report chrome (for the embedded subset font). */
+export function reportChromeCjkText(): string {
+  const chunks: string[] = ["年月日"];
+  const walk = (value: unknown) => {
+    if (typeof value === "string") {
+      chunks.push(value);
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+      return;
+    }
+    if (value && typeof value === "object") {
+      Object.values(value).forEach(walk);
+    }
+  };
+  walk(REPORT_CHROME);
+  chunks.push(
+    reportDesignAssistDisclaimer("zh"),
+    reportCalcType("zh"),
+    reportGeneratedWith("zh", "0.0.0"),
+    reportScaleLabel("zh", 100),
+    reportPlanSymbolCaption("zh", 5),
+    reportMountingHeightLabel("zh", 2.6, 2.8, 2.7),
+    reportStoreyFallback("zh"),
+    reportWorkingPlaneName("zh", "房"),
+    reportDate("zh", new Date("2026-11-28T00:00:00+08:00")),
+    ...reportProjectSummaryLines("zh", {
+      storeys: 1,
+      rooms: 1,
+      instances: 1,
+      products: 1,
+      floorArea: "1",
+      installedPower: "1",
+      totalFlux: null,
+      efficacy: null,
+    }),
+    ...reportRoomListStats("zh", { pTotal: "1", area: "1", lpd: "1", lpdPer100: "1", ePerp: "1" }),
+    reportWorkplaneTableHead("zh"),
+    reportHeightAndWallZone("zh", "1", "1"),
+    ...reportRoomSummaryLeft("zh", {
+      area: "1",
+      ceiling: "1",
+      walls: "1",
+      floor: "1",
+      mf: "1",
+      maintainedEm: "1",
+    }),
+    ...reportRoomSummaryRight("zh", { clearance: "1", mount: "1", wpHeight: "1", wallZone: "1" }),
+    ...reportResultsRows("zh", {
+      ePerp: "1",
+      maintainedEm: "1",
+      uo: "1",
+      lpd: "1",
+      lpdWp: "1",
+      lpdRoom: "1",
+    }),
+    reportRoomListColumnHead("zh"),
+    reportResultsColumnHead("zh")
+  );
+  return chunks.join("");
+}

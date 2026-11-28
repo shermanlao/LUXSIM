@@ -3222,6 +3222,7 @@ export function BuildingEditor({
         luxsimVersion: "0.1.0",
         website,
         shareUrl,
+        lang,
       },
       officialWaitYield
     );

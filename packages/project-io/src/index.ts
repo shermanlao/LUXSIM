@@ -225,9 +225,11 @@ export { importIfcText } from "./ifc-import";
 export type { IfcImportResult } from "./ifc-import";
 export { buildFullReportPdf, buildFullReportPdfAsync, officialProductSheetColumns, officialTableCellLines, officialTableRowHeight, REPORT_TABLE_LINE_H, REPORT_TABLE_ROW_MIN_H } from "./report";
 export { reportPdfPlainText, reportPdfPageText } from "./report-text-log";
-export { TYPE, REPORT_FONT, loadReportFontsSync, registerReportFonts, reportFontFamily } from "./report-style";
+export { TYPE, REPORT_FONT, REPORT_FONT_CJK, loadReportFontsSync, registerReportFonts, reportFontFamily } from "./report-style";
 export { qrMatrixForUrl, drawQrCode } from "./qr-code";
 export type { ReportInput } from "./report";
+export type { ReportLang } from "./report-lang";
+export { reportChrome, reportText, resolveReportLang } from "./report-lang";
 export { gridToFalseColorJpegDataUrl, gridToFalseColorJpegDataUrlAsync, gridToFalseColorPngDataUrl, gridToFalseColorPngDataUrlAsync, workplaneFalseColorRgb, FALSE_COLOR_JPEG_MAX_EDGE, FALSE_COLOR_JPEG_QUALITY, FALSE_COLOR_JPEG_MIN_SAMPLES, FALSE_COLOR_JPEG_YIELD_ROWS, FALSE_COLOR_PNG_YIELD_ROWS, FALSE_COLOR_PNG_MAX_EDGE, FALSE_COLOR_PNG_MIN_SAMPLES, sampleWorkplaneLuxBilinear, falseColorJpegPixelSize, falseColorPngPixelSize } from "./false-color-snapshot";
 export {
   luxToRgb,

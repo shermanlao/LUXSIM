@@ -5,6 +5,9 @@ import type { jsPDF } from "jspdf";
 export const REPORT_FONT = "SourceSans3";
 export const REPORT_FONT_FILE_REGULAR = "SourceSans3-Regular.ttf";
 export const REPORT_FONT_FILE_BOLD = "SourceSans3-Bold.ttf";
+/** Subset CJK face for Traditional Chinese official report chrome. */
+export const REPORT_FONT_CJK = "DroidSansFallbackReport";
+export const REPORT_FONT_CJK_FILE = "DroidSansFallbackReport-Regular.ttf";
 
 /** Point sizes. Same role always uses the same size across the report. */
 export const TYPE = {
@@ -29,7 +32,12 @@ export const TABLE_HEAD = { r: 226, g: 236, b: 240 };
 export const TABLE_ALT = { r: 247, g: 250, b: 251 };
 export const HEADER_LINE = { r: 196, g: 92, b: 38 };
 
-export type ReportFontBinaries = { regular: string; bold: string };
+export type ReportFontBinaries = {
+  regular: string;
+  bold: string;
+  cjkRegular?: string;
+  cjkBold?: string;
+};
 
 let cached: ReportFontBinaries | null = null;
 
@@ -70,9 +78,12 @@ function readFontPairFromDisk(): ReportFontBinaries | null {
       const regularPath = path.join(dir, REPORT_FONT_FILE_REGULAR);
       const boldPath = path.join(dir, REPORT_FONT_FILE_BOLD);
       if (!fs.existsSync(regularPath) || !fs.existsSync(boldPath)) continue;
+      const cjkPath = path.join(dir, REPORT_FONT_CJK_FILE);
+      const cjk = fs.existsSync(cjkPath) ? bytesToVfs(new Uint8Array(fs.readFileSync(cjkPath))) : undefined;
       return {
         regular: bytesToVfs(new Uint8Array(fs.readFileSync(regularPath))),
         bold: bytesToVfs(new Uint8Array(fs.readFileSync(boldPath))),
+        ...(cjk ? { cjkRegular: cjk, cjkBold: cjk } : {}),
       };
     }
   } catch {
@@ -83,28 +94,55 @@ function readFontPairFromDisk(): ReportFontBinaries | null {
 
 /** Node / tests: load Source Sans 3 from the repo fonts folder. */
 export function loadReportFontsSync(): ReportFontBinaries | null {
-  if (cached) return cached;
+  if (cached?.regular && cached.bold) {
+    if (cached.cjkRegular) return cached;
+    const fromDisk = readFontPairFromDisk();
+    if (fromDisk?.cjkRegular) {
+      cached = { ...cached, cjkRegular: fromDisk.cjkRegular, cjkBold: fromDisk.cjkBold ?? fromDisk.cjkRegular };
+    }
+    return cached;
+  }
   const fromDisk = readFontPairFromDisk();
   if (fromDisk) cached = fromDisk;
   return cached;
 }
 
 /** Browser export fetches /fonts; Node falls back to the repo copies. */
-export async function loadReportFonts(): Promise<ReportFontBinaries | null> {
-  if (cached) return cached;
+export async function loadReportFonts(lang: "en" | "zh" = "en"): Promise<ReportFontBinaries | null> {
+  const needCjk = lang === "zh";
+  if (cached?.regular && cached.bold && (!needCjk || cached.cjkRegular)) return cached;
   if (isBrowser() && typeof fetch === "function") {
     try {
-      const [regularRes, boldRes] = await Promise.all([
-        fetch(`/fonts/${REPORT_FONT_FILE_REGULAR}`),
-        fetch(`/fonts/${REPORT_FONT_FILE_BOLD}`),
-      ]);
-      if (regularRes.ok && boldRes.ok) {
-        cached = {
-          regular: bytesToVfs(new Uint8Array(await regularRes.arrayBuffer())),
-          bold: bytesToVfs(new Uint8Array(await boldRes.arrayBuffer())),
-        };
-        return cached;
+      const latinReady = Boolean(cached?.regular && cached.bold);
+      const jobs: Promise<void>[] = [];
+      if (!latinReady) {
+        jobs.push(
+          (async () => {
+            const [regularRes, boldRes] = await Promise.all([
+              fetch(`/fonts/${REPORT_FONT_FILE_REGULAR}`),
+              fetch(`/fonts/${REPORT_FONT_FILE_BOLD}`),
+            ]);
+            if (regularRes.ok && boldRes.ok) {
+              const regular = bytesToVfs(new Uint8Array(await regularRes.arrayBuffer()));
+              const bold = bytesToVfs(new Uint8Array(await boldRes.arrayBuffer()));
+              cached = { ...(cached ?? { regular, bold }), regular, bold };
+            }
+          })()
+        );
       }
+      if (needCjk && !cached?.cjkRegular) {
+        jobs.push(
+          (async () => {
+            const cjkRes = await fetch(`/fonts/${REPORT_FONT_CJK_FILE}`);
+            if (cjkRes.ok) {
+              const cjk = bytesToVfs(new Uint8Array(await cjkRes.arrayBuffer()));
+              if (cached) cached = { ...cached, cjkRegular: cjk, cjkBold: cjk };
+            }
+          })()
+        );
+      }
+      await Promise.all(jobs);
+      if (cached?.regular && cached.bold && (!needCjk || cached.cjkRegular)) return cached;
     } catch {
       /* fall through */
     }
@@ -112,7 +150,11 @@ export async function loadReportFonts(): Promise<ReportFontBinaries | null> {
   return loadReportFontsSync();
 }
 
-export function registerReportFonts(doc: jsPDF, fonts: ReportFontBinaries | null): boolean {
+export function registerReportFonts(
+  doc: jsPDF,
+  fonts: ReportFontBinaries | null,
+  lang: "en" | "zh" = "en"
+): boolean {
   if (!fonts) {
     doc.setFont("helvetica", "normal");
     return false;
@@ -122,7 +164,18 @@ export function registerReportFonts(doc: jsPDF, fonts: ReportFontBinaries | null
     doc.addFont(REPORT_FONT_FILE_REGULAR, REPORT_FONT, "normal");
     doc.addFileToVFS(REPORT_FONT_FILE_BOLD, fonts.bold);
     doc.addFont(REPORT_FONT_FILE_BOLD, REPORT_FONT, "bold");
-    doc.setFont(REPORT_FONT, "normal");
+    const useCjk = lang === "zh" && Boolean(fonts.cjkRegular);
+    if (useCjk) {
+      const cjk = fonts.cjkRegular!;
+      const cjkBold = fonts.cjkBold ?? cjk;
+      doc.addFileToVFS(REPORT_FONT_CJK_FILE, cjk);
+      doc.addFont(REPORT_FONT_CJK_FILE, REPORT_FONT_CJK, "normal");
+      doc.addFileToVFS(`bold-${REPORT_FONT_CJK_FILE}`, cjkBold);
+      doc.addFont(`bold-${REPORT_FONT_CJK_FILE}`, REPORT_FONT_CJK, "bold");
+      doc.setFont(REPORT_FONT_CJK, "normal");
+    } else {
+      doc.setFont(REPORT_FONT, "normal");
+    }
     return true;
   } catch {
     doc.setFont("helvetica", "normal");
@@ -130,7 +183,8 @@ export function registerReportFonts(doc: jsPDF, fonts: ReportFontBinaries | null
   }
 }
 
-export function reportFontFamily(registered: boolean): string {
+export function reportFontFamily(registered: boolean, lang: "en" | "zh" = "en", hasCjk = false): string {
+  if (registered && lang === "zh" && hasCjk) return REPORT_FONT_CJK;
   return registered ? REPORT_FONT : "helvetica";
 }
 

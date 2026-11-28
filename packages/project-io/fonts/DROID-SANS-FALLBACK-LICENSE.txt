@@ -1,0 +1,12 @@
+This directory includes DroidSansFallbackReport-Regular.ttf, a small subset of
+Droid Sans Fallback used only for Traditional Chinese labels in the official
+Full PDF when the app language is 繁體中文.
+
+Droid Sans Fallback is Copyright © 2006–2015, The Android Open Source Project,
+and is licensed under the Apache License, Version 2.0:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+A copy of the original font may be obtained from Android or Debian's
+fonts-droid-fallback package. This subset contains only glyphs needed for
+official report chrome and Latin punctuation; it is not the complete typeface.

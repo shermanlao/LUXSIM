@@ -7,8 +7,6 @@ import { roomAreaM2 } from "./geometry";
 import { falseColorBarTicks, luxToRgb, normalizeFalseColorMapping, OFFICIAL_FALSE_COLOR_SCALE, type FalseColorScale } from "./isolux-map";
 import { choosePlanLayout, drawLightingPlan, storeysWithRooms, unionRoomBounds } from "./lighting-plan";
 import {
-  REPORT_CALC_TYPE,
-  DESIGN_ASSIST_DISCLAIMER,
   aggregateProjectLuminaires,
   enrichSummaryWithPolygonArea,
   formatAreaM2,
@@ -47,6 +45,30 @@ import {
   reportFontFamily,
   setReportRgb,
 } from "./report-style";
+import {
+  reportCalcType,
+  reportChrome,
+  reportDate,
+  reportDesignAssistDisclaimer,
+  reportGeneratedWith,
+  reportHeightAndWallZone,
+  reportLuminousEfficacyValue,
+  reportPhiTotal,
+  reportPlanSymbolCaption,
+  reportProjectSummaryLines,
+  reportPtotal,
+  reportResultsColumnHead,
+  reportResultsRows,
+  reportRoomListColumnHead,
+  reportRoomListStats,
+  reportRoomSummaryLeft,
+  reportRoomSummaryRight,
+  reportStoreyFallback,
+  reportWorkplaneTableHead,
+  reportWorkingPlaneName,
+  resolveReportLang,
+  type ReportLang,
+} from "./report-lang";
 import { attachReportTextLog } from "./report-text-log";
 import { drawQrCode } from "./qr-code";
 
@@ -85,6 +107,8 @@ export interface ReportInput {
   website?: string;
   /** View-only project URL. When set, the cover shows a QR code and this link. */
   shareUrl?: string;
+  /** App language at export (`luxsim-guide-lang`). Defaults to English. */
+  lang?: ReportLang;
 }
 
 const MARGIN = 20;
@@ -186,9 +210,18 @@ class ReportPdfBuilder {
     this.input = input;
   }
 
+  private reportLang(): ReportLang {
+    return resolveReportLang(this.input.lang);
+  }
+
+  private chrome(key: Parameters<typeof reportChrome>[1]): string {
+    return reportChrome(this.reportLang(), key);
+  }
+
   private applyFonts(fonts: Parameters<typeof registerReportFonts>[1]) {
-    const ok = registerReportFonts(this.doc, fonts);
-    this.fontName = reportFontFamily(ok);
+    const lang = this.reportLang();
+    const ok = registerReportFonts(this.doc, fonts, lang);
+    this.fontName = reportFontFamily(ok, lang, Boolean(fonts?.cjkRegular));
     this.font("normal");
   }
 
@@ -265,6 +298,8 @@ class ReportPdfBuilder {
       const align = i === 0 ? "left" : i === last ? "right" : "center";
       this.doc.text(label, x, y + barH + 4, { align });
     });
+    const caption = this.chrome("illuminance");
+    this.doc.text(caption, MARGIN + barW + 4, y + barH);
     this.doc.setTextColor(0);
     return y + barH + 8;
   }
@@ -342,7 +377,7 @@ class ReportPdfBuilder {
   }
 
   async buildAsync(yieldTo: () => Promise<void> = () => Promise.resolve()): Promise<jsPDF> {
-    this.applyFonts(await loadReportFonts());
+    this.applyFonts(await loadReportFonts(this.reportLang()));
     this.cover();
     await yieldTo();
     this.contents();
@@ -370,7 +405,7 @@ class ReportPdfBuilder {
     this.productSheets();
     await yieldTo();
     this.scheduleAppendix();
-    this.finishPage("Luminaire schedule");
+    this.finishPage(this.chrome("luminaireSchedule"));
     return this.doc;
   }
 
@@ -392,13 +427,13 @@ class ReportPdfBuilder {
     }
     this.productSheets();
     this.scheduleAppendix();
-    this.finishPage("Luminaire schedule");
+    this.finishPage(this.chrome("luminaireSchedule"));
     return this.doc;
   }
 
   private cover() {
     const { doc, input } = this;
-    const date = new Date().toLocaleDateString();
+    const date = reportDate(this.reportLang());
     const pageW = this.pageWidth();
     setReportRgb(doc, "fill", ACCENT);
     doc.rect(0, 0, pageW, 8, "F");
@@ -407,7 +442,7 @@ class ReportPdfBuilder {
     doc.text("LUXSIM", MARGIN, 28);
     this.font("bold", TYPE.coverTitle);
     setReportRgb(doc, "text", INK);
-    doc.text("Lighting Report", MARGIN, 48);
+    doc.text(this.chrome("lightingReport"), MARGIN, 48);
     this.font("normal", TYPE.coverProject);
     doc.text(input.projectName, MARGIN, 64, { maxWidth: CONTENT_W });
     setReportRgb(doc, "draw", HEADER_LINE);
@@ -418,16 +453,16 @@ class ReportPdfBuilder {
     setReportRgb(doc, "text", INK);
     let y = 86;
     if (input.orgName?.trim()) {
-      doc.text(`Organization  ${input.orgName.trim()}`, MARGIN, y);
+      doc.text(`${this.chrome("organization")}  ${input.orgName.trim()}`, MARGIN, y);
       y += 7;
     }
-    doc.text(`Date  ${date}`, MARGIN, y);
+    doc.text(`${this.chrome("date")}  ${date}`, MARGIN, y);
     y += 7;
     if (input.luxsimVersion) {
-      doc.text(`Generated with LUXSIM ${input.luxsimVersion}`, MARGIN, y);
+      doc.text(reportGeneratedWith(this.reportLang(), input.luxsimVersion), MARGIN, y);
       y += 7;
     } else {
-      doc.text("Generated with LUXSIM", MARGIN, y);
+      doc.text(reportGeneratedWith(this.reportLang()), MARGIN, y);
       y += 7;
     }
     const shareUrl = input.shareUrl?.trim();
@@ -436,10 +471,10 @@ class ReportPdfBuilder {
       const qrSize = 42;
       drawQrCode(doc, shareUrl, MARGIN, y, qrSize);
       this.font("bold", TYPE.body);
-      doc.text("View this project", MARGIN + qrSize + 8, y + 8);
+      doc.text(this.chrome("viewThisProject"), MARGIN + qrSize + 8, y + 8);
       this.font("normal", TYPE.caption);
       setReportRgb(doc, "text", MUTED);
-      doc.text("Open the link or scan the QR code to browse. Editing is not allowed.", MARGIN + qrSize + 8, y + 16, {
+      doc.text(this.chrome("qrBrowseHint"), MARGIN + qrSize + 8, y + 16, {
         maxWidth: CONTENT_W - qrSize - 8,
       });
       this.font("normal", TYPE.body);
@@ -450,79 +485,78 @@ class ReportPdfBuilder {
     }
     this.font("normal", TYPE.caption);
     setReportRgb(doc, "text", MUTED);
-    doc.text(DESIGN_ASSIST_DISCLAIMER, MARGIN, Math.max(y + 10, 200), { maxWidth: CONTENT_W });
+    doc.text(reportDesignAssistDisclaimer(this.reportLang()), MARGIN, Math.max(y + 10, 200), { maxWidth: CONTENT_W });
     setReportRgb(doc, "text", INK);
     this.font("normal", TYPE.body);
     this.page = 1;
-    this.finishPage("Cover");
+    this.finishPage(this.chrome("cover"));
   }
 
   private contents() {
     this.addReportPage();
     this.page = 2;
-    let y = this.pageHeader("Contents");
+    let y = this.pageHeader(this.chrome("contents"));
     this.font("normal", TYPE.body);
     setReportRgb(this.doc, "text", INK);
     const items = [
-      "Project summary",
-      "Luminaire list",
-      "Room list",
-      "Calculation objects",
-      "Lighting Plan",
-      ...(this.hasProject3dViews() ? (["3D views"] as const) : []),
-      ...(this.hasProject3dIsolines() ? (["3D Isolines"] as const) : []),
-      "Per-room summary and working plane",
-      "Product sheets",
-      "Luminaire schedule",
+      this.chrome("projectSummary"),
+      this.chrome("luminaireList"),
+      this.chrome("roomList"),
+      this.chrome("calculationObjects"),
+      this.chrome("lightingPlan"),
+      ...(this.hasProject3dViews() ? [this.chrome("threeDViews")] : []),
+      ...(this.hasProject3dIsolines() ? [this.chrome("threeDIsolines")] : []),
+      this.chrome("perRoomSummary"),
+      this.chrome("productSheets"),
+      this.chrome("luminaireSchedule"),
     ];
     items.forEach((label, i) => {
       const rowY = y + i * 8;
       this.doc.text(`${i + 1}. ${label}`, MARGIN, rowY);
     });
-    this.finishPage("Contents");
+    this.finishPage(this.chrome("contents"));
   }
 
   private projectSummary() {
     this.addReportPage();
     this.page += 1;
-    let y = this.pageHeader("Project summary");
+    let y = this.pageHeader(this.chrome("projectSummary"));
     const { scene, photometry, wattsById } = this.input;
     const totalArea = scene.rooms.reduce((s, r) => s + roomAreaM2(r), 0);
     const agg = aggregateProjectLuminaires(scene, photometry, wattsById);
     const totals = projectTotals(agg);
-    const lines = [
-      `Storeys: ${scene.storeys.length}`,
-      `Rooms: ${scene.rooms.length}`,
-      `Fixture instances: ${scene.instances.length}`,
-      `Distinct products in library: ${scene.fixtureLibraryIds.length}`,
-      `Total floor area (polygon): ${totalArea.toFixed(2)} m²`,
-      `Installed power: ${totals.totalWatts.toFixed(1)} W`,
-      totals.totalFlux != null
-        ? `Total luminous flux: ${Math.round(totals.totalFlux)} lm`
-        : "Total luminous flux: — (absolute photometry in project)",
-      totals.efficacy != null
-        ? `Overall luminous efficacy: ${totals.efficacy.toFixed(1)} lm/W`
-        : "Overall luminous efficacy: —",
-    ];
+    const lines = reportProjectSummaryLines(this.reportLang(), {
+      storeys: scene.storeys.length,
+      rooms: scene.rooms.length,
+      instances: scene.instances.length,
+      products: scene.fixtureLibraryIds.length,
+      floorArea: `${totalArea.toFixed(2)} m²`,
+      installedPower: `${totals.totalWatts.toFixed(1)} W`,
+      totalFlux: totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : null,
+      efficacy: totals.efficacy != null ? `${totals.efficacy.toFixed(1)} lm/W` : null,
+    });
     this.doc.setFontSize(TYPE.body);
     lines.forEach((t, i) => {
       this.doc.text(t, MARGIN, y + i * 7);
     });
-    this.finishPage("Project summary");
+    this.finishPage(this.chrome("projectSummary"));
   }
 
   private luminaireList() {
     this.addReportPage();
     this.page += 1;
-    let y = this.pageHeader("Luminaire list");
+    let y = this.pageHeader(this.chrome("luminaireList"));
     const { scene, photometry, wattsById } = this.input;
     const rows = aggregateProjectLuminaires(scene, photometry, wattsById);
     const totals = projectTotals(rows);
     this.doc.setFontSize(TYPE.body);
     const boxes = [
-      `Phi total: ${totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : "—"}`,
-      `Ptotal: ${totals.totalWatts.toFixed(1)} W`,
-      `Luminous efficacy: ${totals.efficacy != null ? `${totals.efficacy.toFixed(1)} lm/W` : "—"}`,
+      reportPhiTotal(this.reportLang(), totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : "—"),
+      reportPtotal(this.reportLang(), `${totals.totalWatts.toFixed(1)} W`),
+      reportLuminousEfficacyValue(
+        this.reportLang(),
+        totals.efficacy != null ? `${totals.efficacy.toFixed(1)} lm/W` : "—"
+      ),
     ];
     boxes.forEach((b, i) => {
       const x = MARGIN + i * 58;
@@ -533,14 +567,15 @@ class ReportPdfBuilder {
       this.doc.text(b, x + 3, y + 9, { maxWidth: 48 });
     });
     y += 22;
+    const lang = this.reportLang();
     const cols = [
-      { key: "pcs", label: "pcs.", w: 12 },
-      { key: "mfr", label: "Manufacturer", w: 32 },
-      { key: "cat", label: "Article No.", w: 28 },
-      { key: "name", label: "Article name", w: 52 },
-      { key: "flux", label: "Flux", w: 20 },
-      { key: "p", label: "P", w: 16 },
-      { key: "eff", label: "lm/W", w: 16 },
+      { key: "pcs", label: reportChrome(lang, "pcs"), w: 12 },
+      { key: "mfr", label: reportChrome(lang, "manufacturer"), w: 32 },
+      { key: "cat", label: reportChrome(lang, "articleNo"), w: 28 },
+      { key: "name", label: reportChrome(lang, "articleName"), w: 52 },
+      { key: "flux", label: reportChrome(lang, "flux"), w: 20 },
+      { key: "p", label: reportChrome(lang, "p"), w: 16 },
+      { key: "eff", label: reportChrome(lang, "lmW"), w: 16 },
     ] as const;
     this.doc.setFontSize(TYPE.table);
     this.font("bold");
@@ -566,7 +601,7 @@ class ReportPdfBuilder {
         officialTableCellLines(this.doc, eff, cols[6].w - 2),
       ];
       const rowH = officialTableRowHeight(Math.max(...cells.map((c) => c.length)));
-      y = this.ensureY(y, rowH, "Luminaire list");
+      y = this.ensureY(y, rowH, this.chrome("luminaireList"));
       x = MARGIN;
       this.doc.setDrawColor(220);
       this.doc.line(MARGIN, y + rowH - 2, PAGE_W - MARGIN, y + rowH - 2);
@@ -576,16 +611,16 @@ class ReportPdfBuilder {
       });
       y += rowH;
     }
-    this.finishPage("Luminaire list");
+    this.finishPage(this.chrome("luminaireList"));
   }
 
   private roomList() {
     this.addReportPage();
     this.page += 1;
-    let y = this.pageHeader("Room list");
+    let y = this.pageHeader(this.chrome("roomList"));
     const { scene, results, photometry, wattsById, projectName } = this.input;
     for (const room of scene.rooms) {
-      y = this.ensureY(y, 42, "Room list");
+      y = this.ensureY(y, 42, this.chrome("roomList"));
       const res = results.byRoomId[room.id];
       const area = roomPolygonArea(room);
       const pTotal = roomInstalledWatts(room.id, scene, photometry, wattsById);
@@ -597,12 +632,13 @@ class ReportPdfBuilder {
       this.font("normal");
       y += 7;
       this.doc.setFontSize(TYPE.caption);
-      const stats = [
-        `Ptotal: ${pTotal.toFixed(1)} W`,
-        `ARoom: ${formatAreaM2(area)}`,
-        `LPD: ${formatLpd(lpd)} (= ${formatLpdPer100Lx(lpd, eave)} room)`,
-        `E perpendicular: ${res ? formatLux(eave) : "—"}`,
-      ];
+      const stats = reportRoomListStats(this.reportLang(), {
+        pTotal: `${pTotal.toFixed(1)} W`,
+        area: formatAreaM2(area),
+        lpd: formatLpd(lpd),
+        lpdPer100: formatLpdPer100Lx(lpd, eave),
+        ePerp: res ? formatLux(eave) : "—",
+      });
       stats.forEach((s, i) => {
         const x = MARGIN + (i % 2) * 88;
         const yy = y + Math.floor(i / 2) * 10;
@@ -612,14 +648,14 @@ class ReportPdfBuilder {
       });
       y += 24;
       this.doc.text(
-        "pcs.  Manufacturer  Article  Flux  P",
+        reportRoomListColumnHead(this.reportLang()),
         MARGIN,
         y
       );
       y += 5;
       for (const row of luminairesInRoom(room.id, scene, photometry, wattsById)) {
-        y = this.ensureY(y, 6, "Room list");
-        const flux = row.flux != null ? `${Math.round(row.flux)} lm` : "n/a";
+        y = this.ensureY(y, 6, this.chrome("roomList"));
+        const flux = row.flux != null ? `${Math.round(row.flux)} lm` : this.chrome("na");
         this.doc.text(
           `${row.count}  ${row.manufacturer}  ${row.articleName.slice(0, 28)}  ${flux}  ${formatWatts(row.watts)}`,
           MARGIN,
@@ -630,18 +666,18 @@ class ReportPdfBuilder {
       y += 6;
       void projectName;
     }
-    this.finishPage("Room list");
+    this.finishPage(this.chrome("roomList"));
   }
 
   private calculationObjects() {
     this.addReportPage();
     this.page += 1;
-    let y = this.pageHeader("Calculation objects", "Working planes and wall surfaces");
+    let y = this.pageHeader(this.chrome("calculationObjects"), this.chrome("calculationObjectsSubtitle"));
     const { scene, results } = this.input;
     this.doc.setFontSize(TYPE.caption);
     this.font("bold");
     this.doc.text(
-      "Workplane  Type  Height  Wall zone  Eavg  Emin  Emax  Uo (g1)  g2",
+      reportWorkplaneTableHead(this.reportLang()),
       MARGIN,
       y
     );
@@ -658,12 +694,16 @@ class ReportPdfBuilder {
         this.input.wattsById
       );
       const { g2 } = uniformitiesFromResults({ ...res, summary });
-      y = this.ensureY(y, 14, "Calculation objects");
-      const wpName = `Working plane (${room.name})`;
+      y = this.ensureY(y, 14, this.chrome("calculationObjects"));
+      const wpName = reportWorkingPlaneName(this.reportLang(), room.name);
       const lines = [
         `${wpName.slice(0, 38)}`,
-        `${REPORT_CALC_TYPE}`,
-        `Height: ${workplaneHeightM(room).toFixed(3)} m, Wall zone: ${wallZoneM(room).toFixed(3)} m`,
+        reportCalcType(this.reportLang()),
+        reportHeightAndWallZone(
+          this.reportLang(),
+          workplaneHeightM(room).toFixed(3),
+          wallZoneM(room).toFixed(3)
+        ),
       ];
       this.doc.text(lines[0]!, MARGIN, y);
       this.doc.text(lines[1]!, MARGIN, y + 4);
@@ -682,13 +722,22 @@ class ReportPdfBuilder {
     const hasWalls = scene.rooms.some((room) => (results.wallsByRoomId?.[room.id] ?? []).length > 0);
     if (hasWalls) {
       y += 4;
-      y = this.ensureY(y, 16, "Calculation objects");
+      y = this.ensureY(y, 16, this.chrome("calculationObjects"));
       this.doc.setFontSize(TYPE.body);
       this.font("bold");
-      this.doc.text("Wall surfaces — vertical illuminance", MARGIN, y);
+      this.doc.text(this.chrome("wallSurfaces"), MARGIN, y);
       y += 6;
       const wallCols = [MARGIN, 92, 108, 124, 138, 154, 170, 186];
-      const wallHeads = ["Surface", "Width", "Height", "Inset", "Eavg", "Emin", "Emax", "Uo"];
+      const wallHeads = [
+        this.chrome("surface"),
+        this.chrome("width"),
+        this.chrome("height"),
+        this.chrome("inset"),
+        "Eavg",
+        "Emin",
+        "Emax",
+        "Uo",
+      ];
       const paintWallHeader = (at: number) => {
         this.doc.setFontSize(TYPE.table);
         this.font("bold");
@@ -701,7 +750,7 @@ class ReportPdfBuilder {
         const walls = results.wallsByRoomId?.[room.id] ?? [];
         for (const w of walls) {
           const pageBefore = this.page;
-          y = this.ensureY(y, 5, "Calculation objects");
+          y = this.ensureY(y, 5, this.chrome("calculationObjects"));
           if (this.page !== pageBefore) y = paintWallHeader(y);
           this.doc.setFontSize(TYPE.table);
           this.font("normal");
@@ -721,12 +770,14 @@ class ReportPdfBuilder {
         }
       }
     }
-    this.finishPage("Calculation objects");
+    this.finishPage(this.chrome("calculationObjects"));
   }
 
   private lightingPlan() {
     const groups = storeysWithRooms(this.input.scene);
-    const targets = groups.length ? groups : [{ storey: { id: "none", name: "Storey", elevationM: 0, heightM: 0 }, rooms: [] }];
+    const targets = groups.length
+      ? groups
+      : [{ storey: { id: "none", name: reportStoreyFallback(this.reportLang()), elevationM: 0, heightM: 0 }, rooms: [] }];
     for (const { storey, rooms } of targets) {
       const portraitBox = { w: 210 - MARGIN * 2 - 12, h: 297 - 40 - 24 - 8 };
       const landscapeBox = { w: 297 - MARGIN * 2 - 12, h: 210 - 40 - 24 - 8 };
@@ -737,7 +788,7 @@ class ReportPdfBuilder {
       this.addReportPage(layout.orientation);
       this.page += 1;
       const ctx = `${this.input.projectName} · ${storey.name}`;
-      const y = this.pageHeader("Lighting Plan", ctx);
+      const y = this.pageHeader(this.chrome("lightingPlan"), ctx);
       const footerTop = this.footerY() - 12;
       drawLightingPlan(this.doc, {
         scene: this.input.scene,
@@ -751,8 +802,10 @@ class ReportPdfBuilder {
           w: this.contentWidth(),
           h: Math.max(40, footerTop - y),
         },
+        lang: this.reportLang(),
+        fontName: this.fontName,
       });
-      this.finishPage("Lighting Plan", ctx);
+      this.finishPage(this.chrome("lightingPlan"), ctx);
     }
   }
 
@@ -782,7 +835,7 @@ class ReportPdfBuilder {
     if (!grey && !color) return;
     this.addReportPage("landscape");
     this.page += 1;
-    let y = this.pageHeader("3D views");
+    let y = this.pageHeader(this.chrome("threeDViews"));
     const contentW = this.contentWidth();
     const gap = 6;
     const colW = (contentW - gap) / 2;
@@ -795,17 +848,17 @@ class ReportPdfBuilder {
     this.font("bold");
     let imgBottom = y + 3;
     if (grey) {
-      this.doc.text("3D greyscale", MARGIN, y);
+      this.doc.text(this.chrome("threeDGreyscale"), MARGIN, y);
       imgBottom = Math.max(imgBottom, this.drawFittedImage(grey, MARGIN, y + 3, colW, imgMaxH));
     }
     if (color) {
       const x = MARGIN + colW + gap;
-      this.doc.text("3D false colour", x, y);
+      this.doc.text(this.chrome("threeDFalseColour"), x, y);
       imgBottom = Math.max(imgBottom, this.drawFittedImage(color, x, y + 3, colW, imgMaxH));
     }
     this.font("normal");
     this.drawLuxLegend(Math.min(imgBottom + 5, footerTop - legendH), emin, emax);
-    this.finishPage("3D views");
+    this.finishPage(this.chrome("threeDViews"));
   }
 
   private projectIsolines(): string | undefined {
@@ -825,17 +878,17 @@ class ReportPdfBuilder {
     if (!isolines) return;
     this.addReportPage("landscape");
     this.page += 1;
-    const y = this.pageHeader("3D Isolines");
+    const y = this.pageHeader(this.chrome("threeDIsolines"));
     const contentW = this.contentWidth();
     const footerTop = this.footerY() - 12;
     const labelH = 6;
     const imgMaxH = Math.max(40, footerTop - y - labelH - 8);
     this.doc.setFontSize(TYPE.body);
     this.font("bold");
-    this.doc.text("3D isolines", MARGIN, y);
+    this.doc.text(this.chrome("threeDIsolinesBody"), MARGIN, y);
     this.font("normal");
     this.drawFittedImage(isolines, MARGIN, y + 3, contentW, imgMaxH);
-    this.finishPage("3D Isolines");
+    this.finishPage(this.chrome("threeDIsolines"));
   }
 
   private projectRange(): { emin: number; emax: number } {
@@ -851,29 +904,29 @@ class ReportPdfBuilder {
   }
 
   private roomSummaryProperties(room: RoomV2) {
-    const ctx = roomContextLabel(this.input.projectName, this.input.scene, room);
+    const ctx = roomContextLabel(this.input.projectName, this.input.scene, room, this.reportLang());
     this.addReportPage("portrait");
     this.page += 1;
-    let y = this.pageHeader("Summary", ctx);
+    let y = this.pageHeader(this.chrome("summary"), ctx);
     const area = roomPolygonArea(room);
     const mount = typicalMountingHeightM(room.id, this.input.scene);
     const mf = roomMaintenanceFactor(room);
     const res = this.input.results.byRoomId[room.id];
     this.doc.setFontSize(TYPE.body);
-    const left = [
-      `Ground area: ${formatAreaM2(area)}`,
-      `Reflection factors — Ceiling: ${formatReflectancePct(room.reflectance.ceiling)} · Walls: ${formatReflectancePct(room.reflectance.walls)} · Floor: ${formatReflectancePct(room.reflectance.floor)}`,
-      `Maintenance factor: ${mf.toFixed(2)}`,
-    ];
-    if (res) {
-      left.push(`Maintained Em: ${formatLux(maintainedAverageLux(res.summary.eave, mf))}`);
-    }
-    const right = [
-      `Clearance height: ${room.heightM.toFixed(3)} m`,
-      `Mounting height (typical): ${mount != null ? `${mount.toFixed(3)} m` : "—"}`,
-      `Height (working plane): ${room.workplaneHeightM.toFixed(3)} m`,
-      `Wall zone (working plane): ${wallZoneM(room).toFixed(3)} m`,
-    ];
+    const left = reportRoomSummaryLeft(this.reportLang(), {
+      area: formatAreaM2(area),
+      ceiling: formatReflectancePct(room.reflectance.ceiling),
+      walls: formatReflectancePct(room.reflectance.walls),
+      floor: formatReflectancePct(room.reflectance.floor),
+      mf: mf.toFixed(2),
+      maintainedEm: res ? formatLux(maintainedAverageLux(res.summary.eave, mf)) : undefined,
+    });
+    const right = reportRoomSummaryRight(this.reportLang(), {
+      clearance: `${room.heightM.toFixed(3)} m`,
+      mount: mount != null ? `${mount.toFixed(3)} m` : "—",
+      wpHeight: `${room.workplaneHeightM.toFixed(3)} m`,
+      wallZone: `${wallZoneM(room).toFixed(3)} m`,
+    });
     this.doc.text(left[0]!, MARGIN, y);
     this.doc.text(right[0]!, MARGIN + 95, y);
     y += 7;
@@ -898,22 +951,22 @@ class ReportPdfBuilder {
     const has3dIsolines = Boolean(isolines);
     if (isolux) {
       this.doc.setFontSize(TYPE.body);
-      this.doc.text("Working plane — isolux diagram", MARGIN, y);
+      this.doc.text(this.chrome("isoluxDiagram"), MARGIN, y);
       const isoluxH = has3d || has3dIsolines ? 92 : 150;
       y = this.drawFittedImage(isolux, MARGIN, y + 3, CONTENT_W, isoluxH) + 4;
     }
 
     if (has3d) {
-      y = this.ensureY(y, 70, "Summary", ctx);
+      y = this.ensureY(y, 70, this.chrome("summary"), ctx);
       this.doc.setFontSize(TYPE.body);
       this.font("bold");
       const colW = 82;
       if (grey) {
-        this.doc.text("3D greyscale", MARGIN, y);
+        this.doc.text(this.chrome("threeDGreyscale"), MARGIN, y);
         this.drawFittedImage(grey, MARGIN, y + 3, colW, 56);
       }
       if (color) {
-        this.doc.text("3D false colour", MARGIN + 90, y);
+        this.doc.text(this.chrome("threeDFalseColour"), MARGIN + 90, y);
         this.drawFittedImage(color, MARGIN + 90, y + 3, colW, 56);
       }
       this.font("normal");
@@ -921,34 +974,34 @@ class ReportPdfBuilder {
     }
 
     if (isolines) {
-      y = this.ensureY(y, 70, "Summary", ctx);
+      y = this.ensureY(y, 70, this.chrome("summary"), ctx);
       this.doc.setFontSize(TYPE.body);
       this.font("bold");
-      this.doc.text("3D isolines", MARGIN, y);
+      this.doc.text(this.chrome("threeDIsolinesBody"), MARGIN, y);
       this.font("normal");
       y = this.drawFittedImage(isolines, MARGIN, y + 3, 82, 56) + 4;
     }
 
     const plan = this.input.planSnapshots?.[room.id];
     if (plan) {
-      y = this.ensureY(y, 70, "Summary", ctx);
+      y = this.ensureY(y, 70, this.chrome("summary"), ctx);
       this.doc.setFontSize(TYPE.body);
-      this.doc.text("Plan view", MARGIN, y);
+      this.doc.text(this.chrome("planView"), MARGIN, y);
       y = this.drawFittedImage(plan, MARGIN, y + 3, 80, 55) + 4;
     }
-    this.finishPage("Summary", ctx);
+    this.finishPage(this.chrome("summary"), ctx);
   }
 
   private roomSummaryResults(room: RoomV2) {
-    const ctx = roomContextLabel(this.input.projectName, this.input.scene, room);
+    const ctx = roomContextLabel(this.input.projectName, this.input.scene, room, this.reportLang());
     this.addReportPage();
     this.page += 1;
-    let y = this.pageHeader("Summary — Results", ctx);
+    let y = this.pageHeader(this.chrome("summaryResults"), ctx);
     const res = this.input.results.byRoomId[room.id];
     this.doc.setFontSize(TYPE.body);
     if (!res) {
-      this.doc.text("Not calculated", MARGIN, y);
-      this.finishPage("Summary — Results", ctx);
+      this.doc.text(this.chrome("notCalculated"), MARGIN, y);
+      this.finishPage(this.chrome("summaryResults"), ctx);
       return;
     }
     const summary = enrichSummaryWithPolygonArea(
@@ -960,18 +1013,17 @@ class ReportPdfBuilder {
     );
     const lpd = summary.lpd;
     const mf = roomMaintenanceFactor(room);
-    const rows = [
-      `E perpendicular (working plane): ${formatLux(summary.eave)}`,
-      `Maintained Em: ${formatLux(maintainedAverageLux(summary.eave, mf))}`,
-      `Uo (g1): ${summary.uo.toFixed(2)}`,
-      `Lighting power density: ${formatLpd(lpd)} (= ${formatLpdPer100Lx(lpd, summary.eave)} working plane)`,
-      `Room lighting power density: ${formatLpd(lpd)} (= ${formatLpdPer100Lx(lpd, summary.eave)} room)`,
-    ];
-    if (summary.ugr != null) {
-      rows.push(`UGR: ${summary.ugr.toFixed(1)}`);
-    }
+    const rows = reportResultsRows(this.reportLang(), {
+      ePerp: formatLux(summary.eave),
+      maintainedEm: formatLux(maintainedAverageLux(summary.eave, mf)),
+      uo: summary.uo.toFixed(2),
+      lpd: formatLpd(lpd),
+      lpdWp: formatLpdPer100Lx(lpd, summary.eave),
+      lpdRoom: formatLpdPer100Lx(lpd, summary.eave),
+      ugr: summary.ugr != null ? summary.ugr.toFixed(1) : undefined,
+    });
     this.font("bold");
-    this.doc.text("Results", MARGIN, y);
+    this.doc.text(this.chrome("results"), MARGIN, y);
     this.font("normal");
     y += 8;
     rows.forEach((t, i) => {
@@ -980,13 +1032,13 @@ class ReportPdfBuilder {
     y += rows.length * 7 + 6;
     const walls = this.input.results.wallsByRoomId?.[room.id] ?? [];
     if (walls.length) {
-      y = this.ensureY(y, 16, "Summary — Results", ctx);
+      y = this.ensureY(y, 16, this.chrome("summaryResults"), ctx);
       this.font("bold");
       this.doc.setFontSize(TYPE.body);
-      this.doc.text("Wall surfaces — vertical illuminance", MARGIN, y);
+      this.doc.text(this.chrome("wallSurfaces"), MARGIN, y);
       y += 6;
       const wallCols = [MARGIN, 88, 112, 132, 152, 172];
-      const wallHeads = ["Surface", "Eavg", "Emin", "Emax", "Uo"];
+      const wallHeads = [this.chrome("surface"), "Eavg", "Emin", "Emax", "Uo"];
       const paintWallHeader = (at: number) => {
         this.doc.setFontSize(TYPE.table);
         this.font("bold");
@@ -997,7 +1049,7 @@ class ReportPdfBuilder {
       y = paintWallHeader(y);
       for (const w of walls) {
         const pageBefore = this.page;
-        y = this.ensureY(y, 5, "Summary — Results", ctx);
+        y = this.ensureY(y, 5, this.chrome("summaryResults"), ctx);
         if (this.page !== pageBefore) y = paintWallHeader(y);
         this.doc.setFontSize(TYPE.table);
         this.font("normal");
@@ -1017,11 +1069,11 @@ class ReportPdfBuilder {
     }
     this.font("bold");
     this.doc.setFontSize(TYPE.body);
-    this.doc.text("Luminaire list", MARGIN, y);
+    this.doc.text(this.chrome("luminaireList"), MARGIN, y);
     this.font("normal");
     y += 7;
     this.doc.setFontSize(TYPE.caption);
-    this.doc.text("pcs.  Manufacturer  Article name  Flux  P  Efficacy", MARGIN, y);
+    this.doc.text(reportResultsColumnHead(this.reportLang()), MARGIN, y);
     y += 5;
     for (const row of luminairesInRoom(
       room.id,
@@ -1029,28 +1081,28 @@ class ReportPdfBuilder {
       this.input.photometry,
       this.input.wattsById
     )) {
-      y = this.ensureY(y, 6, "Summary — Results", ctx);
+      y = this.ensureY(y, 6, this.chrome("summaryResults"), ctx);
       this.doc.text(
         `${row.count}  ${row.manufacturer}  ${row.articleName.slice(0, 30)}  ${
-          row.flux != null ? `${Math.round(row.flux)} lm` : "n/a"
+          row.flux != null ? `${Math.round(row.flux)} lm` : this.chrome("na")
         }  ${formatWatts(row.watts)}  ${formatEfficacy(row.flux, row.watts)}`,
         MARGIN,
         y
       );
       y += 5;
     }
-    this.finishPage("Summary — Results", ctx);
+    this.finishPage(this.chrome("summaryResults"), ctx);
   }
 
   private roomWorkingPlane(room: RoomV2) {
-    const ctx = roomContextLabel(this.input.projectName, this.input.scene, room);
+    const ctx = roomContextLabel(this.input.projectName, this.input.scene, room, this.reportLang());
     this.addReportPage();
     this.page += 1;
-    let y = this.pageHeader(`Working plane (${room.name})`, ctx);
+    let y = this.pageHeader(reportWorkingPlaneName(this.reportLang(), room.name), ctx);
     const res = this.input.results.byRoomId[room.id];
     if (!res) {
-      this.doc.text("Not calculated", MARGIN, y);
-      this.finishPage("Working plane", ctx);
+      this.doc.text(this.chrome("notCalculated"), MARGIN, y);
+      this.finishPage(this.chrome("workingPlane"), ctx);
       return;
     }
     const summary = enrichSummaryWithPolygonArea(
@@ -1069,7 +1121,7 @@ class ReportPdfBuilder {
 
     this.doc.setFontSize(TYPE.body);
     this.font("bold");
-    this.doc.text("Properties", MARGIN, y);
+    this.doc.text(this.chrome("properties"), MARGIN, y);
     this.font("normal");
     y += 6;
     const colW = [0, 32, 32, 32, 28, 22];
@@ -1104,12 +1156,16 @@ class ReportPdfBuilder {
     this.doc.setFontSize(TYPE.table);
     this.doc.setTextColor(90);
     this.doc.text(
-      `${REPORT_CALC_TYPE}    Height: ${room.workplaneHeightM.toFixed(3)} m, Wall zone: ${wallZoneM(room).toFixed(3)} m`,
+      `${reportCalcType(this.reportLang())}    ${reportHeightAndWallZone(
+        this.reportLang(),
+        room.workplaneHeightM.toFixed(3),
+        wallZoneM(room).toFixed(3)
+      )}`,
       MARGIN,
       y
     );
     this.doc.setTextColor(0);
-    this.finishPage("Working plane", ctx);
+    this.finishPage(this.chrome("workingPlane"), ctx);
   }
 
   private productSheets() {
@@ -1120,7 +1176,7 @@ class ReportPdfBuilder {
       this.addReportPage();
       this.page += 1;
       this.font("normal");
-      let y = this.pageHeader("Product sheet");
+      let y = this.pageHeader(this.chrome("productSheet"));
       const body = luminaireBody(photo);
       const flux = resolvedFlux(photo);
       const watts = photo.watts;
@@ -1134,17 +1190,18 @@ class ReportPdfBuilder {
       this.doc.text(titleLines, MARGIN, y);
       y += Math.max(8, titleLines.length * 5.5) + 4;
 
+      const lang = this.reportLang();
       const props: [string, string][] = [
-        ["Manufacturer", photo.manufacturer || "—"],
-        ["Article No.", photo.catalogNumber || "—"],
-        ["Luminaire luminous flux", flux != null ? `${Math.round(flux)} lm` : "—"],
-        ["Connected load", formatWatts(watts)],
-        ["Luminous efficacy", efficacy != null ? `${efficacy.toFixed(1)} lm/W` : "—"],
-        ["Dimensions", formatDimensions(body)],
+        [reportChrome(lang, "manufacturer"), photo.manufacturer || "—"],
+        [reportChrome(lang, "articleNo"), photo.catalogNumber || "—"],
+        [reportChrome(lang, "luminaireFlux"), flux != null ? `${Math.round(flux)} lm` : "—"],
+        [reportChrome(lang, "connectedLoad"), formatWatts(watts)],
+        [reportChrome(lang, "luminousEfficacy"), efficacy != null ? `${efficacy.toFixed(1)} lm/W` : "—"],
+        [reportChrome(lang, "dimensions"), formatDimensions(body)],
       ];
-      if (cct) props.push(["Colour temperature", cct]);
+      if (cct) props.push([reportChrome(lang, "colourTemperature"), cct]);
       if (photo.catalogFluxLm && photo.catalogFluxLm > 0 && (flux == null || Math.abs(photo.catalogFluxLm - flux) > Math.max(50, flux * 0.1))) {
-        props.push(["Catalog flux", `${Math.round(photo.catalogFluxLm)} lm`]);
+        props.push([reportChrome(lang, "catalogFlux"), `${Math.round(photo.catalogFluxLm)} lm`]);
       }
 
       const { gap, symbolW, tableW } = officialProductSheetColumns(this.contentWidth());
@@ -1186,7 +1243,7 @@ class ReportPdfBuilder {
         rowTop += row.h;
       });
 
-      const scaleLabel = drawPlanSymbol(this.doc, body, symbolX, symbolY, symbolW, symbolH);
+      const scaleLabel = drawPlanSymbol(this.doc, body, symbolX, symbolY, symbolW, symbolH, this.reportLang());
       this.font("normal", TYPE.caption);
       setReportRgb(this.doc, "text", MUTED);
       this.doc.text(scaleLabel, symbolX + symbolW / 2, symbolY + symbolH - 3, { align: "center" });
@@ -1194,10 +1251,10 @@ class ReportPdfBuilder {
 
       y += symbolH + 10;
       this.font("bold", TYPE.subhead);
-      this.doc.text("Luminous intensity distribution", MARGIN, y);
+      this.doc.text(this.chrome("luminousIntensity"), MARGIN, y);
       y += 6;
       drawPolar(this.doc, photo, MARGIN + (this.contentWidth() - 120) / 2, y, 120, this.fontName);
-      this.finishPage("Product sheet");
+      this.finishPage(this.chrome("productSheet"));
     }
   }
 
@@ -1205,16 +1262,17 @@ class ReportPdfBuilder {
     this.addReportPage();
     this.page += 1;
     this.font("normal");
-    let y = this.pageHeader("Luminaire schedule");
+    let y = this.pageHeader(this.chrome("luminaireSchedule"));
+    const lang = this.reportLang();
     const cols: { key: string; label: string; w: number; align?: "left" | "right" }[] = [
       { key: "n", label: "#", w: 10, align: "right" },
-      { key: "name", label: "Name", w: 32 },
-      { key: "storey", label: "Storey", w: 26 },
-      { key: "room", label: "Room", w: 32 },
+      { key: "name", label: reportChrome(lang, "name"), w: 32 },
+      { key: "storey", label: reportChrome(lang, "storey"), w: 26 },
+      { key: "room", label: reportChrome(lang, "room"), w: 32 },
       { key: "x", label: "X", w: 18, align: "right" },
       { key: "y", label: "Y", w: 18, align: "right" },
       { key: "z", label: "Z", w: 16, align: "right" },
-      { key: "rot", label: "Rot", w: 18, align: "right" },
+      { key: "rot", label: reportChrome(lang, "rot"), w: 18, align: "right" },
     ];
     const tableW = cols.reduce((s, c) => s + c.w, 0);
     const rowH = 6.4;
@@ -1250,7 +1308,7 @@ class ReportPdfBuilder {
       const wrapped = values.map((value, i) => officialTableCellLines(this.doc, value, cols[i]!.w - 3));
       const needed = officialTableRowHeight(Math.max(...wrapped.map((lines) => lines.length)));
       const before = y;
-      y = this.ensureY(y, needed + 2, "Luminaire schedule");
+      y = this.ensureY(y, needed + 2, this.chrome("luminaireSchedule"));
       if (y !== before) y = drawHead(y);
       if (idx % 2 === 0) {
         setReportRgb(this.doc, "fill", TABLE_ALT);
@@ -1290,7 +1348,8 @@ function drawPlanSymbol(
   boxX: number,
   boxY: number,
   boxW: number,
-  boxH: number
+  boxH: number,
+  lang?: ReportLang
 ): string {
   setReportRgb(doc, "fill", TABLE_ALT);
   setReportRgb(doc, "draw", RULE);
@@ -1323,7 +1382,7 @@ function drawPlanSymbol(
   } else {
     doc.rect(cx - rx, cy - ry, rx * 2, ry * 2, "FD");
   }
-  return `Plan symbol  1:${scaleDenom}`;
+  return reportPlanSymbolCaption(lang, scaleDenom);
 }
 
 function strokeChain(doc: jsPDF, points: { x: number; y: number }[], dashed: boolean) {

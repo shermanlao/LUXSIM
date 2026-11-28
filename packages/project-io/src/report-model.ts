@@ -258,11 +258,12 @@ export function typicalMountingHeightM(
 export function roomContextLabel(
   projectName: string,
   scene: ProjectSceneV2,
-  room: RoomV2
+  room: RoomV2,
+  lang: "en" | "zh" = "en"
 ): string {
   const storey = scene.storeys.find((s) => s.id === room.storeyId);
   const building = projectName;
-  const storeyName = storey?.name ?? "Storey";
+  const storeyName = storey?.name ?? (lang === "zh" ? "樓層" : "Storey");
   return `${building} · ${storeyName} · ${room.name}`;
 }
 

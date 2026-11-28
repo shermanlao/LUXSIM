@@ -8,6 +8,7 @@ import {
   type LuminaireAggregateRow,
 } from "./report-model";
 import type { FixtureInstance, ProjectSceneV2, RoomV2, Storey, Vec2 } from "./types";
+import { reportChrome, reportMountingHeightLabel, reportScaleLabel, type ReportLang } from "./report-lang";
 
 export const STANDARD_PLAN_SCALES = [50, 100, 125, 150, 200, 250, 300, 400, 500, 1000] as const;
 
@@ -324,14 +325,16 @@ export function fixtureNumbers(instances: FixtureInstance[]): Map<string, number
   return map;
 }
 
-export function typicalMountingHeightLabel(instances: FixtureInstance[]): string | null {
+export function typicalMountingHeightLabel(
+  instances: FixtureInstance[],
+  lang: ReportLang = "en"
+): string | null {
   const zs = instances.map((i) => i.position.z).filter((z) => Number.isFinite(z));
   if (!zs.length) return null;
   const min = Math.min(...zs);
   const max = Math.max(...zs);
-  if (max - min < 0.005) return `Mounting height ${min.toFixed(2)} m`;
   const avg = zs.reduce((a, b) => a + b, 0) / zs.length;
-  return `Mounting height ${min.toFixed(2)}–${max.toFixed(2)} m (typical ${avg.toFixed(2)} m)`;
+  return reportMountingHeightLabel(lang, min, max, avg);
 }
 
 export function storeysWithRooms(scene: ProjectSceneV2): { storey: Storey; rooms: RoomV2[] }[] {
@@ -506,6 +509,14 @@ function pickScaleBarLengthM(scale: number, maxPaperMm: number): number {
   return best;
 }
 
+function planFont(doc: jsPDF, fontName: string, style: "normal" | "bold" = "normal") {
+  try {
+    doc.setFont(fontName, style);
+  } catch {
+    doc.setFont("helvetica", style);
+  }
+}
+
 export interface DrawLightingPlanArgs {
   scene: ProjectSceneV2;
   photometry: Record<string, PhotometricData>;
@@ -513,6 +524,8 @@ export interface DrawLightingPlanArgs {
   rooms: RoomV2[];
   storeyName: string;
   content: { x: number; y: number; w: number; h: number };
+  lang?: ReportLang;
+  fontName?: string;
 }
 
 /**
@@ -521,6 +534,8 @@ export interface DrawLightingPlanArgs {
  */
 export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number {
   const { rooms, scene, photometry, wattsById, content } = args;
+  const lang = args.lang === "zh" ? "zh" : "en";
+  const fontName = args.fontName ?? "helvetica";
   const bounds = unionRoomBounds(rooms);
   const split = splitPlanAndLegend(content, bounds?.width ?? 10, bounds?.depth ?? 10);
   const scale = split.scale;
@@ -528,11 +543,11 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
   const pad = 2;
 
   if (!bounds) {
-    doc.setFont("helvetica", "normal");
+    planFont(doc, fontName, "normal");
     doc.setFontSize(10);
     doc.setTextColor(90);
-    doc.text("No rooms on this storey.", content.x, content.y + 10);
-    drawLegendStrip(doc, split.legendBox, split.placement, scale, [], new Map(), new Map(), [], photometry, []);
+    doc.text(reportChrome(lang, "noRoomsOnStorey"), content.x, content.y + 10);
+    drawLegendStrip(doc, split.legendBox, split.placement, scale, [], new Map(), new Map(), [], photometry, [], lang, fontName);
     doc.setTextColor(0);
     return scale;
   }
@@ -598,7 +613,7 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
     const label = n != null ? String(n) : "";
     const w = body.isCircular ? paperSize : typifiedPlanSizeMm(body.widthM, scale);
     const h = body.isCircular ? paperSize : typifiedPlanSizeMm(body.lengthM, scale);
-    drawNumberedFixture(doc, p.x, p.y, body, style, w, h, inst.rotationDeg, label);
+    drawNumberedFixture(doc, p.x, p.y, body, style, w, h, inst.rotationDeg, label, fontName);
     const r = Math.max(w, h) / 2;
     symbolOcc.push({ x: p.x - r, y: p.y - r, w: r * 2, h: r * 2 });
   }
@@ -611,7 +626,7 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
   }));
 
   // Room names (after symbols, so they stay off fixtures and the legend)
-  doc.setFont("helvetica", "normal");
+  planFont(doc, fontName, "normal");
   doc.setTextColor(55, 62, 72);
   for (const room of rooms) {
     const b = roomBounds(room);
@@ -695,7 +710,9 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
     numbers,
     scene.instances,
     photometry,
-    instances
+    instances,
+    lang,
+    fontName
   );
 
   doc.setTextColor(0);
@@ -724,7 +741,8 @@ function drawNumberedFixture(
   widthMm: number,
   heightMm: number,
   rotationDeg: number,
-  label: string
+  label: string,
+  fontName = "helvetica"
 ) {
   doc.setFillColor(...style.fill);
   doc.setDrawColor(...style.stroke);
@@ -737,7 +755,7 @@ function drawNumberedFixture(
   }
   if (!label) return;
   const fontSize = numberFontSizePt(Math.min(widthMm, heightMm), label.length);
-  doc.setFont("helvetica", "bold");
+  planFont(doc, fontName, "bold");
   doc.setFontSize(fontSize);
   doc.setTextColor(...style.number);
   doc.text(label, cx, cy, { align: "center", baseline: "middle" });
@@ -753,7 +771,9 @@ function drawLegendStrip(
   numbers: Map<string, number>,
   allInstances: FixtureInstance[],
   photometry: Record<string, PhotometricData>,
-  storeyInstances: FixtureInstance[]
+  storeyInstances: FixtureInstance[],
+  lang: ReportLang = "en",
+  fontName = "helvetica"
 ) {
   const ui =
     placement === "bottom"
@@ -767,22 +787,22 @@ function drawLegendStrip(
   doc.setLineWidth(Math.max(0.15, 0.2 * ui));
   doc.rect(box.x, box.y, box.w, box.h, "FD");
 
-  const mountLabel = typicalMountingHeightLabel(storeyInstances);
+  const mountLabel = typicalMountingHeightLabel(storeyInstances, lang);
   const barMaxW = Math.min(52 * ui, Math.max(28 * ui, box.w * 0.22));
   const barLenM = pickScaleBarLengthM(scale, barMaxW);
   const barW = (barLenM * 1000) / scale;
 
-  doc.setFont("helvetica", "bold");
+  planFont(doc, fontName, "bold");
   doc.setFontSize(fontPt(8));
   doc.setTextColor(30);
-  doc.text("Legend", box.x + mm(3.5), box.y + mm(5.2));
+  doc.text(reportChrome(lang, "legend"), box.x + mm(3.5), box.y + mm(5.2));
 
   // Scale bar on the right of a bottom strip (or under the title on a side strip).
   const barX = placement === "bottom" ? box.x + box.w - barW - mm(4) : box.x + mm(4);
   const barY = placement === "bottom" ? box.y + mm(4.8) : box.y + box.h - mm(9);
-  drawScaleBar(doc, barX, barY, barW, barLenM, scale, ui);
+  drawScaleBar(doc, barX, barY, barW, barLenM, scale, ui, lang, fontName);
   if (mountLabel) {
-    doc.setFont("helvetica", "normal");
+    planFont(doc, fontName, "normal");
     doc.setFontSize(fontPt(6.2));
     doc.setTextColor(70);
     if (placement === "bottom") {
@@ -818,7 +838,7 @@ function drawLegendStrip(
     const label = sample != null ? String(sample) : "";
     const w = body.isCircular ? dia : dia;
     const h = body.isCircular ? dia : dia * 0.85;
-    drawNumberedFixture(doc, x + dia / 2, y + mm(2.2), body, style, w, h, 0, label);
+    drawNumberedFixture(doc, x + dia / 2, y + mm(2.2), body, style, w, h, 0, label, fontName);
 
     const textX = x + dia + mm(2.2);
     const textW = colW - dia - mm(4);
@@ -826,12 +846,12 @@ function drawLegendStrip(
     const title = `${row.count} × ${row.manufacturer}  ${row.catalogNumber}${
       watts !== "—" ? `   ${watts}` : ""
     }`;
-    doc.setFont("helvetica", "bold");
+    planFont(doc, fontName, "bold");
     doc.setFontSize(fontPt(6.5));
     doc.setTextColor(25);
     const titleLines = doc.splitTextToSize(title, Math.max(4, textW)) as string[];
     doc.text(titleLines[0] ?? title, textX, y + mm(1.4));
-    doc.setFont("helvetica", "normal");
+    planFont(doc, fontName, "normal");
     doc.setFontSize(fontPt(6));
     doc.setTextColor(80);
     doc.text(ellipsisLine(doc, row.articleName, Math.max(4, textW)), textX, y + mm(5));
@@ -847,7 +867,9 @@ function drawScaleBar(
   width: number,
   lengthM: number,
   scale: number,
-  ui = 1
+  ui = 1,
+  lang: ReportLang = "en",
+  fontName = "helvetica"
 ) {
   const h = 2.2 * ui;
   const half = width / 2;
@@ -859,15 +881,15 @@ function drawScaleBar(
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(30);
   doc.rect(x + half, y, half, h, "FD");
-  doc.setFont("helvetica", "normal");
+  planFont(doc, fontName, "normal");
   doc.setFontSize(fontPt(6));
   doc.setTextColor(40);
   doc.text("0", x, y + h + labelGap);
   doc.text(String(lengthM / 2), x + half, y + h + labelGap, { align: "center" });
   doc.text(`${lengthM} m`, x + width, y + h + labelGap, { align: "right" });
-  doc.setFont("helvetica", "bold");
+  planFont(doc, fontName, "bold");
   doc.setFontSize(fontPt(6.5));
-  doc.text(`Scale 1:${scale}`, x, y - 1.6 * ui);
+  doc.text(reportScaleLabel(lang, scale), x, y - 1.6 * ui);
   doc.setTextColor(0);
 }
 
