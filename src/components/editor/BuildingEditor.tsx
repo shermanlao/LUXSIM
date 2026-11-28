@@ -1214,7 +1214,7 @@ export function BuildingEditor({
         architecturalLayersHidden?: boolean;
       };
       if (!res.ok) {
-        setStatus(local.error || "Could not build the storey and rooms from the plan.");
+        setStatus(local.error || "Could not build the storey and rooms from the plan. / 無法從圖則建立樓層與房間。");
         return;
       }
 
@@ -2207,7 +2207,7 @@ export function BuildingEditor({
       });
       const data = await res.json();
       if (!res.ok) {
-        setStatus(data.error || "Import failed");
+        setStatus(data.error || "Import failed / 匯入失敗");
         return;
       }
       if (data.warnings?.length) setStatus(data.warnings.join(" "));
@@ -2222,7 +2222,7 @@ export function BuildingEditor({
           version: 2 as const,
         }));
         setAssets((a) => [data.asset, ...a]);
-        setStatus("IFC imported — storeys/spaces loaded");
+        setStatus("IFC imported — storeys/spaces loaded / 已匯入 IFC — 已載入樓層／空間");
         return;
       }
 
@@ -2288,20 +2288,23 @@ export function BuildingEditor({
       }));
       setLayerDraftHidden(null);
       if (asset.kind === "dwg") {
-        setStatus(OFFICIAL_DWG_IMPORTED_STATUS);
+        setStatus(`${OFFICIAL_DWG_IMPORTED_STATUS} / 已從 DWG 匯入圖則。`);
       } else if (asset.kind === "pdf") {
-        const tip = data.warnings?.includes("PDF rasterized for display")
+        const extraWarnings = (data.warnings as string[] | undefined)?.filter(
+          (w: string) => w !== "PDF rasterized for display"
+        );
+        const tipEn = data.warnings?.includes("PDF rasterized for display")
           ? "PDF rasterized for display — use calibrate tool for scale"
           : "PDF imported — use calibrate tool for scale";
-        setStatus(
-          data.warnings?.filter((w: string) => w !== "PDF rasterized for display").length
-            ? `${tip} (${data.warnings.filter((w: string) => w !== "PDF rasterized for display").join("; ")})`
-            : tip
-        );
+        const tipZh = data.warnings?.includes("PDF rasterized for display")
+          ? "PDF 已光柵化以供顯示 — 請用校正比例工具設定比例"
+          : "已匯入 PDF — 請用校正比例工具設定比例";
+        const extra = extraWarnings?.length ? ` (${extraWarnings.join("; ")})` : "";
+        setStatus(`${tipEn}${extra} / ${tipZh}${extra}`);
       } else if (asset.kind === "image" && !(sourceWidthPx && sourceHeightPx)) {
-        setStatus("Plan imported, but image size could not be read — re-import if distorted.");
+        setStatus("Plan imported, but image size could not be read — re-import if distorted. / 已匯入圖則，但無法讀取影像尺寸 — 若變形請重新匯入。");
       } else {
-        setStatus(`Plan imported (${asset.kind}). Use calibrate tool to set scale.`);
+        setStatus(`Plan imported (${asset.kind}). Use calibrate tool to set scale. / 已匯入圖則（${asset.kind}）。請用校正比例工具設定比例。`);
       }
       if (officialShouldAskBuildAfterPlanImport(scene, asset.kind, readOnly)) {
         setAskBuildAfterPlanOpen(true);
@@ -2369,7 +2372,7 @@ export function BuildingEditor({
       /* use the status below */
     }
     if (!res.ok || !Array.isArray(data.entities) || !data.entities.length) {
-      throw new Error(data.error || "Could not update plan layers");
+      throw new Error(data.error || "Could not update plan layers / 無法更新圖則圖層");
     }
     cadSourceEntitiesByAssetRef.current.set(target.assetId, data.entities);
     return data.entities;
@@ -2415,7 +2418,7 @@ export function BuildingEditor({
           /* use the fallback status below */
         }
         if (!res.ok || !data.asset) {
-          setStatus(data.error || "Could not update plan layers");
+          setStatus(data.error || "Could not update plan layers / 無法更新圖則圖層");
           return;
         }
         const asset = data.asset;
@@ -2472,11 +2475,11 @@ export function BuildingEditor({
         try {
           source = await ensureCadSourceEntities(underlay);
         } catch (error) {
-          setStatus(error instanceof Error ? error.message : "Could not update plan layers");
+          setStatus(error instanceof Error ? error.message : "Could not update plan layers / 無法更新圖則圖層");
           return;
         }
         if (!source.length) {
-          setStatus("Could not update plan layers");
+          setStatus("Could not update plan layers / 無法更新圖則圖層");
           return;
         }
         const extracted = officialExtractVisibleCadEntities(source, hidden);
@@ -2490,7 +2493,7 @@ export function BuildingEditor({
           ),
         }));
         setLayerDraftHidden(null);
-        setStatus("Plan layers updated");
+        setStatus("Plan layers updated / 已更新圖則圖層");
       });
     } finally {
       setUploading(false);
@@ -2512,7 +2515,7 @@ export function BuildingEditor({
       underlays: s.underlays.map((u) => (u.id === underlay.id ? next : u)),
       ui: { ...s.ui, tool: "select" },
     }));
-    setStatus(`Calibrated: ${real} m across selection`);
+    setStatus(`Calibrated: ${real} m across selection / 已校正：選取範圍為 ${real} 米`);
   }
 
   async function setPdfUnderlayPage(pageIndex: number) {
@@ -2531,7 +2534,7 @@ export function BuildingEditor({
       );
       const data = await res.json();
       if (!res.ok) {
-        setStatus(data.error || "PDF page raster failed");
+        setStatus(data.error || "PDF page raster failed / 無法產生 PDF 頁光柵");
         return;
       }
       const rasterAsset = data.rasterAsset as AssetRow;
@@ -2562,8 +2565,8 @@ export function BuildingEditor({
       const extra = (data.warnings as string[] | undefined)?.join("; ");
       setStatus(
         extra
-          ? `PDF page ${raster.pageIndex + 1} rasterized — ${extra}`
-          : `PDF page ${raster.pageIndex + 1} rasterized for display`
+          ? `PDF page ${raster.pageIndex + 1} rasterized — ${extra} / PDF 第 ${raster.pageIndex + 1} 頁已光柵化 — ${extra}`
+          : `PDF page ${raster.pageIndex + 1} rasterized for display / PDF 第 ${raster.pageIndex + 1} 頁已光柵化以供顯示`
       );
       });
     } finally {
@@ -4640,9 +4643,9 @@ export function BuildingEditor({
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Name</th>
-                  <th>Room</th>
-                  <th>Pos</th>
+                  <th>{tx("Name / 名稱")}</th>
+                  <th>{tx("Room / 房間")}</th>
+                  <th>{tx("Pos / 位置")}</th>
                   <th />
                 </tr>
               </thead>
@@ -4989,7 +4992,7 @@ export function BuildingEditor({
               className="cad-props-card space-y-2"
               data-fixture-properties=""
             >
-              <p className="text-xs uppercase text-[var(--muted)]">Selected fixture</p>
+              <p className="text-xs uppercase text-[var(--muted)]">{tx("Selected fixture / 所選燈具")}</p>
               <OfficialMaybeInput
                   readOnly={readOnly}
                 className="input"
@@ -5007,7 +5010,7 @@ export function BuildingEditor({
                />
               {(["x", "y", "z"] as const).map((axis) => (
                 <div key={axis}>
-                  <label className="label">{axis.toUpperCase()} (m)</label>
+                  <label className="label">{tx(`${axis.toUpperCase()} (m) / ${axis.toUpperCase()}（米）`)}</label>
                   <OfficialMaybeInput
                   readOnly={readOnly}
                     className="input"
@@ -5025,7 +5028,7 @@ export function BuildingEditor({
                 </div>
               ))}
               <div>
-                <label className="label">Rotation (°)</label>
+                <label className="label">{tx("Rotation (°) / 旋轉（°）")}</label>
                 <div className="flex gap-2">
                   <OfficialMaybeInput
                   readOnly={readOnly}
@@ -5063,7 +5066,9 @@ export function BuildingEditor({
                   )}
                 </div>
                 <p className="text-[10px] text-[var(--muted)] mt-1">
-                  Arrow on Top view shows photometric rotation (IES C0 = +X at 0°).
+                  {tx(
+                    "Arrow on Top view shows photometric rotation (IES C0 = +X at 0°). / 俯視圖上的箭頭表示配光旋轉（IES C0 = 0° 時為 +X）。"
+                  )}
                 </p>
               </div>
               <FixtureLightConePreview

@@ -41,7 +41,7 @@ describe("official Import plan panel and DWG status", () => {
     const fnEnd = editor.indexOf("function onCalibrate", fnStart);
     const fn = editor.slice(fnStart, fnEnd);
     expect(fn).toContain("if (!res.ok)");
-    expect(fn).toContain("setStatus(data.error || \"Import failed\")");
+    expect(fn).toContain("setStatus(data.error || \"Import failed / 匯入失敗\")");
     expect(fn).toContain("dxfEntities: meta.entities");
   });
 });
