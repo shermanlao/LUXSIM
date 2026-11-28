@@ -154,6 +154,7 @@ describe("user guide", () => {
     expect(headings).toContain("多邊形排列 / Polygon array");
     expect(headings).toContain("自動佈燈 / Automatic placement");
     expect(headings).toContain("計算樓層 / Calc storey");
+    expect(headings).toContain("捨棄結果 / Discard results");
     expect(headings).toContain("等照度線與數值圖 / Isolines and value labels");
     expect(headings).toContain("房間屬性 / Room properties");
     expect(headings).toContain("專案燈具庫 / Fixture library");
@@ -767,6 +768,27 @@ describe("user guide", () => {
     expect(article).toContain("中文");
     expect(article).toContain("English");
     expect(article).toContain("GUIDE_LANG_STORAGE_KEY");
+  });
+
+  it("documents the Discard results command next to Calc actions", () => {
+    expect(guide).toMatch(/捨棄結果 \/ Discard results/);
+    expect(guide).toMatch(/\*\*Discard results\*\*/);
+    expect(guide).toMatch(/目前房間/);
+    expect(guide).toMatch(/全部結果/);
+    expect(guide).toMatch(/Current room/);
+    expect(guide).toMatch(/All results/);
+    expect(guide).toMatch(/\*\*Confirm\*\*/);
+    expect(guide).toMatch(/\*\*Cancel\*\*/);
+    expect(guide).toMatch(/false colour, isolines, value labels, and the results strip/i);
+    expect(guide).toMatch(/偽彩、等照度線、數值圖與結果列/);
+    expect(guide).toMatch(/Rooms, fixtures, and geometry are not deleted/);
+    expect(guide).toMatch(/房間、燈具與幾何不會被刪除/);
+    expect(guide).toMatch(/view-only|唯讀/);
+    expect(guide).toMatch(/nothing to discard|沒有可捨棄的結果/);
+    expect(guide).toMatch(/Undo/);
+    expect(guide).not.toMatch(/DIALux/);
+    const tips = read("src/lib/ui-tips.ts");
+    expect(tips).toContain('helpKey: "calc.discardResults"');
   });
 
   it("documents Calc storey for the active storey", () => {

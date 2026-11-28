@@ -141,6 +141,11 @@ export const UI_TIPS: UiTipSeed[] = [
     body: "Calculates every room on the active storey with the same official client solver as Calc room and Calc all, including wall surfaces. Rooms on other storeys are not recalculated; their existing results are kept. Rooms with no fixtures or missing photometry are skipped and explained in the status, while calculable rooms on this storey still receive results. If the storey has no rooms, or nothing left that can be calculated, the command refuses with a bilingual status and writes nothing new. Hidden on a view-only project.",
   },
   {
+    helpKey: "calc.discardResults",
+    title: "Discard results",
+    body: "Clears calculation results for the current room or for the whole project, after confirmation. False colour, isolines, value labels, and the results strip are cleared until you calculate again. Rooms, fixtures, and geometry are not deleted. If there are no results to discard, the command refuses with a bilingual status and does not open an empty confirm. Hidden on a view-only project.",
+  },
+  {
     helpKey: "export.dialuxVerification",
     title: "Verification pack",
     body: "Downloads rooms.json (height, ρ, MF 0.80 default), schedule.csv with rotation_deg, IES/LDT, geometry.dxf, and results CSV for an independent cross-check. Use closed rooms, normal luminaires, and match MF. Read README.txt inside the zip.",

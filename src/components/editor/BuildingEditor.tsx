@@ -204,7 +204,22 @@ import {
   writeFixtureInstances,
   type WriteInstancesCalcDeps,
 } from "@/lib/write-instances";
-import { decideFixtureChange } from "@/lib/discard-results-confirm";
+import {
+  DISCARD_RESULTS_COMMAND_BODY_EN,
+  DISCARD_RESULTS_COMMAND_BODY_ZH,
+  DISCARD_RESULTS_COMMAND_TITLE_EN,
+  DISCARD_RESULTS_COMMAND_TITLE_ZH,
+  DISCARD_RESULTS_SCOPE_ALL_EN,
+  DISCARD_RESULTS_SCOPE_ALL_ZH,
+  DISCARD_RESULTS_SCOPE_ROOM_EN,
+  DISCARD_RESULTS_SCOPE_ROOM_ZH,
+  decideFixtureChange,
+  defaultDiscardResultsScope,
+  formatDiscardResultsDoneStatus,
+  formatDiscardResultsRefuseStatus,
+  planDiscardResults,
+  type DiscardResultsScope,
+} from "@/lib/discard-results-confirm";
 import { commitAcceptedRcpProposals, planRcpCommit } from "@/lib/rcp-commit";
 import {
   commitScheduleImport,
@@ -397,6 +412,10 @@ function readImagePixelSize(file: File): Promise<{ width: number; height: number
   });
 }
 
+type PendingDiscard =
+  | { kind: "fixture"; roomIds: string[] }
+  | { kind: "command"; scope: DiscardResultsScope };
+
 type Props = {
   projectId: string;
   initialName: string;
@@ -445,7 +464,7 @@ export function BuildingEditor({
   const officialWait = useOfficialWaitDialog();
   const [calculating, setCalculating] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [pendingDiscardRoomIds, setPendingDiscardRoomIds] = useState<string[] | null>(null);
+  const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(null);
   const pendingFixtureApplyRef = useRef<(() => void) | null>(null);
   const [saveReminderOpen, setSaveReminderOpen] = useState(false);
   const [buildModelFirstOpen, setBuildModelFirstOpen] = useState(false);
@@ -1982,23 +2001,54 @@ export function BuildingEditor({
       return;
     }
     pendingFixtureApplyRef.current = apply;
-    setPendingDiscardRoomIds(decision.roomIdsToClear);
+    setPendingDiscard({ kind: "fixture", roomIds: decision.roomIdsToClear });
+  }
+
+  function requestDiscardResultsCommand() {
+    if (readOnly || calculating) return;
+    const resultsNow = latestRef.current.results;
+    const plan = planDiscardResults(resultsNow, "all", latestRef.current.scene.ui.activeRoomId);
+    if (!plan.ok) {
+      setStatus(formatDiscardResultsRefuseStatus(plan));
+      return;
+    }
+    setPendingDiscard({
+      kind: "command",
+      scope: defaultDiscardResultsScope(resultsNow, latestRef.current.scene.ui.activeRoomId),
+    });
+  }
+
+  function confirmDiscardResultsCommand(scope: DiscardResultsScope) {
+    const resultsNow = latestRef.current.results;
+    const plan = planDiscardResults(resultsNow, scope, latestRef.current.scene.ui.activeRoomId);
+    if (!plan.ok) {
+      setStatus(formatDiscardResultsRefuseStatus(plan));
+      return;
+    }
+    recordUndoFromLatest();
+    setResults(clearResultsForRooms(resultsNow, plan.roomIds));
+    setStatus(formatDiscardResultsDoneStatus(scope));
   }
 
   function confirmDiscardResults() {
     if (readOnly) return;
-    const roomIds = pendingDiscardRoomIds;
+    const pending = pendingDiscard;
+    setPendingDiscard(null);
+    if (!pending) return;
+    if (pending.kind === "command") {
+      pendingFixtureApplyRef.current = null;
+      confirmDiscardResultsCommand(pending.scope);
+      return;
+    }
     const apply = pendingFixtureApplyRef.current;
     pendingFixtureApplyRef.current = null;
-    setPendingDiscardRoomIds(null);
-    if (!roomIds) return;
-    setResults((r) => clearResultsForRooms(r, roomIds));
+    setResults((r) => clearResultsForRooms(r, pending.roomIds));
     apply?.();
   }
 
   function cancelDiscardResults() {
     pendingFixtureApplyRef.current = null;
-    setPendingDiscardRoomIds(null);
+    setPendingDiscard(null);
   }
 
   function beginMoveInstance(instanceId: string): boolean {
@@ -2008,7 +2058,7 @@ export function BuildingEditor({
     const decision = decideFixtureChange(latestRef.current.results, roomIds);
     if (decision.action === "apply") return true;
     pendingFixtureApplyRef.current = null;
-    setPendingDiscardRoomIds(decision.roomIdsToClear);
+    setPendingDiscard({ kind: "fixture", roomIds: decision.roomIdsToClear });
     return false;
   }
 
@@ -3981,6 +4031,16 @@ export function BuildingEditor({
           >
             {calculating && calcTarget === "all" ? "Calculating…" : "Calc all"}
           </button>
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs"
+            disabled={calculating}
+            onClick={requestDiscardResultsCommand}
+            title="Discard results / 捨棄結果"
+          >
+            Discard results
+          </button>
+          <HelpTip helpKey="calc.discardResults" />
             </>
           )}
           {status && (
@@ -5225,9 +5285,55 @@ export function BuildingEditor({
         onCreateFromPlan={() => void createStoreyAndRoomsFromPlan()}
       />
       <DiscardResultsDialog
-        open={pendingDiscardRoomIds != null && !readOnly}
+        open={pendingDiscard != null && !readOnly}
         onConfirm={confirmDiscardResults}
         onCancel={cancelDiscardResults}
+        titleEn={
+          pendingDiscard?.kind === "command" ? DISCARD_RESULTS_COMMAND_TITLE_EN : undefined
+        }
+        titleZh={
+          pendingDiscard?.kind === "command" ? DISCARD_RESULTS_COMMAND_TITLE_ZH : undefined
+        }
+        bodyEn={
+          pendingDiscard?.kind === "command" ? DISCARD_RESULTS_COMMAND_BODY_EN : undefined
+        }
+        bodyZh={
+          pendingDiscard?.kind === "command" ? DISCARD_RESULTS_COMMAND_BODY_ZH : undefined
+        }
+        scopeOptions={
+          pendingDiscard?.kind === "command"
+            ? [
+                {
+                  id: "room",
+                  labelEn: DISCARD_RESULTS_SCOPE_ROOM_EN,
+                  labelZh: DISCARD_RESULTS_SCOPE_ROOM_ZH,
+                  disabled: !planDiscardResults(
+                    results,
+                    "room",
+                    scene.ui.activeRoomId
+                  ).ok,
+                },
+                {
+                  id: "all",
+                  labelEn: DISCARD_RESULTS_SCOPE_ALL_EN,
+                  labelZh: DISCARD_RESULTS_SCOPE_ALL_ZH,
+                  disabled: !planDiscardResults(results, "all", scene.ui.activeRoomId).ok,
+                },
+              ]
+            : undefined
+        }
+        scope={pendingDiscard?.kind === "command" ? pendingDiscard.scope : undefined}
+        onScopeChange={(id) =>
+          setPendingDiscard((current) =>
+            current?.kind === "command"
+              ? { kind: "command", scope: id as DiscardResultsScope }
+              : current
+          )
+        }
+        confirmDisabled={
+          pendingDiscard?.kind === "command" &&
+          !planDiscardResults(results, pendingDiscard.scope, scene.ui.activeRoomId).ok
+        }
       />
       <SaveReminderDialog
         open={saveReminderOpen}

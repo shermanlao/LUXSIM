@@ -67,14 +67,14 @@ When zoomed in, the plan shows the hint *double-click empty area to reset*.
 
 ## 工作分頁與面板 / Workflow panels
 
-編輯器頂部的 **Construction**、**Light**、**Calculation**、**Documentation** 分頁決定左側、右側與底部面板要顯示什麼。左側欄是主要面板：若某個分頁只有一個面板，會放在左側，不會只出現在右側。切換分頁時，左側欄寬度保持不變，畫布左緣不會跳動。沒有內容的左欄或右欄會整欄收起，畫布會跟著加寬。有顯示的左側欄、右側欄，以及底部的 Light **Fixtures in project** 表與 Calculation 結果列，都可以最小化並還原：最小化後該面板內容會隱藏，畫布加寬，並留下可還原的窄條。此偏好只保存在此瀏覽器，不會寫入專案檔。沒有內容或不屬於該分頁的左欄或右欄仍會整欄隱藏，不會留下還原條。頂部分頁、Undo／Redo／Save、狀態列，以及圖面上的 **Top**／**Front**／**Side**／**3D** 與偽色／灰階／等照度線／數值／工作面顯示開關，在每個分頁都保持可用。狀態列與只在 Calculation 出現的偽色／灰階刻度條不能用這個方式最小化，外觀也不變。**Calc room**／**Calc storey**／**Calc all** 仍在頂部工具列。已開啟的偽色或灰階疊加在其他分頁仍會顯示，但圖面下方的偽色／灰階刻度條只在 **Calculation** 分頁出現。
+編輯器頂部的 **Construction**、**Light**、**Calculation**、**Documentation** 分頁決定左側、右側與底部面板要顯示什麼。左側欄是主要面板：若某個分頁只有一個面板，會放在左側，不會只出現在右側。切換分頁時，左側欄寬度保持不變，畫布左緣不會跳動。沒有內容的左欄或右欄會整欄收起，畫布會跟著加寬。有顯示的左側欄、右側欄，以及底部的 Light **Fixtures in project** 表與 Calculation 結果列，都可以最小化並還原：最小化後該面板內容會隱藏，畫布加寬，並留下可還原的窄條。此偏好只保存在此瀏覽器，不會寫入專案檔。沒有內容或不屬於該分頁的左欄或右欄仍會整欄隱藏，不會留下還原條。頂部分頁、Undo／Redo／Save、狀態列，以及圖面上的 **Top**／**Front**／**Side**／**3D** 與偽色／灰階／等照度線／數值／工作面顯示開關，在每個分頁都保持可用。狀態列與只在 Calculation 出現的偽色／灰階刻度條不能用這個方式最小化，外觀也不變。**Calc room**／**Calc storey**／**Calc all**／**Discard results** 仍在頂部工具列。已開啟的偽色或灰階疊加在其他分頁仍會顯示，但圖面下方的偽色／灰階刻度條只在 **Calculation** 分頁出現。
 
 - **Construction**：左側為 **Import plan**（含目前檔案、透明度、PDF 頁、Plan layers；唯讀時仍可看檔案與圖層並下載圖則）、Building 樹、Add／Copy storey（唯讀時隱藏）、樓層標高與層高、**Room height**，以及所有建模 Tools。右側只在已選房間且未選燈具時顯示建模屬性：名稱、高度、面積、原點、Bounding min，以及 ρ 地板／天花／牆面；不顯示工作面、網格間距或維護係數。選取燈具不會改動目前房間，也不會在此分頁顯示燈具屬性。沒有可顯示的右側內容時，右欄會收起。此分頁沒有專案燈具表、計算結果列或刻度條。
 - **Light**：左側只保留 Building 樹，方便選樓層或房間（仍會提示先選房間）。右側為 **Fixture library**（含 Add from org library、Upload、Generate LDT 對話框；唯讀時隱藏這些編輯操作）、佈燈工具，以及選取燈具後的屬性（位置、旋轉、光束錐預覽）。底部只在此分頁顯示 **Fixtures in project** 表。不顯示計算結果列或刻度條。
 - **Calculation**：左側同樣只有 Building 樹，用來選要查看結果的房間或樓層。右側為 Isoline levels（預設收合），以及選取房間後的計算屬性：房間名稱與面積（供對照）、**Workplane (m)** 與 **Show**、網格間距、維護係數／CIE 97，以及 EN 12464-1 assist。底部為此分頁的計算結果列。偽色／灰階刻度條只在此分頁、並且既有顯示條件成立時出現（Top 已開偽色且有結果，或 3D 為偽色／灰階）。
 - **Documentation**：左側顯示 **Documentation & export**（Project share、Full PDF report、Save .lxm、Verification pack），不顯示 Building 樹或 Import plan。右欄完全隱藏，不會留下空白右側條。沒有燈具表、計算結果列、刻度條或燈具庫。
 
-The **Construction**, **Light**, **Calculation**, and **Documentation** tabs at the top of the editor control what the left, right, and bottom panels show. The left rail is the primary panel: a tab that has only one panel shows it on the left, never as a right-only layout. The left rail width stays the same when you switch tabs, so the left edge of the canvas does not jump. If a rail has no content on that tab, it hides and the canvas grows. Visible left and right rails, and the bottom panels (the Light **Fixtures in project** table and the Calculation results strip), can be minimized and restored. Minimizing hides that panel’s content and grows the canvas; a compact restore control remains so you can bring it back. This preference stays in this browser and is not written into the project file. A rail that the current tab has no content for still hides completely — there is no restore strip for a rail the tab does not own. The top tabs, Undo / Redo / Save, the status line, and the on-canvas **Top** / **Front** / **Side** / **3D** view plus false colour / greyscale / isolines / labels / workplane display toggles stay available on every tab. The status bar and the Calculation-only false-colour / greyscale scale bar are unchanged, and are not minimized with these controls. **Calc room** / **Calc storey** / **Calc all** stay in the ribbon. False-colour or greyscale overlays you already turned on remain visible on other tabs; the false-colour / greyscale scale bar under the view appears only on **Calculation**.
+The **Construction**, **Light**, **Calculation**, and **Documentation** tabs at the top of the editor control what the left, right, and bottom panels show. The left rail is the primary panel: a tab that has only one panel shows it on the left, never as a right-only layout. The left rail width stays the same when you switch tabs, so the left edge of the canvas does not jump. If a rail has no content on that tab, it hides and the canvas grows. Visible left and right rails, and the bottom panels (the Light **Fixtures in project** table and the Calculation results strip), can be minimized and restored. Minimizing hides that panel’s content and grows the canvas; a compact restore control remains so you can bring it back. This preference stays in this browser and is not written into the project file. A rail that the current tab has no content for still hides completely — there is no restore strip for a rail the tab does not own. The top tabs, Undo / Redo / Save, the status line, and the on-canvas **Top** / **Front** / **Side** / **3D** view plus false colour / greyscale / isolines / labels / workplane display toggles stay available on every tab. The status bar and the Calculation-only false-colour / greyscale scale bar are unchanged, and are not minimized with these controls. **Calc room** / **Calc storey** / **Calc all** / **Discard results** stay in the ribbon. False-colour or greyscale overlays you already turned on remain visible on other tabs; the false-colour / greyscale scale bar under the view appears only on **Calculation**.
 
 - **Construction**: the left rail has **Import plan** (including the current file, opacity, PDF page, and Plan layers; view-only still shows the plan file and layer list, and plan download stays allowed), the Building tree, Add / Copy storey (hidden when view-only), storey elevation and height, **Room height**, and all modelling Tools. The right rail shows modelling room properties only when a room is selected and no fixture is selected: name, height, area, origin, Bounding min, and ρ floor / ceiling / walls. Workplane, grid spacing, and maintenance factor are not shown here. Selecting a fixture does not change the active room, and fixture properties are not shown on this tab. If the right rail would be empty, it hides. This tab has no fixtures table, results strip, or scale bar.
 - **Light**: the left rail keeps only the Building tree, so you can still select a storey or room (the existing prompt to select a room still applies). The right rail has **Fixture library** (Add from org library, Upload, and the Generate LDT dialog; view-only hides those edit controls), the light-placement tools, and the selected-fixture properties (position, rotation, light cone preview). The **Fixtures in project** table appears at the bottom on this tab only. There is no results strip or scale bar.
@@ -335,7 +335,7 @@ When you export the **Full PDF report**, the loading dialog shows *Exporting PDF
 
 ## 計算樓層 / Calc storey
 
-功能列的 **Calc room**、**Calc storey**、**Calc all** 是同一組官方計算按鈕；唯讀專案會隱藏整組，與其他編輯操作一致。
+功能列的 **Calc room**、**Calc storey**、**Calc all**、**Discard results** 是同一組官方計算按鈕；唯讀專案會隱藏整組，與其他編輯操作一致。
 
 1. 在左側建築樹選好目前樓層（可不必選房間）。
 2. 按 **Calc storey**（計算樓層）。狀態列會顯示「Calculating storey…／正在計算樓層…」，並使用與 **Calc room**／**Calc all** 相同的載入對話框「Calculating…／正在計算…」。
@@ -347,7 +347,7 @@ When you export the **Full PDF report**, the loading dialog shows *Exporting PDF
 
 ![計算樓層 / Calc storey](/docs/guide/calc-storey.svg)
 
-**Calc room**, **Calc storey**, and **Calc all** share the same official Calc control group on the file bar. The whole group is hidden on a view-only project, the same as other edit actions.
+**Calc room**, **Calc storey**, **Calc all**, and **Discard results** share the same official Calc control group on the file bar. The whole group is hidden on a view-only project, the same as other edit actions.
 
 1. Select the active storey in the building tree (a room selection is not required).
 2. Click **Calc storey**. The status shows *Calculating storey…* / *正在計算樓層…*, and the same loading dialog used by **Calc room** / **Calc all** appears (*Calculating…* / *正在計算…*).
@@ -356,6 +356,25 @@ When you export the **Full PDF report**, the loading dialog shows *Exporting PDF
 5. If the active storey has no rooms, or nothing left that can be calculated, the command refuses with a clear bilingual status and writes nothing new.
 6. After a successful storey calc, when the storey (not a single room) is selected, the bottom results strip shows this storey’s combined figures through the existing storey aggregator.
 7. **Calc room** still calculates only the active room; **Calc all** still calculates every room in the project. This increment does not add a “current view” calc scope.
+
+
+## 捨棄結果 / Discard results
+
+功能列的 **Discard results**（捨棄結果）與 **Calc room**、**Calc storey**、**Calc all** 同屬一組計算按鈕；唯讀專案會隱藏此指令，與其他計算操作一致。
+
+1. 按 **Discard results**。若專案內沒有任何計算結果，不會出現確認對話框，狀態列會以雙語說明沒有可捨棄的結果。
+2. 若有結果，會出現確認對話框，可選擇範圍：**目前房間**（只清除目前選取房間的結果）或 **全部結果**（清除專案內所有已有結果的房間）。按 **Confirm** 才會捨棄；按 **Cancel**、Esc 或點背景則不變更。
+3. 若尚未選房間，或目前房間沒有計算結果，「目前房間」範圍不可選，不會做空的破壞性確認。專案沒有任何結果時，指令會以雙語狀態拒絕，且不開啟對話框。
+4. 確認後，所選範圍的計算結果會被清除，包括偽彩、等照度線、數值圖與結果列，直到再按 Calculate。只捨棄一間房間時，其他房間（包括其他樓層）的結果會保留。房間、燈具與幾何不會被刪除。
+5. 此操作可像其他計算寫入一樣用 **Undo** 撤銷。變更燈具時出現的捨棄確認仍然適用，並非本指令。
+
+**Discard results** sits in the same official Calc control group as **Calc room**, **Calc storey**, and **Calc all**. It is hidden on a view-only project, the same as the other Calc actions.
+
+1. Click **Discard results**. If the project has no calculation results, the confirmation dialog is not shown, and the status explains in English and Chinese that there is nothing to discard.
+2. If there are results, a confirmation dialog lets you choose the scope: **Current room** (clears only the active room) or **All results** (clears every room in the project that has results). **Confirm** discards that scope. **Cancel**, Esc, or clicking the backdrop leaves the results unchanged.
+3. If no room is selected, or the active room has no results, **Current room** cannot be chosen, so an empty destructive confirm is not shown. If the project has no results at all, the command refuses with a bilingual status and does not open the dialog.
+4. After you confirm, calculation results for the chosen scope are cleared, including false colour, isolines, value labels, and the results strip, until you calculate again. If you discard only one room, results in other rooms (including other storeys) stay. Rooms, fixtures, and geometry are not deleted.
+5. The command can be undone with **Undo**, the same way as other calculation writes in this editor. The confirmation that appears when you change fixtures is separate, and still applies.
 
 ## 變更燈具與計算結果 / Changing fixtures and calculation results
 

@@ -42,3 +42,73 @@ export function resultsAfterDiscardConfirm(
 ): ResultsV2 {
   return clearResultsForRooms(results, roomIdsToClear);
 }
+
+export const DISCARD_RESULTS_COMMAND_TITLE_EN = "Discard results?";
+export const DISCARD_RESULTS_COMMAND_TITLE_ZH = "捨棄結果？";
+export const DISCARD_RESULTS_COMMAND_BODY_EN =
+  "This will discard the calculation results for the chosen scope. False colour, isolines, value labels, and the results strip will be cleared until you calculate again. Rooms, fixtures, and geometry are not deleted.";
+export const DISCARD_RESULTS_COMMAND_BODY_ZH =
+  "這會捨棄所選範圍的計算結果。偽彩、等照度線、數值圖與結果列都會被清除，直到再按 Calculate。房間、燈具與幾何不會被刪除。";
+export const DISCARD_RESULTS_SCOPE_ROOM_EN = "Current room";
+export const DISCARD_RESULTS_SCOPE_ROOM_ZH = "目前房間";
+export const DISCARD_RESULTS_SCOPE_ALL_EN = "All results";
+export const DISCARD_RESULTS_SCOPE_ALL_ZH = "全部結果";
+
+export type DiscardResultsScope = "room" | "all";
+
+export type DiscardResultsPlan =
+  | { ok: true; scope: DiscardResultsScope; roomIds: string[] }
+  | { ok: false; scope: DiscardResultsScope; reason: "no-room" | "no-results"; roomIds: [] };
+
+export function allRoomIdsWithResults(results: ResultsV2): string[] {
+  const walls = results.wallsByRoomId ?? {};
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of [...Object.keys(results.byRoomId ?? {}), ...Object.keys(walls)]) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    if (results.byRoomId[id] != null || walls[id] != null) out.push(id);
+  }
+  return out;
+}
+
+export function planDiscardResults(
+  results: ResultsV2,
+  scope: DiscardResultsScope,
+  activeRoomId: string | null | undefined
+): DiscardResultsPlan {
+  if (scope === "all") {
+    const roomIds = allRoomIdsWithResults(results);
+    if (!roomIds.length) return { ok: false, scope, reason: "no-results", roomIds: [] };
+    return { ok: true, scope, roomIds };
+  }
+  if (!activeRoomId) return { ok: false, scope, reason: "no-room", roomIds: [] };
+  const roomIds = roomIdsWithResults(results, [activeRoomId]);
+  if (!roomIds.length) return { ok: false, scope, reason: "no-results", roomIds: [] };
+  return { ok: true, scope, roomIds };
+}
+
+export function defaultDiscardResultsScope(
+  results: ResultsV2,
+  activeRoomId: string | null | undefined
+): DiscardResultsScope {
+  const roomPlan = planDiscardResults(results, "room", activeRoomId);
+  return roomPlan.ok ? "room" : "all";
+}
+
+export function formatDiscardResultsRefuseStatus(
+  plan: Extract<DiscardResultsPlan, { ok: false }>
+): string {
+  if (plan.scope === "room" && plan.reason === "no-room") {
+    return "Select a room first / 請先選房間";
+  }
+  if (plan.scope === "room") {
+    return "This room has no calculation results to discard / 此房間沒有可捨棄的計算結果";
+  }
+  return "No calculation results to discard / 沒有可捨棄的計算結果";
+}
+
+export function formatDiscardResultsDoneStatus(scope: DiscardResultsScope): string {
+  if (scope === "room") return "Discarded results for this room / 已捨棄此房間的計算結果";
+  return "Discarded all calculation results / 已捨棄全部計算結果";
+}

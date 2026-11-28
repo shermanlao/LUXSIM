@@ -1767,6 +1767,31 @@ body:has(.cad-editor-root) header nav {
 .discard-results-zh {
   color: #b8c8d0 !important;
 }
+.discard-results-scopes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.15rem 0 0.25rem;
+}
+.discard-results-scope {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.35rem 0.2rem;
+  color: #e8eef2;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.discard-results-scope input {
+  margin: 0.2rem 0 0;
+  accent-color: #3d8bfd;
+}
+.discard-results-scope.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .discard-results-actions {
   display: flex;
   justify-content: flex-end;

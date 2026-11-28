@@ -95,13 +95,13 @@ export function calcStatusTone(
   if (!status) return null;
   const lower = status.toLowerCase();
   if (
-    /fail|missing photometry|no fixtures|select or create|缺少|失敗|no rooms on this storey|此樓層沒有/.test(
+    /fail|missing photometry|no fixtures|select or create|select a room first|no calculation results to discard|缺少|失敗|no rooms on this storey|此樓層沒有|請先選房間|沒有可捨棄的計算結果/.test(
       lower
     ) ||
     lower.includes("no rooms have fixtures")
   ) {
     return "error";
   }
-  if (/calculat|計算/.test(status)) return "ok";
+  if (/calculat|計算|discarded|已捨棄/.test(status)) return "ok";
   return null;
 }
