@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useAppLang, useLocalizedText } from "@/components/AppLangProvider";
 import {
   DISCARD_RESULTS_BODY_EN,
   DISCARD_RESULTS_BODY_ZH,
@@ -45,6 +46,12 @@ export function DiscardResultsDialog({
   onScopeChange,
   confirmDisabled = false,
 }: Props) {
+  const { lang } = useAppLang();
+  const { tx } = useLocalizedText();
+  const title = lang === "zh" ? titleZh : titleEn;
+  const body = lang === "zh" ? bodyZh : bodyEn;
+  const confirmLabel = lang === "zh" ? "確認" : DISCARD_RESULTS_CONFIRM_LABEL;
+  const cancelLabel = lang === "zh" ? "取消" : DISCARD_RESULTS_CANCEL_LABEL;
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -69,15 +76,13 @@ export function DiscardResultsDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="discard-results-title" className="display">
-          {titleEn}
+          {title}
         </h2>
-        <p className="discard-results-zh">{titleZh}</p>
         <div id="discard-results-message">
-          <p>{bodyEn}</p>
-          <p className="discard-results-zh">{bodyZh}</p>
+          <p>{body}</p>
         </div>
         {scopeOptions && scopeOptions.length > 0 && (
-          <div className="discard-results-scopes" role="radiogroup" aria-label="Discard results scope / 捨棄結果範圍">
+          <div className="discard-results-scopes" role="radiogroup" aria-label={tx("Discard results scope / 捨棄結果範圍")}>
             {scopeOptions.map((option) => (
               <label
                 key={option.id}
@@ -91,17 +96,14 @@ export function DiscardResultsDialog({
                   disabled={option.disabled}
                   onChange={() => onScopeChange?.(option.id)}
                 />
-                <span>
-                  {option.labelEn}
-                  <span className="discard-results-zh"> {option.labelZh}</span>
-                </span>
+                <span>{lang === "zh" ? option.labelZh : option.labelEn}</span>
               </label>
             ))}
           </div>
         )}
         <div className="discard-results-actions">
           <button type="button" className="btn btn-secondary" onClick={onCancel}>
-            {DISCARD_RESULTS_CANCEL_LABEL}
+            {cancelLabel}
           </button>
           <button
             type="button"
@@ -109,7 +111,7 @@ export function DiscardResultsDialog({
             onClick={onConfirm}
             disabled={confirmDisabled}
           >
-            {DISCARD_RESULTS_CONFIRM_LABEL}
+            {confirmLabel}
           </button>
         </div>
       </div>

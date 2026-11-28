@@ -1,12 +1,18 @@
 # 使用手冊 / User guide
 
-LUXSIM 是照明設計輔助工具，不是標書認證計算。編輯器按鈕目前以英文為主，下文用這些英文名稱說明操作。
+LUXSIM 是照明設計輔助工具，不是標書認證計算。官方介面與本手冊可在英文與繁體中文之間切換；下文的操作名稱會對應你目前選擇的語言。
 
-LUXSIM is a lighting design assist tool, not a tender-certified calculation. The names below match the English labels in the editor.
+LUXSIM is a lighting design assist tool, not a tender-certified calculation. The official interface and this guide can switch between English and Traditional Chinese; the names below follow the language you have selected.
 
 在 [Projects](/projects) 開啟專案後即可使用編輯器。本頁說明平面圖視野、畫房、編輯房間角點，直線排列的端點點選、圓形排列和多邊形排列、自動佈燈，DXF 物件吸附，以及計算後在平面與 3D 視圖切換等照度線與數值圖，包括近日補上、用家需要記住的快捷鍵。工具旁的「？」按鈕也有簡短提示。
 
 Open a project from [Projects](/projects) to use the editor. This page explains plan view, room drawing, how to edit room corners, how to pick Line array endpoints, how to place a Circular or Polygon array, Automatic placement, DXF object snap, and how to switch Isolines and value labels on the plan and in the 3D view after Calculate, including the latest shortcuts. The **?** buttons next to tools also show short tips.
+
+## 語言 / Language
+
+標題列有 **Language**／**語言** 開關，選項只有 **English** 和 **繁體中文**。已登入時，同一個開關也在標題列的 **Account settings**（帳戶設定）裡，緊接在 **Save reminder**（儲存提醒）之前。唯讀專案一樣可以使用標題列的語言開關。選擇會記在這個瀏覽器裡，重新整理後仍會保留，並與使用手冊裡的語言按鈕共用同一項設定：改其中一個，另一個也會跟著變。官方介面（登入與帳戶列、專案列表、編輯器工作列與工具、以及原本中英並列的官方對話框與狀態文字）一次只顯示所選語言。本手冊也會跟從同一個選擇。
+
+The header has a **Language** / **語言** control. The options are **English** and **繁體中文** only. When you are signed in, the same control is also in header **Account settings**, immediately before **Save reminder**. It stays available in the header on view-only projects. The choice is remembered in this browser after reload, and it is shared with the language buttons in the in-app user guide: changing either one updates the other. Official surfaces (sign-in and account chrome, the project list, the editor workflow and tools, and official dialogs or status text that already had English and Chinese) show only the selected language at a time. This guide follows the same choice.
 
 ## 開啟專案 / Open a project
 

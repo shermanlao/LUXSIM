@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useAppLang } from "@/components/AppLangProvider";
 import {
   BUILD_MODEL_FIRST_BODY_EN,
   BUILD_MODEL_FIRST_BODY_ZH,
@@ -16,6 +17,9 @@ type Props = {
 
 /** Explains that 3D needs a storey contour or at least one room; does not switch the view. */
 export function BuildModelFirstDialog({ open, onDismiss }: Props) {
+  const { lang } = useAppLang();
+  const title = lang === "zh" ? BUILD_MODEL_FIRST_TITLE_ZH : BUILD_MODEL_FIRST_TITLE_EN;
+  const body = lang === "zh" ? BUILD_MODEL_FIRST_BODY_ZH : BUILD_MODEL_FIRST_BODY_EN;
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -40,16 +44,14 @@ export function BuildModelFirstDialog({ open, onDismiss }: Props) {
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="build-model-first-title" className="display">
-          {BUILD_MODEL_FIRST_TITLE_EN}
+          {title}
         </h2>
-        <p className="build-model-first-zh">{BUILD_MODEL_FIRST_TITLE_ZH}</p>
-        <div id="build-model-first-message">
-          <p>{BUILD_MODEL_FIRST_BODY_EN}</p>
-          <p className="build-model-first-zh">{BUILD_MODEL_FIRST_BODY_ZH}</p>
+                <div id="build-model-first-message">
+          <p>{body}</p>
         </div>
         <div className="build-model-first-actions">
           <button type="button" className="btn btn-accent" onClick={onDismiss}>
-            {BUILD_MODEL_FIRST_OK_LABEL}
+            {lang === "zh" ? "確定" : BUILD_MODEL_FIRST_OK_LABEL}
           </button>
         </div>
       </div>

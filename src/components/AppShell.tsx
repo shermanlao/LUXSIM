@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { NavAuth } from "@/components/NavAuth";
 import { SiteFooter } from "@/components/SiteFooter";
 
@@ -11,6 +12,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             LUX<span className="text-[var(--accent)]">SIM</span>
           </Link>
           <nav className="flex items-center gap-4 text-sm">
+            <LanguageSwitcher compact />
             <NavAuth />
           </nav>
         </div>

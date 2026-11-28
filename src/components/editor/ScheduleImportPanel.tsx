@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import type { FixtureCodeMapRule } from "@luxsim/project-io";
 import { lookupFixtureCode } from "@/lib/fixture-code-map";
 import {
@@ -45,6 +46,7 @@ export function ScheduleImportPanel({
   committing,
   onCommit,
 }: Props) {
+  const { lang, tx } = useLocalizedText();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
 
@@ -59,8 +61,8 @@ export function ScheduleImportPanel({
     if (lookup.status === "mapped" && lookup.luminaireId) {
       return luminaireNames[lookup.luminaireId] ?? lookup.luminaireId;
     }
-    if (lookup.status === "ambiguous") return "Ambiguous / 多項匹配";
-    return "Unmapped / 未對應";
+    if (lookup.status === "ambiguous") return tx("Ambiguous / 多項匹配");
+    return tx("Unmapped / 未對應");
   }
 
   function onFile(file: File | null) {
@@ -85,9 +87,9 @@ export function ScheduleImportPanel({
 
   return (
     <div className="cad-props-card space-y-2">
-      <p className="cad-section-title !mt-0">Import schedule / 匯入 schedule</p>
+      <p className="cad-section-title !mt-0">{tx("Import schedule / 匯入 schedule")}</p>
       <p className="text-[10px] text-[#8fa3ad]">
-        CSV columns: code, x, y [, z, rotationDeg] — coordinates in metres / 座標單位：米
+        {tx("CSV columns: code, x, y [, z, rotationDeg] — coordinates in metres / 座標單位：米")}
       </p>
       <input
         ref={fileRef}
@@ -144,7 +146,7 @@ export function ScheduleImportPanel({
                       <td className="tabular-nums">{Number.isFinite(row.x) ? row.x.toFixed(2) : "—"}</td>
                       <td className="tabular-nums">{Number.isFinite(row.y) ? row.y.toFixed(2) : "—"}</td>
                       <td className="text-[#8fa3ad]">
-                        {row.outsideRoom ? "Outside / 房外" : row.roomId ? "OK" : "—"}
+                        {row.outsideRoom ? tx("Outside / 房外") : row.roomId ? "OK" : "—"}
                       </td>
                       <td className="whitespace-nowrap">
                         <button
@@ -176,7 +178,7 @@ export function ScheduleImportPanel({
               className="btn btn-secondary !text-[10px]"
               onClick={() => onRowsChange(acceptAllMappedScheduleRows(rows))}
             >
-              Accept all mapped / 接受已對應
+              {tx("Accept all mapped / 接受已對應")}
             </button>
           </div>
 
@@ -186,7 +188,7 @@ export function ScheduleImportPanel({
               checked={calcAfterCommit}
               onChange={(e) => onCalcAfterCommitChange(e.target.checked)}
             />
-            Calc after commit / 提交後計算
+            {tx("Calc after commit / 提交後計算")}
           </label>
 
           <button
@@ -195,27 +197,27 @@ export function ScheduleImportPanel({
             disabled={!canCommit}
             title={
               summary.readyForCommit === 0
-                ? "Accept mapped rows first / 請先接受已對應列"
+                ? tx("Accept mapped rows first / 請先接受已對應列")
                 : undefined
             }
             onClick={() => onCommit({ calcAfterCommit })}
           >
             {committing
-              ? "Committing… / 提交中…"
-              : `Commit schedule (${summary.readyForCommit}) / 提交 (${summary.readyForCommit})`}
+              ? tx("Committing… / 提交中…")
+              : tx(`Commit schedule (${summary.readyForCommit}) / 提交 (${summary.readyForCommit})`)}
           </button>
 
           {summary.unmappedBlocked > 0 && (
             <p className="text-[10px] text-[#ffb088]">
               {summary.unmappedBlocked} accepted row(s) will not be written — update code map or
-              reject. / 已接受但未對應的列不會寫入。
+              {tx("reject. / 已接受但未對應的列不會寫入。")}
             </p>
           )}
         </>
       )}
 
       {!room && rows.length === 0 && (
-        <p className="text-[10px] text-[#8fa3ad]">Select active storey rooms for placement. / 請確認樓層與房間。</p>
+        <p className="text-[10px] text-[#8fa3ad]">{tx("Select active storey rooms for placement. / 請確認樓層與房間。")}</p>
       )}
     </div>
   );

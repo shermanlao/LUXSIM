@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, DragEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import type { PhotometricData } from "@luxsim/photometry";
 import { GenerateLdtForm } from "@/components/GenerateLdtForm";
 import { LibraryImportNameDialog } from "@/components/LibraryImportNameDialog";
@@ -45,6 +46,7 @@ async function postPhotometryFile(file: File, name: string) {
 }
 
 export function LibraryClient() {
+  const { lang, tx } = useLocalizedText();
   const [items, setItems] = useState<LumRow[]>([]);
   const [selected, setSelected] = useState<{
     id: string;
@@ -205,9 +207,9 @@ export function LibraryClient() {
         onCancel={cancelPending}
         onConfirm={() => void confirmPending()}
       />
-      <h1 className="display text-4xl mb-2">Luminaire library</h1>
+      <h1 className="display text-4xl mb-2">{tx("Luminaire library / 燈具庫")}</h1>
       <p className="text-[var(--muted)] mb-8">
-        {LIBRARY_INTRO_DISCLAIMER}
+        {tx(LIBRARY_INTRO_DISCLAIMER)}
       </p>
 
       <div className="grid lg:grid-cols-[1fr_1.1fr] gap-6">
@@ -303,7 +305,7 @@ export function LibraryClient() {
               <h2 className="display text-2xl mb-1">{selected.name}</h2>
               <p className="text-sm text-[var(--muted)] mb-4">
                 {libraryConeLabel(selected)
-                  ? selectedLibraryConeDisclaimer(libraryConeLabel(selected) ?? "")
+                  ? tx(selectedLibraryConeDisclaimer(libraryConeLabel(selected) ?? ""))
                   : `${selected.photometric.manufacturer || "Unknown manufacturer"} · ${selected.photometric.description}`}
               </p>
               <p className="text-xs mb-3">

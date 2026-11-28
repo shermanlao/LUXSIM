@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import type { RoomV2 } from "@luxsim/project-io";
 import { clampUtilance, DEFAULT_UTILANCE } from "@/lib/arrange-by-em";
 import {
@@ -99,6 +100,7 @@ export function FixtureArrayPanel({
   onPolygonPickActiveChange,
   runOfficialWait,
 }: Props) {
+  const { lang, tx } = useLocalizedText();
   const [mode, setMode] = useState<PanelMode>("rect");
   const [luminaireId, setLuminaireId] = useState(luminaires[0]?.id ?? "");
   const [rows, setRows] = useState("2");
@@ -383,14 +385,14 @@ export function FixtureArrayPanel({
   return (
     <div className="cad-props-card space-y-2">
       <p className="cad-section-title !mt-0 flex items-center gap-1">
-        Arrange · array / 排列
+        {tx("Arrange · array / 排列")}
         {mode === "line" && <HelpTip helpKey="tool.lineArray" />}
         {mode === "circle" && <HelpTip helpKey="tool.circleArray" />}
         {mode === "polygon" && <HelpTip helpKey="tool.polygonArray" />}
         {mode === "automatic" && <HelpTip helpKey="tool.automaticPlacement" />}
       </p>
       {!room && (
-        <p className="text-xs text-[#8fa3ad]">Select a room in the building tree first. / 請先在左側選房間。</p>
+        <p className="text-xs text-[#8fa3ad]">{tx("Select a room in the building tree first. / 請先在左側選房間。")}</p>
       )}
 
       <div className="flex flex-wrap gap-1">
@@ -417,20 +419,19 @@ export function FixtureArrayPanel({
               if (m !== "circle") onCirclePickChange(EMPTY_CIRCLE_PICK);
             }}
           >
-            {en}
-            <span className="block text-[9px] opacity-80">{zh}</span>
+            {lang === "zh" ? zh : en}
           </button>
         ))}
       </div>
 
-      <label className="label">Fixture / 燈具</label>
+      <label className="label">{tx("Fixture / 燈具")}</label>
       <select
         className="select"
         value={luminaireId}
         onChange={(e) => setLuminaireId(e.target.value)}
         disabled={!luminaires.length}
       >
-        {!luminaires.length && <option value="">Add fixtures to project</option>}
+        {!luminaires.length && <option value="">{tx("Add fixtures to project / 請先把燈具加入專案")}</option>}
         {luminaires.map((l) => (
           <option key={l.id} value={l.id}>
             {l.name}
@@ -441,21 +442,21 @@ export function FixtureArrayPanel({
 
       {fluxBlocked && (
         <p className="text-[10px] text-[#ffb088]">
-          Luminous flux Φ unknown — upload IES/LDT or set lumens in Library. / 缺少光通量 — 請上載
+          {tx("Luminous flux Φ unknown — upload IES/LDT or set lumens in Library. / 缺少光通量 — 請上載")}
           IES/LDT。
         </p>
       )}
 
       {mode === "automatic" ? (
         <>
-          <p className="text-[10px] text-[#8fa3ad]">{AUTOMATIC_PLACEMENT_HINT}</p>
+          <p className="text-[10px] text-[#8fa3ad]">{tx(AUTOMATIC_PLACEMENT_HINT)}</p>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="label">Target maint. Ēm (lx) / 目標維持照度</label>
+              <label className="label">{tx("Target maint. Ēm (lx) / 目標維持照度")}</label>
               <input className="input" value={targetEm} onChange={(e) => setTargetEm(e.target.value)} />
             </div>
             <div>
-              <label className="label">Utilance η / 利用系數</label>
+              <label className="label">{tx("Utilance η / 利用系數")}</label>
               <input
                 className="input"
                 value={utilance}
@@ -468,27 +469,27 @@ export function FixtureArrayPanel({
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="label">Max S/Hm / 最大距高比</label>
+              <label className="label">{tx("Max S/Hm / 最大距高比")}</label>
               <input className="input" value={maxSOverHm} onChange={(e) => setMaxSOverHm(e.target.value)} />
             </div>
             <div>
-              <label className="label">Wall offset (m) / 離牆</label>
+              <label className="label">{tx("Wall offset (m) / 離牆")}</label>
               <input className="input" value={wallOffset} onChange={(e) => setWallOffset(e.target.value)} />
             </div>
           </div>
           <p className="text-[10px] text-[#8fa3ad]">
-            n ≈ ceil((Ēm×A)/(Φ×η×MF)) · MF {maintenanceFactor.toFixed(2)} from room settings / 房間設定
+            {tx("n ≈ ceil((Ēm×A)/(Φ×η×MF)) · MF {maintenanceFactor.toFixed(2)} from room settings / 房間設定")}
             {placementDefaults?.templateEm
-              ? ` · EN assist ${placementDefaults.templateLabel ?? ""} Ēm ${placementDefaults.templateEm} lx, Uo ${placementDefaults.templateUo ?? "—"} (reference only, not certification) / EN 輔助目標（僅供參考，並非認證）`
+              ? tx(` · EN assist ${placementDefaults.templateLabel ?? ""} Ēm ${placementDefaults.templateEm} lx, Uo ${placementDefaults.templateUo ?? "—"} (reference only, not certification) / EN 輔助目標（僅供參考，並非認證）`)
               : ""}
           </p>
           {!utilanceTouched && (
             <p className="text-[10px] text-[#ffb088]">
-              Default η={DEFAULT_UTILANCE} — adjust for room finishes / 預設利用系數，請按實際修正。
+              {tx("Default η={DEFAULT_UTILANCE} — adjust for room finishes / 預設利用系數，請按實際修正。")}
             </p>
           )}
           {placementRefusal && (
-            <p className="text-[10px] text-[#ffb088]">{formatAutomaticPlacementRefusal(placementRefusal)}</p>
+            <p className="text-[10px] text-[#ffb088]">{tx(formatAutomaticPlacementRefusal(placementRefusal))}</p>
           )}
           {emEstimate && (
             <div className="text-[10px] text-[#c5d4dc] border border-[#3d5563] rounded p-2 space-y-0.5">
@@ -505,17 +506,19 @@ export function FixtureArrayPanel({
                 (max {emEstimate.maxSpacingToHm.toFixed(2)})
               </p>
               <p>
-                Est. avg maint. Ēm ≈ {emEstimate.estimatedMaintainedEmLx.toFixed(0)} lx (not calc) /
-                估算平均照度
+                {tx(
+                  `Est. avg maint. Ēm ≈ ${emEstimate.estimatedMaintainedEmLx.toFixed(0)} lx (not calc) / 估算平均維持照度（非計算結果）`
+                )}
               </p>
               {emEstimate.templateEm != null && (
                 <p>
-                  EN assist target {emEstimate.templateEm} lx, Uo {emEstimate.templateUo ?? "—"} (reference
-                  only) / EN 輔助目標（僅供參考）
+                  {tx(
+                    `EN assist target ${emEstimate.templateEm} lx, Uo ${emEstimate.templateUo ?? "—"} (reference only) / EN 輔助目標（僅供參考）`
+                  )}
                 </p>
               )}
               <p className="text-[#ffb088]">
-                Estimate only — run Calc for final Ēm / 僅供估算 — 請用 Calc 確認
+                {tx("Estimate only — run Calc for final Ēm / 僅供估算 — 請用 Calc 確認")}
               </p>
             </div>
           )}
@@ -547,19 +550,19 @@ export function FixtureArrayPanel({
               <input className="input" value={count} onChange={(e) => setCount(e.target.value)} />
             </div>
             <div>
-              <label className="label">Radius (m) / 半徑</label>
+              <label className="label">{tx("Radius (m) / 半徑")}</label>
               <input className="input" value={radius} onChange={(e) => setRadius(e.target.value)} />
             </div>
           </div>
-          <p className="text-[10px] text-[#8fa3ad]">{CIRCLE_ARRAY_PICK_HINT}</p>
-          <p className="text-[10px] text-[#8fa3ad]">{CIRCLE_ARRAY_ROTATION_REASON}</p>
+          <p className="text-[10px] text-[#8fa3ad]">{tx(CIRCLE_ARRAY_PICK_HINT)}</p>
+          <p className="text-[10px] text-[#8fa3ad]">{tx(CIRCLE_ARRAY_ROTATION_REASON)}</p>
           {!room ? null : !circlePick.centre ? (
             <p className="text-[10px] text-[#c5d4dc]">
-              Optional: click once on the Top plan to set the centre / 可在平面圖點一下設定圓心
+              {tx("Optional: click once on the Top plan to set the centre / 可在平面圖點一下設定圓心")}
             </p>
           ) : (
             <p className="text-[10px] text-[#c5d4dc]">
-              Centre at ({circlePick.centre.x.toFixed(2)}, {circlePick.centre.y.toFixed(2)}) m / 已設定圓心
+              {tx("Centre at ({circlePick.centre.x.toFixed(2)}, {circlePick.centre.y.toFixed(2)}) m / 已設定圓心")}
             </p>
           )}
           {circlePick.centre && (
@@ -572,7 +575,7 @@ export function FixtureArrayPanel({
                 onPreviewChange(null);
               }}
             >
-              Clear centre / 清除圓心
+              {tx("Clear centre / 清除圓心")}
             </button>
           )}
         </div>
@@ -582,23 +585,23 @@ export function FixtureArrayPanel({
             <label className="label">Count</label>
             <input className="input" value={count} onChange={(e) => setCount(e.target.value)} />
           </div>
-          <p className="text-[10px] text-[#8fa3ad]">{POLYGON_ARRAY_HINT}</p>
-          <p className="text-[10px] text-[#8fa3ad]">{POLYGON_ARRAY_ROTATION_REASON}</p>
+          <p className="text-[10px] text-[#8fa3ad]">{tx(POLYGON_ARRAY_HINT)}</p>
+          <p className="text-[10px] text-[#8fa3ad]">{tx(POLYGON_ARRAY_ROTATION_REASON)}</p>
           {!room ? null : polygonPick.vertices.length === 0 ? (
             <p className="text-[10px] text-[#c5d4dc]">
-              Optional: click on the Top plan to set a custom path / 可在平面圖點選自訂路徑
+              {tx("Optional: click on the Top plan to set a custom path / 可在平面圖點選自訂路徑")}
             </p>
           ) : !polygonPick.finished ? (
             <p className="text-[10px] text-[#c5d4dc]">
-              Click to add vertices, Enter or double-click to finish, or click near the first vertex to close / 請繼續點選頂點，Enter 或雙擊完成開放路徑，或點近起點閉合
+              {tx("Click to add vertices, Enter or double-click to finish, or click near the first vertex to close / 請繼續點選頂點，Enter 或雙擊完成開放路徑，或點近起點閉合")}
             </p>
           ) : polygonPick.closed ? (
             <p className="text-[10px] text-[#c5d4dc]">
-              Closed path with {polygonPick.vertices.length} vertices / 已設定封閉路徑
+              {tx("Closed path with {polygonPick.vertices.length} vertices / 已設定封閉路徑")}
             </p>
           ) : (
             <p className="text-[10px] text-[#c5d4dc]">
-              Open path with {polygonPick.vertices.length} vertices / 已設定開放路徑
+              {tx("Open path with {polygonPick.vertices.length} vertices / 已設定開放路徑")}
             </p>
           )}
           {(polygonPick.vertices.length > 0 || polygonPick.finished) && (
@@ -611,7 +614,7 @@ export function FixtureArrayPanel({
                 onPreviewChange(null);
               }}
             >
-              Clear path / 清除路徑
+              {tx("Clear path / 清除路徑")}
             </button>
           )}
         </div>
@@ -621,19 +624,19 @@ export function FixtureArrayPanel({
             <label className="label">Count</label>
             <input className="input" value={count} onChange={(e) => setCount(e.target.value)} />
           </div>
-          <p className="text-[10px] text-[#8fa3ad]">{LINE_ARRAY_PICK_HINT}</p>
+          <p className="text-[10px] text-[#8fa3ad]">{tx(LINE_ARRAY_PICK_HINT)}</p>
           {!room ? null : !linePick.start ? (
             <p className="text-[10px] text-[#c5d4dc]">
-              Optional: click two points on the Top plan / 可在平面圖點兩下設定線段
+              {tx("Optional: click two points on the Top plan / 可在平面圖點兩下設定線段")}
             </p>
           ) : !linePick.end ? (
             <p className="text-[10px] text-[#c5d4dc]">
-              Click the end point on the Top plan / 請在平面圖點選終點
+              {tx("Click the end point on the Top plan / 請在平面圖點選終點")}
             </p>
           ) : (
             <p className="text-[10px] text-[#c5d4dc]">
               Line from ({linePick.start.x.toFixed(2)}, {linePick.start.y.toFixed(2)}) to (
-              {linePick.end.x.toFixed(2)}, {linePick.end.y.toFixed(2)}) m / 已設定線段
+             {tx(" {linePick.end.x.toFixed(2)}, {linePick.end.y.toFixed(2)}) m / 已設定線段")}
             </p>
           )}
           {(linePick.start || linePick.end) && (
@@ -646,7 +649,7 @@ export function FixtureArrayPanel({
                 onPreviewChange(null);
               }}
             >
-              Clear line / 清除線段
+              {tx("Clear line / 清除線段")}
             </button>
           )}
         </div>
@@ -657,7 +660,7 @@ export function FixtureArrayPanel({
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="label">
-                {lineComplete ? "Along line (m) / 沿線間距" : "Spacing X (m)"}
+                {lineComplete ? tx("Along line (m) / 沿線間距") : tx("Spacing X (m) / 間距 X（米）")}
               </label>
               <input
                 className="input"
@@ -703,17 +706,17 @@ export function FixtureArrayPanel({
             </div>
           </div>
           {mode === "line" && (
-            <p className="text-[10px] text-[#8fa3ad]">{LINE_ARRAY_SPACING_Y_REASON}</p>
+            <p className="text-[10px] text-[#8fa3ad]">{tx(LINE_ARRAY_SPACING_Y_REASON)}</p>
           )}
           {mode === "circle" && (
-            <p className="text-[10px] text-[#8fa3ad]">{CIRCLE_ARRAY_UNUSED_FIELDS_REASON}</p>
+            <p className="text-[10px] text-[#8fa3ad]">{tx(CIRCLE_ARRAY_UNUSED_FIELDS_REASON)}</p>
           )}
           {mode === "polygon" && (
-            <p className="text-[10px] text-[#8fa3ad]">{POLYGON_ARRAY_UNUSED_FIELDS_REASON}</p>
+            <p className="text-[10px] text-[#8fa3ad]">{tx(POLYGON_ARRAY_UNUSED_FIELDS_REASON)}</p>
           )}
           {lineComplete && derivedLineSpacing == null && (
             <p className="text-[10px] text-[#8fa3ad]">
-              One fixture is placed at the midpoint of the line. / 單盞放在線段中點。
+              {tx("One fixture is placed at the midpoint of the line. / 單盞放在線段中點。")}
             </p>
           )}
         </>
@@ -725,7 +728,7 @@ export function FixtureArrayPanel({
           checked={calcAfterPlace}
           onChange={(e) => onCalcAfterPlaceChange(e.target.checked)}
         />
-        Calc after place / 放置後計算
+        {tx("Calc after place / 放置後計算")}
       </label>
 
       {(previewCount > 0 || previewSkippedOccupied > 0) && (
@@ -744,7 +747,7 @@ export function FixtureArrayPanel({
           onClick={handlePreview}
           disabled={!room || fluxBlocked}
         >
-          Preview / 預覽
+          {tx("Preview / 預覽")}
         </button>
         <button
           type="button"
@@ -752,7 +755,7 @@ export function FixtureArrayPanel({
           onClick={handleApplyClick}
           disabled={!room || !luminaireId || applying || fluxBlocked}
         >
-          {applying ? "Applying… / 套用中…" : "Apply / 套用"}
+          {applying ? tx("Applying… / 套用中…") : tx("Apply / 套用")}
         </button>
         <button type="button" className="btn btn-secondary !text-xs" onClick={onCancel}>
           Cancel

@@ -1,10 +1,13 @@
 "use client";
 
+import { useLocalizedText } from "@/components/AppLangProvider";
+
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { FormEvent, useEffect, useState } from "react";
 
 export default function RegisterPage() {
+  const { tx } = useLocalizedText();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [registrationOpen, setRegistrationOpen] = useState<boolean | null>(null);
@@ -41,7 +44,7 @@ export default function RegisterPage() {
       const data = await res.json().catch(() => ({}));
       setLoading(false);
       if (res.status === 403) setRegistrationOpen(false);
-      setError(data.error || "Registration failed");
+      setError(data.error || "Registration failed / 註冊失敗");
       return;
     }
     const sign = await signIn("credentials", {
@@ -51,7 +54,7 @@ export default function RegisterPage() {
     });
     setLoading(false);
     if (sign?.error) {
-      setError("Account created — please sign in");
+      setError("Account created — please sign in / 帳戶已建立 — 請登入");
       window.location.href = "/login";
       return;
     }
@@ -60,15 +63,15 @@ export default function RegisterPage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-16">
-      <h1 className="display text-4xl mb-2">Create workspace</h1>
-      <p className="text-[var(--muted)] mb-8">Start importing IES/LDT and designing rooms</p>
+      <h1 className="display text-4xl mb-2">{tx("Create workspace / 建立工作區")}</h1>
+      <p className="text-[var(--muted)] mb-8">{tx("Start importing IES/LDT and designing rooms / 開始匯入 IES/LDT 並設計房間")}</p>
       {registrationOpen === false ? (
         <div className="panel p-6 space-y-4">
-          <p>Public registration is closed. Ask a site administrator to create your account.</p>
+          <p>{tx("Public registration is closed. Ask a site administrator to create your account. / 公開註冊已關閉。請網站管理員為你開戶。")}</p>
           <p className="text-sm text-[var(--muted)]">
-            Already registered?{" "}
+            {tx("Already registered? / 已經註冊？")}{" "}
             <Link href="/login" className="text-[var(--accent-2)] underline">
-              Sign in
+              {tx("Sign in / 登入")}
             </Link>
           </p>
         </div>
@@ -77,25 +80,25 @@ export default function RegisterPage() {
           <form onSubmit={onSubmit} className="panel p-6 space-y-4">
             <div>
               <label className="label" htmlFor="name">
-                Your name
+                {tx("Your name / 姓名")}
               </label>
               <input className="input" id="name" name="name" />
             </div>
             <div>
               <label className="label" htmlFor="orgName">
-                Organization
+                {tx("Organization / 機構")}
               </label>
-              <input className="input" id="orgName" name="orgName" placeholder="My studio" />
+              <input className="input" id="orgName" name="orgName" placeholder={tx("My studio / 我的工作室")} />
             </div>
             <div>
               <label className="label" htmlFor="email">
-                Email
+                {tx("Email / 電郵")}
               </label>
               <input className="input" id="email" name="email" type="email" required />
             </div>
             <div>
               <label className="label" htmlFor="password">
-                Password
+                {tx("Password / 密碼")}
               </label>
               <input
                 className="input"
@@ -106,15 +109,15 @@ export default function RegisterPage() {
                 required
               />
             </div>
-            {error && <p className="text-sm text-red-700">{error}</p>}
+            {error && <p className="text-sm text-red-700">{tx(error)}</p>}
             <button className="btn btn-accent w-full" disabled={loading || registrationOpen === null}>
-              {loading ? "Creating…" : "Create account"}
+              {loading ? tx("Creating… / 正在建立…") : tx("Create account / 建立帳戶")}
             </button>
           </form>
           <p className="mt-4 text-sm text-[var(--muted)]">
-            Already registered?{" "}
+            {tx("Already registered? / 已經註冊？")}{" "}
             <Link href="/login" className="text-[var(--accent-2)] underline">
-              Sign in
+              {tx("Sign in / 登入")}
             </Link>
           </p>
         </>

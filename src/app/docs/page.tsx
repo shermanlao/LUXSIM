@@ -1,3 +1,4 @@
+import { Tx } from "@/components/Tx";
 import Link from "next/link";
 
 export default function DocsPage() {
@@ -10,7 +11,7 @@ export default function DocsPage() {
       <ul className="space-y-3 text-sm">
         <li>
           <Link className="text-[var(--accent-2)] underline text-base font-semibold" href="/docs/guide">
-            User guide / 使用手冊
+            <Tx text="User guide / 使用手冊" />
           </Link>
           <p className="text-[var(--muted)] mt-1">
             Plan zoom, drawing rooms, Backspace and Esc, and room properties.

@@ -314,6 +314,7 @@ import { BuildModelFirstDialog } from "./BuildModelFirstDialog";
 import { AskBuildAfterPlanDialog } from "./AskBuildAfterPlanDialog";
 import { officialShouldAskBuildAfterPlanImport } from "@/lib/official-ask-build-after-plan";
 import { DiscardResultsDialog } from "./DiscardResultsDialog";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import { SaveReminderDialog } from "./SaveReminderDialog";
 import { FixtureLightConePreview } from "./FixtureLightConePreview";
 import { PolarPreview } from "@/components/PolarPreview";
@@ -446,6 +447,7 @@ export function BuildingEditor({
   shareBasePath,
   cacheUserId,
 }: Props) {
+  const { tx } = useLocalizedText();
   const [name, setName] = useState(initialName);
   const [scene, setScene] = useState<ProjectSceneV2>(initialScene);
   const [results, setResults] = useState<ResultsV2>(initialResults);
@@ -3360,9 +3362,9 @@ export function BuildingEditor({
   const viewMode = scene.ui.viewMode === "bottom" ? "top" : scene.ui.viewMode;
 
   const viewTabs: { mode: ViewMode; label: string; icon: ReactElement }[] = [
-    { mode: "top", label: "Top", icon: <IconViewTop /> },
-    { mode: "front", label: "Front", icon: <IconViewElevation /> },
-    { mode: "side", label: "Side", icon: <IconViewElevation /> },
+    { mode: "top", label: tx("Top / 俯視"), icon: <IconViewTop /> },
+    { mode: "front", label: tx("Front / 立面"), icon: <IconViewElevation /> },
+    { mode: "side", label: tx("Side / 側面"), icon: <IconViewElevation /> },
     { mode: "persp3d", label: "3D", icon: <IconView3d /> },
   ];
 
@@ -3966,7 +3968,7 @@ export function BuildingEditor({
         </p>
       </header>
 
-      <nav className="cad-ribbon" role="tablist" aria-label="Workflow mode">
+      <nav className="cad-ribbon" role="tablist" aria-label={tx("Workflow mode / 工作模式")}>
         {WORKFLOW_MODES.map((m) => (
           <button
             key={m.id}
@@ -3977,13 +3979,31 @@ export function BuildingEditor({
             onClick={() => setWorkflowMode(m.id)}
           >
             {modeIcons[m.id]}
-            {m.label}
+            {tx(
+              m.id === "construction"
+                ? "Construction / 建模"
+                : m.id === "light"
+                  ? "Light / 燈光"
+                  : m.id === "calculation"
+                    ? "Calculation / 計算"
+                    : "Documentation / 文件"
+            )}
           </button>
         ))}
-        <span className="cad-ribbon__hint">{workflowMeta.hint}</span>
+        <span className="cad-ribbon__hint">
+          {tx(
+            workflow === "construction"
+              ? "Draw closed rooms, import plans, set height and reflectance. / 繪製封閉房間、匯入圖則，並設定高度與反射率。"
+              : workflow === "light"
+                ? "Select a room, drag fixtures from the library, set rotation. / 選取房間，從燈具庫拖放燈具，並設定旋轉。"
+                : workflow === "calculation"
+                  ? "Run client calc, review lux / UGR, maintenance factor and EN assist. / 執行客戶端計算，檢視照度／UGR、維護係數與 EN 輔助。"
+                  : "Reports, .lxm, verification pack. / 報告、.lxm 與核對包。"
+          )}
+        </span>
         <div className="cad-ribbon__actions">
           {readOnly ? (
-            <span className="text-xs text-[#8fa3ad]">View only</span>
+            <span className="text-xs text-[#8fa3ad]">{tx("View only / 唯讀")}</span>
           ) : (
             <>
           <button
@@ -3992,7 +4012,7 @@ export function BuildingEditor({
             disabled={!canUndo}
             onClick={undoEdit}
           >
-            Undo
+            {tx("Undo / 復原")}
           </button>
           <button
             type="button"
@@ -4000,10 +4020,10 @@ export function BuildingEditor({
             disabled={!canRedo}
             onClick={redoEdit}
           >
-            Redo
+            {tx("Redo / 重做")}
           </button>
           <button type="button" className="btn btn-secondary !text-xs" disabled={saving} onClick={() => void save()}>
-            {saving ? "Saving…" : "Save"}
+            {saving ? tx("Saving… / 正在儲存…") : tx("Save / 儲存")}
           </button>
           <button
             type="button"
@@ -4011,16 +4031,16 @@ export function BuildingEditor({
             disabled={calculating}
             onClick={() => void runCalc("room")}
           >
-            {calculating && calcTarget === "room" ? "Calculating…" : "Calc room"}
+            {calculating && calcTarget === "room" ? tx("Calculating… / 正在計算…") : tx("Calc room / 計算房間")}
           </button>
           <button
             type="button"
             className="btn btn-secondary !text-xs"
             disabled={calculating}
             onClick={() => void runCalc("storey")}
-            title="Calc storey / 計算樓層"
+            title={tx("Calc storey / 計算樓層")}
           >
-            {calculating && calcTarget === "storey" ? "Calculating…" : "Calc storey"}
+            {calculating && calcTarget === "storey" ? tx("Calculating… / 正在計算…") : tx("Calc storey / 計算樓層")}
           </button>
           <HelpTip helpKey="calc.storey" />
           <button
@@ -4029,16 +4049,16 @@ export function BuildingEditor({
             disabled={calculating}
             onClick={() => void runCalc("all")}
           >
-            {calculating && calcTarget === "all" ? "Calculating…" : "Calc all"}
+            {calculating && calcTarget === "all" ? tx("Calculating… / 正在計算…") : tx("Calc all / 計算全部")}
           </button>
           <button
             type="button"
             className="btn btn-secondary !text-xs"
             disabled={calculating}
             onClick={requestDiscardResultsCommand}
-            title="Discard results / 捨棄結果"
+            title={tx("Discard results / 捨棄結果")}
           >
-            Discard results
+            {tx("Discard results / 捨棄結果")}
           </button>
           <HelpTip helpKey="calc.discardResults" />
             </>
@@ -4049,7 +4069,7 @@ export function BuildingEditor({
               role="status"
               aria-live="polite"
             >
-              {status}
+              {tx(status)}
             </span>
           )}
         </div>
@@ -4058,7 +4078,7 @@ export function BuildingEditor({
 
       {readOnly && (
         <p className="view-only-banner" role="status">
-          View only — you can browse this project, but you cannot edit it.
+          {tx("View only — you can browse this project, but you cannot edit it. / 唯讀 — 可以瀏覽此專案，但不能編輯。")}
         </p>
       )}
 
@@ -4090,7 +4110,7 @@ export function BuildingEditor({
           <>
           {showLeftDocumentation && (
           <div className="border-t border-[#3d5563] pt-2 space-y-2" data-documentation-export="">
-            <p className="cad-section-title">Documentation &amp; export</p>
+            <p className="cad-section-title">{tx("Documentation & export / 文件與匯出")}</p>
             {!readOnly && (
               <ProjectSharePanel projectId={projectId} />
             )}
@@ -4211,7 +4231,7 @@ export function BuildingEditor({
           {showConstructionEditors && !readOnly && (
             <>
               <button type="button" className="btn btn-secondary w-full !text-xs" onClick={addStorey}>
-                Add storey
+                {tx("Add storey / 新增樓層")}
               </button>
               <div className="flex items-center gap-1">
                 <button
@@ -4220,7 +4240,7 @@ export function BuildingEditor({
                   className="btn btn-secondary w-full !text-xs"
                   onClick={copyStorey}
                 >
-                  Copy storey
+                  {tx("Copy storey / 複製樓層")}
                 </button>
                 <HelpTip helpKey="tool.copyStorey" />
               </div>
@@ -4340,13 +4360,13 @@ export function BuildingEditor({
 
           {showConstructionTools && (
           <div className="border-t border-[#3d5563] pt-2 space-y-2">
-            <h3 className="font-semibold text-sm text-white/95">Tools</h3>
+            <h3 className="font-semibold text-sm text-white/95">{tx("Tools / 工具")}</h3>
             {(
               [
-                ["select", "Select / move", null, IconSelect] as const,
-                ["drawRoom", "Draw room", "tool.drawRoom", IconDrawRoom] as const,
-                ["drawStoreyContour", "Draw storey contour", "tool.drawStoreyContour", IconDrawRoom] as const,
-                ["calibrate", "Calibrate scale", null, IconCalibrate] as const,
+                ["select", "Select / move / 選取／移動", null, IconSelect] as const,
+                ["drawRoom", "Draw room / 畫房", "tool.drawRoom", IconDrawRoom] as const,
+                ["drawStoreyContour", "Draw storey contour / 樓層輪廓", "tool.drawStoreyContour", IconDrawRoom] as const,
+                ["calibrate", "Calibrate scale / 校正比例", null, IconCalibrate] as const,
               ] as const
             ).map(([tool, label, helpKey, Icon]) => (
               <div key={tool} className="flex items-center gap-1">
@@ -4359,7 +4379,7 @@ export function BuildingEditor({
                   onClick={() => selectEditorTool(tool)}
                 >
                   <Icon className="w-4 h-4 shrink-0 opacity-90" />
-                  {label}
+                  {tx(label)}
                 </button>
                 {helpKey && <HelpTip helpKey={helpKey} />}
               </div>
@@ -4371,7 +4391,7 @@ export function BuildingEditor({
             )}
             {scene.ui.tool === "calibrate" && (
               <div>
-                <label className="label">Real distance (m)</label>
+                <label className="label">{tx("Real distance (m) / 實際距離（米）")}</label>
                 <OfficialMaybeInput
                   readOnly={readOnly}
                   className="input"
@@ -4379,23 +4399,23 @@ export function BuildingEditor({
                   onChange={(e) => setCalibDist(e.target.value)}
                  />
                 <p className="text-[10px] text-[var(--muted)] mt-1">
-                  Click two points on the plan after setting distance.
+                  {tx("Click two points on the plan after setting distance. / 設定距離後，在圖則上點兩點。")}
                 </p>
               </div>
             )}
             <div className="pt-2 space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-sm">Rectangle L×W</h3>
+                <h3 className="font-semibold text-sm">{tx("Rectangle L×W / 矩形長×寬")}</h3>
                 <HelpTip helpKey="tool.drawRect" />
               </div>
-              <label className="label">Length (mm)</label>
+              <label className="label">{tx("Length (mm) / 長度（毫米）")}</label>
               <OfficialMaybeInput
                   readOnly={readOnly}
                 className="input"
                 value={rectLenMm}
                 onChange={(e) => setRectLenMm(e.target.value)}
                />
-              <label className="label">Width (mm)</label>
+              <label className="label">{tx("Width (mm) / 寬度（毫米）")}</label>
               <OfficialMaybeInput
                   readOnly={readOnly}
                 className="input"
@@ -4409,7 +4429,7 @@ export function BuildingEditor({
                 onClick={createRectRoom}
               >
                 <IconRect className="w-4 h-4 shrink-0 opacity-90" />
-                Create rectangle
+                {tx("Create rectangle / 建立矩形")}
               </button>
               <div className="flex items-center gap-1 pt-1">
                 <button
@@ -4420,7 +4440,7 @@ export function BuildingEditor({
                   onClick={() => void createRoomsFromDxf()}
                 >
                   <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  Create rooms from DXF
+                  {tx("Create rooms from DXF / 從 DXF 建立房間")}
                 </button>
                 <HelpTip helpKey="tool.createRoomsFromDxf" />
               </div>
@@ -4434,7 +4454,7 @@ export function BuildingEditor({
                   onClick={startUnionRooms}
                 >
                   <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  Union rooms
+                  {tx("Union rooms / 聯集房間")}
                 </button>
                 <HelpTip helpKey="tool.unionRooms" />
               </div>
@@ -4448,7 +4468,7 @@ export function BuildingEditor({
                   onClick={startSubtractRooms}
                 >
                   <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  Subtract rooms
+                  {tx("Subtract rooms / 減去房間")}
                 </button>
                 <HelpTip helpKey="tool.subtractRooms" />
               </div>
@@ -4462,7 +4482,7 @@ export function BuildingEditor({
                   onClick={startIntersectRooms}
                 >
                   <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  Intersect rooms
+                  {tx("Intersect rooms / 相交房間")}
                 </button>
                 <HelpTip helpKey="tool.intersectRooms" />
               </div>
@@ -4476,7 +4496,7 @@ export function BuildingEditor({
                   onClick={startXorRooms}
                 >
                   <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  XOR rooms
+                  {tx("XOR rooms / 互斥房間")}
                 </button>
                 <HelpTip helpKey="tool.xorRooms" />
               </div>
@@ -4490,7 +4510,7 @@ export function BuildingEditor({
                   onClick={startAlignRooms}
                 >
                   <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  Align rooms
+                  {tx("Align rooms / 對齊房間")}
                 </button>
                 <HelpTip helpKey="tool.alignRooms" />
               </div>
@@ -4519,7 +4539,7 @@ export function BuildingEditor({
                   onClick={startDistributeRooms}
                 >
                   <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  Distribute rooms
+                  {tx("Distribute rooms / 均勻分布房間")}
                 </button>
                 <HelpTip helpKey="tool.distributeRooms" />
               </div>
@@ -4548,7 +4568,7 @@ export function BuildingEditor({
                   onClick={startFilletCorner}
                 >
                   <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  Fillet corner
+                  {tx("Fillet corner / 圓角")}
                 </button>
                 <HelpTip helpKey="tool.filletCorner" />
               </div>
@@ -4562,7 +4582,7 @@ export function BuildingEditor({
                   onClick={startFilletAllCorners}
                 >
                   <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  Fillet all corners
+                  {tx("Fillet all corners / 全部圓角")}
                 </button>
                 <HelpTip helpKey="tool.filletAllCorners" />
               </div>
@@ -4599,7 +4619,7 @@ export function BuildingEditor({
             data-fixtures-in-project=""
           >
             <div className="cad-chrome-panel-bar">
-              <p className="cad-section-title">Fixtures in project ({scene.instances.length})</p>
+              <p className="cad-section-title">{tx("Fixtures in project / 專案燈具")} ({scene.instances.length})</p>
               <EditorChromeToggle
                 panel="fixtures"
                 minimized={chromeMin.fixtures}
@@ -4685,9 +4705,7 @@ export function BuildingEditor({
           <>
           {showRightIsolines && (
             <details className="cad-props-card isoline-levels-panel" data-isoline-levels-panel="">
-              <summary className="cursor-pointer text-xs font-semibold">
-                Isoline levels / 等照度線數值
-              </summary>
+              <summary className="cursor-pointer text-xs font-semibold">{tx("Isoline levels / 等照度線數值")}</summary>
               <IsolineLevelsControls
                 className="mt-2"
                 settings={isolineSettings}
@@ -5243,7 +5261,7 @@ export function BuildingEditor({
         }
       >
         {chromeMin.results && (
-          <p className="cad-section-title cad-chrome-panel-bar__label">Calculation results / 計算結果</p>
+          <p className="cad-section-title cad-chrome-panel-bar__label">{tx("Calculation results / 計算結果")}</p>
         )}
         {!chromeMin.results && (
       <EditorResultsStrip
@@ -5270,7 +5288,12 @@ export function BuildingEditor({
       )}
 
       <div className="cad-status-bar">
-        {status || (readOnly ? "View only · browse this project — editing is not allowed" : "Click Save to keep your work · Undo / Redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) · Top view: drop fixtures into rooms")}
+        {tx(
+          status ||
+            (readOnly
+              ? "View only · browse this project — editing is not allowed / 唯讀 · 可以瀏覽此專案，但不能編輯"
+              : "Click Save to keep your work · Undo / Redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) · Top view: drop fixtures into rooms / 按「儲存」保留工作 · 復原／重做（Ctrl+Z、Ctrl+Y 或 Ctrl+Shift+Z）· 俯視圖：把燈具放入房間")
+        )}
         {assets.length > 0 && (
           <span className="ml-3 opacity-70">Assets: {assets.map((a) => a.fileName).join(", ")}</span>
         )}

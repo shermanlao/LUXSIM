@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getUserMemberships } from "@/lib/session";
 import { ProjectsListActions } from "@/components/CreateProjectButton";
 import { ProjectListCard } from "@/components/ProjectListCard";
+import { Tx } from "@/components/Tx";
 
 export default async function ProjectsPage() {
   const session = await auth();
@@ -28,15 +29,15 @@ export default async function ProjectsPage() {
     <div className="projects-list-shell mx-auto max-w-7xl px-4 py-10">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
         <div>
-          <h1 className="display text-4xl mb-2">Projects</h1>
-          <p className="text-[var(--muted)]">Single-room lighting designs with client-side calculation</p>
+          <h1 className="display text-4xl mb-2"><Tx text="Projects / 專案" /></h1>
+          <p className="text-[var(--muted)]"><Tx text="Single-room lighting designs with client-side calculation / 單房間燈光設計，於瀏覽器端計算" /></p>
         </div>
         {workspaces.length > 0 && <ProjectsListActions workspaces={workspaces.map((w) => ({ id: w.id, name: w.name }))} />}
       </div>
 
       {workspaces.length === 0 && (
         <div className="panel p-8 text-[var(--muted)]">
-          You are not in a workspace yet. Ask a workspace owner or a site administrator to add you.
+          <Tx text="You are not in a workspace yet. Ask a workspace owner or a site administrator to add you. / 你尚未加入工作區。請工作區擁有者或網站管理員把你加入。" />
         </div>
       )}
 
@@ -57,7 +58,7 @@ export default async function ProjectsPage() {
             ))}
             {ws.projects.length === 0 && (
               <div className="panel p-8 text-[var(--muted)] col-span-full">
-                No projects yet. Create one to start placing luminaires.
+                <Tx text="No projects yet. Create one to start placing luminaires. / 尚未有專案。建立一個即可開始佈燈。" />
               </div>
             )}
           </div>

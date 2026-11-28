@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocalizedText } from "@/components/AppLangProvider";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type MouseEvent } from "react";
@@ -13,6 +15,7 @@ type Props = {
 };
 
 export function ProjectListCard({ href, name, updatedLabel, hasResults }: Props) {
+  const { tx } = useLocalizedText();
   const router = useRouter();
   const [opening, setOpening] = useState(false);
 
@@ -41,9 +44,9 @@ export function ProjectListCard({ href, name, updatedLabel, hasResults }: Props)
         onClick={onClick}
       >
         <h2 className="display text-2xl mb-2">{name}</h2>
-        <p className="text-sm text-[var(--muted)]">Updated {updatedLabel}</p>
+        <p className="text-sm text-[var(--muted)]">{tx("Updated / 更新於")} {updatedLabel}</p>
         <p className="text-xs mt-3 text-[var(--accent-2)]">
-          {hasResults ? "Has calculation results" : "Not calculated yet"}
+          {hasResults ? tx("Has calculation results / 已有計算結果") : tx("Not calculated yet / 尚未計算")}
         </p>
       </Link>
     </>

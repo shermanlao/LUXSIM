@@ -37,6 +37,11 @@ export default function RootLayout({
           } as React.CSSProperties
         }
       >
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var s=localStorage.getItem("luxsim-guide-lang");var lang;if(s==="zh"||s==="en")lang=s;else lang=((navigator.language||"").toLowerCase().indexOf("zh")===0)?"zh":"en";document.documentElement.lang=lang==="zh"?"zh-Hant":"en";}catch(e){}})();`,
+          }}
+        />
         <Providers>
           <TrafficBeacon />
           <AppShell>{children}</AppShell>

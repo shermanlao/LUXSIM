@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import { planRcpCommit } from "@/lib/rcp-commit";
 import {
   acceptAllMappedProposals,
@@ -52,6 +53,7 @@ export function RcpDetectPanel({
   committing = false,
   onCommit,
 }: Props) {
+  const { lang, tx } = useLocalizedText();
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const [replaceDetect, setReplaceDetect] = useState(false);
   const [calcAfterCommit, setCalcAfterCommit] = useState(false);
@@ -91,13 +93,13 @@ export function RcpDetectPanel({
     if (!plan.drafts.length) {
       window.alert(
         plan.skippedOutside.length
-          ? `No fixtures inside a room. ${plan.skippedOutside.length} point(s) outside room outline. / 沒有在房間內的點。`
-          : "No accepted+mapped proposals to commit. / 沒有可提交的已接受項目。"
+          ? tx(`No fixtures inside a room. ${plan.skippedOutside.length} point(s) outside room outline. / 沒有在房間內的點。`)
+          : tx("No accepted+mapped proposals to commit. / 沒有可提交的已接受項目。")
       );
       return;
     }
 
-    let msg = `Place ${plan.drafts.length} fixture(s) from accepted RCP rows? / 從已接受的圖則列建立 ${plan.drafts.length} 個燈具？`;
+    let msg = tx(`Place ${plan.drafts.length} fixture(s) from accepted RCP rows? / 從已接受的圖則列建立 ${plan.drafts.length} 個燈具？`);
     if (plan.skippedOutside.length) {
       msg += `\n\nSkip ${plan.skippedOutside.length} point(s) outside all rooms:\n${plan.skippedOutside
         .slice(0, 8)
@@ -108,7 +110,7 @@ export function RcpDetectPanel({
 
     if (replaceDetect && plan.detectSourcedOnStorey > 0) {
       const ok = window.confirm(
-        `Replace ${plan.detectSourcedOnStorey} existing detect-placed fixture(s) on this storey? / 取代本層 ${plan.detectSourcedOnStorey} 個先前由偵測放置的燈具？`
+        tx(`Replace ${plan.detectSourcedOnStorey} existing detect-placed fixture(s) on this storey? / 取代本層 ${plan.detectSourcedOnStorey} 個先前由偵測放置的燈具？`)
       );
       if (!ok) return;
     }
@@ -125,9 +127,9 @@ export function RcpDetectPanel({
 
   return (
     <div className="cad-props-card space-y-2">
-      <p className="cad-section-title !mt-0">Detect from plan · 從圖則偵測</p>
+      <p className="cad-section-title !mt-0">{tx("Detect from plan / 從圖則偵測")}</p>
       <p className="text-[10px] text-[#8fa3ad]">
-        Local OCR only — plan raster stays on this server (私隱：本機 OCR，不上傳雲端).
+        {tx("Local OCR only — plan raster stays on this server. / 僅本機 OCR — 圖則光柵留在此伺服器（不上傳雲端）。")}
       </p>
       <button
         type="button"
@@ -135,7 +137,7 @@ export function RcpDetectPanel({
         disabled={disabled || detecting}
         onClick={onDetect}
       >
-        {detecting ? "Detecting… / 偵測中…" : "Detect from plan / 從圖則偵測"}
+        {detecting ? tx("Detecting… / 偵測中…") : tx("Detect from plan / 從圖則偵測")}
       </button>
       {lastWarnings.length > 0 && (
         <ul className="text-[10px] text-[#ffb088] list-disc pl-4 space-y-0.5">
@@ -158,7 +160,7 @@ export function RcpDetectPanel({
               checked={showOverlay}
               onChange={(e) => onShowOverlayChange(e.target.checked)}
             />
-            Show markers on Top / 顯示 Top 標記
+            {tx("Show markers on Top / 顯示 Top 標記")}
           </label>
 
           <div className="max-h-52 overflow-auto border border-[#3d5563] rounded-sm">
@@ -267,7 +269,7 @@ export function RcpDetectPanel({
               className="btn btn-secondary !text-[10px]"
               onClick={() => onProposalsChange(acceptAllMappedProposals(proposals, codeMapRules))}
             >
-              Accept all mapped / 接受已對應
+              {tx("Accept all mapped / 接受已對應")}
             </button>
             <button type="button" className="btn btn-secondary !text-[10px]" onClick={acceptChecked}>
               Accept selected
@@ -283,7 +285,7 @@ export function RcpDetectPanel({
               checked={replaceDetect}
               onChange={(e) => setReplaceDetect(e.target.checked)}
             />
-            Replace prior detect fixtures / 取代先前偵測燈具
+            {tx("Replace prior detect fixtures / 取代先前偵測燈具")}
           </label>
           <label className="flex items-center gap-2 text-[10px] text-[#c5d4dc] cursor-pointer">
             <input
@@ -291,7 +293,7 @@ export function RcpDetectPanel({
               checked={calcAfterCommit}
               onChange={(e) => setCalcAfterCommit(e.target.checked)}
             />
-            Calc after commit / 提交後計算
+            {tx("Calc after commit / 提交後計算")}
           </label>
 
           <button
@@ -300,14 +302,14 @@ export function RcpDetectPanel({
             disabled={!canCommit}
             title={
               summary.readyForCommit === 0
-                ? "Accept mapped rows first / 請先接受已對應列"
+                ? tx("Accept mapped rows first / 請先接受已對應列")
                 : undefined
             }
             onClick={handleCommitClick}
           >
             {committing
-              ? "Committing… / 提交中…"
-              : `Commit accepted (${summary.readyForCommit}) / 提交已接受 (${summary.readyForCommit})`}
+              ? tx("Committing… / 提交中…")
+              : tx(`Commit accepted (${summary.readyForCommit}) / 提交已接受 (${summary.readyForCommit})`)}
           </button>
           {summary.unmappedBlocked > 0 && (
             <p className="text-[10px] text-[#ffb088]">

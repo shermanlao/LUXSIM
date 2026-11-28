@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import { useEffect, useRef, useState } from "react";
 import type { CalcResults } from "@luxsim/solver";
 import type { FalseColorScale, IsoluxPalette } from "@luxsim/project-io";
@@ -199,6 +200,7 @@ export function FalseColorLegend({
   onLoadTemplate?: (template: FalseColorScaleTemplate) => void;
   onDeleteTemplate?: (templateId: string) => Promise<boolean> | boolean;
 }) {
+  const { lang, tx } = useLocalizedText();
   const fallback = normalizeFalseColorScale(
     eminProp ?? results?.summary.emin ?? OFFICIAL_FALSE_COLOR_SCALE.minLux,
     emaxProp ?? results?.summary.emax ?? OFFICIAL_FALSE_COLOR_SCALE.maxLux
@@ -355,7 +357,7 @@ export function FalseColorLegend({
             }`}
             onClick={onApply}
           >
-            {FALSE_COLOR_SCALE_APPLY_PROMPT.applyEn} / {FALSE_COLOR_SCALE_APPLY_PROMPT.applyZh}
+            {lang === "zh" ? FALSE_COLOR_SCALE_APPLY_PROMPT.applyZh : FALSE_COLOR_SCALE_APPLY_PROMPT.applyEn}
           </button>
         )}
       </div>
@@ -364,7 +366,7 @@ export function FalseColorLegend({
         <div className="falsecolor-template-row" data-falsecolor-templates="">
           <select
             className="falsecolor-template-select"
-            aria-label={FALSE_COLOR_TEMPLATE_COPY.templates}
+            aria-label={tx(FALSE_COLOR_TEMPLATE_COPY.templates)}
             value={selectedId}
             disabled={busy}
             onChange={(e) => {
@@ -376,7 +378,7 @@ export function FalseColorLegend({
               onLoadTemplate?.(template);
             }}
           >
-            <option value="">{FALSE_COLOR_TEMPLATE_COPY.selectPlaceholder}</option>
+            <option value="">{tx(FALSE_COLOR_TEMPLATE_COPY.selectPlaceholder)}</option>
             {templates.map((template) => (
               <option key={template.id} value={template.id}>
                 {template.name}
@@ -389,7 +391,7 @@ export function FalseColorLegend({
             disabled={busy}
             onClick={() => setSaveOpen(true)}
           >
-            {FALSE_COLOR_TEMPLATE_COPY.saveAs}
+            {tx(FALSE_COLOR_TEMPLATE_COPY.saveAs)}
           </button>
           <button
             type="button"
@@ -399,9 +401,9 @@ export function FalseColorLegend({
               if (selectedId) setDeleteId(selectedId);
             }}
           >
-            {FALSE_COLOR_TEMPLATE_COPY.delete}
+            {tx(FALSE_COLOR_TEMPLATE_COPY.delete)}
           </button>
-          {templatesError ? <span className="falsecolor-template-row-error">{templatesError}</span> : null}
+          {templatesError ? <span className="falsecolor-template-row-error">{tx(templatesError)}</span> : null}
         </div>
       ) : null}
 

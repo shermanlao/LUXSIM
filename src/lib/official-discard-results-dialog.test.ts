@@ -248,7 +248,7 @@ describe("official Discard results command copy and wiring", () => {
     expect(editor).toContain("requestDiscardResultsCommand");
     expect(editor).toContain("confirmDiscardResultsCommand");
     expect(editor).toContain("recordUndoFromLatest()");
-    expect(editor).toContain('title="Discard results / 捨棄結果"');
+    expect(editor).toContain('title={tx("Discard results / 捨棄結果")}');
     expect(editor).toContain("Discard results");
     expect(editor).toContain('helpKey="calc.discardResults"');
     const allIdx = editor.indexOf('onClick={() => void runCalc("all")}');

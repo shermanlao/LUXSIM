@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useAppLang } from "@/components/AppLangProvider";
 import {
   SAVE_REMINDER_BODY_EN,
   SAVE_REMINDER_BODY_ZH,
@@ -19,6 +20,12 @@ type Props = {
 
 /** Dismissible reminder to save unsaved persistable edits after the account interval. */
 export function SaveReminderDialog({ open, saving = false, onSave, onLater }: Props) {
+  const { lang } = useAppLang();
+  const title = lang === "zh" ? SAVE_REMINDER_TITLE_ZH : SAVE_REMINDER_TITLE_EN;
+  const body = lang === "zh" ? SAVE_REMINDER_BODY_ZH : SAVE_REMINDER_BODY_EN;
+  const laterLabel = lang === "zh" ? "稍後" : SAVE_REMINDER_LATER_LABEL;
+  const saveLabel = lang === "zh" ? "儲存" : SAVE_REMINDER_SAVE_LABEL;
+  const savingLabel = lang === "zh" ? "正在儲存…" : "Saving…";
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -43,19 +50,17 @@ export function SaveReminderDialog({ open, saving = false, onSave, onLater }: Pr
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="save-reminder-title" className="display">
-          {SAVE_REMINDER_TITLE_EN}
+          {title}
         </h2>
-        <p className="save-reminder-zh">{SAVE_REMINDER_TITLE_ZH}</p>
-        <div id="save-reminder-message">
-          <p>{SAVE_REMINDER_BODY_EN}</p>
-          <p className="save-reminder-zh">{SAVE_REMINDER_BODY_ZH}</p>
+                <div id="save-reminder-message">
+          <p>{body}</p>
         </div>
         <div className="save-reminder-actions">
           <button type="button" className="btn btn-secondary" onClick={onLater} disabled={saving}>
-            {SAVE_REMINDER_LATER_LABEL}
+            {laterLabel}
           </button>
           <button type="button" className="btn btn-accent" onClick={onSave} disabled={saving}>
-            {saving ? "Saving…" : SAVE_REMINDER_SAVE_LABEL}
+            {saving ? savingLabel : saveLabel}
           </button>
         </div>
       </div>

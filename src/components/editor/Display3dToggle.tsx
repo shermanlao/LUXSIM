@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocalizedText } from "@/components/AppLangProvider";
+
 import type { Display3dMode } from "@luxsim/project-io";
 import { HelpTip } from "@/components/HelpTip";
 
@@ -40,6 +42,7 @@ export function Display3dToggle({
   className?: string;
 }) {
   const surface = value === "greyscale" ? "greyscale" : "falsecolor";
+  const { lang, tx } = useLocalizedText();
   const btn = (mode: "greyscale" | "falsecolor", label: string) => (
     <button
       type="button"
@@ -65,22 +68,22 @@ export function Display3dToggle({
 
   return (
     <div className={`flex flex-col gap-1 ${className}`} data-display-3d-toggle="">
-      <div className="inline-flex items-center gap-1" role="group" aria-label="3D display mode">
-        {btn("greyscale", "Greyscale")}
-        {btn("falsecolor", "False colour")}
+      <div className="inline-flex items-center gap-1" role="group" aria-label={tx("3D display mode / 3D 顯示模式")}>
+        {btn("greyscale", tx("Greyscale / 灰階"))}
+        {btn("falsecolor", tx("False colour / 偽彩"))}
         {showIsolines &&
           onShowIsolinesChange &&
-          overlayBtn(isolinesOn, "Isolines", isolinesEnabled, onShowIsolinesChange)}
+          overlayBtn(isolinesOn, tx("Isolines / 等照度線"), isolinesEnabled, onShowIsolinesChange)}
         {showIsolines &&
           onShowValueLabelsChange &&
-          overlayBtn(showValueLabels, "Value labels", isolinesEnabled, onShowValueLabelsChange)}
+          overlayBtn(showValueLabels, tx("Value labels / 數值標籤"), isolinesEnabled, onShowValueLabelsChange)}
         {onShowWorkplaneChange &&
-          overlayBtn(showWorkplane, "Workplane", true, onShowWorkplaneChange)}
+          overlayBtn(showWorkplane, tx("Workplane / 工作面"), true, onShowWorkplaneChange)}
         {showIsolines && <HelpTip helpKey="view.planIsolux" />}
       </div>
       {showIsolines && isolinesReason && (
         <p className="text-[10px] text-[#c5d0d6] max-w-[22rem] leading-snug" data-display-3d-isolux-reason="">
-          {isolinesReason}
+          {tx(isolinesReason)}
         </p>
       )}
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocalizedText } from "@/components/AppLangProvider";
+
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ChangeEvent } from "react";
 import { OfficialWaitDialog } from "@/components/OfficialWaitDialog";
@@ -11,6 +13,7 @@ import { storeImportLuxsimWarnings } from "@/lib/import-luxsim-warnings";
 type WorkspaceOption = { id: string; name: string };
 
 export function ProjectsListActions({ workspaces = [] }: { workspaces?: WorkspaceOption[] }) {
+  const { tx } = useLocalizedText();
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [orgId, setOrgId] = useState(workspaces[0]?.id ?? "");
@@ -28,13 +31,13 @@ export function ProjectsListActions({ workspaces = [] }: { workspaces?: Workspac
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: "Untitled room",
+        name: tx("Untitled room / 未命名房間"),
         orgId: orgId || undefined,
       }),
     });
     setCreating(false);
     if (!res.ok) {
-      setImportError("Could not create a project");
+      setImportError("Could not create a project / 無法建立專案");
       return;
     }
     const project = await res.json();
@@ -63,7 +66,7 @@ export function ProjectsListActions({ workspaces = [] }: { workspaces?: Workspac
     };
     setImporting(false);
     if (!res.ok || !data.id) {
-      setImportError(data.error || "Not a valid LUXSIM project file");
+      setImportError(data.error || "Not a valid LUXSIM project file / 不是有效的 LUXSIM 專案檔");
       return;
     }
     if (Array.isArray(data.warnings) && data.warnings.length) {
@@ -82,7 +85,7 @@ export function ProjectsListActions({ workspaces = [] }: { workspaces?: Workspac
       <div className="flex flex-wrap items-center gap-2">
         {workspaces.length > 1 && (
           <label className="sr-only" htmlFor="new-project-workspace">
-            Workspace
+            {tx("Workspace / 工作區")}
           </label>
         )}
         {workspaces.length > 1 && (
@@ -105,7 +108,7 @@ export function ProjectsListActions({ workspaces = [] }: { workspaces?: Workspac
           disabled={disabled}
           onClick={() => void create()}
         >
-          {creating ? "Creating…" : "New project"}
+          {creating ? tx("Creating… / 正在建立…") : tx("New project / 新增專案")}
         </button>
         <button
           type="button"
@@ -113,7 +116,7 @@ export function ProjectsListActions({ workspaces = [] }: { workspaces?: Workspac
           disabled={disabled}
           onClick={() => fileRef.current?.click()}
         >
-          {importing ? "Opening…" : "Open .lxm"}
+          {importing ? tx("Opening… / 正在開啟…") : tx("Open .lxm / 開啟 .lxm")}
         </button>
         <input
           ref={fileRef}
@@ -124,7 +127,7 @@ export function ProjectsListActions({ workspaces = [] }: { workspaces?: Workspac
         />
       </div>
       {importError && (
-        <p className="text-sm text-red-700 max-w-md text-right">{importError}</p>
+        <p className="text-sm text-red-700 max-w-md text-right">{tx(importError)}</p>
       )}
     </div>
   );

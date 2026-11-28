@@ -1459,6 +1459,39 @@ body:has(.cad-editor-root) header nav {
   border-color: #12202a;
 }
 
+.app-lang-switch {
+  margin: 0 0 0.75rem;
+}
+.app-lang-switch--compact {
+  margin: 0;
+}
+.app-lang-switch__group {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+.app-lang-switch__btn {
+  border: 1px solid #c5d0d6;
+  background: #fff;
+  color: #12202a;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  padding: 0.28rem 0.5rem;
+  cursor: pointer;
+}
+.app-lang-switch__btn.is-active {
+  border-color: var(--accent-2);
+  background: var(--accent-2);
+  color: #fff;
+}
+.account-popover .app-lang-switch__btn {
+  flex: 1;
+}
+.account-popover .app-lang-switch__group {
+  display: flex;
+  width: 100%;
+}
+
 .cad-file-bar__status {
   font-size: 0.78rem;
   font-weight: 600;

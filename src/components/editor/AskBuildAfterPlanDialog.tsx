@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useAppLang } from "@/components/AppLangProvider";
 import {
   ASK_BUILD_AFTER_PLAN_AUTO_EN,
   ASK_BUILD_AFTER_PLAN_AUTO_ZH,
@@ -26,6 +27,11 @@ type Props = {
  * Esc or backdrop click = self-build.
  */
 export function AskBuildAfterPlanDialog({ open, onSelfBuild, onCreateFromPlan }: Props) {
+  const { lang } = useAppLang();
+  const title = lang === "zh" ? ASK_BUILD_AFTER_PLAN_TITLE_ZH : ASK_BUILD_AFTER_PLAN_TITLE_EN;
+  const body = lang === "zh" ? ASK_BUILD_AFTER_PLAN_BODY_ZH : ASK_BUILD_AFTER_PLAN_BODY_EN;
+  const selfLabel = lang === "zh" ? ASK_BUILD_AFTER_PLAN_SELF_ZH : ASK_BUILD_AFTER_PLAN_SELF_EN;
+  const autoLabel = lang === "zh" ? ASK_BUILD_AFTER_PLAN_AUTO_ZH : ASK_BUILD_AFTER_PLAN_AUTO_EN;
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -50,25 +56,17 @@ export function AskBuildAfterPlanDialog({ open, onSelfBuild, onCreateFromPlan }:
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="ask-build-after-plan-title" className="display">
-          {ASK_BUILD_AFTER_PLAN_TITLE_EN}
+          {title}
         </h2>
-        <p className="build-model-first-zh">{ASK_BUILD_AFTER_PLAN_TITLE_ZH}</p>
-        <div id="ask-build-after-plan-message">
-          <p>{ASK_BUILD_AFTER_PLAN_BODY_EN}</p>
-          <p className="build-model-first-zh">{ASK_BUILD_AFTER_PLAN_BODY_ZH}</p>
+                <div id="ask-build-after-plan-message">
+          <p>{body}</p>
         </div>
         <div className="build-model-first-actions">
           <button type="button" className="btn btn-secondary" onClick={onSelfBuild}>
-            <span className="block leading-tight">
-              {ASK_BUILD_AFTER_PLAN_SELF_EN}
-              <span className="block text-[0.7rem] opacity-80">{ASK_BUILD_AFTER_PLAN_SELF_ZH}</span>
-            </span>
+            {selfLabel}
           </button>
           <button type="button" className="btn btn-accent" onClick={onCreateFromPlan}>
-            <span className="block leading-tight">
-              {ASK_BUILD_AFTER_PLAN_AUTO_EN}
-              <span className="block text-[0.7rem] opacity-80">{ASK_BUILD_AFTER_PLAN_AUTO_ZH}</span>
-            </span>
+            {autoLabel}
           </button>
         </div>
       </div>

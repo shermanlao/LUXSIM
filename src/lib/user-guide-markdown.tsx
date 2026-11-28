@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
+import { useAppLang } from "@/components/AppLangProvider";
+import { type AppLang } from "@/lib/app-lang";
 
-export type GuideLang = "zh" | "en";
-export const GUIDE_LANG_STORAGE_KEY = "luxsim-guide-lang";
+export type GuideLang = AppLang;
+export { APP_LANG_STORAGE_KEY as GUIDE_LANG_STORAGE_KEY } from "@/lib/app-lang";
 
 type InlineNode = string | { type: "strong" | "em" | "code" | "link"; text: string; href?: string };
 
@@ -154,34 +156,10 @@ export function filterGuideBlocks(blocks: Block[], lang: GuideLang): Block[] {
   return out;
 }
 
-function setGuideLang(lang: GuideLang, setter: (lang: GuideLang) => void) {
-  setter(lang);
-  try {
-    window.localStorage.setItem(GUIDE_LANG_STORAGE_KEY, lang);
-  } catch {
-    /* ignore */
-  }
-}
-
 export function UserGuideArticle({ markdown }: { markdown: string }) {
-  const [lang, setLang] = useState<GuideLang>("zh");
+  const { lang, setLang } = useAppLang();
   const allBlocks = useMemo(() => parseUserGuideMarkdown(markdown), [markdown]);
   const blocks = useMemo(() => filterGuideBlocks(allBlocks, lang), [allBlocks, lang]);
-
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(GUIDE_LANG_STORAGE_KEY);
-      if (stored === "zh" || stored === "en") {
-        setLang(stored);
-        return;
-      }
-    } catch {
-      /* ignore */
-    }
-    if (typeof navigator !== "undefined" && !navigator.language.toLowerCase().startsWith("zh")) {
-      setLang("en");
-    }
-  }, []);
 
   const btn = (value: GuideLang, label: string) => (
     <button
@@ -192,7 +170,7 @@ export function UserGuideArticle({ markdown }: { markdown: string }) {
           : "border-[var(--line)] bg-white text-[var(--ink)] hover:bg-[color-mix(in_srgb,var(--line)_25%,white)]"
       }`}
       aria-pressed={lang === value}
-      onClick={() => setGuideLang(value, setLang)}
+      onClick={() => setLang(value)}
     >
       {label}
     </button>
@@ -203,10 +181,10 @@ export function UserGuideArticle({ markdown }: { markdown: string }) {
       <div
         className="mb-2 flex flex-wrap items-center justify-end gap-1"
         role="group"
-        aria-label="Guide language"
+        aria-label="Guide language / 使用手冊語言"
         data-guide-lang-toggle=""
       >
-        {btn("zh", "中文")}
+        {btn("zh", "繁體中文")}
         {btn("en", "English")}
       </div>
       {blocks.map((block, i) => {

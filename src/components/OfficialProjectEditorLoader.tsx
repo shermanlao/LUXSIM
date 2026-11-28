@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import { BuildingEditor } from "@/components/editor/BuildingEditor";
 import { ProjectEditorLoadGate } from "@/components/ProjectEditorLoadGate";
 import { ProjectLoadingDialog } from "@/components/ProjectLoadingDialog";
@@ -29,6 +30,7 @@ export function OfficialProjectEditorLoader({
   userId: string;
 }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
+  const { lang, tx } = useLocalizedText();
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -168,8 +170,8 @@ export function OfficialProjectEditorLoader({
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 px-6 text-center text-sm text-[var(--muted)]">
         <p>
           {state.status === "missing"
-            ? "Project not found. / 找不到此專案。"
-            : state.message}
+            ? tx("Project not found. / 找不到此專案。")
+            : tx(state.message)}
         </p>
         {state.status === "error" ? (
           <button
@@ -177,11 +179,11 @@ export function OfficialProjectEditorLoader({
             className="btn btn-secondary !text-xs"
             onClick={() => setRetry((n) => n + 1)}
           >
-            Retry / 重試
+            {tx("Retry / 重試")}
           </button>
         ) : null}
         <Link href="/projects" className="hover:text-[var(--accent-2)]">
-          Back to Projects / 返回專案列表
+          {tx("Back to Projects / 返回專案列表")}
         </Link>
       </div>
     );

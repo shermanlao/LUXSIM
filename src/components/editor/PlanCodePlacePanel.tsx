@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import type { FixtureCodeMapRule, RoomV2 } from "@luxsim/project-io";
 import { lookupFixtureCode } from "@/lib/fixture-code-map";
 import {
@@ -46,6 +47,7 @@ export function PlanCodePlacePanel({
   committing,
   onCommit,
 }: Props) {
+  const { lang, tx } = useLocalizedText();
   const summary = useMemo(() => summarizePlanCodeImport(rows), [rows]);
   const blockedReason = useMemo(() => planCodeCommitBlockedReason(rows), [rows]);
   const canCommit = planCodeImportCanCommit(summary, committing || scanning, blockedReason);
@@ -55,8 +57,8 @@ export function PlanCodePlacePanel({
     if (lookup.status === "mapped" && lookup.luminaireId) {
       return luminaireNames[lookup.luminaireId] ?? lookup.luminaireId;
     }
-    if (lookup.status === "ambiguous") return "Ambiguous / 多項匹配";
-    return "Unmapped / 未對應";
+    if (lookup.status === "ambiguous") return tx("Ambiguous / 多項匹配");
+    return tx("Unmapped / 未對應");
   }
 
   function patchRow(id: string, patch: (r: PlanCodePlaceRow) => PlanCodePlaceRow) {
@@ -70,19 +72,15 @@ export function PlanCodePlacePanel({
 
   return (
     <div className="cad-props-card space-y-2">
-      <p className="cad-section-title !mt-0">Place from plan codes / 按圖則燈碼佈燈</p>
-      <p className="text-[10px] text-[#8fa3ad]">
-        Reads lighting-code text from the imported DXF or converted DWG on this storey
-        and places fixtures with the project code map. Rooms are not changed. /
-        從本層已匯入的 DXF 或已轉換 DWG 讀取燈碼文字，並以專案代碼對應表佈燈。房間不會被改動。
-      </p>
+      <p className="cad-section-title !mt-0">{tx("Place from plan codes / 按圖則燈碼佈燈")}</p>
+      <p className="text-[10px] text-[#8fa3ad]">{tx("Reads lighting-code text from the imported DXF or converted DWG on this storey and places fixtures with the project code map. Rooms are not changed. / 從本層已匯入的 DXF 或已轉換 DWG 讀取燈碼文字，並以專案代碼對應表佈燈。房間不會被改動。")}</p>
       <button
         type="button"
         className="btn btn-secondary w-full !text-xs"
         disabled={disabled || scanning || committing}
         onClick={onScan}
       >
-        {scanning ? "Scanning… / 掃描中…" : "Scan plan codes / 掃描圖則燈碼"}
+        {scanning ? tx("Scanning… / 掃描中…") : tx("Scan plan codes / 掃描圖則燈碼")}
       </button>
 
       {rows.length > 0 && (
@@ -125,7 +123,7 @@ export function PlanCodePlacePanel({
                       </td>
                       <td className="text-[#8fa3ad]">
                         {row.outsideRoom
-                          ? "Outside / 房外"
+                          ? tx("Outside / 房外")
                           : row.roomId
                             ? roomNames.get(row.roomId) ?? "OK"
                             : "—"}
@@ -163,7 +161,7 @@ export function PlanCodePlacePanel({
               className="btn btn-secondary !text-[10px]"
               onClick={() => onRowsChange(acceptAllMappedPlanCodeRows(rows))}
             >
-              Accept all mapped / 接受已對應
+              {tx("Accept all mapped / 接受已對應")}
             </button>
           </div>
 
@@ -173,7 +171,7 @@ export function PlanCodePlacePanel({
               checked={replaceExisting}
               onChange={(e) => onReplaceExistingChange(e.target.checked)}
             />
-            Replace prior plan-code fixtures / 取代先前按燈碼佈置的燈具
+            {tx("Replace prior plan-code fixtures / 取代先前按燈碼佈置的燈具")}
           </label>
           <label className="flex items-center gap-2 text-[10px] text-[#c5d4dc] cursor-pointer">
             <input
@@ -181,7 +179,7 @@ export function PlanCodePlacePanel({
               checked={calcAfterCommit}
               onChange={(e) => onCalcAfterCommitChange(e.target.checked)}
             />
-            Calc after commit / 提交後計算
+            {tx("Calc after commit / 提交後計算")}
           </label>
 
           <button
@@ -192,7 +190,7 @@ export function PlanCodePlacePanel({
               blockedReason
                 ? blockedReason
                 : summary.readyForCommit === 0
-                  ? "Accept mapped rows first / 請先接受已對應列"
+                  ? tx("Accept mapped rows first / 請先接受已對應列")
                   : undefined
             }
             onClick={() =>
@@ -203,14 +201,14 @@ export function PlanCodePlacePanel({
             }
           >
             {committing
-              ? "Committing… / 提交中…"
-              : `Commit plan codes (${summary.readyForCommit}) / 提交燈碼 (${summary.readyForCommit})`}
+              ? tx("Committing… / 提交中…")
+              : tx(`Commit plan codes (${summary.readyForCommit}) / 提交燈碼 (${summary.readyForCommit})`)}
           </button>
 
           {summary.unmappedBlocked > 0 && (
             <p className="text-[10px] text-[#ffb088]">
               {summary.unmappedBlocked} accepted row(s) unmapped or ambiguous — map codes or
-              reject before commit. / 已接受但未對應的列會阻止提交。
+              {tx("reject before commit. / 已接受但未對應的列會阻止提交。")}
             </p>
           )}
         </>

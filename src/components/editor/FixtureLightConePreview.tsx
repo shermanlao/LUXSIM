@@ -1,3 +1,6 @@
+"use client";
+
+import { useLocalizedText } from "@/components/AppLangProvider";
 import type { PhotometricData } from "@luxsim/photometry";
 import { officialLightConeGeom, type OfficialLightConeGeom } from "@/lib/fixture-beam-cone";
 import type { RoomV2 } from "@luxsim/project-io";
@@ -11,16 +14,17 @@ export function FixtureLightConePreview({
   fixtureZ: number;
   room?: Pick<RoomV2, "workplaneHeightM"> | null;
 }) {
+  const { tx } = useLocalizedText();
   const geom = officialLightConeGeom({ photo, fixtureZ, room });
   return (
     <div className="fixture-light-cone-preview" data-fixture-light-cone="">
-      <p className="label">Light cone / 光束錐</p>
-      <LightConeElevationSvg geom={geom} />
+      <p className="label">{tx("Light cone / 光束錐")}</p>
+      <LightConeElevationSvg geom={geom} label={tx("Light cone / 光束錐")} />
     </div>
   );
 }
 
-function LightConeElevationSvg({ geom }: { geom: OfficialLightConeGeom }) {
+function LightConeElevationSvg({ geom, label }: { geom: OfficialLightConeGeom; label: string }) {
   const width = 220;
   const height = 118;
   const padX = 16;
@@ -50,7 +54,7 @@ function LightConeElevationSvg({ geom }: { geom: OfficialLightConeGeom }) {
       width="100%"
       height={height}
       role="img"
-      aria-label="Light cone / 光束錐"
+      aria-label={label}
     >
       {geom.elliptic && (
         <path

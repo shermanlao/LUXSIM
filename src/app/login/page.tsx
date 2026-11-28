@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocalizedText } from "@/components/AppLangProvider";
+
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { FormEvent, useState } from "react";
@@ -7,6 +9,7 @@ import { FormEvent, useState } from "react";
 type Mode = "signin" | "forgot-request" | "forgot-verify" | "forgot-done";
 
 export default function LoginPage() {
+  const { tx } = useLocalizedText();
   const [mode, setMode] = useState<Mode>("signin");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -31,7 +34,7 @@ export default function LoginPage() {
     });
     setLoading(false);
     if (res?.error) {
-      setError("Invalid email or password");
+      setError("Invalid email or password / 電郵或密碼不正確");
       return;
     }
     window.location.href = "/projects";
@@ -52,13 +55,13 @@ export default function LoginPage() {
     const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
     setLoading(false);
     if (!res.ok) {
-      setError(data.error || "Could not send a reset code just now. Please try again later.");
+      setError(data.error || "Could not send a reset code just now. Please try again later. / 暫時無法傳送驗證碼，請稍後再試。");
       return;
     }
     setResetEmail(email);
     setNotice(
       data.message ||
-        "If that email is registered, a reset code has been sent. Enter the code on this screen. It expires in 10 minutes."
+        "If that email is registered, a reset code has been sent. Enter the code on this screen. It expires in 10 minutes. / 若該電郵已登記，驗證碼已送出。請在此畫面輸入，有效期為 10 分鐘。"
     );
     setMode("forgot-verify");
   }
@@ -74,7 +77,7 @@ export default function LoginPage() {
     const confirm = String(form.get("confirmPassword"));
     if (password !== confirm) {
       setLoading(false);
-      setError("Passwords do not match");
+      setError("Passwords do not match / 密碼不一致");
       return;
     }
     const res = await fetch("/api/auth/password-reset/verify", {
@@ -88,7 +91,7 @@ export default function LoginPage() {
       setError(data.error || "Invalid or expired code.");
       return;
     }
-    setNotice(data.message || "Your password has been changed. Sign in with your new password.");
+    setNotice(data.message || "Your password has been changed. Sign in with your new password. / 密碼已更改。請用新密碼登入。");
     setMode("forgot-done");
   }
 
@@ -96,18 +99,18 @@ export default function LoginPage() {
     <div className="mx-auto max-w-md px-4 py-16">
       {mode === "signin" && (
         <>
-          <h1 className="display text-4xl mb-2">Sign in</h1>
-          <p className="text-[var(--muted)] mb-8">Access your LUXSIM workspace</p>
+          <h1 className="display text-4xl mb-2">{tx("Sign in / 登入")}</h1>
+          <p className="text-[var(--muted)] mb-8">{tx("Access your LUXSIM workspace / 進入你的 LUXSIM 工作區")}</p>
           <form onSubmit={onSignIn} className="panel p-6 space-y-4">
             <div>
               <label className="label" htmlFor="email">
-                Email
+                {tx("Email / 電郵")}
               </label>
               <input className="input" id="email" name="email" type="email" required />
             </div>
             <div>
               <label className="label" htmlFor="password">
-                Password
+                {tx("Password / 密碼")}
               </label>
               <input
                 className="input"
@@ -118,9 +121,9 @@ export default function LoginPage() {
                 required
               />
             </div>
-            {error && <p className="text-sm text-red-700">{error}</p>}
+            {error && <p className="text-sm text-red-700">{tx(error)}</p>}
             <button className="btn w-full" disabled={loading}>
-              {loading ? "Signing in…" : "Sign in"}
+              {loading ? tx("Signing in… / 正在登入…") : tx("Sign in / 登入")}
             </button>
             <p className="text-sm text-[var(--muted)]">
               <button
@@ -128,14 +131,14 @@ export default function LoginPage() {
                 className="text-[var(--accent-2)] underline"
                 onClick={() => go("forgot-request")}
               >
-                Forgot password?
+                {tx("Forgot password? / 忘記密碼？")}
               </button>
             </p>
           </form>
           <p className="mt-4 text-sm text-[var(--muted)]">
-            No account?{" "}
+            {tx("No account? / 還沒有帳戶？")}{" "}
             <Link href="/register" className="text-[var(--accent-2)] underline">
-              Register
+              {tx("Register / 註冊")}
             </Link>
           </p>
         </>
@@ -143,15 +146,14 @@ export default function LoginPage() {
 
       {mode === "forgot-request" && (
         <>
-          <h1 className="display text-4xl mb-2">Reset password</h1>
+          <h1 className="display text-4xl mb-2">{tx("Reset password / 重設密碼")}</h1>
           <p className="text-[var(--muted)] mb-8">
-            Enter your registered email. If it has an account, we will send a 6-digit code there —
-            not a link.
+            {tx("Enter your registered email. If it has an account, we will send a 6-digit code there — not a link. / 輸入已登記的電郵。若已有帳戶，我們會寄出 6 位驗證碼（不是連結）。")}
           </p>
           <form onSubmit={onRequestCode} className="panel p-6 space-y-4">
             <div>
               <label className="label" htmlFor="reset-email">
-                Email
+                {tx("Email / 電郵")}
               </label>
               <input
                 className="input"
@@ -162,14 +164,14 @@ export default function LoginPage() {
                 required
               />
             </div>
-            {error && <p className="text-sm text-red-700">{error}</p>}
+            {error && <p className="text-sm text-red-700">{tx(error)}</p>}
             <button className="btn w-full" disabled={loading}>
-              {loading ? "Sending…" : "Send code"}
+              {loading ? tx("Sending… / 正在傳送…") : tx("Send code / 傳送驗證碼")}
             </button>
           </form>
           <p className="mt-4 text-sm text-[var(--muted)]">
             <button type="button" className="text-[var(--accent-2)] underline" onClick={() => go("signin")}>
-              Back to sign in
+              {tx("Back to sign in / 返回登入")}
             </button>
           </p>
         </>
@@ -177,15 +179,17 @@ export default function LoginPage() {
 
       {mode === "forgot-verify" && (
         <>
-          <h1 className="display text-4xl mb-2">Enter your code</h1>
+          <h1 className="display text-4xl mb-2">{tx("Enter your code / 輸入驗證碼")}</h1>
           <p className="text-[var(--muted)] mb-8">
-            {notice ||
-              "If that email is registered, a reset code has been sent. Enter the code below. It expires in 10 minutes."}
+            {tx(
+              notice ||
+                "If that email is registered, a reset code has been sent. Enter the code below. It expires in 10 minutes. / 若該電郵已登記，驗證碼已送出。請在下方輸入，有效期為 10 分鐘。"
+            )}
           </p>
           <form onSubmit={onVerify} className="panel p-6 space-y-4">
             <div>
               <label className="label" htmlFor="verify-email">
-                Email
+                {tx("Email / 電郵")}
               </label>
               <input
                 className="input"
@@ -199,7 +203,7 @@ export default function LoginPage() {
             </div>
             <div>
               <label className="label" htmlFor="otp">
-                6-digit code
+                {tx("6-digit code / 6 位驗證碼")}
               </label>
               <input
                 className="input"
@@ -214,7 +218,7 @@ export default function LoginPage() {
             </div>
             <div>
               <label className="label" htmlFor="new-password">
-                New password
+                {tx("New password / 新密碼")}
               </label>
               <input
                 className="input"
@@ -228,7 +232,7 @@ export default function LoginPage() {
             </div>
             <div>
               <label className="label" htmlFor="confirm-password">
-                Confirm password
+                {tx("Confirm password / 確認密碼")}
               </label>
               <input
                 className="input"
@@ -240,9 +244,9 @@ export default function LoginPage() {
                 required
               />
             </div>
-            {error && <p className="text-sm text-red-700">{error}</p>}
+            {error && <p className="text-sm text-red-700">{tx(error)}</p>}
             <button className="btn w-full" disabled={loading}>
-              {loading ? "Resetting…" : "Reset password"}
+              {loading ? tx("Resetting… / 正在重設…") : tx("Reset password / 重設密碼")}
             </button>
           </form>
           <p className="mt-4 text-sm text-[var(--muted)] space-x-3">
@@ -251,10 +255,10 @@ export default function LoginPage() {
               className="text-[var(--accent-2)] underline"
               onClick={() => go("forgot-request")}
             >
-              Request a new code
+              {tx("Request a new code / 重新索取驗證碼")}
             </button>
             <button type="button" className="text-[var(--accent-2)] underline" onClick={() => go("signin")}>
-              Back to sign in
+              {tx("Back to sign in / 返回登入")}
             </button>
           </p>
         </>
@@ -262,13 +266,13 @@ export default function LoginPage() {
 
       {mode === "forgot-done" && (
         <>
-          <h1 className="display text-4xl mb-2">Password changed</h1>
+          <h1 className="display text-4xl mb-2">{tx("Password changed / 密碼已更改")}</h1>
           <p className="text-[var(--muted)] mb-8">
-            {notice || "Your password has been changed. Sign in with your new password."}
+            {tx(notice || "Your password has been changed. Sign in with your new password. / 密碼已更改。請用新密碼登入。")}
           </p>
           <div className="panel p-6 space-y-4">
             <button className="btn w-full" type="button" onClick={() => go("signin")}>
-              Sign in
+              {tx("Sign in / 登入")}
             </button>
           </div>
         </>

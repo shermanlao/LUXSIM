@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import type { IsolineLevelSettings, IsolinePreset } from "@luxsim/project-io";
 import {
   applyIsolinePreset,
@@ -35,6 +36,7 @@ export function IsolineLevelsControls({
   onInvalid: (status: string) => void;
   className?: string;
 }) {
+  const { tx } = useLocalizedText();
   const [draft, setDraft] = useState<string[]>(() => settings.levels.map(formatLevel));
   const [presetName, setPresetName] = useState("");
   const [selectedPresetId, setSelectedPresetId] = useState("");
@@ -87,9 +89,9 @@ export function IsolineLevelsControls({
       data-isoline-mode={settings.mode}
     >
       {!hideHeading && (
-        <div className="isoline-levels-controls__label">Isoline levels / 等照度線數值</div>
+        <div className="isoline-levels-controls__label">{tx("Isoline levels / 等照度線數值")}</div>
       )}
-      <div className="inline-flex items-center gap-1 flex-wrap" role="group" aria-label="Isoline levels / 等照度線數值">
+      <div className="inline-flex items-center gap-1 flex-wrap" role="group" aria-label={tx("Isoline levels / 等照度線數值")}>
         <button
           type="button"
           className={modeButtonClass(settings.mode === "auto", canEdit)}
@@ -97,7 +99,7 @@ export function IsolineLevelsControls({
           disabled={!canEdit}
           onClick={() => setMode("auto")}
         >
-          Auto / 自動
+          {tx("Auto / 自動")}
         </button>
         <button
           type="button"
@@ -106,7 +108,7 @@ export function IsolineLevelsControls({
           disabled={!canEdit}
           onClick={() => setMode("custom")}
         >
-          Custom / 自訂
+          {tx("Custom / 自訂")}
         </button>
       </div>
 
@@ -146,12 +148,12 @@ export function IsolineLevelsControls({
                     disabled={!canEdit}
                     onClick={() => removeLevel(index)}
                   >
-                    Remove / 移除
+                    {tx("Remove / 移除")}
                   </button>
                 </div>
               ))}
               <button type="button" className="isoline-levels-controls__text-btn" disabled={!canEdit} onClick={addLevel}>
-                Add / 新增
+                {tx("Add / 新增")}
               </button>
             </>
           )}
@@ -159,20 +161,20 @@ export function IsolineLevelsControls({
       )}
 
       <div className="isoline-levels-controls__presets" data-isoline-presets="">
-        <div className="isoline-levels-controls__label">Presets / 預設</div>
+        <div className="isoline-levels-controls__label">{tx("Presets / 預設")}</div>
         <div className="isoline-levels-controls__row isoline-levels-controls__row--wrap">
           <select
             className="isoline-levels-controls__select"
-            aria-label="Presets / 預設"
+            aria-label={tx("Presets / 預設")}
             value={selectedPresetId}
             disabled={!canEdit}
             onChange={(e) => setSelectedPresetId(e.target.value)}
           >
-            <option value="">Select / 選擇</option>
+            <option value="">{tx("Select / 選擇")}</option>
             {presets.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.name}
-                {preset.id.startsWith("builtin:") ? " (built-in / 內建)" : ""}
+                {preset.id.startsWith("builtin:") ? tx(" (built-in / 內建)") : ""}
               </option>
             ))}
           </select>
@@ -182,7 +184,7 @@ export function IsolineLevelsControls({
             disabled={!canEdit || !selectedPresetId}
             onClick={() => selectedPresetId && commitResult(applyIsolinePreset(settings, selectedPresetId))}
           >
-            Apply / 套用
+            {tx("Apply / 套用")}
           </button>
         </div>
         {!readOnly && (
@@ -190,8 +192,8 @@ export function IsolineLevelsControls({
             <input
               type="text"
               className="isoline-levels-controls__input isoline-levels-controls__input--name"
-              aria-label="Preset name / 預設名稱"
-              placeholder="Name / 名稱"
+              aria-label={tx("Preset name / 預設名稱")}
+              placeholder={tx("Name / 名稱")}
               value={presetName}
               disabled={!canEdit}
               onChange={(e) => setPresetName(e.target.value)}
@@ -211,7 +213,7 @@ export function IsolineLevelsControls({
                 if (result.ok) setPresetName("");
               }}
             >
-              Save / 儲存
+              {tx("Save / 儲存")}
             </button>
             <button
               type="button"
@@ -222,7 +224,7 @@ export function IsolineLevelsControls({
                 commitResult(renameIsolinePreset(settings, selectedPreset.id, presetName));
               }}
             >
-              Rename / 重新命名
+              {tx("Rename / 重新命名")}
             </button>
             <button
               type="button"
@@ -235,7 +237,7 @@ export function IsolineLevelsControls({
                 if (result.ok) setSelectedPresetId("");
               }}
             >
-              Delete / 刪除
+              {tx("Delete / 刪除")}
             </button>
           </div>
         )}
