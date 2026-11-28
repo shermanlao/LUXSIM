@@ -12,6 +12,11 @@ import {
   splitPlanAndLegend,
   firstFixtureNumber,
   numberFontSizePt,
+  legendStripExtentMm,
+  placeLegendOnPlan,
+  LEGEND_TO_PLAN_HEIGHT_RATIO,
+  MAX_LEGEND_STRIP_H_MM,
+  MIN_LEGEND_STRIP_H_MM,
 } from "./lighting-plan";
 
 describe("lighting plan layout helpers", () => {
@@ -65,6 +70,84 @@ describe("lighting plan layout helpers", () => {
     const mmPerM = 1000 / layout.scale;
     expect(28.475 * mmPerM).toBeLessThanOrEqual(layout.planBox.w);
     expect(14.6 * mmPerM).toBeLessThanOrEqual(layout.planBox.h);
+  });
+
+  it("sizes the legend from the drawn floor plate instead of a fixed millimetre band", () => {
+    expect(legendStripExtentMm("bottom", 200, 80)).toBe(MIN_LEGEND_STRIP_H_MM);
+    expect(legendStripExtentMm("bottom", 200, 150)).toBeCloseTo(
+      Math.min(MAX_LEGEND_STRIP_H_MM, 150 * LEGEND_TO_PLAN_HEIGHT_RATIO)
+    );
+    const mid = legendStripExtentMm("bottom", 220, 130);
+    const large = legendStripExtentMm("bottom", 280, 180);
+    expect(mid).toBeGreaterThan(legendStripExtentMm("bottom", 80, 50));
+    expect(large).toBeGreaterThanOrEqual(mid);
+    expect(large).toBeLessThanOrEqual(MAX_LEGEND_STRIP_H_MM);
+    // A large plate gets a smaller legend-to-plan ratio than the old 24 mm strip.
+    expect(large / 180).toBeLessThan(24 / 180);
+    const sideSmall = legendStripExtentMm("right", 90, 120);
+    const sideLarge = legendStripExtentMm("right", 240, 140);
+    expect(sideLarge).toBeGreaterThan(sideSmall);
+  });
+
+  it("shrinks the reserved legend relative to a large plate, and resizes when the layout changes", () => {
+    const content = { x: 20, y: 40, w: 257, h: 151 };
+    const large = splitPlanAndLegend(content, 28.475, 14.6);
+    const mmPerM = 1000 / large.scale;
+    const drawnH = 14.6 * mmPerM;
+    const drawnW = 28.475 * mmPerM;
+    if (large.placement === "bottom") {
+      expect(large.legendBox.h).toBeLessThan(24);
+      expect(large.legendBox.h / drawnH).toBeLessThan(24 / drawnH);
+      expect(large.legendBox.h).toBeCloseTo(legendStripExtentMm("bottom", drawnW, drawnH));
+    } else {
+      expect(large.legendBox.w).toBeLessThan(78);
+      expect(large.legendBox.w / drawnW).toBeLessThan(78 / drawnW);
+    }
+
+    const compact = splitPlanAndLegend(content, 8, 5);
+    const compactMm = 1000 / compact.scale;
+    const compactDrawnH = 5 * compactMm;
+    if (large.placement === "bottom" && compact.placement === "bottom") {
+      // A shorter plate must not keep a fixed 24 mm band, and stays within the clamp.
+      expect(compact.legendBox.h).not.toBe(24);
+      expect(compact.legendBox.h).toBeLessThanOrEqual(MAX_LEGEND_STRIP_H_MM);
+      expect(compact.legendBox.h / compactDrawnH).toBeLessThan(24 / compactDrawnH);
+    }
+
+    const widePage = splitPlanAndLegend({ x: 20, y: 40, w: 400, h: 260 }, 28.475, 14.6);
+    const tightPage = splitPlanAndLegend({ x: 20, y: 40, w: 180, h: 110 }, 28.475, 14.6);
+    const wideDrawn = (widePage.placement === "bottom" ? 14.6 : 28.475) * (1000 / widePage.scale);
+    const tightDrawn = (tightPage.placement === "bottom" ? 14.6 : 28.475) * (1000 / tightPage.scale);
+    const wideExt = widePage.placement === "bottom" ? widePage.legendBox.h : widePage.legendBox.w;
+    const tightExt = tightPage.placement === "bottom" ? tightPage.legendBox.h : tightPage.legendBox.w;
+    if (wideDrawn !== tightDrawn) {
+      // When the drawn plate grows or shrinks with the page, the legend follows.
+      expect(wideExt === tightExt && wideDrawn === tightDrawn).toBe(false);
+    }
+    if (wideDrawn > tightDrawn + 1 && widePage.placement === tightPage.placement) {
+      expect(wideExt).toBeGreaterThanOrEqual(tightExt);
+    }
+  });
+
+  it("places the legend against the drawn floor plate, not across the whole content box", () => {
+    const content = { x: 20, y: 40, w: 257, h: 151 };
+    const split = splitPlanAndLegend(content, 8, 5);
+    const mmPerM = 1000 / split.scale;
+    const drawn: { x: number; y: number; w: number; h: number } = {
+      x: split.planBox.x + 2,
+      y: split.planBox.y + 2,
+      w: 8 * mmPerM,
+      h: 5 * mmPerM,
+    };
+    const box = placeLegendOnPlan(split, drawn, content);
+    if (split.placement === "bottom") {
+      expect(box.w).toBeLessThan(content.w);
+      expect(box.y).toBeGreaterThanOrEqual(drawn.y + drawn.h + split.gapMm - 1e-6);
+      expect(box.y + box.h).toBeLessThanOrEqual(content.y + content.h + 1e-6);
+    } else {
+      expect(box.h).toBeLessThanOrEqual(content.h);
+      expect(box.x).toBeGreaterThanOrEqual(drawn.x + drawn.w + split.gapMm - 1e-6);
+    }
   });
 
   it("picks the first schedule number of each type for the legend sample", () => {

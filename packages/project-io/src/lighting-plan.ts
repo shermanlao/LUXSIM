@@ -46,10 +46,21 @@ const MIN_SYMBOL_MM = 6.2;
 const MAX_SYMBOL_MM = 11;
 const TYPIFY = 5;
 
-/** Reserved legend strip below (or beside) the floor plate — never on the drawing. */
-export const LEGEND_STRIP_H_MM = 24;
+/**
+ * Legend size tracks the drawn floor plate so the legend-to-plan ratio
+ * stays sensible when the layout changes. The strip is reserved outside
+ * the drawing (below, or to the right).
+ */
+export const LEGEND_TO_PLAN_HEIGHT_RATIO = 0.14;
+export const LEGEND_TO_PLAN_WIDTH_RATIO = 0.22;
+export const MIN_LEGEND_STRIP_H_MM = 14;
+export const MAX_LEGEND_STRIP_H_MM = 20;
+export const MIN_LEGEND_SIDE_W_MM = 44;
+export const MAX_LEGEND_SIDE_W_MM = 62;
 export const LEGEND_GAP_MM = 4;
-export const LEGEND_SIDE_W_MM = 78;
+/** Design height / width used to scale typography inside the legend. */
+export const LEGEND_REF_STRIP_H_MM = 24;
+export const LEGEND_REF_SIDE_W_MM = 78;
 
 export function unionRoomBounds(rooms: RoomV2[]): PlanBounds | null {
   if (!rooms.length) return null;
@@ -123,59 +134,150 @@ export interface PlanLegendSplit {
   gapMm: number;
 }
 
-/**
- * Fit the floor plate first, after reserving a legend strip *outside* the
- * drawing (below when that keeps a larger scale; otherwise to the right).
- */
-export function splitPlanAndLegend(
+function clampMm(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** Paper size of the legend strip from the drawn floor-plate size. */
+export function legendStripExtentMm(
+  placement: "bottom" | "right",
+  drawnPlanW: number,
+  drawnPlanH: number
+): number {
+  if (placement === "bottom") {
+    return clampMm(
+      drawnPlanH * LEGEND_TO_PLAN_HEIGHT_RATIO,
+      MIN_LEGEND_STRIP_H_MM,
+      MAX_LEGEND_STRIP_H_MM
+    );
+  }
+  return clampMm(
+    drawnPlanW * LEGEND_TO_PLAN_WIDTH_RATIO,
+    MIN_LEGEND_SIDE_W_MM,
+    MAX_LEGEND_SIDE_W_MM
+  );
+}
+
+function layoutPlanAndLegend(
+  placement: "bottom" | "right",
   content: PlanBox,
   worldW: number,
   worldD: number
 ): PlanLegendSplit {
   const gap = LEGEND_GAP_MM;
   const pad = 2;
-  const bottomPlan: PlanBox = {
-    x: content.x,
-    y: content.y,
-    w: content.w,
-    h: Math.max(20, content.h - LEGEND_STRIP_H_MM - gap),
-  };
-  const bottomLegend: PlanBox = {
-    x: content.x,
-    y: content.y + bottomPlan.h + gap,
-    w: content.w,
-    h: LEGEND_STRIP_H_MM,
-  };
-  const scaleBottom = choosePlanScale(
-    worldW,
-    worldD,
-    Math.max(1, bottomPlan.w - pad * 2),
-    Math.max(1, bottomPlan.h - pad * 2)
-  );
+  let legendExt = placement === "bottom" ? MIN_LEGEND_STRIP_H_MM : MIN_LEGEND_SIDE_W_MM;
+  let scale = 1000;
+  let planBox: PlanBox = content;
+  let legendBox: PlanBox = content;
 
-  const rightPlan: PlanBox = {
-    x: content.x,
-    y: content.y,
-    w: Math.max(20, content.w - LEGEND_SIDE_W_MM - gap),
-    h: content.h,
-  };
-  const rightLegend: PlanBox = {
-    x: content.x + rightPlan.w + gap,
-    y: content.y,
-    w: LEGEND_SIDE_W_MM,
-    h: content.h,
-  };
-  const scaleRight = choosePlanScale(
-    worldW,
-    worldD,
-    Math.max(1, rightPlan.w - pad * 2),
-    Math.max(1, rightPlan.h - pad * 2)
-  );
-
-  if (scaleRight < scaleBottom) {
-    return { placement: "right", scale: scaleRight, planBox: rightPlan, legendBox: rightLegend, gapMm: gap };
+  for (let i = 0; i < 5; i += 1) {
+    if (placement === "bottom") {
+      planBox = {
+        x: content.x,
+        y: content.y,
+        w: content.w,
+        h: Math.max(20, content.h - legendExt - gap),
+      };
+    } else {
+      planBox = {
+        x: content.x,
+        y: content.y,
+        w: Math.max(20, content.w - legendExt - gap),
+        h: content.h,
+      };
+    }
+    scale = choosePlanScale(
+      worldW,
+      worldD,
+      Math.max(1, planBox.w - pad * 2),
+      Math.max(1, planBox.h - pad * 2)
+    );
+    const drawnW = (Math.max(worldW, 0.1) * 1000) / scale;
+    const drawnH = (Math.max(worldD, 0.1) * 1000) / scale;
+    const next = legendStripExtentMm(placement, drawnW, drawnH);
+    if (Math.abs(next - legendExt) < 0.05) {
+      legendExt = next;
+      break;
+    }
+    legendExt = next;
   }
-  return { placement: "bottom", scale: scaleBottom, planBox: bottomPlan, legendBox: bottomLegend, gapMm: gap };
+
+  if (placement === "bottom") {
+    planBox = {
+      x: content.x,
+      y: content.y,
+      w: content.w,
+      h: Math.max(20, content.h - legendExt - gap),
+    };
+    legendBox = {
+      x: content.x,
+      y: content.y + planBox.h + gap,
+      w: content.w,
+      h: legendExt,
+    };
+  } else {
+    planBox = {
+      x: content.x,
+      y: content.y,
+      w: Math.max(20, content.w - legendExt - gap),
+      h: content.h,
+    };
+    legendBox = {
+      x: content.x + planBox.w + gap,
+      y: content.y,
+      w: legendExt,
+      h: content.h,
+    };
+  }
+  return { placement, scale, planBox, legendBox, gapMm: gap };
+}
+
+/**
+ * Fit the floor plate first, after reserving a legend strip *outside* the
+ * drawing (below when that keeps a larger scale; otherwise to the right).
+ * The reserved strip size follows the drawn floor plate.
+ */
+export function splitPlanAndLegend(
+  content: PlanBox,
+  worldW: number,
+  worldD: number
+): PlanLegendSplit {
+  const bottom = layoutPlanAndLegend("bottom", content, worldW, worldD);
+  const right = layoutPlanAndLegend("right", content, worldW, worldD);
+  if (right.scale < bottom.scale) return right;
+  return bottom;
+}
+
+/**
+ * Position the legend against the drawn floor plate, inside the reserved band,
+ * so a small plate does not get a page-wide (or page-tall) legend.
+ */
+export function placeLegendOnPlan(
+  split: PlanLegendSplit,
+  drawnPlan: PlanBox,
+  content: PlanBox
+): PlanBox {
+  const gap = split.gapMm;
+  if (split.placement === "bottom") {
+    const minW = Math.min(content.w, 96);
+    const w = Math.min(content.w, Math.max(drawnPlan.w, minW));
+    const preferredX = drawnPlan.x + (drawnPlan.w - w) / 2;
+    const x = clampMm(preferredX, content.x, content.x + content.w - w);
+    const y = Math.min(
+      drawnPlan.y + drawnPlan.h + gap,
+      content.y + content.h - split.legendBox.h
+    );
+    return { x, y: Math.max(content.y, y), w, h: split.legendBox.h };
+  }
+  const minH = Math.min(content.h, 40);
+  const h = Math.min(content.h, Math.max(drawnPlan.h, minH));
+  const x = Math.min(
+    drawnPlan.x + drawnPlan.w + gap,
+    content.x + content.w - split.legendBox.w
+  );
+  const y = clampMm(drawnPlan.y, content.y, content.y + content.h - h);
+  return { x: Math.max(content.x, x), y, w: split.legendBox.w, h };
 }
 
 /** Font size that keeps a fixture number inside a typified circle. */
@@ -436,12 +538,15 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
   }
 
   const planW = bounds.width * mmPerM;
+  const planH = bounds.depth * mmPerM;
   const boxW = Math.max(20, split.planBox.w - pad * 2);
   const boxH = Math.max(20, split.planBox.h - pad * 2);
   const originX = split.planBox.x + pad + Math.max(0, (boxW - planW) / 2);
   // Top-align so leftover space in the plan box increases the gap above the legend.
   const originY = split.planBox.y + pad;
   void boxH;
+  const drawnPlan: PlanBox = { x: originX, y: originY, w: planW, h: planH };
+  const legendBox = placeLegendOnPlan(split, drawnPlan, content);
   const toPaper = (x: number, y: number) => worldToPaper(x, y, bounds, originX, originY, mmPerM);
 
   const roomIds = new Set(rooms.map((r) => r.id));
@@ -582,7 +687,7 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
 
   drawLegendStrip(
     doc,
-    split.legendBox,
+    legendBox,
     split.placement,
     scale,
     rows,
@@ -650,86 +755,104 @@ function drawLegendStrip(
   photometry: Record<string, PhotometricData>,
   storeyInstances: FixtureInstance[]
 ) {
+  const ui =
+    placement === "bottom"
+      ? clampMm(box.h / LEGEND_REF_STRIP_H_MM, 0.58, 1.05)
+      : clampMm(box.w / LEGEND_REF_SIDE_W_MM, 0.55, 1.05);
+  const fontPt = (pt: number) => Math.max(5, pt * ui);
+  const mm = (value: number) => value * ui;
+
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(210, 212, 216);
-  doc.setLineWidth(0.2);
+  doc.setLineWidth(Math.max(0.15, 0.2 * ui));
   doc.rect(box.x, box.y, box.w, box.h, "FD");
 
   const mountLabel = typicalMountingHeightLabel(storeyInstances);
-  const barMaxW = Math.min(52, Math.max(28, box.w * 0.22));
+  const barMaxW = Math.min(52 * ui, Math.max(28 * ui, box.w * 0.22));
   const barLenM = pickScaleBarLengthM(scale, barMaxW);
   const barW = (barLenM * 1000) / scale;
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
+  doc.setFontSize(fontPt(8));
   doc.setTextColor(30);
-  doc.text("Legend", box.x + 3.5, box.y + 5.2);
+  doc.text("Legend", box.x + mm(3.5), box.y + mm(5.2));
 
   // Scale bar on the right of a bottom strip (or under the title on a side strip).
-  const barX = placement === "bottom" ? box.x + box.w - barW - 4 : box.x + 4;
-  const barY = placement === "bottom" ? box.y + 4.8 : box.y + box.h - 9;
-  drawScaleBar(doc, barX, barY, barW, barLenM, scale);
+  const barX = placement === "bottom" ? box.x + box.w - barW - mm(4) : box.x + mm(4);
+  const barY = placement === "bottom" ? box.y + mm(4.8) : box.y + box.h - mm(9);
+  drawScaleBar(doc, barX, barY, barW, barLenM, scale, ui);
   if (mountLabel) {
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.2);
+    doc.setFontSize(fontPt(6.2));
     doc.setTextColor(70);
     if (placement === "bottom") {
-      doc.text(mountLabel, barX - 4, box.y + 6.6, { align: "right" });
+      doc.text(mountLabel, barX - mm(4), box.y + mm(6.6), { align: "right" });
     } else {
-      doc.text(mountLabel, box.x + 3.5, barY - 4.2);
+      doc.text(mountLabel, box.x + mm(3.5), barY - mm(4.2));
     }
   }
 
   const typeCount = Math.max(1, rows.length);
   const colW =
     placement === "bottom"
-      ? Math.min(95, (box.w - barW - 36) / typeCount)
-      : Math.max(40, box.w - 8);
-  let startX = box.x + 3.5;
-  let startY = box.y + (placement === "bottom" ? 11.5 : 9.5);
+      ? Math.min(mm(95), (box.w - barW - mm(36)) / typeCount)
+      : Math.max(mm(40), box.w - mm(8));
+  const startX = box.x + mm(3.5);
+  const startY = box.y + (placement === "bottom" ? mm(11.5) : mm(9.5));
+  const rowPitch = mm(11.5);
 
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i]!;
     const col = placement === "bottom" ? i : 0;
     const rowI = placement === "bottom" ? 0 : i;
     const x = startX + col * colW;
-    const y = startY + rowI * 11.5;
+    const y = startY + rowI * rowPitch;
     const style = styleById.get(row.luminaireId) ?? { luminaireId: row.luminaireId, ...TYPE_PALETTE[0]! };
     const photo = photometry[row.luminaireId];
     const body = luminaireBody(photo);
     const sizeM = body.isCircular
       ? (body.diameterM ?? Math.max(body.widthM, body.lengthM))
       : Math.max(body.widthM, body.lengthM);
-    const dia = Math.min(7.4, Math.max(6.2, typifiedPlanSizeMm(sizeM, scale) * 0.75));
+    const dia = Math.min(mm(7.4), Math.max(mm(6.2), typifiedPlanSizeMm(sizeM, scale) * 0.75 * ui));
     const sample = firstFixtureNumber(row.luminaireId, allInstances, numbers);
     const label = sample != null ? String(sample) : "";
     const w = body.isCircular ? dia : dia;
     const h = body.isCircular ? dia : dia * 0.85;
-    drawNumberedFixture(doc, x + dia / 2, y + 2.2, body, style, w, h, 0, label);
+    drawNumberedFixture(doc, x + dia / 2, y + mm(2.2), body, style, w, h, 0, label);
 
-    const textX = x + dia + 2.2;
-    const textW = colW - dia - 4;
+    const textX = x + dia + mm(2.2);
+    const textW = colW - dia - mm(4);
     const watts = formatWatts(row.watts);
     const title = `${row.count} × ${row.manufacturer}  ${row.catalogNumber}${
       watts !== "—" ? `   ${watts}` : ""
     }`;
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(6.5);
+    doc.setFontSize(fontPt(6.5));
     doc.setTextColor(25);
-    const titleLines = doc.splitTextToSize(title, textW) as string[];
-    doc.text(titleLines[0] ?? title, textX, y + 1.4);
+    const titleLines = doc.splitTextToSize(title, Math.max(4, textW)) as string[];
+    doc.text(titleLines[0] ?? title, textX, y + mm(1.4));
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(6);
+    doc.setFontSize(fontPt(6));
     doc.setTextColor(80);
-    doc.text(ellipsisLine(doc, row.articleName, textW), textX, y + 5);
+    doc.text(ellipsisLine(doc, row.articleName, Math.max(4, textW)), textX, y + mm(5));
   }
 
   doc.setTextColor(0);
 }
 
-function drawScaleBar(doc: jsPDF, x: number, y: number, width: number, lengthM: number, scale: number) {
-  const h = 2.2;
+function drawScaleBar(
+  doc: jsPDF,
+  x: number,
+  y: number,
+  width: number,
+  lengthM: number,
+  scale: number,
+  ui = 1
+) {
+  const h = 2.2 * ui;
   const half = width / 2;
+  const labelGap = 3 * ui;
+  const fontPt = (pt: number) => Math.max(5, pt * ui);
   doc.setDrawColor(30);
   doc.setFillColor(30, 30, 32);
   doc.rect(x, y, half, h, "FD");
@@ -737,14 +860,14 @@ function drawScaleBar(doc: jsPDF, x: number, y: number, width: number, lengthM: 
   doc.setDrawColor(30);
   doc.rect(x + half, y, half, h, "FD");
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(6);
+  doc.setFontSize(fontPt(6));
   doc.setTextColor(40);
-  doc.text("0", x, y + h + 3);
-  doc.text(String(lengthM / 2), x + half, y + h + 3, { align: "center" });
-  doc.text(`${lengthM} m`, x + width, y + h + 3, { align: "right" });
+  doc.text("0", x, y + h + labelGap);
+  doc.text(String(lengthM / 2), x + half, y + h + labelGap, { align: "center" });
+  doc.text(`${lengthM} m`, x + width, y + h + labelGap, { align: "right" });
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(6.5);
-  doc.text(`Scale 1:${scale}`, x, y - 1.6);
+  doc.setFontSize(fontPt(6.5));
+  doc.text(`Scale 1:${scale}`, x, y - 1.6 * ui);
   doc.setTextColor(0);
 }
 

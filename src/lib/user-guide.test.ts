@@ -153,6 +153,7 @@ describe("user guide", () => {
     expect(headings).toContain("圓形排列 / Circular array");
     expect(headings).toContain("多邊形排列 / Polygon array");
     expect(headings).toContain("自動佈燈 / Automatic placement");
+    expect(headings).toContain("照明平面圖例 / Lighting Plan legend");
     expect(headings).toContain("計算樓層 / Calc storey");
     expect(headings).toContain("捨棄結果 / Discard results");
     expect(headings).toContain("等照度線與數值圖 / Isolines and value labels");
@@ -768,6 +769,17 @@ describe("user guide", () => {
     expect(article).toContain("中文");
     expect(article).toContain("English");
     expect(article).toContain("GUIDE_LANG_STORAGE_KEY");
+  });
+
+  it("documents that the Lighting Plan legend scales with the floor plate", () => {
+    expect(guide).toMatch(/照明平面圖例 \/ Lighting Plan legend/);
+    expect(guide).toMatch(/\*\*Lighting Plan\*\*/);
+    expect(guide).toMatch(/圖例會隨該層樓板/);
+    expect(guide).toMatch(/scales with the floor plate/);
+    expect(guide).toMatch(/legend-to-plan ratio/);
+    expect(guide).toMatch(/固定毫米/);
+    expect(guide).toMatch(/fixed millimetre strip/);
+    expect(guide).not.toMatch(/DIALux/);
   });
 
   it("documents the Discard results command next to Calc actions", () => {

@@ -333,6 +333,12 @@ When you export the **Full PDF report**, the loading dialog shows *Exporting PDF
 
 ![完整 PDF 的 3D 等照度線 / Full PDF 3D Isolines](/docs/guide/pdf-3d-isolines.svg)
 
+## 照明平面圖例 / Lighting Plan legend
+
+完整 PDF 報告中，每個有房間的樓層都有一頁 **Lighting Plan**，內含圖例、比例尺與編號符號。圖例會隨該層樓板（房間範圍）縮放，與圖面保持適當比例：平面較大時，圖例相對樓板會比以往固定毫米的圖例帶更小；平面或佈局大小變更時，圖例會跟著改大小，而不是維持固定的紙上寬度或高度。圖例、比例尺與編號符號仍然保留，字級會配合圖例大小，以保持可讀。
+
+The **Full PDF report** includes a **Lighting Plan** page for each storey that has rooms, with a legend, scale bar, and numbered symbols. The legend scales with the floor plate so the legend-to-plan ratio stays sensible: on a large plate it is smaller relative to the drawing than the previous fixed millimetre strip, and when the layout size changes the legend resizes with it rather than staying a fixed paper band. The legend, scale bar, and numbered symbols stay on the plan and remain readable.
+
 ## 計算樓層 / Calc storey
 
 功能列的 **Calc room**、**Calc storey**、**Calc all**、**Discard results** 是同一組官方計算按鈕；唯讀專案會隱藏整組，與其他編輯操作一致。
