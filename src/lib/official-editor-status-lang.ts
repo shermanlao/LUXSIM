@@ -324,6 +324,26 @@ function pairInterpolatedOfficialStatus(status: string): string | null {
   if (missingAsset) {
     return `.lxm downloaded, but plan drawings are missing for: ${missingAsset[1]!}. The file is incomplete. / 已下載 .lxm，但以下圖則缺失：${missingAsset[1]!}。檔案不完整。`;
   }
+  const missingCode = status.match(/^Line (\d+): missing code$/);
+  if (missingCode) {
+    return `Line ${missingCode[1]!}: missing code / 第 ${missingCode[1]!} 行：缺少燈碼`;
+  }
+  const invalidXy = status.match(/^Line (\d+): invalid x\/y \(metres required\)$/);
+  if (invalidXy) {
+    return `Line ${invalidXy[1]!}: invalid x/y (metres required) / 第 ${invalidXy[1]!} 行：x/y 無效（須為米）`;
+  }
+  const invalidZ = status.match(/^Line (\d+): invalid z$/);
+  if (invalidZ) {
+    return `Line ${invalidZ[1]!}: invalid z / 第 ${invalidZ[1]!} 行：z 無效`;
+  }
+  const invalidRot = status.match(/^Line (\d+): invalid rotationDeg$/);
+  if (invalidRot) {
+    return `Line ${invalidRot[1]!}: invalid rotationDeg / 第 ${invalidRot[1]!} 行：rotationDeg 無效`;
+  }
+  const expectedCsv = status.match(/^Line (\d+): expected code,luminaireId$/);
+  if (expectedCsv) {
+    return `Line ${expectedCsv[1]!}: expected code,luminaireId / 第 ${expectedCsv[1]!} 行：須為 code,luminaireId`;
+  }
   return null;
 }
 
@@ -342,4 +362,21 @@ export function pairOfficialEditorStatus(status: string): string {
   const zh = OFFICIAL_EDITOR_STATUS_ZH[status];
   if (zh) return `${status} / ${zh}`;
   return status;
+}
+
+const OFFICIAL_REVIEW_STATUS_COPY: Record<string, string> = {
+  accepted: "accepted / 已接受",
+  rejected: "rejected / 已拒絕",
+  pending: "pending / 待審",
+  edited: "edited / 已編輯",
+  mapped: "mapped / 已對應",
+  unmapped: "unmapped / 未對應",
+  ambiguous: "ambiguous / 多項匹配",
+  exact: "exact / 精確",
+  alias: "alias / 別名",
+};
+
+/** Official bilingual label for review / map / match status tokens shown in Light-tab panels. */
+export function officialReviewStatusLabel(status: string): string {
+  return OFFICIAL_REVIEW_STATUS_COPY[status] ?? status;
 }

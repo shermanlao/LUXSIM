@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useLocalizedText } from "@/components/AppLangProvider";
+import { pairOfficialEditorStatus } from "@/lib/official-editor-status-lang";
 import type { FixtureCodeMapRule } from "@luxsim/project-io";
 import { lookupFixtureCode } from "@/lib/fixture-code-map";
 import {
@@ -87,9 +88,9 @@ export function ScheduleImportPanel({
 
   return (
     <div className="cad-props-card space-y-2">
-      <p className="cad-section-title !mt-0">{tx("Import schedule / 匯入 schedule")}</p>
+      <p className="cad-section-title !mt-0">{tx("Import schedule / 匯入燈具表")}</p>
       <p className="text-[10px] text-[#8fa3ad]">
-        {tx("CSV columns: code, x, y [, z, rotationDeg] — coordinates in metres / 座標單位：米")}
+        {tx("CSV columns: code, x, y [, z, rotationDeg] — coordinates in metres / CSV 欄位：code, x, y [, z, rotationDeg] — 座標單位為米")}
       </p>
       <input
         ref={fileRef}
@@ -100,13 +101,13 @@ export function ScheduleImportPanel({
       />
       {fileName && (
         <p className="text-[10px] text-[#8fa3ad]">
-          Loaded {fileName} · {rows.length} row(s)
+          {tx(`Loaded ${fileName} · ${rows.length} row(s) / 已載入 ${fileName} · ${rows.length} 列`)}
         </p>
       )}
       {parseErrors.length > 0 && (
         <ul className="text-[10px] text-[#ffb088] list-disc pl-4">
           {parseErrors.slice(0, 6).map((e) => (
-            <li key={e}>{e}</li>
+            <li key={e}>{tx(pairOfficialEditorStatus(e))}</li>
           ))}
         </ul>
       )}
@@ -114,19 +115,20 @@ export function ScheduleImportPanel({
       {rows.length > 0 && (
         <>
           <p className="text-[11px] text-[#c5d4dc]">
-            Ready {summary.readyForCommit} · Blocked {summary.unmappedBlocked} · Outside{" "}
-            {summary.outsideSkipped}
+            {tx(
+              `Ready ${summary.readyForCommit} · Blocked ${summary.unmappedBlocked} · Outside ${summary.outsideSkipped} / 可提交 ${summary.readyForCommit} · 受阻 ${summary.unmappedBlocked} · 房外 ${summary.outsideSkipped}`
+            )}
           </p>
 
           <div className="max-h-48 overflow-auto border border-[#3d5563] rounded-sm">
             <table className="cad-fixtures-table text-[10px]">
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Map</th>
+                  <th>{tx("Code / 燈碼")}</th>
+                  <th>{tx("Map / 對應")}</th>
                   <th>X</th>
                   <th>Y</th>
-                  <th>Room</th>
+                  <th>{tx("Room / 房間")}</th>
                   <th />
                 </tr>
               </thead>
@@ -146,7 +148,7 @@ export function ScheduleImportPanel({
                       <td className="tabular-nums">{Number.isFinite(row.x) ? row.x.toFixed(2) : "—"}</td>
                       <td className="tabular-nums">{Number.isFinite(row.y) ? row.y.toFixed(2) : "—"}</td>
                       <td className="text-[#8fa3ad]">
-                        {row.outsideRoom ? tx("Outside / 房外") : row.roomId ? "OK" : "—"}
+                        {row.outsideRoom ? tx("Outside / 房外") : row.roomId ? tx("OK / 正常") : "—"}
                       </td>
                       <td className="whitespace-nowrap">
                         <button
@@ -204,20 +206,21 @@ export function ScheduleImportPanel({
           >
             {committing
               ? tx("Committing… / 提交中…")
-              : tx(`Commit schedule (${summary.readyForCommit}) / 提交 (${summary.readyForCommit})`)}
+              : tx(`Commit schedule (${summary.readyForCommit}) / 提交燈具表 (${summary.readyForCommit})`)}
           </button>
 
           {summary.unmappedBlocked > 0 && (
             <p className="text-[10px] text-[#ffb088]">
-              {summary.unmappedBlocked} accepted row(s) will not be written — update code map or
-              {tx("reject. / 已接受但未對應的列不會寫入。")}
+              {tx(
+                `${summary.unmappedBlocked} accepted row(s) will not be written — update code map or reject. / ${summary.unmappedBlocked} 列已接受但不會寫入 — 請更新代碼對應表或拒絕。`
+              )}
             </p>
           )}
         </>
       )}
 
       {!room && rows.length === 0 && (
-        <p className="text-[10px] text-[#8fa3ad]">{tx("Select active storey rooms for placement. / 請確認樓層與房間。")}</p>
+        <p className="text-[10px] text-[#8fa3ad]">{tx("Select active storey rooms for placement. / 請選擇目前樓層的房間以佈燈。")}</p>
       )}
     </div>
   );

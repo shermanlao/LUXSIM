@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useLocalizedText } from "@/components/AppLangProvider";
+import { pairOfficialEditorStatus } from "@/lib/official-editor-status-lang";
 import type { FixtureCodeMapRule, RoomV2 } from "@luxsim/project-io";
 import { lookupFixtureCode } from "@/lib/fixture-code-map";
 import {
@@ -86,19 +87,20 @@ export function PlanCodePlacePanel({
       {rows.length > 0 && (
         <>
           <p className="text-[11px] text-[#c5d4dc]">
-            Ready {summary.readyForCommit} · Blocked {summary.unmappedBlocked} · Outside{" "}
-            {summary.outsideSkipped}
+            {tx(
+              `Ready ${summary.readyForCommit} · Blocked ${summary.unmappedBlocked} · Outside ${summary.outsideSkipped} / 可提交 ${summary.readyForCommit} · 受阻 ${summary.unmappedBlocked} · 房外 ${summary.outsideSkipped}`
+            )}
           </p>
 
           <div className="max-h-48 overflow-auto border border-[#3d5563] rounded-sm">
             <table className="cad-fixtures-table text-[10px]">
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Map</th>
+                  <th>{tx("Code / 燈碼")}</th>
+                  <th>{tx("Map / 對應")}</th>
                   <th>X</th>
                   <th>Y</th>
-                  <th>Room</th>
+                  <th>{tx("Room / 房間")}</th>
                   <th />
                 </tr>
               </thead>
@@ -188,7 +190,7 @@ export function PlanCodePlacePanel({
             disabled={!canCommit}
             title={
               blockedReason
-                ? blockedReason
+                ? tx(pairOfficialEditorStatus(blockedReason))
                 : summary.readyForCommit === 0
                   ? tx("Accept mapped rows first / 請先接受已對應列")
                   : undefined
@@ -207,8 +209,9 @@ export function PlanCodePlacePanel({
 
           {summary.unmappedBlocked > 0 && (
             <p className="text-[10px] text-[#ffb088]">
-              {summary.unmappedBlocked} accepted row(s) unmapped or ambiguous — map codes or
-              {tx("reject before commit. / 已接受但未對應的列會阻止提交。")}
+              {tx(
+                `${summary.unmappedBlocked} accepted row(s) unmapped or ambiguous — map codes or reject before commit. / ${summary.unmappedBlocked} 列已接受但未對應或有歧義 — 請對應燈碼或在提交前拒絕。`
+              )}
             </p>
           )}
         </>

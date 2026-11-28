@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useLocalizedText } from "@/components/AppLangProvider";
+import { officialReviewStatusLabel } from "@/lib/official-editor-status-lang";
 import { planRcpCommit } from "@/lib/rcp-commit";
 import {
   acceptAllMappedProposals,
@@ -93,19 +94,29 @@ export function RcpDetectPanel({
     if (!plan.drafts.length) {
       window.alert(
         plan.skippedOutside.length
-          ? tx(`No fixtures inside a room. ${plan.skippedOutside.length} point(s) outside room outline. / 沒有在房間內的點。`)
+          ? tx(
+              `No fixtures inside a room. ${plan.skippedOutside.length} point(s) outside room outline. / 沒有在房間內的點。${plan.skippedOutside.length} 個點在房間輪廓外。`
+            )
           : tx("No accepted+mapped proposals to commit. / 沒有可提交的已接受項目。")
       );
       return;
     }
 
-    let msg = tx(`Place ${plan.drafts.length} fixture(s) from accepted RCP rows? / 從已接受的圖則列建立 ${plan.drafts.length} 個燈具？`);
-    if (plan.skippedOutside.length) {
-      msg += `\n\nSkip ${plan.skippedOutside.length} point(s) outside all rooms:\n${plan.skippedOutside
-        .slice(0, 8)
-        .map((s) => `· ${s.codeRaw} @ (${s.x.toFixed(2)}, ${s.y.toFixed(2)}) m`)
-        .join("\n")}${plan.skippedOutside.length > 8 ? "\n…" : ""}`;
-    }
+    const skipList = plan.skippedOutside.length
+      ? `\n\nSkip ${plan.skippedOutside.length} point(s) outside all rooms:\n${plan.skippedOutside
+          .slice(0, 8)
+          .map((s) => `· ${s.codeRaw} @ (${s.x.toFixed(2)}, ${s.y.toFixed(2)}) m`)
+          .join("\n")}${plan.skippedOutside.length > 8 ? "\n…" : ""}`
+      : "";
+    const skipListZh = plan.skippedOutside.length
+      ? `\n\n跳過 ${plan.skippedOutside.length} 個在所有房間外的點：\n${plan.skippedOutside
+          .slice(0, 8)
+          .map((s) => `· ${s.codeRaw} @ (${s.x.toFixed(2)}, ${s.y.toFixed(2)}) m`)
+          .join("\n")}${plan.skippedOutside.length > 8 ? "\n…" : ""}`
+      : "";
+    const msg = tx(
+      `Place ${plan.drafts.length} fixture(s) from accepted RCP rows?${skipList} / 從已接受的圖則列建立 ${plan.drafts.length} 個燈具？${skipListZh}`
+    );
     if (!window.confirm(msg)) return;
 
     if (replaceDetect && plan.detectSourcedOnStorey > 0) {
@@ -150,8 +161,9 @@ export function RcpDetectPanel({
       {proposals.length > 0 && (
         <>
           <p className="text-[11px] text-[#c5d4dc]">
-            Accept {summary.accepted + summary.edited} · Reject {summary.rejected} · Blocked{" "}
-            {summary.unmappedBlocked} unmapped/ambiguous · Ready {summary.readyForCommit}
+            {tx(
+              `Accept ${summary.accepted + summary.edited} · Reject ${summary.rejected} · Blocked ${summary.unmappedBlocked} unmapped/ambiguous · Ready ${summary.readyForCommit} / 接受 ${summary.accepted + summary.edited} · 拒絕 ${summary.rejected} · 受阻 ${summary.unmappedBlocked} 未對應／有歧義 · 可提交 ${summary.readyForCommit}`
+            )}
           </p>
 
           <label className="flex items-center gap-2 text-xs text-[#c5d4dc] cursor-pointer">
@@ -160,7 +172,7 @@ export function RcpDetectPanel({
               checked={showOverlay}
               onChange={(e) => onShowOverlayChange(e.target.checked)}
             />
-            {tx("Show markers on Top / 顯示 Top 標記")}
+            {tx("Show markers on Top / 在俯視圖顯示標記")}
           </label>
 
           <div className="max-h-52 overflow-auto border border-[#3d5563] rounded-sm">
@@ -168,11 +180,11 @@ export function RcpDetectPanel({
               <thead>
                 <tr>
                   <th />
-                  <th>Code</th>
-                  <th>Map</th>
-                  <th>X m</th>
-                  <th>Y m</th>
-                  <th>Conf.</th>
+                  <th>{tx("Code / 燈碼")}</th>
+                  <th>{tx("Map / 對應")}</th>
+                  <th>{tx("X m / X（米）")}</th>
+                  <th>{tx("Y m / Y（米）")}</th>
+                  <th>{tx("Conf. / 置信度")}</th>
                   <th />
                 </tr>
               </thead>
@@ -202,7 +214,7 @@ export function RcpDetectPanel({
                             patchOne(p.id, (row) => normalizeProposalCode(row, e.target.value))
                           }
                         />
-                        <span className="text-[#8fa3ad] ml-1">{p.status}</span>
+                        <span className="text-[#8fa3ad] ml-1">{tx(officialReviewStatusLabel(p.status))}</span>
                       </td>
                       <td
                         className={
@@ -213,7 +225,7 @@ export function RcpDetectPanel({
                               : "text-[#f5a5a5]"
                         }
                       >
-                        {map.label}
+                        {tx(map.label)}
                       </td>
                       <td onClick={(e) => e.stopPropagation()}>
                         <input
@@ -272,10 +284,10 @@ export function RcpDetectPanel({
               {tx("Accept all mapped / 接受已對應")}
             </button>
             <button type="button" className="btn btn-secondary !text-[10px]" onClick={acceptChecked}>
-              Accept selected
+              {tx("Accept selected / 接受所選")}
             </button>
             <button type="button" className="btn btn-secondary !text-[10px]" onClick={rejectChecked}>
-              Reject selected
+              {tx("Reject selected / 拒絕所選")}
             </button>
           </div>
 
@@ -313,8 +325,9 @@ export function RcpDetectPanel({
           </button>
           {summary.unmappedBlocked > 0 && (
             <p className="text-[10px] text-[#ffb088]">
-              {summary.unmappedBlocked} accepted/edited row(s) blocked — fix code map or edit code
-              before commit.
+              {tx(
+                `${summary.unmappedBlocked} accepted/edited row(s) blocked — fix code map or edit code before commit. / ${summary.unmappedBlocked} 列已接受或已編輯但受阻 — 請修正代碼對應表或編輯燈碼後再提交。`
+              )}
             </p>
           )}
         </>
