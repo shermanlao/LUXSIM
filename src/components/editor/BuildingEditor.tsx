@@ -447,7 +447,7 @@ export function BuildingEditor({
   shareBasePath,
   cacheUserId,
 }: Props) {
-  const { tx } = useLocalizedText();
+  const { lang, tx } = useLocalizedText();
   const [name, setName] = useState(initialName);
   const [scene, setScene] = useState<ProjectSceneV2>(initialScene);
   const [results, setResults] = useState<ResultsV2>(initialResults);
@@ -2379,19 +2379,22 @@ export function BuildingEditor({
     if (!underlay) return null;
     const planAsset = assets.find((a) => a.id === underlay.assetId);
     if (!planAsset) return null;
-    const uploaded = officialFormatPlanUploadAt(planAsset.createdAt);
+    const uploaded = officialFormatPlanUploadAt(
+      planAsset.createdAt,
+      lang === "zh" ? "zh-Hant-HK" : "en-HK"
+    );
     return (
       <div className="text-[10px] text-[var(--muted)] leading-snug space-y-1">
         <p className="truncate" title={planAsset.fileName}>
           {planAsset.fileName}
         </p>
-        {uploaded ? <p>Uploaded {uploaded}</p> : null}
+        {uploaded ? <p>{tx(`Uploaded ${uploaded} / 上載於 ${uploaded}`)}</p> : null}
         <a
           className="btn btn-secondary !text-xs"
           href={officialPlanAssetFileUrl(assetApiBase, planAsset.id, { download: true })}
           download={planAsset.fileName}
         >
-          Download
+          {tx("Download / 下載")}
         </a>
       </div>
     );
@@ -4143,7 +4146,7 @@ export function BuildingEditor({
           <>
           {showConstructionPlan && !readOnly && (
           <div className="border-t border-[#3d5563] pt-2 space-y-2">
-            <p className="cad-section-title">Import plan</p>
+            <p className="cad-section-title">{tx("Import plan / 匯入圖則")}</p>
             <input
               ref={planRef}
               className="input text-xs"
@@ -4158,7 +4161,7 @@ export function BuildingEditor({
             {renderCurrentPlanFile()}
             {underlay && (
               <div>
-                <label className="label">Underlay opacity</label>
+                <label className="label">{tx("Underlay opacity / 底圖透明度")}</label>
                 <input
                   type="range"
                   min={0.1}
@@ -4180,7 +4183,7 @@ export function BuildingEditor({
             )}
             {underlay?.kind === "pdf" && (underlay.pdfPageCount ?? 0) > 1 && (
               <div>
-                <label className="label">PDF page</label>
+                <label className="label">{tx("PDF page / PDF 頁")}</label>
                 <OfficialMaybeSelect
                   readOnly={readOnly}
                   className="select !text-xs"
@@ -4189,7 +4192,7 @@ export function BuildingEditor({
                   onChange={(e) => void setPdfUnderlayPage(Number(e.target.value))}>
                   {Array.from({ length: underlay.pdfPageCount ?? 1 }, (_, i) => (
                     <option key={i} value={i}>
-                      Page {i + 1}
+                      {tx(`Page ${i + 1} / 第 ${i + 1} 頁`)}
                     </option>
                   ))}
                 </OfficialMaybeSelect>
@@ -4197,8 +4200,9 @@ export function BuildingEditor({
             )}
             {underlay?.kind === "pdf" && underlay.rasterDpi && (
               <p className="text-[10px] text-[#8fa3ad]">
-                Raster {underlay.sourceWidthPx}×{underlay.sourceHeightPx}px @{" "}
-                {underlay.rasterDpi} DPI
+                {tx(
+                  `Raster ${underlay.sourceWidthPx}×${underlay.sourceHeightPx}px @ ${underlay.rasterDpi} DPI / 光柵 ${underlay.sourceWidthPx}×${underlay.sourceHeightPx}px @ ${underlay.rasterDpi} DPI`
+                )}
               </p>
             )}
             {underlay && officialHasParsedCadLinework(underlay) && (
@@ -4227,7 +4231,7 @@ export function BuildingEditor({
             </div>
           ) : null}
 
-          <p className="cad-section-title">Building</p>
+          <p className="cad-section-title">{tx("Building / 建築")}</p>
           {showConstructionEditors && !readOnly && (
             <>
               <button type="button" className="btn btn-secondary w-full !text-xs" onClick={addStorey}>
@@ -4298,7 +4302,7 @@ export function BuildingEditor({
             <div className="border-t border-[#3d5563] pt-2 space-y-2">
               <p className="text-xs font-semibold text-white/95">{activeStorey.name}</p>
               <label className="label" htmlFor="storeyElevationM">
-                Elevation (m)
+                {tx("Elevation (m) / 標高（米）")}
               </label>
               <OfficialMaybeInput
                   readOnly={readOnly}
@@ -4315,7 +4319,7 @@ export function BuildingEditor({
                />
               <div className="flex items-center justify-between">
                 <label className="label mb-0" htmlFor="storeyHeightM">
-                  Storey height (m)
+                  {tx("Storey height (m) / 樓層高度（米）")}
                 </label>
                 <HelpTip helpKey="tool.storeyHeight" />
               </div>
@@ -4340,7 +4344,7 @@ export function BuildingEditor({
           <div className="border-t border-[#3d5563] pt-2 space-y-2">
             <div className="flex items-center justify-between">
               <label className="label mb-0" htmlFor="buildingRoomHeightMm">
-                Room height (mm)
+                {tx("Room height (mm) / 房間高度（毫米）")}
               </label>
               <HelpTip helpKey="tool.roomHeight" />
             </div>
@@ -4386,7 +4390,7 @@ export function BuildingEditor({
             ))}
             {!officialDrawRoomAllowed(underlay) && (
               <p className="text-[10px] text-[var(--muted)]">
-                {UNCALIBRATED_DRAW_ROOM_STATUS}
+                {tx(UNCALIBRATED_DRAW_ROOM_STATUS)}
               </p>
             )}
             {scene.ui.tool === "calibrate" && (
@@ -4525,7 +4529,9 @@ export function BuildingEditor({
                     aria-pressed={alignAxis === axis}
                     onClick={() => setAlignAxis(axis)}
                   >
-                    {officialRoomAlignAxisLabel(axis)}
+                    {tx(
+                      `${officialRoomAlignAxisLabel(axis)} / ${OFFICIAL_ROOM_ALIGN_AXIS_LABEL_ZH[axis]}`
+                    )}
                   </button>
                 ))}
               </div>
@@ -4554,7 +4560,9 @@ export function BuildingEditor({
                     aria-pressed={distributeAxis === axis}
                     onClick={() => setDistributeAxis(axis)}
                   >
-                    {officialRoomDistributeAxisLabel(axis)}
+                    {tx(
+                      `${officialRoomDistributeAxisLabel(axis)} / ${OFFICIAL_ROOM_DISTRIBUTE_AXIS_LABEL_ZH[axis]}`
+                    )}
                   </button>
                 ))}
               </div>
@@ -4586,7 +4594,7 @@ export function BuildingEditor({
                 </button>
                 <HelpTip helpKey="tool.filletAllCorners" />
               </div>
-              <label className="label">Radius (mm)</label>
+              <label className="label">{tx("Radius (mm) / 半徑（毫米）")}</label>
               <OfficialMaybeInput
                   readOnly={readOnly}
                 className="input"
@@ -4718,14 +4726,14 @@ export function BuildingEditor({
             </details>
           )}
           {(showRightConstructionRoom || showRightCalculationRoom || showRightFixtureProps) && (
-            <p className="cad-section-title">Properties</p>
+            <p className="cad-section-title">{tx("Properties / 屬性")}</p>
           )}
           {showRightConstructionRoom && (
             <div className="cad-props-card space-y-2" data-construction-room-props="">
               <p className="text-xs font-semibold">{activeRoom.name}</p>
               <div className="flex items-center justify-between">
                 <label className="label mb-0" htmlFor="roomHeightMm">
-                  Height (mm)
+                  {tx("Height (mm) / 高度（毫米）")}
                 </label>
                 <HelpTip helpKey="tool.roomHeight" />
               </div>
@@ -4740,13 +4748,13 @@ export function BuildingEditor({
                 value={roomHeightMm}
                 onChange={(e) => applyRoomHeightMm(e.target.value)}
                />
-              <p className="label mb-0">Area</p>
+              <p className="label mb-0">{tx("Area / 面積")}</p>
               <p className="text-sm tabular-nums">{formatAreaM2(roomAreaM2(activeRoom))}</p>
-              <p className="label mb-0">Origin (first corner)</p>
+              <p className="label mb-0">{tx("Origin (first corner) / 原點（第一角點）")}</p>
               <p className="text-sm tabular-nums">{formatOriginMetres(activeRoom.polygon[0])}</p>
               {shouldShowBoundingMin(activeRoom.polygon[0], roomBounds(activeRoom)) && (
                 <>
-                  <p className="label mb-0">Bounding min</p>
+                  <p className="label mb-0">{tx("Bounding min / 外接矩形最小點")}</p>
                   <p className="text-sm tabular-nums">
                     {formatMetresXy(roomBounds(activeRoom).minX, roomBounds(activeRoom).minY)}
                   </p>
@@ -4754,7 +4762,15 @@ export function BuildingEditor({
               )}
               {(["floor", "ceiling", "walls"] as const).map((face) => (
                 <div key={face}>
-                  <label className="label">ρ {face}</label>
+                  <label className="label">
+                    {tx(
+                      face === "floor"
+                        ? "ρ floor / ρ 地面"
+                        : face === "ceiling"
+                          ? "ρ ceiling / ρ 天花"
+                          : "ρ walls / ρ 牆面"
+                    )}
+                  </label>
                   <OfficialMaybeInput
                   readOnly={readOnly}
                     className="input"
@@ -4787,10 +4803,10 @@ export function BuildingEditor({
           {showRightCalculationRoom && (
             <div className="cad-props-card space-y-2" data-calculation-room-props="">
               <p className="text-xs font-semibold">{activeRoom.name}</p>
-              <p className="label mb-0">Area</p>
+              <p className="label mb-0">{tx("Area / 面積")}</p>
               <p className="text-sm tabular-nums">{formatAreaM2(roomAreaM2(activeRoom))}</p>
               <div className="flex items-center justify-between gap-2">
-                <label className="label mb-0">Workplane (m)</label>
+                <label className="label mb-0">{tx("Workplane (m) / 工作面（米）")}</label>
                 <label className="flex items-center gap-1 text-[11px] text-[var(--muted)]">
                   <input
                     type="checkbox"
@@ -4803,7 +4819,7 @@ export function BuildingEditor({
                     }
                     data-show-workplane=""
                   />
-                  Show
+                  {tx("Show / 顯示")}
                 </label>
               </div>
               <OfficialMaybeInput
@@ -4826,7 +4842,7 @@ export function BuildingEditor({
                   }));
                 }}
                />
-              <label className="label">Grid spacing (m)</label>
+              <label className="label">{tx("Grid spacing (m) / 網格間距（米）")}</label>
               <OfficialMaybeInput
                   readOnly={readOnly}
                 className="input"
@@ -4850,24 +4866,26 @@ export function BuildingEditor({
                 }}
                />
               <div className="flex items-center justify-between gap-1">
-                <label className="label mb-0">Maintenance factor (CIE 97)</label>
+                <label className="label mb-0">{tx("Maintenance factor (CIE 97) / 維護係數（CIE 97）")}</label>
                 <HelpTip helpKey="room.maintenanceFactor" />
               </div>
               {mfResolved?.source === "overall" ? (
                 <p className="text-[10px] text-[var(--muted)]">
-                  CIE 97 breakdown not active — using overall MF {mfResolved.mf.toFixed(3)}. Edit a component to rebuild the product.
+                  {tx(
+                    `CIE 97 breakdown not active — using overall MF ${mfResolved.mf.toFixed(3)}. Edit a component to rebuild the product. / CIE 97 分項未啟用 — 現使用總維護係數 ${mfResolved.mf.toFixed(3)}。編輯任一項即可重新計算乘積。`
+                  )}
                 </p>
               ) : null}
               {(
                 [
-                  ["llmf", "LLMF (lamp lumen)"],
-                  ["lsf", "LSF (luminaire surface)"],
-                  ["lmf", "LMF (lamp survival)"],
-                  ["rsmf", "RSMF (room surfaces)"],
+                  ["llmf", "LLMF (lamp lumen) / LLMF（光源光通量）"],
+                  ["lsf", "LSF (luminaire surface) / LSF（燈具表面）"],
+                  ["lmf", "LMF (lamp survival) / LMF（光源存活）"],
+                  ["rsmf", "RSMF (room surfaces) / RSMF（室內表面）"],
                 ] as const
               ).map(([key, lbl]) => (
                 <div key={key}>
-                  <label className="label">{lbl}</label>
+                  <label className="label">{tx(lbl)}</label>
                   <OfficialMaybeInput
                   readOnly={readOnly}
                     className="input"
@@ -4893,15 +4911,15 @@ export function BuildingEditor({
                 </div>
               ))}
               <p className="text-[10px] text-[var(--muted)]">
-                Product MF{" "}
+                {tx("Product MF / 維護係數乘積")}{" "}
                 <strong>{mfResolved ? mfResolved.mf.toFixed(3) : "—"}</strong>{" "}
                 {mfResolved?.source === "overall"
-                  ? "(overall value; CIE 97 breakdown not active)."
-                  : "(LLMF×LSF×LMF×RSMF, clamped 0.5–1)."}{" "}
-                Used for maintained EN checks only — solver uses initial output.
+                  ? tx("(overall value; CIE 97 breakdown not active). / （總值；CIE 97 分項未啟用）。")
+                  : tx("(LLMF×LSF×LMF×RSMF, clamped 0.5–1). / （LLMF×LSF×LMF×RSMF，限制在 0.5–1）。")}{" "}
+                {tx("Used for maintained EN checks only — solver uses initial output. / 僅用於維持照度 EN 檢查 — 計算求解使用初始輸出。")}
               </p>
               <details className="text-xs">
-                <summary className="cursor-pointer text-[var(--muted)]">Override overall MF</summary>
+                <summary className="cursor-pointer text-[var(--muted)]">{tx("Override overall MF / 覆寫總維護係數")}</summary>
                 <OfficialMaybeInput
                   readOnly={readOnly}
                   className="input mt-1"
@@ -4926,7 +4944,7 @@ export function BuildingEditor({
                  />
               </details>
               <div className="flex items-center justify-between gap-1">
-                <label className="label mb-0">EN 12464-1 assist</label>
+                <label className="label mb-0">{tx("EN 12464-1 assist / EN 12464-1 輔助")}</label>
                 <HelpTip helpKey="room.en12464" />
               </div>
               <OfficialMaybeSelect
@@ -4947,13 +4965,15 @@ export function BuildingEditor({
                 }}>
                 {EN12464_TEMPLATES.map((t) => (
                   <option key={t.id || "none"} value={t.id}>
-                    {t.label}
+                    {tx(EN12464_TEMPLATE_LABEL_COPY[t.id] ?? t.label)}
                   </option>
                 ))}
               </OfficialMaybeSelect>
               {en12464Check && (
                 <div className="text-xs space-y-1 pt-1 border-t border-[var(--line)]">
-                  <p className="text-[var(--muted)]">Maintained Ēm {en12464Check.maintainedEave.toFixed(0)} lx</p>
+                  <p className="text-[var(--muted)]">
+                    {tx(`Maintained Ēm ${en12464Check.maintainedEave.toFixed(0)} lx / 維持照度 Ēm ${en12464Check.maintainedEave.toFixed(0)} lx`)}
+                  </p>
                   <PassRow label="Task Em" check={en12464Check.checks.taskEm} />
                   <PassRow label="Task Uo" check={en12464Check.checks.taskUo} />
                   <PassRow label="Surr. Em" check={en12464Check.checks.surroundingEm} />
@@ -5385,6 +5405,41 @@ export function BuildingEditor({
   );
 }
 
+
+const OFFICIAL_ROOM_ALIGN_AXIS_LABEL_ZH = {
+  left: "左",
+  right: "右",
+  top: "上",
+  bottom: "下",
+  hcentre: "水平中心",
+  vcentre: "垂直中心",
+} as const;
+
+const OFFICIAL_ROOM_DISTRIBUTE_AXIS_LABEL_ZH = {
+  horizontal: "水平",
+  vertical: "垂直",
+} as const;
+
+const EN12464_TEMPLATE_LABEL_COPY: Record<string, string> = {
+  "": "None (no target) / 無（不設目標）",
+  office: "Office — general (500 lx) / 辦公室 — 一般（500 lx）",
+  corridor: "Circulation / corridor (100 lx) / 通道／走廊（100 lx）",
+  classroom: "Education — classroom (300 lx) / 教育 — 課室（300 lx）",
+  warehouse: "Storage / warehouse (200 lx) / 儲藏／倉儲（200 lx）",
+  meeting: "Meeting / conference (500 lx) / 會議（500 lx）",
+  retail: "Retail sales (300 lx) / 零售（300 lx）",
+  lobby: "Lobby / reception (200 lx) / 大堂／接待（200 lx）",
+  restroom: "Restroom (200 lx) / 洗手間（200 lx）",
+};
+
+const PASS_ROW_LABEL_COPY: Record<string, string> = {
+  "Task Em": "Task Em / 作業面照度",
+  "Task Uo": "Task Uo / 作業面均勻度",
+  "Surr. Em": "Surr. Em / 周圍照度",
+  "Background Em": "Background Em / 背景照度",
+  UGR: "UGR / 統一眩光值",
+};
+
 function PassRow({
   label,
   check,
@@ -5392,7 +5447,9 @@ function PassRow({
   label: string;
   check: { pass: boolean | null; target: number | null; actual: number | null; note?: string };
 }) {
+  const { tx } = useLocalizedText();
   if (check.pass === null && check.target == null && !check.note) return null;
+  const displayLabel = tx(PASS_ROW_LABEL_COPY[label] ?? label);
   const detail =
     check.actual != null && check.target != null
       ? label.includes("Uo")
@@ -5401,14 +5458,19 @@ function PassRow({
           ? `${check.actual.toFixed(1)} / ${check.target}`
           : `${check.actual.toFixed(0)} / ${check.target} lx`
       : check.target != null
-        ? `target ${check.target}${label.includes("UGR") ? "" : " lx"}`
+        ? tx(
+            `target ${check.target}${label.includes("UGR") ? "" : " lx"} / 目標 ${check.target}${label.includes("UGR") ? "" : " lx"}`
+          )
         : "";
   if (check.pass === null) {
     const pending = enAssistPendingStatus(check);
+    const pendingText = tx(
+      pending.label === "not evaluated" ? "not evaluated / 尚未評核" : pending.label
+    );
     return (
       <div className="flex flex-col gap-0.5 text-[var(--muted)]">
         <span>
-          {label} {detail && `(${detail})`} — {pending.label}
+          {displayLabel} {detail && `(${detail})`} — {pendingText}
         </span>
         {pending.showNoteBelow && check.note && <span className="text-[10px]">{check.note}</span>}
       </div>
@@ -5417,10 +5479,10 @@ function PassRow({
   return (
     <div className="flex items-center justify-between gap-2">
       <span>
-        {label} {detail && <span className="text-[var(--muted)]">({detail})</span>}
+        {displayLabel} {detail && <span className="text-[var(--muted)]">({detail})</span>}
       </span>
       <span className={`pass-badge ${check.pass ? "ok" : "fail"}`}>
-        {check.pass ? "pass" : "fail"}
+        {check.pass ? tx("pass / 通過") : tx("fail / 不合格")}
       </span>
     </div>
   );

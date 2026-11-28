@@ -229,7 +229,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
           )}
         </div>
         {beamHint.trim() && (
-          <p className="text-[10px] text-[var(--muted)] mt-1">{recommendation.message}</p>
+          <p className="text-[10px] text-[var(--muted)] mt-1">{tx(recommendation.message)}</p>
         )}
       </div>
 

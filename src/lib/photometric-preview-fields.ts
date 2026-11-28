@@ -1,8 +1,16 @@
 import type { PhotometricData } from "@luxsim/photometry";
 
+export type PhotometricQualityLabel = "CCT" | "CRI";
+
 export type PhotometricMetaField = {
-  label: string;
+  label: PhotometricQualityLabel;
   value: string;
+};
+
+/** Official bilingual labels for colour-quality fields in the library / luminaire UI. */
+export const PHOTOMETRIC_QUALITY_LABEL_COPY: Record<PhotometricQualityLabel, string> = {
+  CCT: "CCT / 色溫",
+  CRI: "CRI / 演色性",
 };
 
 function isPresentNumber(value: number | null | undefined): value is number {

@@ -1,6 +1,7 @@
 "use client";
 
 import { officialDxfLayerName } from "@luxsim/project-io";
+import { useLocalizedText } from "@/components/AppLangProvider";
 
 type Props = {
   layerNames: string[];
@@ -19,6 +20,7 @@ export function PlanLayerPanel({
   onHiddenLayersChange,
   onApply,
 }: Props) {
+  const { tx } = useLocalizedText();
   const hidden = new Set(hiddenLayers.map((name) => officialDxfLayerName(name)));
   const names = layerNames.length ? layerNames : ["0"];
 
@@ -28,7 +30,7 @@ export function PlanLayerPanel({
 
   return (
     <div className="space-y-1" data-plan-layers="">
-      <p className="label mb-0">Plan layers</p>
+      <p className="label mb-0">{tx("Plan layers / 圖則圖層")}</p>
       {!readOnlyList && (
         <div className="flex gap-1">
           <button
@@ -37,7 +39,7 @@ export function PlanLayerPanel({
             disabled={disabled}
             onClick={() => setHidden([])}
           >
-            Select all
+            {tx("Select all / 全選")}
           </button>
           <button
             type="button"
@@ -45,7 +47,7 @@ export function PlanLayerPanel({
             disabled={disabled}
             onClick={() => setHidden(names)}
           >
-            Select none
+            {tx("Select none / 全不選")}
           </button>
         </div>
       )}
@@ -81,7 +83,7 @@ export function PlanLayerPanel({
           disabled={disabled}
           onClick={() => onApply?.()}
         >
-          Apply
+          {tx("Apply / 套用")}
         </button>
       )}
     </div>

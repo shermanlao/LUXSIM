@@ -325,8 +325,8 @@ describe("official editor create-room paths use the same helper", () => {
 
   it("does not lock Select, Calibrate scale, or fixture placement tools", () => {
     const src = editorSrc();
-    expect(src).toContain('["select", "Select / move"');
-    expect(src).toContain('["calibrate", "Calibrate scale"');
+    expect(src).toContain('["select", "Select / move / 選取／移動"');
+    expect(src).toContain('["calibrate", "Calibrate scale / 校正比例"');
     expect(src).toContain("placeAt");
     expect(src).toContain("onCalibrate");
     expect(src).toContain("applyUnderlayCalibration");

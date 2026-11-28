@@ -319,7 +319,7 @@ export function officialDrawRoomAllowed(
 
 /** Status shown when official draw-room / rectangle-create is blocked. */
 export const UNCALIBRATED_DRAW_ROOM_STATUS =
-  "Calibrate scale first — the plan underlay is a preview size until you set a real distance.";
+  "Calibrate scale first — the plan underlay is a preview size until you set a real distance. / 請先校正比例 — 在設定實際距離之前，圖則底圖只是預覽尺寸。";
 
 export function officialDrawRoomBlockedReason(
   underlay: OfficialUnderlayScaleFields | null | undefined

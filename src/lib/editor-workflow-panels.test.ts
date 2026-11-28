@@ -146,7 +146,7 @@ describe("editor workflow panels are tab-specific", () => {
     expect(constructionCard).toContain("Area");
     expect(constructionCard).toContain("Origin (first corner)");
     expect(constructionCard).toContain("Bounding min");
-    expect(constructionCard).toContain("ρ {face}");
+    expect(constructionCard).toContain("ρ floor / ρ 地面");
     expect(constructionCard).not.toContain("Workplane (m)");
     expect(constructionCard).not.toContain("Grid spacing (m)");
     expect(constructionCard).not.toContain("Maintenance factor");
@@ -177,7 +177,7 @@ describe("editor workflow panels are tab-specific", () => {
     expect(editor).toMatch(/workflow === "light" && !readOnly && \(\s*<PlanCodePlacePanel/);
     expect(fixturesTable).toContain("Fixtures in project");
     expect(editor).toContain("{showFixturesTable && (");
-    expect(leftRail).toContain('cad-section-title">Building');
+    expect(leftRail).toContain('cad-section-title">{tx("Building / 建築")}');
     // Import plan / Tools / metric editors stay in the left-rail source but are construction-gated.
     expect(leftRail).toContain("showConstructionPlan && !readOnly");
     expect(leftRail).toContain("showConstructionTools &&");
@@ -199,7 +199,7 @@ describe("editor workflow panels are tab-specific", () => {
     expect(calculationCard).toContain("{activeRoom.name}");
     expect(calculationCard).not.toContain("Height (mm)");
     expect(calculationCard).not.toContain("Origin (first corner)");
-    expect(calculationCard).not.toContain("ρ {face}");
+    expect(calculationCard).not.toContain("ρ floor / ρ 地面");
     expect(editor).toContain("{showResultsStrip && (");
     expect(editor).toContain("<EditorResultsStrip");
     const resultsIdx = editor.indexOf("{showResultsStrip && (");

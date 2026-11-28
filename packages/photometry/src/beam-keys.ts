@@ -113,7 +113,7 @@ export function recommendLibraryBeam(
       beamDegrees: emptyDefault,
       kind: "empty",
       parsedDegrees: null,
-      message: `No beam hint — default ${emptyDefault}°.`,
+      message: `No beam hint — default ${emptyDefault}°. / 沒有光束角提示 — 預設 ${emptyDefault}°.`,
     };
   }
 
@@ -123,7 +123,7 @@ export function recommendLibraryBeam(
       beamDegrees: nearest,
       kind: "dual",
       parsedDegrees: parsed.degrees,
-      message: `Beam hint is ${parsed.raw} — suggested ${nearest}°.`,
+      message: `Beam hint is ${parsed.raw} — suggested ${nearest}°. / 光束角提示為 ${parsed.raw} — 建議 ${nearest}°.`,
     };
   }
   if (Math.abs(nearest - parsed.degrees) < 0.01) {
@@ -131,14 +131,14 @@ export function recommendLibraryBeam(
       beamDegrees: nearest,
       kind: "exact",
       parsedDegrees: parsed.degrees,
-      message: `Recommended: ${nearest}°.`,
+      message: `Recommended: ${nearest}°. / 建議：${nearest}°.`,
     };
   }
   return {
     beamDegrees: nearest,
     kind: "nearest",
     parsedDegrees: parsed.degrees,
-    message: `Nearest to ${parsed.degrees}°: ${nearest}°.`,
+    message: `Nearest to ${parsed.degrees}°: ${nearest}°. / 最接近 ${parsed.degrees}°：${nearest}°.`,
   };
 }
 

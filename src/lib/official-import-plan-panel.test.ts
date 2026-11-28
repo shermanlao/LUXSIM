@@ -13,10 +13,10 @@ describe("official Import plan panel and DWG status", () => {
   it("places the Import plan section at the top of the left panel, before Building", () => {
     const aside = editor.indexOf('data-cad-left-rail=""');
     const importTitle = editor.indexOf(
-      '<p className="cad-section-title">Import plan</p>'
+      '<p className="cad-section-title">{tx("Import plan / 匯入圖則")}</p>'
     );
     const buildingTitle = editor.indexOf(
-      '<p className="cad-section-title">Building</p>'
+      '<p className="cad-section-title">{tx("Building / 建築")}</p>'
     );
     expect(aside).toBeGreaterThan(-1);
     expect(importTitle).toBeGreaterThan(aside);
@@ -28,7 +28,7 @@ describe("official Import plan panel and DWG status", () => {
     expect(window).toContain('accept=".png,.jpg,.jpeg,.webp,.pdf,.dxf,.dwg,.ifc"');
     expect(window).toContain("Image / PDF / DXF / DWG / IFC");
     expect(window).toContain("void importPlan(");
-    expect(editor.indexOf('<p className="cad-section-title">Import plan</p>', importTitle + 1)).toBe(-1);
+    expect(editor.indexOf('<p className="cad-section-title">{tx("Import plan / 匯入圖則")}</p>', importTitle + 1)).toBe(-1);
   });
 
   it("keeps the official importing-plan wait and shows a DWG success status", () => {

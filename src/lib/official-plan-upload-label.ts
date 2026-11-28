@@ -7,12 +7,13 @@ export const OFFICIAL_PLAN_UPLOAD_TIME_ZONE = "Asia/Hong_Kong";
  * Returns an empty string when the value is not a valid date.
  */
 export function officialFormatPlanUploadAt(
-  createdAt: string | Date | null | undefined
+  createdAt: string | Date | null | undefined,
+  locale: string = "en-HK"
 ): string {
   if (createdAt == null || createdAt === "") return "";
   const date = createdAt instanceof Date ? createdAt : new Date(createdAt);
   if (!Number.isFinite(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-HK", {
+  return new Intl.DateTimeFormat(locale, {
     timeZone: OFFICIAL_PLAN_UPLOAD_TIME_ZONE,
     year: "numeric",
     month: "short",

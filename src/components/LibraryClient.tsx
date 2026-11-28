@@ -17,7 +17,10 @@ import {
   uploadPhotometryBatch,
 } from "@/lib/library-photometry-upload";
 import { libraryConeLabel } from "@/lib/luminaire-origin";
-import { photometricColorQualityFields } from "@/lib/photometric-preview-fields";
+import {
+  PHOTOMETRIC_QUALITY_LABEL_COPY,
+  photometricColorQualityFields,
+} from "@/lib/photometric-preview-fields";
 import { OfficialWaitDialog } from "@/components/OfficialWaitDialog";
 import { OFFICIAL_WAIT_COPY } from "@/lib/official-wait-dialog";
 
@@ -337,7 +340,7 @@ export function LibraryClient() {
                 </div>
                 {photometricColorQualityFields(selected.photometric).map((field) => (
                   <div key={field.label}>
-                    <dt className="label">{field.label}</dt>
+                    <dt className="label">{tx(PHOTOMETRIC_QUALITY_LABEL_COPY[field.label])}</dt>
                     <dd>{field.value}</dd>
                   </div>
                 ))}
