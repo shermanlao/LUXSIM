@@ -1127,6 +1127,87 @@ body:has(.cad-editor-root) header nav {
   flex-shrink: 0;
 }
 
+.cad-file-bar__view-only {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8fa3ad;
+}
+
+/* Phone review path for official view-only shares (/view/[token]).
+   Matches useMobileReviewLayout / MOBILE_REVIEW_MEDIA_QUERY so first paint
+   already hides editor rails before the hook hydrates. */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  body:has(.cad-editor--view-only) header > div {
+    padding-top: 0.15rem;
+    padding-bottom: 0.15rem;
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+  body:has(.cad-editor--view-only) header a.display {
+    font-size: 1.15rem;
+  }
+  .cad-editor--view-only {
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  .cad-editor--view-only .cad-ribbon,
+  .cad-editor--view-only .cad-left,
+  .cad-editor--view-only .cad-right,
+  .cad-editor--view-only .cad-fixtures-panel,
+  .cad-editor--view-only .view-only-banner,
+  .cad-editor--view-only .workflow-banner,
+  .cad-editor--view-only .cad-status-bar,
+  .cad-editor--view-only .editor-viewbar__fullscreen,
+  .cad-editor--view-only .cad-disclaimer {
+    display: none !important;
+  }
+  .cad-editor--view-only .cad-body,
+  .cad-editor--view-only .cad-body.cad-body--no-left,
+  .cad-editor--view-only .cad-body.cad-body--no-right,
+  .cad-editor--view-only .cad-body.cad-body--no-left.cad-body--no-right,
+  .cad-editor--view-only .cad-body.cad-body--min-left,
+  .cad-editor--view-only .cad-body.cad-body--min-right,
+  .cad-editor--view-only .cad-body.cad-body--min-left.cad-body--min-right,
+  .cad-editor--view-only .cad-body.cad-body--no-left.cad-body--min-right,
+  .cad-editor--view-only .cad-body.cad-body--min-left.cad-body--no-right {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+  }
+  .cad-editor--view-only .cad-file-bar {
+    flex: 1 1 auto;
+    padding-top: 0.15rem;
+    padding-bottom: 0.15rem;
+  }
+  .cad-editor--view-only .cad-file-bar .cad-project-name {
+    min-width: 0;
+    max-width: none;
+    font-size: 0.98rem;
+    padding: 0.2rem 0;
+  }
+  .cad-editor--view-only .editor-view-cluster {
+    top: 0.35rem;
+    left: 0.35rem;
+    max-width: calc(100% - 0.7rem);
+  }
+  .cad-editor--view-only .editor-viewbar .view-tab {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.72rem;
+  }
+  .cad-editor--view-only .cad-results-chrome {
+    max-height: min(42vh, 16rem);
+    overflow: auto;
+    flex-shrink: 0;
+  }
+  .cad-editor--view-only .cad-viewport-wrap,
+  .cad-editor--view-only .cad-viewport-wrap .panel,
+  .cad-editor--view-only .cad-viewport-wrap .panel > .relative {
+    touch-action: none;
+  }
+}
+
 .cad-editor .btn-secondary {
   background: #243540;
   border-color: #4a6270;

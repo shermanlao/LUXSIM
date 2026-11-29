@@ -9,6 +9,11 @@ import {
 import {
   DEFAULT_PLAN_ZOOM,
   PLAN_PAN_BUTTON,
+  PLAN_TOUCH_PAN_SLOP_PX,
+  isPlanTouchPanPointer,
+  pinchDistance,
+  pinchMidpoint,
+  pinchZoomFactor,
   PLAN_ZOOM_MAX,
   PLAN_ZOOM_MIN,
   centeredFitOrigin,
@@ -128,6 +133,28 @@ describe("plan pan", () => {
     expect(pointerDeltaToView(20, -10, 200, 100, 640, 480)).toEqual({ dx: 64, dy: -48 });
     expect(pointerDeltaToView(10, 10, 0, 100, 640, 480)).toEqual({ dx: 0, dy: 0 });
     expect(pointerDeltaToView(Number.NaN, 8, 200, 100, 640, 480)).toEqual({ dx: 0, dy: 0 });
+  });
+});
+
+describe("touch plan navigation helpers", () => {
+  it("allows middle-button pan always, and touch/stylus only when touchNav is on", () => {
+    expect(PLAN_TOUCH_PAN_SLOP_PX).toBe(8);
+    expect(isPlanTouchPanPointer({ pointerType: "mouse", button: 1 }, false)).toBe(true);
+    expect(isPlanTouchPanPointer({ pointerType: "mouse", button: 0 }, true)).toBe(false);
+    expect(isPlanTouchPanPointer({ pointerType: "mouse", button: 0 }, false)).toBe(false);
+    expect(isPlanTouchPanPointer({ pointerType: "touch", button: 0 }, false)).toBe(false);
+    expect(isPlanTouchPanPointer({ pointerType: "touch", button: 0 }, true)).toBe(true);
+    expect(isPlanTouchPanPointer({ pointerType: "pen", button: 0 }, true)).toBe(true);
+  });
+
+  it("computes pinch distance, midpoint, and zoom factor", () => {
+    expect(pinchDistance({ x: 0, y: 0 }, { x: 3, y: 4 })).toBe(5);
+    expect(pinchMidpoint({ x: 0, y: 2 }, { x: 4, y: 6 })).toEqual({ x: 2, y: 4 });
+    expect(pinchZoomFactor(100, 200)).toBe(2);
+    expect(pinchZoomFactor(200, 100)).toBe(0.5);
+    expect(pinchZoomFactor(0, 100)).toBe(1);
+    expect(pinchZoomFactor(100, 0)).toBe(1);
+    expect(pinchZoomFactor(Number.NaN, 100)).toBe(1);
   });
 });
 

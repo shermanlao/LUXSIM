@@ -1036,6 +1036,7 @@ export function TopView2D({
     liveViewRef,
     committedViewRef,
     planView,
+    touchNav: readOnly,
   });
 
   return (

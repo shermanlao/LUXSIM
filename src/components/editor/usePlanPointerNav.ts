@@ -10,10 +10,15 @@ import {
 } from "@/lib/plan-nav-snapshot";
 import {
   PLAN_PAN_BUTTON,
+  PLAN_TOUCH_PAN_SLOP_PX,
   clientPointToView,
+  isPlanTouchPanPointer,
   livePlanNavCssTransform,
   livePlanNavTransformAttr,
   panPlanBy,
+  pinchDistance,
+  pinchMidpoint,
+  pinchZoomFactor,
   planViewTransform,
   pointerDeltaToView,
   type PlanZoom,
@@ -46,6 +51,11 @@ type PlanPointerNavOpts = {
   committedViewRef?: RefObject<PlanZoom>;
   /** React-committed view; used to clear the live transform after a redraw. */
   planView: PlanZoom;
+  /**
+   * When true, a touch or stylus finger may pan and pinch-zoom.
+   * Mouse left-click still never pans; middle-button pan stays on desktop.
+   */
+  touchNav?: boolean;
 };
 
 /** Wait this long after the last wheel event before rebuilding plan coordinates. */
@@ -61,6 +71,8 @@ function samePlanView(a: PlanZoom, b: PlanZoom): boolean {
 /**
  * Official view navigation: wheel zooms toward the cursor, and holding the
  * middle (scroll-wheel) button pans. Left-click is not used to pan.
+ * When touchNav is on, a finger or stylus may also pan and pinch-zoom;
+ * a short tap (below the slop) is left for selection, not treated as a pan.
  *
  * When a static plan raster is provided, the already-ready bitmap is
  * CSS-transformed immediately. The live SVG is taken out of rendering with
@@ -344,7 +356,12 @@ export function usePlanPointerNav(
       wheelTimerRef.current = window.setTimeout(commitLive, PLAN_NAV_WHEEL_COMMIT_MS);
     };
 
+    const pointers = new Map<number, { x: number; y: number }>();
     let panning = false;
+    let touchPending = false;
+    let pinching = false;
+    let pinchDist = 0;
+    let pinchMid = { x: 0, y: 0 };
     let lastX = 0;
     let lastY = 0;
     let pointerId = -1;
@@ -356,6 +373,65 @@ export function usePlanPointerNav(
       if (optsRef.current.panningRef) optsRef.current.panningRef.current = value;
     };
 
+    const captureBox = () => {
+      const box = hostBox();
+      panBoxW = box.width;
+      panBoxH = box.height;
+    };
+
+    const tryCapture = (id: number) => {
+      try {
+        eventTarget.setPointerCapture(id);
+      } catch {
+        /* already captured or released */
+      }
+    };
+
+    const tryRelease = (id: number) => {
+      try {
+        eventTarget.releasePointerCapture(id);
+      } catch {
+        /* already released */
+      }
+    };
+
+    const startPanAt = (x: number, y: number, id: number) => {
+      beginGesture();
+      setPanning(true);
+      touchPending = false;
+      pinching = false;
+      lastX = x;
+      lastY = y;
+      captureBox();
+      pointerId = id;
+      eventTarget.style.cursor = "grabbing";
+    };
+
+    const startPinch = () => {
+      if (pointers.size < 2) return;
+      const [a, b] = [...pointers.values()];
+      if (!gestureActiveRef.current) beginGesture();
+      setPanning(false);
+      touchPending = false;
+      pinching = true;
+      pointerId = -1;
+      pinchDist = pinchDistance(a, b);
+      pinchMid = pinchMidpoint(a, b);
+      captureBox();
+      eventTarget.style.cursor = "grabbing";
+    };
+
+    const finishNavGesture = () => {
+      const shouldCommit = gestureActiveRef.current;
+      setPanning(false);
+      touchPending = false;
+      pinching = false;
+      pointerId = -1;
+      pinchDist = 0;
+      eventTarget.style.cursor = "";
+      if (shouldCommit) commitLive();
+    };
+
     const preventMiddleAutoScroll = (e: MouseEvent | PointerEvent) => {
       if (e.button !== PLAN_PAN_BUTTON) return;
       e.preventDefault();
@@ -363,21 +439,89 @@ export function usePlanPointerNav(
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== PLAN_PAN_BUTTON) return;
-      preventMiddleAutoScroll(e);
-      beginGesture();
-      setPanning(true);
-      lastX = e.clientX;
-      lastY = e.clientY;
-      const box = hostBox();
-      panBoxW = box.width;
-      panBoxH = box.height;
-      pointerId = e.pointerId;
-      eventTarget.setPointerCapture(e.pointerId);
-      eventTarget.style.cursor = "grabbing";
+      if (!isPlanTouchPanPointer(e, optsRef.current.touchNav === true)) return;
+      if (e.button === PLAN_PAN_BUTTON) preventMiddleAutoScroll(e);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size >= 2) {
+        e.preventDefault();
+        tryCapture(e.pointerId);
+        startPinch();
+        return;
+      }
+      const touchLike = e.pointerType !== "mouse";
+      if (touchLike && e.button !== PLAN_PAN_BUTTON) {
+        // Wait for slop so a short tap can still select a room or fixture.
+        touchPending = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        captureBox();
+        pointerId = e.pointerId;
+        return;
+      }
+      tryCapture(e.pointerId);
+      startPanAt(e.clientX, e.clientY, e.pointerId);
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      const tracked = pointers.get(e.pointerId);
+      if (tracked) {
+        tracked.x = e.clientX;
+        tracked.y = e.clientY;
+      }
+      if (pinching && pointers.size >= 2 && tracked) {
+        e.preventDefault();
+        const pts = [...pointers.values()];
+        const dist = pinchDistance(pts[0], pts[1]);
+        const mid = pinchMidpoint(pts[0], pts[1]);
+        const factor = pinchZoomFactor(pinchDist, dist);
+        const o = optsRef.current;
+        const box = hostBox();
+        const cursor = clientPointToView(
+          mid.x,
+          mid.y,
+          box.left,
+          box.top,
+          box.width,
+          box.height,
+          o.viewW,
+          o.viewH
+        );
+        const midDelta = pointerDeltaToView(
+          mid.x - pinchMid.x,
+          mid.y - pinchMid.y,
+          box.width,
+          box.height,
+          o.viewW,
+          o.viewH
+        );
+        const base = readLive();
+        if (!base) return;
+        let next = base;
+        if (factor !== 1) {
+          next = zoomPlanToward(next, {
+            factor,
+            cursorX: cursor.x,
+            cursorY: cursor.y,
+            viewW: o.viewW,
+            viewH: o.viewH,
+            fitOx: o.fitOx,
+            fitOy: o.fitOy,
+            fitScale: o.fitScale,
+          });
+        }
+        next = panPlanBy(next, midDelta.dx, midDelta.dy);
+        pinchDist = dist > 0 ? dist : pinchDist;
+        pinchMid = mid;
+        applyLive(next);
+        return;
+      }
+      if (touchPending && e.pointerId === pointerId) {
+        const moved = Math.hypot(e.clientX - lastX, e.clientY - lastY);
+        if (moved < PLAN_TOUCH_PAN_SLOP_PX) return;
+        e.preventDefault();
+        tryCapture(e.pointerId);
+        startPanAt(e.clientX, e.clientY, e.pointerId);
+      }
       if (!panning || e.pointerId !== pointerId) return;
       e.preventDefault();
       const o = optsRef.current;
@@ -397,24 +541,39 @@ export function usePlanPointerNav(
     };
 
     const endPan = (e: PointerEvent) => {
-      if (!panning || (pointerId !== -1 && e.pointerId !== pointerId)) return;
-      setPanning(false);
-      pointerId = -1;
-      try {
-        eventTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        /* already released */
+      if (!pointers.has(e.pointerId) && !panning && !touchPending && !pinching) return;
+      if (pointers.has(e.pointerId)) pointers.delete(e.pointerId);
+      tryRelease(e.pointerId);
+      if (pointers.size >= 2) {
+        startPinch();
+        return;
       }
-      eventTarget.style.cursor = "";
-      commitLive();
+      if (pointers.size === 1) {
+        const [id, pt] = [...pointers.entries()][0];
+        startPanAt(pt.x, pt.y, id);
+        return;
+      }
+      if (!panning && !touchPending && !pinching && !gestureActiveRef.current) return;
+      finishNavGesture();
     };
 
-    const onLostCapture = () => {
-      if (!panning) return;
-      setPanning(false);
-      pointerId = -1;
-      eventTarget.style.cursor = "";
-      commitLive();
+    const onLostCapture = (e: PointerEvent) => {
+      if (!pointers.has(e.pointerId) && !panning) return;
+      pointers.delete(e.pointerId);
+      if (pointers.size >= 1) {
+        if (pointers.size >= 2) startPinch();
+        else {
+          const [id, pt] = [...pointers.entries()][0];
+          startPanAt(pt.x, pt.y, id);
+        }
+        return;
+      }
+      if (!panning && !pinching && !gestureActiveRef.current) {
+        touchPending = false;
+        pointerId = -1;
+        return;
+      }
+      finishNavGesture();
     };
 
     const onDocMiddleDown = (e: MouseEvent) => {

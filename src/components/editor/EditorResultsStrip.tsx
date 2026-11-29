@@ -10,6 +10,8 @@ type Props = {
   maintenanceFactor: number;
   roomName: string | null;
   scope?: "room" | "storey";
+  /** When set, replaces the editor "run Calc" hint (used on the phone review path). */
+  emptyHint?: string;
 };
 
 export function EditorResultsStrip({
@@ -18,6 +20,7 @@ export function EditorResultsStrip({
   maintenanceFactor,
   roomName,
   scope = "room",
+  emptyHint,
 }: Props) {
   const { tx } = useLocalizedText();
   const mf = clampMf(maintenanceFactor);
@@ -36,7 +39,7 @@ export function EditorResultsStrip({
           </>
         ) : (
           <span className="cad-results-strip__muted">
-            {tx("Select a room · run Calc to populate / 請選擇房間並執行 Calc 以顯示數值")}
+            {emptyHint ?? tx("Select a room · run Calc to populate / 請選擇房間並執行 Calc 以顯示數值")}
           </span>
         )}
       </div>

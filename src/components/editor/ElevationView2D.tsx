@@ -106,6 +106,7 @@ export function ElevationView2D({
     liveViewRef,
     committedViewRef,
     planView,
+    touchNav: readOnly,
   });
 
   const toScreen = (a: number, z: number) => ({

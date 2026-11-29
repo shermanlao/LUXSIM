@@ -315,6 +315,7 @@ import { AskBuildAfterPlanDialog } from "./AskBuildAfterPlanDialog";
 import { officialShouldAskBuildAfterPlanImport } from "@/lib/official-ask-build-after-plan";
 import { DiscardResultsDialog } from "./DiscardResultsDialog";
 import { useLocalizedText } from "@/components/AppLangProvider";
+import { useMobileReviewLayout } from "@/lib/mobile-review-layout";
 import { pairOfficialEnAssistStatus } from "@/lib/official-en-assist-lang";
 import { pairOfficialEditorStatus } from "@/lib/official-editor-status-lang";
 import { SaveReminderDialog } from "./SaveReminderDialog";
@@ -450,6 +451,8 @@ export function BuildingEditor({
   cacheUserId,
 }: Props) {
   const { lang, tx } = useLocalizedText();
+  const mobileReviewViewport = useMobileReviewLayout();
+  const mobileReview = readOnly && mobileReviewViewport;
   const [name, setName] = useState(initialName);
   const [scene, setScene] = useState<ProjectSceneV2>(initialScene);
   const [results, setResults] = useState<ResultsV2>(initialResults);
@@ -3623,8 +3626,31 @@ export function BuildingEditor({
         showRightFixtureLibrary ||
         showRightIsolines,
     });
-  const showFixturesTable = workflow === "light";
-  const showResultsStrip = workflow === "calculation";
+  const showFixturesTable = workflow === "light" && !mobileReview;
+  const showResultsStrip = workflow === "calculation" || mobileReview;
+  const showReviewRails = !mobileReview;
+  const reviewStripRoom = mobileReview
+    ? (activeRoom
+        ?? scene.rooms.find((r) => results.byRoomId[r.id])
+        ?? scene.rooms[0]
+        ?? null)
+    : null;
+  const reviewStripResults = mobileReview
+    ? ((reviewStripRoom ? results.byRoomId[reviewStripRoom.id] ?? null : null)
+        ?? storeyAggregate?.results
+        ?? null)
+    : null;
+  const stripRoomForDisplay = mobileReview ? reviewStripRoom : activeRoom;
+  const stripResultsForDisplay = mobileReview ? reviewStripResults : stripResults;
+  const reviewEn12464Check =
+    mobileReview && reviewStripRoom && reviewStripResults
+      ? evaluateEn12464({
+          templateId: reviewStripRoom.calc.en12464TemplateId,
+          maintenanceFactor: reviewStripRoom.calc.maintenanceFactor,
+          mfBreakdown: reviewStripRoom.calc.mfBreakdown,
+          taskResults: reviewStripResults,
+        })
+      : null;
 
   const viewport = (
     <div
@@ -3647,6 +3673,7 @@ export function BuildingEditor({
               {label}
             </button>
           ))}
+          {!mobileReview && (
           <button
             type="button"
             className="btn btn-secondary !py-1.5 !px-3 !text-xs editor-viewbar__fullscreen"
@@ -3654,6 +3681,7 @@ export function BuildingEditor({
           >
             {fullscreen ? "Exit fullscreen" : "Fullscreen"}
           </button>
+          )}
         </div>
         {viewMode === "persp3d" && (
           <Display3dToggle
@@ -3955,11 +3983,11 @@ export function BuildingEditor({
   );
 
   return (
-    <div className="cad-editor">
+    <div className={`cad-editor${readOnly ? " cad-editor--view-only" : ""}${mobileReview ? " cad-editor--review" : ""}`}>
       {officialWait.dialog}
       <div className="cad-chrome">
       <header className="cad-file-bar">
-        <span className="text-[10px] uppercase tracking-widest text-[#8fa3ad] shrink-0">Project</span>
+        <span className="text-[10px] uppercase tracking-widest text-[#8fa3ad] shrink-0">{tx("Project / 專案")}</span>
         <OfficialMaybeInput
           id="projectName"
           className={readOnly ? "cad-project-name official-view-value" : "cad-project-input"}
@@ -3970,13 +3998,19 @@ export function BuildingEditor({
             setName(e.target.value);
           }}
           onBlur={endCoalesce}
-          aria-label="Project name"
+          aria-label={tx("Project name / 專案名稱")}
         />
+        {readOnly && (
+          <span className="cad-file-bar__view-only">{tx("View only / 唯讀")}</span>
+        )}
+        {!mobileReview && (
         <p className="cad-disclaimer hidden lg:block">
           Design assist · not tender-certified
         </p>
+        )}
       </header>
 
+      {!mobileReview && (
       <nav className="cad-ribbon" role="tablist" aria-label={tx("Workflow mode / 工作模式")}>
         {WORKFLOW_MODES.map((m) => (
           <button
@@ -4083,26 +4117,27 @@ export function BuildingEditor({
           )}
         </div>
       </nav>
+      )}
       </div>
 
-      {readOnly && (
+      {readOnly && !mobileReview && (
         <p className="view-only-banner" role="status">
           {tx("View only — you can browse this project, but you cannot edit it. / 唯讀 — 可以瀏覽此專案，但不能編輯。")}
         </p>
       )}
 
-      {workflow === "light" && !activeRoom && (
+      {workflow === "light" && !activeRoom && !mobileReview && (
         <p className="workflow-banner">Select a room in the building tree — luminaires need a closed space.</p>
       )}
 
       <div
         className={editorChromeBodyClassName({
-          showLeftRail,
-          showRightRail,
+          showLeftRail: showLeftRail && showReviewRails,
+          showRightRail: showRightRail && showReviewRails,
           minimized: chromeMin,
         })}
       >
-        {showLeftRail && (
+        {showLeftRail && showReviewRails && (
         <aside
           className="cad-left space-y-1"
           data-cad-left-rail=""
@@ -4702,7 +4737,7 @@ export function BuildingEditor({
           )}
         </section>
 
-        {showRightRail && (
+        {showRightRail && showReviewRails && (
         <aside
           className="cad-right space-y-2"
           data-cad-right-rail=""
@@ -5293,18 +5328,23 @@ export function BuildingEditor({
         )}
         {!chromeMin.results && (
       <EditorResultsStrip
-        results={stripResults}
-        en12464Check={activeRoom ? en12464Check : null}
+        results={stripResultsForDisplay}
+        en12464Check={mobileReview ? reviewEn12464Check : activeRoom ? en12464Check : null}
         maintenanceFactor={
-          activeRoom
+          stripRoomForDisplay
             ? resolveMaintenanceFactor({
-                maintenanceFactor: activeRoom.calc.maintenanceFactor,
-                mfBreakdown: activeRoom.calc.mfBreakdown,
+                maintenanceFactor: stripRoomForDisplay.calc.maintenanceFactor,
+                mfBreakdown: stripRoomForDisplay.calc.mfBreakdown,
               }).mf
             : storeyAggregate?.maintenanceFactor ?? 0.8
         }
-        roomName={activeRoom?.name ?? activeStorey?.name ?? null}
-        scope={activeRoom ? "room" : activeStorey ? "storey" : "room"}
+        roomName={stripRoomForDisplay?.name ?? (mobileReview ? null : activeStorey?.name ?? null)}
+        scope={stripRoomForDisplay ? "room" : activeStorey ? "storey" : "room"}
+        emptyHint={
+          mobileReview
+            ? tx("No calculation results in this project / 此專案尚未有計算結果")
+            : undefined
+        }
       />
         )}
         <EditorChromeToggle
@@ -5315,12 +5355,11 @@ export function BuildingEditor({
       </div>
       )}
 
+      {!mobileReview && (
       <div className="cad-status-bar">
         {tx(
           pairOfficialEditorStatus(
-            status ||
-              (readOnly
-                ? "View only · browse this project — editing is not allowed / 唯讀 · 可以瀏覽此專案，但不能編輯"
+            status || (readOnly ? "View only · browse this project — editing is not allowed / 唯讀 · 可以瀏覽此專案，但不能編輯"
                 : "Click Save to keep your work · Undo / Redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) · Top view: drop fixtures into rooms / 按「儲存」保留工作 · 復原／重做（Ctrl+Z、Ctrl+Y 或 Ctrl+Shift+Z）· 俯視圖：把燈具放入房間")
           )
         )}
@@ -5328,6 +5367,7 @@ export function BuildingEditor({
           <span className="ml-3 opacity-70">{tx("Assets: / 資產：")} {assets.map((a) => a.fileName).join(", ")}</span>
         )}
       </div>
+      )}
       <BuildModelFirstDialog
         open={buildModelFirstOpen}
         onDismiss={() => setBuildModelFirstOpen(false)}

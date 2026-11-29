@@ -97,6 +97,44 @@ export function zoomPlanToward(
 /** Middle mouse button (the scroll-wheel button). Left-click must not pan. */
 export const PLAN_PAN_BUTTON = 1;
 
+/** Pixels a touch must move before a one-finger pan starts, so a tap can still select. */
+export const PLAN_TOUCH_PAN_SLOP_PX = 8;
+
+/**
+ * Middle-button pan always. When touch navigation is enabled, a touch or
+ * stylus primary pointer may also pan. A mouse left-click never pans.
+ */
+export function isPlanTouchPanPointer(
+  ev: { pointerType: string; button: number },
+  touchNav: boolean
+): boolean {
+  if (ev.button === PLAN_PAN_BUTTON) return true;
+  if (!touchNav) return false;
+  return ev.pointerType !== "mouse" && ev.button === 0;
+}
+
+export function pinchDistance(
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+export function pinchMidpoint(
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+): { x: number; y: number } {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+/** Distance ratio for pinch zoom. Non-positive distances leave the view unchanged. */
+export function pinchZoomFactor(prevDist: number, nextDist: number): number {
+  if (!(prevDist > 0) || !(nextDist > 0) || !Number.isFinite(prevDist) || !Number.isFinite(nextDist)) {
+    return 1;
+  }
+  return nextDist / prevDist;
+}
+
 /**
  * Translate the user pan layer by SVG/view units.
  * A zero or non-finite delta leaves the view unchanged.
