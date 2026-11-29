@@ -4154,6 +4154,19 @@ export function BuildingEditor({
       )}
       </div>
 
+      {mobileReview && (
+        <div className="review-export">
+          <button
+            type="button"
+            className="review-export__pdf"
+            disabled={officialWait.waiting}
+            onClick={() => void exportFullPdf()}
+          >
+            {tx("Full PDF report / 完整 PDF 報告")}
+          </button>
+        </div>
+      )}
+
       {readOnly && !mobileReview && (
         <p className="view-only-banner" role="status">
           {tx("View only — you can browse this project, but you cannot edit it. / 唯讀 — 可以瀏覽此專案，但不能編輯。")}
@@ -4192,11 +4205,16 @@ export function BuildingEditor({
             {!readOnly && (
               <ProjectSharePanel projectId={projectId} />
             )}
-            {!readOnly && (
-            <>
-            <button className="btn btn-secondary w-full" onClick={() => void exportFullPdf()}>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportFullPdf()}
+            >
               {tx("Full PDF report / 完整 PDF 報告")}
             </button>
+            {!readOnly && (
+            <>
             <button
               className="btn btn-secondary w-full"
               onClick={() => void saveOfficialLuxFile()}

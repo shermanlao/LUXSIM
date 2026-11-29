@@ -117,6 +117,47 @@ describe("user guide phone review path", () => {
     expect(guide).toContain("選取後會與平面圖同步");
     expect(guide).toContain("The list and the plan stay in sync");
     expect(guide).toContain("Ēm");
+    expect(guide).toContain("可按「完整 PDF 報告」匯出官方完整 PDF");
+    expect(guide).toContain("tap **Full PDF report** to download the official Full PDF");
+    expect(guide).toContain("儲存 .lxm、核對包，以及分享連結與 QR 碼的管理，仍只供可編輯的專案使用");
+    expect(guide).toContain("**Save .lxm**, the verification pack, and share-link / QR management stay available only on an editable project");
+  });
+});
+
+describe("phone review Full PDF export", () => {
+  it("exposes official Full PDF on the phone review path and on desktop view-only Documentation, but keeps .lxm, verification, and share owner-only", () => {
+    const src = read("src/components/editor/BuildingEditor.tsx");
+    expect(src).toContain("review-export");
+    expect(src).toContain("review-export__pdf");
+    expect(src).toContain("{mobileReview && (");
+    expect(src).toContain("onClick={() => void exportFullPdf()}");
+    expect(src).toContain("officialWait.waiting");
+    expect(src).toContain("officialWait.run(OFFICIAL_WAIT_COPY.exportingPdf");
+    expect(src).toContain("{officialWait.dialog}");
+
+    const start = src.indexOf('data-documentation-export=""');
+    const end = src.indexOf("{showLeftBuilding && (", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const documentation = src.slice(start, end);
+    expect(documentation).toContain("exportFullPdf()");
+    expect(documentation).toContain('tx("Full PDF report / 完整 PDF 報告")');
+    const gatedStart = documentation.lastIndexOf("{!readOnly && (");
+    expect(gatedStart).toBeGreaterThan(-1);
+    const gated = documentation.slice(gatedStart);
+    expect(gated).toContain("saveOfficialLuxFile");
+    expect(gated).toContain("onExportDialuxVerification");
+    expect(gated).not.toContain("exportFullPdf");
+    expect(gated).not.toContain("ProjectSharePanel");
+    const shareGate = documentation.slice(
+      documentation.indexOf("{!readOnly && ("),
+      documentation.indexOf("exportFullPdf()")
+    );
+    expect(shareGate).toContain("ProjectSharePanel");
+
+    const css = read("src/app/globals.css");
+    expect(css).toContain(".review-export__pdf");
+    expect(css).toContain("min-height: 2.75rem");
   });
 });
 
