@@ -41,10 +41,18 @@ import {
   HEADER_LINE,
   loadReportFonts,
   loadReportFontsSync,
+  prepareReportFontBinaries,
   registerReportFonts,
   reportFontFamily,
   setReportRgb,
+  REPORT_FONT,
+  REPORT_FONT_CJK,
 } from "./report-style";
+import {
+  attachReportCjkTextFallback,
+  reportNeededCjkText,
+  reportNeedsCjkFont,
+} from "./report-cjk-subset";
 import {
   reportCalcType,
   reportChrome,
@@ -206,7 +214,6 @@ class ReportPdfBuilder {
 
   constructor(input: ReportInput) {
     this.doc = new jsPDF({ compress: true });
-    attachReportTextLog(this.doc);
     this.input = input;
   }
 
@@ -220,8 +227,16 @@ class ReportPdfBuilder {
 
   private applyFonts(fonts: Parameters<typeof registerReportFonts>[1]) {
     const lang = this.reportLang();
-    const ok = registerReportFonts(this.doc, fonts, lang);
-    this.fontName = reportFontFamily(ok, lang, Boolean(fonts?.cjkRegular));
+    const useCjk = reportNeedsCjkFont(this.input, lang);
+    const needed = useCjk ? reportNeededCjkText(this.input, lang) : "";
+    const prepared = prepareReportFontBinaries(fonts, needed, useCjk);
+    const ok = registerReportFonts(this.doc, prepared, lang, useCjk);
+    const hasCjk = Boolean(prepared?.cjkRegular);
+    this.fontName = reportFontFamily(ok, lang, hasCjk);
+    if (ok && useCjk && hasCjk) {
+      attachReportCjkTextFallback(this.doc, REPORT_FONT, REPORT_FONT_CJK);
+    }
+    attachReportTextLog(this.doc);
     this.font("normal");
   }
 
@@ -377,7 +392,8 @@ class ReportPdfBuilder {
   }
 
   async buildAsync(yieldTo: () => Promise<void> = () => Promise.resolve()): Promise<jsPDF> {
-    this.applyFonts(await loadReportFonts(this.reportLang()));
+    const lang = this.reportLang();
+    this.applyFonts(await loadReportFonts(lang, reportNeedsCjkFont(this.input, lang)));
     this.cover();
     await yieldTo();
     this.contents();

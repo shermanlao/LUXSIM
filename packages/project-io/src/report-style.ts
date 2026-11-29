@@ -1,13 +1,16 @@
 /** Official Full PDF typography and colour — one typeface, fixed sizes per role. */
 
 import type { jsPDF } from "jspdf";
+import { bytesToVfs as subsetBytesToVfs, subsetTtf, vfsToBytes } from "./report-cjk-subset";
 
 export const REPORT_FONT = "SourceSans3";
 export const REPORT_FONT_FILE_REGULAR = "SourceSans3-Regular.ttf";
 export const REPORT_FONT_FILE_BOLD = "SourceSans3-Bold.ttf";
-/** Subset CJK face for Traditional Chinese official report chrome. */
+/** CJK face registered in the Full PDF (a per-report subset of Droid Sans Fallback). */
 export const REPORT_FONT_CJK = "DroidSansFallbackReport";
 export const REPORT_FONT_CJK_FILE = "DroidSansFallbackReport-Regular.ttf";
+/** Full Droid Sans Fallback, used only as the source for a per-report glyph subset. */
+export const REPORT_FONT_CJK_SOURCE_FILE = "DroidSansFallback.ttf";
 
 /** Point sizes. Same role always uses the same size across the report. */
 export const TYPE = {
@@ -35,6 +38,9 @@ export const HEADER_LINE = { r: 196, g: 92, b: 38 };
 export type ReportFontBinaries = {
   regular: string;
   bold: string;
+  /** Full (or fallback) Droid Sans Fallback, not the per-report subset. */
+  cjkSource?: string;
+  /** Prepared subset for the current report, when already built. */
   cjkRegular?: string;
   cjkBold?: string;
 };
@@ -78,12 +84,14 @@ function readFontPairFromDisk(): ReportFontBinaries | null {
       const regularPath = path.join(dir, REPORT_FONT_FILE_REGULAR);
       const boldPath = path.join(dir, REPORT_FONT_FILE_BOLD);
       if (!fs.existsSync(regularPath) || !fs.existsSync(boldPath)) continue;
-      const cjkPath = path.join(dir, REPORT_FONT_CJK_FILE);
-      const cjk = fs.existsSync(cjkPath) ? bytesToVfs(new Uint8Array(fs.readFileSync(cjkPath))) : undefined;
+      const sourcePath = path.join(dir, REPORT_FONT_CJK_SOURCE_FILE);
+      const subsetPath = path.join(dir, REPORT_FONT_CJK_FILE);
+      const cjkPath = fs.existsSync(sourcePath) ? sourcePath : fs.existsSync(subsetPath) ? subsetPath : "";
+      const cjk = cjkPath ? bytesToVfs(new Uint8Array(fs.readFileSync(cjkPath))) : undefined;
       return {
         regular: bytesToVfs(new Uint8Array(fs.readFileSync(regularPath))),
         bold: bytesToVfs(new Uint8Array(fs.readFileSync(boldPath))),
-        ...(cjk ? { cjkRegular: cjk, cjkBold: cjk } : {}),
+        ...(cjk ? { cjkSource: cjk } : {}),
       };
     }
   } catch {
@@ -92,13 +100,13 @@ function readFontPairFromDisk(): ReportFontBinaries | null {
   return null;
 }
 
-/** Node / tests: load Source Sans 3 from the repo fonts folder. */
+/** Node / tests: load Source Sans 3 and the CJK source face from the repo fonts folder. */
 export function loadReportFontsSync(): ReportFontBinaries | null {
   if (cached?.regular && cached.bold) {
-    if (cached.cjkRegular) return cached;
+    if (cached.cjkSource) return cached;
     const fromDisk = readFontPairFromDisk();
-    if (fromDisk?.cjkRegular) {
-      cached = { ...cached, cjkRegular: fromDisk.cjkRegular, cjkBold: fromDisk.cjkBold ?? fromDisk.cjkRegular };
+    if (fromDisk?.cjkSource) {
+      cached = { ...cached, cjkSource: fromDisk.cjkSource };
     }
     return cached;
   }
@@ -108,9 +116,8 @@ export function loadReportFontsSync(): ReportFontBinaries | null {
 }
 
 /** Browser export fetches /fonts; Node falls back to the repo copies. */
-export async function loadReportFonts(lang: "en" | "zh" = "en"): Promise<ReportFontBinaries | null> {
-  const needCjk = lang === "zh";
-  if (cached?.regular && cached.bold && (!needCjk || cached.cjkRegular)) return cached;
+export async function loadReportFonts(lang: "en" | "zh" = "en", needCjk = lang === "zh"): Promise<ReportFontBinaries | null> {
+  if (cached?.regular && cached.bold && (!needCjk || cached.cjkSource)) return cached;
   if (isBrowser() && typeof fetch === "function") {
     try {
       const latinReady = Boolean(cached?.regular && cached.bold);
@@ -130,19 +137,20 @@ export async function loadReportFonts(lang: "en" | "zh" = "en"): Promise<ReportF
           })()
         );
       }
-      if (needCjk && !cached?.cjkRegular) {
+      if (needCjk && !cached?.cjkSource) {
         jobs.push(
           (async () => {
-            const cjkRes = await fetch(`/fonts/${REPORT_FONT_CJK_FILE}`);
-            if (cjkRes.ok) {
-              const cjk = bytesToVfs(new Uint8Array(await cjkRes.arrayBuffer()));
-              if (cached) cached = { ...cached, cjkRegular: cjk, cjkBold: cjk };
+            const cjkRes = await fetch(`/fonts/${REPORT_FONT_CJK_SOURCE_FILE}`);
+            const fallback = cjkRes.ok ? cjkRes : await fetch(`/fonts/${REPORT_FONT_CJK_FILE}`);
+            if (fallback.ok) {
+              const cjk = bytesToVfs(new Uint8Array(await fallback.arrayBuffer()));
+              if (cached) cached = { ...cached, cjkSource: cjk };
             }
           })()
         );
       }
       await Promise.all(jobs);
-      if (cached?.regular && cached.bold && (!needCjk || cached.cjkRegular)) return cached;
+      if (cached?.regular && cached.bold && (!needCjk || cached.cjkSource)) return cached;
     } catch {
       /* fall through */
     }
@@ -150,10 +158,27 @@ export async function loadReportFonts(lang: "en" | "zh" = "en"): Promise<ReportF
   return loadReportFontsSync();
 }
 
+export function prepareReportFontBinaries(
+  fonts: ReportFontBinaries | null,
+  neededText: string,
+  useCjk: boolean
+): ReportFontBinaries | null {
+  if (!fonts || !useCjk || !fonts.cjkSource) return fonts;
+  try {
+    const subset = subsetBytesToVfs(subsetTtf(vfsToBytes(fonts.cjkSource), neededText));
+    return { ...fonts, cjkRegular: subset, cjkBold: subset };
+  } catch {
+    // Do not embed the complete CJK source face. Official chrome typography
+    // still uses Source Sans 3; name glyphs would be missing until subsetting works.
+    return fonts;
+  }
+}
+
 export function registerReportFonts(
   doc: jsPDF,
   fonts: ReportFontBinaries | null,
-  lang: "en" | "zh" = "en"
+  lang: "en" | "zh" = "en",
+  useCjk = lang === "zh"
 ): boolean {
   if (!fonts) {
     doc.setFont("helvetica", "normal");
@@ -164,8 +189,8 @@ export function registerReportFonts(
     doc.addFont(REPORT_FONT_FILE_REGULAR, REPORT_FONT, "normal");
     doc.addFileToVFS(REPORT_FONT_FILE_BOLD, fonts.bold);
     doc.addFont(REPORT_FONT_FILE_BOLD, REPORT_FONT, "bold");
-    const useCjk = lang === "zh" && Boolean(fonts.cjkRegular);
-    if (useCjk) {
+    const embedCjk = useCjk && Boolean(fonts.cjkRegular);
+    if (embedCjk) {
       const cjk = fonts.cjkRegular!;
       const cjkBold = fonts.cjkBold ?? cjk;
       doc.addFileToVFS(REPORT_FONT_CJK_FILE, cjk);
