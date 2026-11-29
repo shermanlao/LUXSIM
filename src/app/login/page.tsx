@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocalizedText } from "@/components/AppLangProvider";
+import { pairOfficialLoginStatus } from "@/lib/official-login-lang";
 
 import Link from "next/link";
 import { signIn } from "next-auth/react";
@@ -121,7 +122,7 @@ export default function LoginPage() {
                 required
               />
             </div>
-            {error && <p className="text-sm text-red-700">{tx(error)}</p>}
+            {error && <p className="text-sm text-red-700">{tx(pairOfficialLoginStatus(error))}</p>}
             <button className="btn w-full" disabled={loading}>
               {loading ? tx("Signing in… / 正在登入…") : tx("Sign in / 登入")}
             </button>
@@ -164,7 +165,7 @@ export default function LoginPage() {
                 required
               />
             </div>
-            {error && <p className="text-sm text-red-700">{tx(error)}</p>}
+            {error && <p className="text-sm text-red-700">{tx(pairOfficialLoginStatus(error))}</p>}
             <button className="btn w-full" disabled={loading}>
               {loading ? tx("Sending… / 正在傳送…") : tx("Send code / 傳送驗證碼")}
             </button>
@@ -182,8 +183,10 @@ export default function LoginPage() {
           <h1 className="display text-4xl mb-2">{tx("Enter your code / 輸入驗證碼")}</h1>
           <p className="text-[var(--muted)] mb-8">
             {tx(
-              notice ||
-                "If that email is registered, a reset code has been sent. Enter the code below. It expires in 10 minutes. / 若該電郵已登記，驗證碼已送出。請在下方輸入，有效期為 10 分鐘。"
+              pairOfficialLoginStatus(
+                notice ||
+                  "If that email is registered, a reset code has been sent. Enter the code below. It expires in 10 minutes. / 若該電郵已登記，驗證碼已送出。請在下方輸入，有效期為 10 分鐘。"
+              )
             )}
           </p>
           <form onSubmit={onVerify} className="panel p-6 space-y-4">
@@ -244,7 +247,7 @@ export default function LoginPage() {
                 required
               />
             </div>
-            {error && <p className="text-sm text-red-700">{tx(error)}</p>}
+            {error && <p className="text-sm text-red-700">{tx(pairOfficialLoginStatus(error))}</p>}
             <button className="btn w-full" disabled={loading}>
               {loading ? tx("Resetting… / 正在重設…") : tx("Reset password / 重設密碼")}
             </button>
@@ -268,7 +271,7 @@ export default function LoginPage() {
         <>
           <h1 className="display text-4xl mb-2">{tx("Password changed / 密碼已更改")}</h1>
           <p className="text-[var(--muted)] mb-8">
-            {tx(notice || "Your password has been changed. Sign in with your new password. / 密碼已更改。請用新密碼登入。")}
+            {tx(pairOfficialLoginStatus(notice || "Your password has been changed. Sign in with your new password. / 密碼已更改。請用新密碼登入。"))}
           </p>
           <div className="panel p-6 space-y-4">
             <button className="btn w-full" type="button" onClick={() => go("signin")}>

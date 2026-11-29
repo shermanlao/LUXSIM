@@ -315,6 +315,7 @@ import { AskBuildAfterPlanDialog } from "./AskBuildAfterPlanDialog";
 import { officialShouldAskBuildAfterPlanImport } from "@/lib/official-ask-build-after-plan";
 import { DiscardResultsDialog } from "./DiscardResultsDialog";
 import { useLocalizedText } from "@/components/AppLangProvider";
+import { pairOfficialEnAssistStatus } from "@/lib/official-en-assist-lang";
 import { pairOfficialEditorStatus } from "@/lib/official-editor-status-lang";
 import { SaveReminderDialog } from "./SaveReminderDialog";
 import { FixtureLightConePreview } from "./FixtureLightConePreview";
@@ -5473,15 +5474,13 @@ function PassRow({
         : "";
   if (check.pass === null) {
     const pending = enAssistPendingStatus(check);
-    const pendingText = tx(
-      pending.label === "not evaluated" ? "not evaluated / 尚未評核" : pending.label
-    );
+    const pendingText = tx(pairOfficialEnAssistStatus(pending.label));
     return (
       <div className="flex flex-col gap-0.5 text-[var(--muted)]">
         <span>
           {displayLabel} {detail && `(${detail})`} — {pendingText}
         </span>
-        {pending.showNoteBelow && check.note && <span className="text-[10px]">{check.note}</span>}
+        {pending.showNoteBelow && check.note && <span className="text-[10px]">{tx(pairOfficialEnAssistStatus(check.note))}</span>}
       </div>
     );
   }
