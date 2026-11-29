@@ -34,6 +34,10 @@ describe("official login language", () => {
     expect(
       pairOfficialLoginStatus("Invalid or expired code. / 驗證碼無效或已過期。")
     ).toBe("Invalid or expired code. / 驗證碼無效或已過期。");
+    expect(pairOfficialLoginStatus("Email already registered")).toBe(
+      "Email already registered / 此電子郵件已註冊"
+    );
+    expect(pairOfficialLoginStatus("Registration failed")).toBe("Registration failed / 註冊失敗");
     expect(pairOfficialLoginStatus("Some unexpected backend failure xyz")).toBe(
       "Some unexpected backend failure xyz"
     );
@@ -45,6 +49,10 @@ describe("official login language", () => {
     expect(reset).toContain('export const INVALID_CODE_MESSAGE = "Invalid or expired code.";');
     expect(login).toContain("tx(pairOfficialLoginStatus(error))");
     expect(login).toContain('data.error || "Invalid or expired code."');
+    const register = read("src/app/register/page.tsx");
+    expect(register).toContain("tx(pairOfficialLoginStatus(error))");
+    expect(register).toContain('data.error || "Registration failed / 註冊失敗"');
     expect(login).not.toMatch(/DIALux/i);
+    expect(register).not.toMatch(/DIALux/i);
   });
 });

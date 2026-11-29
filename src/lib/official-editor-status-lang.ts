@@ -19,6 +19,18 @@ const OFFICIAL_EDITOR_STATUS_ZH: Record<string, string> = {
   "Detecting fixture codes (local OCR)…": "正在偵測燈碼（本機 OCR）…",
   "No codes detected — see warnings": "沒有偵測到燈碼 — 請查看警告",
   "Detect failed": "偵測失敗",
+  "No fixture codes detected — try higher DPI raster, stronger contrast, or calibrate scale first.": "沒有偵測到燈碼 — 請改用較高 DPI 光柵、加強對比，或先校正比例。",
+  "Underlay looks unscaled — positions are approximate until you calibrate.": "底圖似乎尚未校正比例 — 在校正前位置只是約略值。",
+  "No plan underlay on this storey": "此樓層沒有圖則底圖",
+  "Underlay has no raster image — re-import PDF or use PNG/JPG plan": "底圖沒有光柵影像 — 請重新匯入 PDF，或使用 PNG／JPG 圖則",
+  "RCP detect failed": "圖則燈碼偵測失敗",
+  "Raster asset missing": "找不到光柵資產",
+  "Room analysis summary is required": "必須提供房間辨認摘要",
+  "Room analysis failed": "房間辨認失敗",
+  "Build from plan failed": "無法從圖則建立",
+  "file required": "必須提供檔案",
+  "Cloud vision is disabled — local OCR only (privacy mode).": "雲端辨識已關閉 — 只使用本機 OCR（私隱模式）。",
+  "Cloud RCP vision is not implemented.": "尚未實作雲端圖則燈碼辨識。",
   "Nothing to commit": "沒有可提交的項目",
   "Commit failed": "提交失敗",
   "Schedule commit failed": "燈具表提交失敗",
@@ -270,6 +282,10 @@ function repairPartialOfficialStatus(status: string): string | null {
 }
 
 function pairInterpolatedOfficialStatus(status: string): string | null {
+  const tooLarge = status.match(/^File too large \(max (\d+)MB\)$/);
+  if (tooLarge) {
+    return `File too large (max ${tooLarge[1]!}MB) / 檔案過大（上限 ${tooLarge[1]!}MB）`;
+  }
   const importedOne = status.match(/^Imported “(.+)” to project fixture list \(not placed\)$/);
   if (importedOne) {
     return `Imported “${importedOne[1]!}” to project fixture list (not placed) / 已將「${importedOne[1]!}」加入專案燈具列表（尚未放置）`;

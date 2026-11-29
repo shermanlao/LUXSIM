@@ -16,6 +16,7 @@ import {
   selectPhotometryFiles,
   uploadPhotometryBatch,
 } from "@/lib/library-photometry-upload";
+import { pairOfficialLibraryStatus } from "@/lib/official-library-lang";
 import { libraryConeLabel } from "@/lib/luminaire-origin";
 import {
   PHOTOMETRIC_QUALITY_LABEL_COPY,
@@ -302,7 +303,7 @@ export function LibraryClient() {
             multiple
             onChange={onFileInputChange}
           />
-          {error && <p className="text-sm text-red-700 mb-3 whitespace-pre-wrap">{tx(error)}</p>}
+          {error && <p className="text-sm text-red-700 mb-3 whitespace-pre-wrap">{tx(pairOfficialLibraryStatus(error))}</p>}
           {selected ? (
             <div>
               <h2 className="display text-2xl mb-1">{selected.name}</h2>

@@ -20,6 +20,8 @@ const OFFICIAL_LOGIN_STATUS_ZH: Record<string, string> = {
     "若該電郵已登記，驗證碼已送出。請在登入或重設畫面輸入，有效期為 10 分鐘。",
   "Your password has been changed. Sign in with your new password.": "密碼已更改。請用新密碼登入。",
   "Invalid input": "輸入無效",
+  "Email already registered": "此電子郵件已註冊",
+  "Registration failed": "註冊失敗",
 };
 
 export function pairOfficialLoginStatus(status: string): string {

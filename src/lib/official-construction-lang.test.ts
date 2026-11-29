@@ -125,7 +125,7 @@ describe("Construction, room properties, beam hints, and colour-quality labels f
     expect(library).toContain("tx(PHOTOMETRIC_QUALITY_LABEL_COPY[field.label])");
     expect(guide).toMatch(/施工模式的圖則匯入與建築／標高控制、房間屬性/);
     expect(guide).toMatch(/Construction-mode plan import and Building \/ Elevation controls, room properties/);
-    expect(guide).toMatch(/Generate LDT beam-hint recommendations/);
+    expect(guide).toMatch(/Generate LDT shape and beam-hint recommendations/);
     expect(guide).toMatch(/colour-quality field labels/);
   });
 });

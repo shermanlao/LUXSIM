@@ -157,7 +157,7 @@ export function recommendPhotometricFamily(input: FamilyRecommendInput): {
   if (LINEAR_HINT.test(blob)) {
     return {
       family: "linear",
-      message: "Name looks like a linear / LED strip.",
+      message: "Name looks like a linear / LED strip. / 名稱看來是線形／燈帶。",
     };
   }
   const size = (input.size ?? "").toLowerCase();
@@ -168,17 +168,17 @@ export function recommendPhotometricFamily(input: FamilyRecommendInput): {
     const length = Number.parseFloat(labeled[1]!);
     const width = Number.parseFloat(widthM[1]!);
     if (width > 0 && length >= width * 2) {
-      return { family: "linear", message: "Size is a long rectangle — suggested linear / LED strip." };
+      return { family: "linear", message: "Size is a long rectangle — suggested linear / LED strip. / 尺寸是長方形 — 建議線形／燈帶。" };
     }
   } else if (nums.length >= 2 && !/(?:dia|ø|Ø|φ|Φ|∅)/i.test(input.size ?? "")) {
     const length = nums[0]!;
     const width = nums[1]!;
     if (width > 0 && length >= width * 2) {
-      return { family: "linear", message: "Size is a long rectangle — suggested linear / LED strip." };
+      return { family: "linear", message: "Size is a long rectangle — suggested linear / LED strip. / 尺寸是長方形 — 建議線形／燈帶。" };
     }
   }
   return {
     family: "circular",
-    message: "Suggested circular cone (spotlight / downlight).",
+    message: "Suggested circular cone (spotlight / downlight). / 建議圓形配光錐（聚光燈／筒燈）。",
   };
 }

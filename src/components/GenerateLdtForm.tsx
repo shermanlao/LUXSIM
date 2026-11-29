@@ -18,6 +18,7 @@ import {
 import { GENERATE_LDT_FORM_DISCLAIMER } from "@/lib/library-cone-disclaimer";
 import { libraryConeLabel } from "@/lib/luminaire-origin";
 import { OfficialWaitDialog } from "@/components/OfficialWaitDialog";
+import { pairOfficialLibraryStatus } from "@/lib/official-library-lang";
 import { OFFICIAL_WAIT_COPY } from "@/lib/official-wait-dialog";
 
 export type GeneratedLuminaireRow = {
@@ -186,6 +187,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
               {tx(familyHint.family === "linear" ? "Linear / LED strip (recommended) / 線形／燈帶（建議）" : "Linear / LED strip / 線形／燈帶")}
             </option>
           </select>
+          <p className="text-[10px] text-[var(--muted)] mt-1">{tx(familyHint.message)}</p>
         </div>
         <div>
           <label className="label" htmlFor="ldt-beam">
@@ -329,7 +331,7 @@ export function GenerateLdtForm({ compact = false, tone = "light", hideHeading =
         />
       </div>
 
-      {error && <p className="text-sm text-red-700">{tx(error)}</p>}
+      {error && <p className="text-sm text-red-700">{tx(pairOfficialLibraryStatus(error))}</p>}
 
       <div className="flex flex-wrap gap-2">
         <button className="btn" disabled={saving || !lumenOk}>

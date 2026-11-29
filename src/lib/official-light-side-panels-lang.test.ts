@@ -65,6 +65,7 @@ describe("Light-tab side-panel chrome follows the app language", () => {
     expect(rcp).toContain('tx("Show markers on Top / 在俯視圖顯示標記")');
     expect(rcp).toContain("tx(map.label)");
     expect(rcp).toContain("tx(officialReviewStatusLabel(p.status))");
+    expect(rcp).toContain("tx(pairOfficialEditorStatus(w))");
     expect(schedule).toContain('tx("Import schedule / 匯入燈具表")');
     expect(schedule).toContain("tx(pairOfficialEditorStatus(e))");
     expect(map).toContain('tx("Code map / 代碼對應表")');

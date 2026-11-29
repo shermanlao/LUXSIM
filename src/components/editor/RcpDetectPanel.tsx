@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useLocalizedText } from "@/components/AppLangProvider";
-import { officialReviewStatusLabel } from "@/lib/official-editor-status-lang";
+import { officialReviewStatusLabel, pairOfficialEditorStatus } from "@/lib/official-editor-status-lang";
 import { planRcpCommit } from "@/lib/rcp-commit";
 import {
   acceptAllMappedProposals,
@@ -153,7 +153,7 @@ export function RcpDetectPanel({
       {lastWarnings.length > 0 && (
         <ul className="text-[10px] text-[#ffb088] list-disc pl-4 space-y-0.5">
           {lastWarnings.map((w) => (
-            <li key={w}>{w}</li>
+            <li key={w}>{tx(pairOfficialEditorStatus(w))}</li>
           ))}
         </ul>
       )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocalizedText } from "@/components/AppLangProvider";
+import { pairOfficialLoginStatus } from "@/lib/official-login-lang";
 
 import Link from "next/link";
 import { signIn } from "next-auth/react";
@@ -109,7 +110,7 @@ export default function RegisterPage() {
                 required
               />
             </div>
-            {error && <p className="text-sm text-red-700">{tx(error)}</p>}
+            {error && <p className="text-sm text-red-700">{tx(pairOfficialLoginStatus(error))}</p>}
             <button className="btn btn-accent w-full" disabled={loading || registrationOpen === null}>
               {loading ? tx("Creating… / 正在建立…") : tx("Create account / 建立帳戶")}
             </button>

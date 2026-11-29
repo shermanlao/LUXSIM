@@ -9,6 +9,7 @@ import { ProjectLoadingDialog } from "@/components/ProjectLoadingDialog";
 import { LUXSIM_PROJECT_FILE_ACCEPT } from "@luxsim/project-io";
 import { OFFICIAL_WAIT_COPY } from "@/lib/official-wait-dialog";
 import { storeImportLuxsimWarnings } from "@/lib/import-luxsim-warnings";
+import { pairOfficialLibraryStatus } from "@/lib/official-library-lang";
 
 type WorkspaceOption = { id: string; name: string };
 
@@ -127,7 +128,7 @@ export function ProjectsListActions({ workspaces = [] }: { workspaces?: Workspac
         />
       </div>
       {importError && (
-        <p className="text-sm text-red-700 max-w-md text-right">{tx(importError)}</p>
+        <p className="text-sm text-red-700 max-w-md text-right">{tx(pairOfficialLibraryStatus(importError))}</p>
       )}
     </div>
   );

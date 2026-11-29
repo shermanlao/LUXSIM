@@ -147,4 +147,31 @@ describe("official editor status and Array-panel labels follow the app language"
     expect(guide).toMatch(/Array-panel rotation and row \/ column labels/);
     expect(guide).toMatch(/editor status-bar messages/);
   });
+
+  it("pairs known detect warnings and leftover official API errors, and leaves unknown wording unchanged", () => {
+    both(
+      "No fixture codes detected — try higher DPI raster, stronger contrast, or calibrate scale first.",
+      "No fixture codes detected — try higher DPI raster, stronger contrast, or calibrate scale first.",
+      "沒有偵測到燈碼 — 請改用較高 DPI 光柵、加強對比，或先校正比例。",
+    );
+    both(
+      "Underlay looks unscaled — positions are approximate until you calibrate.",
+      "Underlay looks unscaled — positions are approximate until you calibrate.",
+      "底圖似乎尚未校正比例 — 在校正前位置只是約略值。",
+    );
+    both("RCP detect failed", "RCP detect failed", "圖則燈碼偵測失敗");
+    both("Raster asset missing", "Raster asset missing", "找不到光柵資產");
+    both("Room analysis failed", "Room analysis failed", "房間辨認失敗");
+    both("Build from plan failed", "Build from plan failed", "無法從圖則建立");
+    both("file required", "file required", "必須提供檔案");
+    both("File too large (max 80MB)", "File too large (max 80MB)", "檔案過大（上限 80MB）");
+    both(
+      "Cloud vision is disabled — local OCR only (privacy mode).",
+      "Cloud vision is disabled — local OCR only (privacy mode).",
+      "雲端辨識已關閉 — 只使用本機 OCR（私隱模式）。",
+    );
+    expect(pairOfficialEditorStatus("Unexpected unofficial OCR failure xyz")).toBe(
+      "Unexpected unofficial OCR failure xyz",
+    );
+  });
 });
