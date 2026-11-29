@@ -273,6 +273,7 @@ import {
 } from "@luxsim/project-io";
 import { FalseColorScaleApplyPrompt } from "./FalseColorScaleApplyPrompt";
 import { EditorResultsStrip } from "./EditorResultsStrip";
+import { MobileReviewResultsPanel } from "./MobileReviewResultsPanel";
 import { EditorChromeToggle } from "./EditorChromeToggle";
 import {
   DEFAULT_EDITOR_CHROME_MINIMIZED,
@@ -316,6 +317,13 @@ import { officialShouldAskBuildAfterPlanImport } from "@/lib/official-ask-build-
 import { DiscardResultsDialog } from "./DiscardResultsDialog";
 import { useLocalizedText } from "@/components/AppLangProvider";
 import { useMobileReviewLayout } from "@/lib/mobile-review-layout";
+import {
+  buildMobileReviewResultsList,
+  findMobileReviewRow,
+  projectHasCalcResults,
+  resolveMobileReviewSelection,
+  uiAfterMobileReviewSelection,
+} from "@/lib/mobile-review-results";
 import { pairOfficialEnAssistStatus } from "@/lib/official-en-assist-lang";
 import { pairOfficialEditorStatus } from "@/lib/official-editor-status-lang";
 import { SaveReminderDialog } from "./SaveReminderDialog";
@@ -3629,16 +3637,34 @@ export function BuildingEditor({
   const showFixturesTable = workflow === "light" && !mobileReview;
   const showResultsStrip = workflow === "calculation" || mobileReview;
   const showReviewRails = !mobileReview;
-  const reviewStripRoom = mobileReview
-    ? (activeRoom
-        ?? scene.rooms.find((r) => results.byRoomId[r.id])
-        ?? scene.rooms[0]
-        ?? null)
+  const reviewSelection = mobileReview
+    ? resolveMobileReviewSelection({
+        activeRoomId: scene.ui.activeRoomId,
+        activeStoreyId: scene.ui.activeStoreyId,
+        rooms: scene.rooms,
+        storeys: scene.storeys,
+        results,
+      })
+    : null;
+  const reviewResultsGroups = mobileReview
+    ? buildMobileReviewResultsList(scene.storeys, scene.rooms, results)
+    : [];
+  const reviewSelectedRow = mobileReview
+    ? findMobileReviewRow(reviewResultsGroups, reviewSelection)
+    : null;
+  const reviewStripRoom = mobileReview && reviewSelection?.scope === "room"
+    ? (scene.rooms.find((r) => r.id === reviewSelection.id) ?? null)
+    : null;
+  const reviewStripStorey = mobileReview && reviewSelection?.scope === "storey"
+    ? (scene.storeys.find((st) => st.id === reviewSelection.id) ?? null)
+    : null;
+  const reviewStoreyAggregate = mobileReview && reviewSelection?.scope === "storey"
+    ? aggregateStoreyResults(scene.rooms, results, reviewSelection.id)
     : null;
   const reviewStripResults = mobileReview
-    ? ((reviewStripRoom ? results.byRoomId[reviewStripRoom.id] ?? null : null)
-        ?? storeyAggregate?.results
-        ?? null)
+    ? (reviewStripRoom
+        ? results.byRoomId[reviewStripRoom.id] ?? null
+        : reviewStoreyAggregate?.results ?? null)
     : null;
   const stripRoomForDisplay = mobileReview ? reviewStripRoom : activeRoom;
   const stripResultsForDisplay = mobileReview ? reviewStripResults : stripResults;
@@ -3651,6 +3677,12 @@ export function BuildingEditor({
           taskResults: reviewStripResults,
         })
       : null;
+  const selectMobileReviewTarget = (scope: "room" | "storey", id: string) => {
+    patchSceneUi((s) => ({
+      ...s,
+      ui: uiAfterMobileReviewSelection(s.ui, s.rooms, scope, id),
+    }));
+  };
 
   const viewport = (
     <div
@@ -3802,7 +3834,9 @@ export function BuildingEditor({
           onSelectRoom={(roomId) =>
             patchSceneUi((s) => ({
               ...s,
-              ui: { ...s.ui, activeRoomId: roomId },
+              ui: mobileReview
+                ? uiAfterMobileReviewSelection(s.ui, s.rooms, "room", roomId)
+                : { ...s.ui, activeRoomId: roomId },
             }))
           }
           onCalibratePoints={onCalibrate}
@@ -5318,18 +5352,48 @@ export function BuildingEditor({
       {showResultsStrip && (
       <div
         className={
-          chromeMin.results
+          mobileReview
+            ? "cad-results-chrome cad-results-chrome--review"
+            : chromeMin.results
             ? "cad-results-chrome cad-results-chrome--minimized"
             : "cad-results-chrome"
         }
       >
+        {mobileReview ? (
+      <MobileReviewResultsPanel
+        groups={reviewResultsGroups}
+        selection={reviewSelection}
+        results={stripResultsForDisplay}
+        en12464Check={reviewEn12464Check}
+        maintenanceFactor={
+          reviewSelectedRow?.mf
+            ?? (stripRoomForDisplay
+              ? resolveMaintenanceFactor({
+                  maintenanceFactor: stripRoomForDisplay.calc.maintenanceFactor,
+                  mfBreakdown: stripRoomForDisplay.calc.mfBreakdown,
+                }).mf
+              : reviewStoreyAggregate?.maintenanceFactor ?? 0.8)
+        }
+        roomName={
+          reviewSelectedRow?.name
+            ?? stripRoomForDisplay?.name
+            ?? reviewStripStorey?.name
+            ?? null
+        }
+        scope={reviewSelection?.scope ?? "room"}
+        hasAnyResults={projectHasCalcResults(results)}
+        emptyHint={tx("No calculation results in this project / 此專案尚未有計算結果")}
+        onSelect={selectMobileReviewTarget}
+      />
+        ) : (
+        <>
         {chromeMin.results && (
           <p className="cad-section-title cad-chrome-panel-bar__label">{tx("Calculation results / 計算結果")}</p>
         )}
         {!chromeMin.results && (
       <EditorResultsStrip
         results={stripResultsForDisplay}
-        en12464Check={mobileReview ? reviewEn12464Check : activeRoom ? en12464Check : null}
+        en12464Check={activeRoom ? en12464Check : null}
         maintenanceFactor={
           stripRoomForDisplay
             ? resolveMaintenanceFactor({
@@ -5338,13 +5402,8 @@ export function BuildingEditor({
               }).mf
             : storeyAggregate?.maintenanceFactor ?? 0.8
         }
-        roomName={stripRoomForDisplay?.name ?? (mobileReview ? null : activeStorey?.name ?? null)}
+        roomName={stripRoomForDisplay?.name ?? activeStorey?.name ?? null}
         scope={stripRoomForDisplay ? "room" : activeStorey ? "storey" : "room"}
-        emptyHint={
-          mobileReview
-            ? tx("No calculation results in this project / 此專案尚未有計算結果")
-            : undefined
-        }
       />
         )}
         <EditorChromeToggle
@@ -5352,6 +5411,8 @@ export function BuildingEditor({
           minimized={chromeMin.results}
           onToggle={() => setChromePanelMinimized("results", !chromeMin.results)}
         />
+        </>
+        )}
       </div>
       )}
 

@@ -1196,15 +1196,156 @@ body:has(.cad-editor-root) header nav {
     padding: 0.4rem 0.5rem;
     font-size: 0.72rem;
   }
-  .cad-editor--view-only .cad-results-chrome {
-    max-height: min(42vh, 16rem);
-    overflow: auto;
+  .cad-editor--view-only .cad-results-chrome,
+  .cad-editor--view-only .cad-results-chrome--review {
+    max-height: none;
+    overflow: visible;
     flex-shrink: 0;
+    flex-direction: column;
   }
   .cad-editor--view-only .cad-viewport-wrap,
   .cad-editor--view-only .cad-viewport-wrap .panel,
   .cad-editor--view-only .cad-viewport-wrap .panel > .relative {
     touch-action: none;
+  }
+}
+
+/* Phone review results list / room picker (mounted only on the review path). */
+.review-results {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  background: #0f171d;
+  border-top: 2px solid #c45c26;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.review-results .cad-results-strip {
+  border-top: none;
+  min-height: 0;
+  padding-top: 0.35rem;
+}
+.review-results__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.85rem 0.15rem;
+}
+.review-results__heading {
+  margin: 0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8fa3ad;
+}
+.review-results__toggle {
+  appearance: none;
+  border: 1px solid #3d5563;
+  background: #1a2832;
+  color: #e8eef2;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.review-results__toggle:focus-visible {
+  outline: 2px solid #ffb088;
+  outline-offset: 2px;
+}
+.review-results__list {
+  max-height: min(42vh, 20rem);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.25rem 0.5rem 0.55rem;
+  overscroll-behavior: contain;
+}
+.review-results__empty {
+  margin: 0 0.35rem 0.4rem;
+  font-size: 0.78rem;
+  color: #8fa3ad;
+}
+.review-results__group + .review-results__group {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid #243540;
+}
+.review-results__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #e8eef2;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.review-results__option--storey {
+  background: #152028;
+}
+.review-results__option--room {
+  padding-left: 1.1rem;
+}
+.review-results__option.is-selected {
+  background: #2a3842;
+  border-color: color-mix(in srgb, #c45c26 50%, #2a3842);
+}
+.review-results__option:focus-visible {
+  outline: 2px solid #ffb088;
+  outline-offset: -2px;
+}
+.review-results__option-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.05rem;
+}
+.review-results__option-scope {
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8fa3ad;
+}
+.review-results__option-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-results__option-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem 0.65rem;
+  font-size: 0.72rem;
+  color: #c5d4dc;
+  flex-shrink: 0;
+}
+.review-results__sym {
+  color: #8fa3ad;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+@media (max-height: 500px) {
+  .review-results__list {
+    max-height: min(32vh, 9.5rem);
+  }
+  .review-results__option {
+    min-height: 2.5rem;
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
   }
 }
 

@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
 import path from "path";
+import type { CalcResults } from "@luxsim/solver";
+import { rectPolygon, type ResultsV2, type RoomV2, type Storey } from "@luxsim/project-io";
 import {
   MOBILE_REVIEW_LANDSCAPE_MAX_HEIGHT_PX,
   MOBILE_REVIEW_MAX_WIDTH_PX,
   MOBILE_REVIEW_MEDIA_QUERY,
   isMobileReviewViewport,
 } from "./mobile-review-layout";
+import {
+  buildMobileReviewResultsList,
+  findMobileReviewRow,
+  formatReviewEm,
+  formatReviewUgr,
+  formatReviewUo,
+  isMobileReviewRowSelected,
+  projectHasCalcResults,
+  resolveMobileReviewSelection,
+  uiAfterMobileReviewSelection,
+} from "./mobile-review-results";
 
 const root = process.cwd();
 const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
@@ -99,5 +112,156 @@ describe("user guide phone review path", () => {
     expect(guide).toContain("Drag with one finger to pan the plan, and pinch to zoom");
     expect(guide).toContain("Construction, Light, Calculation, and Documentation");
     expect(guide).toContain("read-only editor chrome");
+    expect(guide).toContain("專用的結果與房間列表");
+    expect(guide).toContain("dedicated results and room list");
+    expect(guide).toContain("選取後會與平面圖同步");
+    expect(guide).toContain("The list and the plan stay in sync");
+    expect(guide).toContain("Ēm");
+  });
+});
+
+describe("phone review results list and room picker", () => {
+  const storeys: Storey[] = [
+    { id: "s1", name: "Ground", elevationM: 0, heightM: 3.2 },
+    { id: "s2", name: "First", elevationM: 3.2, heightM: 3.0 },
+  ];
+
+  function room(id: string, name: string, storeyId: string, width: number, depth: number, mf = 0.8): RoomV2 {
+    return {
+      id,
+      storeyId,
+      name,
+      polygon: rectPolygon(0, 0, width, depth),
+      heightM: 2.8,
+      workplaneHeightM: 0.75,
+      reflectance: { floor: 0.2, ceiling: 0.7, walls: 0.5 },
+      calc: {
+        gridSpacing: 0.5,
+        interreflection: true,
+        bounces: 2,
+        computeUgr: true,
+        maintenanceFactor: mf,
+      },
+    };
+  }
+
+  function calc(eave: number, emin: number, areaM2: number, watts: number, ugr: number | null): CalcResults {
+    return {
+      version: 1,
+      grid: { originX: 0, originY: 0, spacing: 0.5, nx: 1, ny: 1, z: 0.75, lux: [eave] },
+      summary: {
+        eave,
+        emin,
+        emax: eave + 100,
+        uo: eave > 0 ? emin / eave : 0,
+        ugr,
+        lpd: watts > 0 && areaM2 > 0 ? watts / areaM2 : null,
+        totalWatts: watts,
+        areaM2,
+      },
+      meta: { interreflection: true, bounces: 2, calculatedAt: "2026-11-29T00:00:00.000Z", disclaimer: "test" },
+    };
+  }
+
+  const office = room("r-office", "Open Office", "s1", 10, 8);
+  const meeting = room("r-meet", "Meeting", "s1", 5, 4);
+  const other = room("r-other", "Other", "s2", 6, 6);
+  const rooms = [office, meeting, other];
+  const results: ResultsV2 = {
+    version: 2,
+    byRoomId: {
+      "r-office": calc(500, 400, 80, 400, 18),
+      "r-meet": calc(300, 210, 20, 80, 22),
+    },
+  };
+
+  it("lists storey totals and room figures, and keeps an explicit storey selection", () => {
+    const groups = buildMobileReviewResultsList(storeys, rooms, results);
+    expect(groups).toHaveLength(2);
+    expect(groups[0].storey.name).toBe("Ground");
+    expect(groups[0].storey.hasResults).toBe(true);
+    expect(groups[0].storey.eave).toBeCloseTo(460);
+    expect(groups[0].storey.emin).toBe(210);
+    expect(groups[0].storey.ugr).toBe(22);
+    expect(groups[0].rooms.map((row) => row.name)).toEqual(["Open Office", "Meeting"]);
+    expect(groups[0].rooms[0].eave).toBe(500);
+    expect(groups[0].rooms[0].mf).toBe(0.8);
+    expect(groups[0].rooms[0].maintainedEave).toBeCloseTo(400);
+    expect(groups[1].storey.hasResults).toBe(false);
+    expect(groups[1].rooms[0].hasResults).toBe(false);
+    expect(projectHasCalcResults(results)).toBe(true);
+    expect(projectHasCalcResults({ version: 2, byRoomId: {} })).toBe(false);
+    expect(formatReviewEm(460)).toBe("460 lx");
+    expect(formatReviewUo(210 / 460)).toBe((210 / 460).toFixed(2));
+    expect(formatReviewUgr(22)).toBe("22.0");
+    expect(formatReviewEm(null)).toBe("—");
+
+    const storeySel = resolveMobileReviewSelection({
+      activeRoomId: null,
+      activeStoreyId: "s1",
+      rooms,
+      storeys,
+      results,
+    });
+    expect(storeySel).toEqual({ scope: "storey", id: "s1" });
+    expect(isMobileReviewRowSelected(groups[0].storey, storeySel)).toBe(true);
+    expect(isMobileReviewRowSelected(groups[0].rooms[0], storeySel)).toBe(false);
+    expect(findMobileReviewRow(groups, storeySel)?.scope).toBe("storey");
+
+    const roomSel = resolveMobileReviewSelection({
+      activeRoomId: "r-meet",
+      activeStoreyId: "s1",
+      rooms,
+      storeys,
+      results,
+    });
+    expect(roomSel).toEqual({ scope: "room", id: "r-meet" });
+
+    const fallback = resolveMobileReviewSelection({
+      activeRoomId: null,
+      activeStoreyId: null,
+      rooms,
+      storeys,
+      results,
+    });
+    expect(fallback).toEqual({ scope: "room", id: "r-office" });
+  });
+
+  it("patches scene UI so a list pick and a plan tap stay in sync", () => {
+    const fromListRoom = uiAfterMobileReviewSelection(
+      { activeRoomId: null, activeStoreyId: "s2" },
+      rooms,
+      "room",
+      "r-meet"
+    );
+    expect(fromListRoom).toEqual({ activeRoomId: "r-meet", activeStoreyId: "s1" });
+    const fromListStorey = uiAfterMobileReviewSelection(fromListRoom, rooms, "storey", "s2");
+    expect(fromListStorey).toEqual({ activeRoomId: null, activeStoreyId: "s2" });
+  });
+
+  it("wires the phone review panel in BuildingEditor without changing desktop strip behaviour", () => {
+    const src = read("src/components/editor/BuildingEditor.tsx");
+    const panel = read("src/components/editor/MobileReviewResultsPanel.tsx");
+    expect(src).toContain("MobileReviewResultsPanel");
+    expect(src).toContain("buildMobileReviewResultsList");
+    expect(src).toContain("resolveMobileReviewSelection");
+    expect(src).toContain("uiAfterMobileReviewSelection");
+    expect(src).toContain("selectMobileReviewTarget");
+    expect(src).toContain('uiAfterMobileReviewSelection(s.ui, s.rooms, "room", roomId)');
+    expect(src).toContain("{!mobileReview && (");
+    expect(src).toContain("<EditorResultsStrip");
+    expect(src).toContain("cad-results-chrome--review");
+    expect(panel).toContain('role="listbox"');
+    expect(panel).toContain('tx("Storey / 樓層")');
+    expect(panel).toContain('tx("Room / 房間")');
+    expect(panel).toContain("Ēm");
+    expect(panel).toContain(">Uo<");
+    expect(panel).toContain(">UGR<");
+    expect(panel).toContain("EditorResultsStrip");
+    expect(panel).not.toMatch(/Calc room|Save \/|Undo \//);
+    const css = read("src/app/globals.css");
+    expect(css).toContain(".review-results__list");
+    expect(css).toContain(".review-results__option");
+    expect(css).toContain("min-height: 2.75rem");
   });
 });
