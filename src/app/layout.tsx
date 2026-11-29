@@ -17,14 +17,29 @@ const sourceSans = Source_Sans_3({
 
 export const metadata: Metadata = {
   title: "LUXSIM — Lighting design assist",
+  applicationName: "LUXSIM",
   description:
     "Import IES/LDT, place luminaires in a room, calculate lux/UGR in the browser, export PDF and a verification pack.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: "LUXSIM",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#141e26",
 };
 
 export default function RootLayout({
