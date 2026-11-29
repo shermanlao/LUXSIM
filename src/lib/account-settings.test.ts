@@ -4,6 +4,7 @@ import {
   DEFAULT_AUTOSAVE_MS,
   accountPatchForSessionUser,
   parseAutosaveMs,
+  parsePreferredLang,
 } from "./account-settings";
 import { DEFAULT_SHARE_LINKS_ENABLED } from "./project-share";
 
@@ -87,6 +88,66 @@ describe("view-only link account setting", () => {
       ok: false,
       status: 400,
       error: "Invalid view-only link setting",
+    });
+    expect(accountPatchForSessionUser("user_session", {})).toEqual({
+      ok: false,
+      status: 400,
+      error: "No account settings to update",
+    });
+  });
+});
+
+describe("preferred language account setting", () => {
+  it("accepts only en or zh", () => {
+    expect(parsePreferredLang("en")).toBe("en");
+    expect(parsePreferredLang("zh")).toBe("zh");
+    expect(parsePreferredLang(null)).toBeNull();
+    expect(parsePreferredLang(undefined)).toBeNull();
+    expect(parsePreferredLang("")).toBeNull();
+    expect(parsePreferredLang("fr")).toBeNull();
+    expect(parsePreferredLang("ZH")).toBeNull();
+  });
+
+  it("patches only the session user and ignores a body userId", () => {
+    const out = accountPatchForSessionUser("user_session", {
+      preferredLang: "zh",
+      userId: "user_other",
+      id: "user_other",
+    });
+    expect(out).toEqual({
+      ok: true,
+      where: { id: "user_session" },
+      data: { preferredLang: "zh" },
+    });
+    if (out.ok) {
+      expect(out.where.id).not.toBe("user_other");
+    }
+  });
+
+  it("can be patched together with other account settings", () => {
+    expect(
+      accountPatchForSessionUser("user_session", {
+        autosaveMs: 0,
+        shareLinksEnabled: false,
+        preferredLang: "en",
+      })
+    ).toEqual({
+      ok: true,
+      where: { id: "user_session" },
+      data: { autosaveMs: 0, shareLinksEnabled: false, preferredLang: "en" },
+    });
+  });
+
+  it("rejects an invalid language and still rejects an empty body", () => {
+    expect(accountPatchForSessionUser("user_session", { preferredLang: "fr" })).toEqual({
+      ok: false,
+      status: 400,
+      error: "Invalid language preference",
+    });
+    expect(accountPatchForSessionUser("user_session", { preferredLang: null })).toEqual({
+      ok: false,
+      status: 400,
+      error: "Invalid language preference",
     });
     expect(accountPatchForSessionUser("user_session", {})).toEqual({
       ok: false,

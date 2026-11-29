@@ -1,3 +1,4 @@
+import { isAppLang, type AppLang } from "./app-lang";
 import { DEFAULT_SHARE_LINKS_ENABLED, parseShareLinksEnabled } from "./project-share";
 
 export { DEFAULT_SHARE_LINKS_ENABLED, parseShareLinksEnabled };
@@ -23,9 +24,15 @@ export function parseAutosaveMs(value: unknown): AutosaveMs | null {
   return n as AutosaveMs;
 }
 
+/** Accept only English or Traditional Chinese; otherwise null (including unset). */
+export function parsePreferredLang(value: unknown): AppLang | null {
+  return isAppLang(value) ? value : null;
+}
+
 type AccountPatchData = {
   autosaveMs?: AutosaveMs;
   shareLinksEnabled?: boolean;
+  preferredLang?: AppLang;
 };
 
 /** PATCH /api/account writes only the session user — never a client-supplied id. */
@@ -44,7 +51,8 @@ export function accountPatchForSessionUser(
       : null;
   const hasAutosave = raw != null && "autosaveMs" in raw;
   const hasShare = raw != null && "shareLinksEnabled" in raw;
-  if (!hasAutosave && !hasShare) {
+  const hasLang = raw != null && "preferredLang" in raw;
+  if (!hasAutosave && !hasShare && !hasLang) {
     return { ok: false, status: 400, error: "No account settings to update" };
   }
   const data: AccountPatchData = {};
@@ -61,6 +69,13 @@ export function accountPatchForSessionUser(
       return { ok: false, status: 400, error: "Invalid view-only link setting" };
     }
     data.shareLinksEnabled = parsed;
+  }
+  if (hasLang) {
+    const parsed = parsePreferredLang(raw?.preferredLang);
+    if (parsed == null) {
+      return { ok: false, status: 400, error: "Invalid language preference" };
+    }
+    data.preferredLang = parsed;
   }
   return {
     ok: true,

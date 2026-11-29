@@ -3,12 +3,19 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { accountPatchForSessionUser } from "@/lib/account-settings";
 
-function accountJson(user: { email: string; name: string | null; autosaveMs: number; shareLinksEnabled: boolean }) {
+function accountJson(user: {
+  email: string;
+  name: string | null;
+  autosaveMs: number;
+  shareLinksEnabled: boolean;
+  preferredLang: string | null;
+}) {
   return {
     email: user.email,
     name: user.name,
     autosaveMs: user.autosaveMs,
     shareLinksEnabled: user.shareLinksEnabled,
+    preferredLang: user.preferredLang,
   };
 }
 
@@ -17,7 +24,7 @@ export async function GET() {
     const sessionUser = await requireUser();
     const user = await prisma.user.findUnique({
       where: { id: sessionUser.id },
-      select: { email: true, name: true, autosaveMs: true, shareLinksEnabled: true },
+      select: { email: true, name: true, autosaveMs: true, shareLinksEnabled: true, preferredLang: true },
     });
     if (!user) return NextResponse.json({ error: "Not found" }, { status: 404 });
     return NextResponse.json(accountJson(user));
@@ -41,7 +48,7 @@ export async function PATCH(req: Request) {
     const user = await prisma.user.update({
       where: planned.where,
       data: planned.data,
-      select: { email: true, name: true, autosaveMs: true, shareLinksEnabled: true },
+      select: { email: true, name: true, autosaveMs: true, shareLinksEnabled: true, preferredLang: true },
     });
     return NextResponse.json(accountJson(user));
   } catch (e) {
