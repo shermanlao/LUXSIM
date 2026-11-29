@@ -1385,6 +1385,11 @@ body:has(.cad-editor-root) header nav {
   cursor: wait;
 }
 
+.cad-scene-3d,
+.cad-scene-3d canvas {
+  touch-action: none;
+}
+
 .cad-editor .btn-secondary {
   background: #243540;
   border-color: #4a6270;

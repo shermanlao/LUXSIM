@@ -53,24 +53,31 @@ export function OrbitViewBridge({
 
   useLayoutEffect(() => {
     const el = gl.domElement;
+    el.style.touchAction = "none";
+    const isTouchNav = (e: PointerEvent | MouseEvent) =>
+      ("pointerType" in e && e.pointerType !== "mouse") ||
+      e.button === 0 ||
+      e.button === 1 ||
+      e.button === 2;
     const onDown = (e: PointerEvent | MouseEvent) => {
       if (e.button === 1) e.preventDefault();
-      if (e.button === 0 || e.button === 1 || e.button === 2) {
-        navigating.current = true;
-      }
+      if ("pointerType" in e && e.pointerType !== "mouse") e.preventDefault();
+      if (isTouchNav(e)) navigating.current = true;
     };
     const onUp = () => {
       navigating.current = false;
     };
-    el.addEventListener("pointerdown", onDown, { capture: true });
-    el.addEventListener("mousedown", onDown, { capture: true });
-    el.addEventListener("auxclick", onDown, { capture: true });
+    const captureNonPassive = { capture: true, passive: false } as const;
+    const capture = { capture: true } as const;
+    el.addEventListener("pointerdown", onDown, captureNonPassive);
+    el.addEventListener("mousedown", onDown, captureNonPassive);
+    el.addEventListener("auxclick", onDown, captureNonPassive);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("mouseup", onUp);
     return () => {
-      el.removeEventListener("pointerdown", onDown, { capture: true });
-      el.removeEventListener("mousedown", onDown, { capture: true });
-      el.removeEventListener("auxclick", onDown, { capture: true });
+      el.removeEventListener("pointerdown", onDown, capture);
+      el.removeEventListener("mousedown", onDown, capture);
+      el.removeEventListener("auxclick", onDown, capture);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("mouseup", onUp);
     };

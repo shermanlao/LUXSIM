@@ -110,6 +110,8 @@ describe("user guide phone review path", () => {
     expect(guide).toContain("When you open a view-only share link on a phone");
     expect(guide).toContain("單指平移、雙指捏合縮放");
     expect(guide).toContain("Drag with one finger to pan the plan, and pinch to zoom");
+    expect(guide).toContain("在 3D 視圖可用單指旋轉檢視、雙指捏合縮放");
+    expect(guide).toContain("In the 3D view, drag with one finger to orbit and pinch to zoom");
     expect(guide).toContain("Construction, Light, Calculation, and Documentation");
     expect(guide).toContain("read-only editor chrome");
     expect(guide).toContain("專用的結果與房間列表");
@@ -304,5 +306,30 @@ describe("phone review results list and room picker", () => {
     expect(css).toContain(".review-results__list");
     expect(css).toContain(".review-results__option");
     expect(css).toContain("min-height: 2.75rem");
+  });
+});
+
+describe("phone review 3D touch navigation", () => {
+  it("orbits with one finger and pinch-zooms without changing desktop mouse pan rules", () => {
+    const src = read("src/components/editor/BuildingScene3D.tsx");
+    const bridge = read("src/components/editor/OrbitViewBridge.tsx");
+    const css = read("src/app/globals.css");
+    expect(src).toContain("enableRotate");
+    expect(src).toContain("enableZoom");
+    expect(src).toContain("enablePan");
+    expect(src).toMatch(/LEFT:\s*THREE\.MOUSE\.ROTATE/);
+    expect(src).toMatch(/MIDDLE:\s*THREE\.MOUSE\.PAN/);
+    expect(src).not.toMatch(/LEFT:\s*THREE\.MOUSE\.PAN/);
+    expect(src).toMatch(/ONE:\s*THREE\.TOUCH\.ROTATE/);
+    expect(src).toMatch(/TWO:\s*THREE\.TOUCH\.DOLLY_PAN/);
+    expect(src).toContain('touchAction: "none"');
+    expect(src).toContain("cad-scene-3d");
+    expect(bridge).toContain('el.style.touchAction = "none"');
+    expect(bridge).toContain('e.pointerType !== "mouse"');
+    expect(bridge).toContain("passive: false");
+    expect(bridge).toContain("e.button === 1");
+    expect(bridge).toContain("preventDefault");
+    expect(css).toContain(".cad-scene-3d");
+    expect(css).toContain("touch-action: none");
   });
 });

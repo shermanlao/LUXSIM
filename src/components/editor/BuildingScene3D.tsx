@@ -336,8 +336,8 @@ export function BuildingScene3D({
 
   return (
     <div
-      className={`relative w-full ${className}`}
-      style={{ background: EDITOR_BG }}
+      className={`cad-scene-3d relative w-full ${className}`}
+      style={{ background: EDITOR_BG, touchAction: "none" }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -363,7 +363,7 @@ export function BuildingScene3D({
         }}
         frameloop={active ? "always" : "never"}
         gl={{ preserveDrawingBuffer: true, antialias: true }}
-        style={{ position: "absolute", inset: 0 }}
+        style={{ position: "absolute", inset: 0, touchAction: "none" }}
         resize={{ debounce: 0 }}
       >
         <ViewReadySignal
@@ -495,6 +495,7 @@ export function BuildingScene3D({
           maxPolarAngle={Math.PI / 2 - 0.05}
           minDistance={0.05}
           enabled={active}
+          enableRotate
           enableZoom
           enablePan
           screenSpacePanning
@@ -502,6 +503,10 @@ export function BuildingScene3D({
             LEFT: THREE.MOUSE.ROTATE,
             MIDDLE: THREE.MOUSE.PAN,
             RIGHT: THREE.MOUSE.DOLLY,
+          }}
+          touches={{
+            ONE: THREE.TOUCH.ROTATE,
+            TWO: THREE.TOUCH.DOLLY_PAN,
           }}
         />
         <OrbitViewBridge
