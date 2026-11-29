@@ -136,6 +136,7 @@ describe("language pack wiring", () => {
     const wait = read("src/components/OfficialWaitDialog.tsx");
     const discard = read("src/components/editor/DiscardResultsDialog.tsx");
     const reminder = read("src/components/editor/SaveReminderDialog.tsx");
+    const templates = read("src/components/editor/FalseColorScaleTemplateDialogs.tsx");
     expect(wait).toContain('lang === "zh" ? titleZh : titleEn');
     expect(wait).toContain("titleEn");
     expect(wait).toContain("titleZh");
@@ -143,5 +144,9 @@ describe("language pack wiring", () => {
     expect(discard).not.toContain("discard-results-zh");
     expect(reminder).toContain('lang === "zh" ? SAVE_REMINDER_TITLE_ZH : SAVE_REMINDER_TITLE_EN');
     expect(reminder).not.toContain("save-reminder-zh");
+    expect(templates).toContain("useLocalizedText");
+    expect(templates).toContain('lang === "zh" ? FALSE_COLOR_TEMPLATE_COPY.saveTitleZh : FALSE_COLOR_TEMPLATE_COPY.saveTitleEn');
+    expect(templates).toContain("deleteTemplateBodyZh(templateName) : deleteTemplateBodyEn(templateName)");
+    expect(templates).not.toContain("falsecolor-template-zh");
   });
 });

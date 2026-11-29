@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLocalizedText } from "@/components/AppLangProvider";
 import {
   FALSE_COLOR_TEMPLATE_COPY,
   deleteTemplateBodyEn,
@@ -35,6 +36,7 @@ export function FalseColorScaleSaveTemplateDialog({
   const onCancelRef = useRef(onCancel);
   onCancelRef.current = onCancel;
   const onSaveStable = useStableCallback(onSave);
+  const { lang, tx } = useLocalizedText();
 
   useEffect(() => {
     const justOpened = open && !wasOpenRef.current;
@@ -85,18 +87,17 @@ export function FalseColorScaleSaveTemplateDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="falsecolor-template-save-title" className="display">
-          {FALSE_COLOR_TEMPLATE_COPY.saveTitleEn}
+          {lang === "zh" ? FALSE_COLOR_TEMPLATE_COPY.saveTitleZh : FALSE_COLOR_TEMPLATE_COPY.saveTitleEn}
         </h2>
-        <p className="falsecolor-template-zh">{FALSE_COLOR_TEMPLATE_COPY.saveTitleZh}</p>
         <label className="label" htmlFor="falsecolor-template-name">
-          {FALSE_COLOR_TEMPLATE_COPY.nameLabel}
+          {tx(FALSE_COLOR_TEMPLATE_COPY.nameLabel)}
         </label>
         <input
           ref={inputRef}
           id="falsecolor-template-name"
           className="input"
           value={name}
-          placeholder={FALSE_COLOR_TEMPLATE_COPY.namePlaceholder}
+          placeholder={tx(FALSE_COLOR_TEMPLATE_COPY.namePlaceholder)}
           maxLength={80}
           autoComplete="off"
           onCompositionStart={() => setComposing(true)}
@@ -119,21 +120,20 @@ export function FalseColorScaleSaveTemplateDialog({
         />
         <p className="falsecolor-template-hint">
           {willOverwrite
-            ? FALSE_COLOR_TEMPLATE_COPY.overwriteNowEn
-            : FALSE_COLOR_TEMPLATE_COPY.overwriteHintEn}
+            ? lang === "zh"
+              ? FALSE_COLOR_TEMPLATE_COPY.overwriteNowZh
+              : FALSE_COLOR_TEMPLATE_COPY.overwriteNowEn
+            : lang === "zh"
+              ? FALSE_COLOR_TEMPLATE_COPY.overwriteHintZh
+              : FALSE_COLOR_TEMPLATE_COPY.overwriteHintEn}
         </p>
-        <p className="falsecolor-template-hint falsecolor-template-zh">
-          {willOverwrite
-            ? FALSE_COLOR_TEMPLATE_COPY.overwriteNowZh
-            : FALSE_COLOR_TEMPLATE_COPY.overwriteHintZh}
-        </p>
-        {error ? <p className="falsecolor-template-error">{error}</p> : null}
+        {error ? <p className="falsecolor-template-error">{tx(error)}</p> : null}
         <div className="falsecolor-template-actions">
           <button type="button" className="btn btn-secondary" onClick={() => onCancelRef.current()}>
-            {FALSE_COLOR_TEMPLATE_COPY.cancel}
+            {tx(FALSE_COLOR_TEMPLATE_COPY.cancel)}
           </button>
           <button type="button" className="btn" onClick={submit}>
-            {FALSE_COLOR_TEMPLATE_COPY.save}
+            {tx(FALSE_COLOR_TEMPLATE_COPY.save)}
           </button>
         </div>
       </div>
@@ -156,6 +156,7 @@ export function FalseColorScaleDeleteTemplateDialog({
   onCancelRef.current = onCancel;
   const onConfirmRef = useRef(onConfirm);
   onConfirmRef.current = onConfirm;
+  const { lang, tx } = useLocalizedText();
 
   useEffect(() => {
     if (!open) return;
@@ -181,19 +182,17 @@ export function FalseColorScaleDeleteTemplateDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="falsecolor-template-delete-title" className="display">
-          {FALSE_COLOR_TEMPLATE_COPY.deleteTitleEn}
+          {lang === "zh" ? FALSE_COLOR_TEMPLATE_COPY.deleteTitleZh : FALSE_COLOR_TEMPLATE_COPY.deleteTitleEn}
         </h2>
-        <p className="falsecolor-template-zh">{FALSE_COLOR_TEMPLATE_COPY.deleteTitleZh}</p>
         <div id="falsecolor-template-delete-message">
-          <p>{deleteTemplateBodyEn(templateName)}</p>
-          <p className="falsecolor-template-zh">{deleteTemplateBodyZh(templateName)}</p>
+          <p>{lang === "zh" ? deleteTemplateBodyZh(templateName) : deleteTemplateBodyEn(templateName)}</p>
         </div>
         <div className="falsecolor-template-actions">
           <button type="button" className="btn btn-secondary" onClick={() => onCancelRef.current()}>
-            {FALSE_COLOR_TEMPLATE_COPY.cancel}
+            {tx(FALSE_COLOR_TEMPLATE_COPY.cancel)}
           </button>
           <button type="button" className="btn btn-accent" onClick={() => onConfirmRef.current()}>
-            {FALSE_COLOR_TEMPLATE_COPY.confirmDelete}
+            {tx(FALSE_COLOR_TEMPLATE_COPY.confirmDelete)}
           </button>
         </div>
       </div>

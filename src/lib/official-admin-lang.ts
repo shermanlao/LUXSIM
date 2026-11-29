@@ -47,6 +47,11 @@ const OFFICIAL_ADMIN_STATUS_ZH: Record<string, string> = {
   "Invalid role": "角色無效",
   "No account with that email": "沒有使用該電子郵件的帳戶",
   "User is already a member of this workspace": "此使用者已是此工作區的成員",
+  "Failed to load members": "無法載入成員",
+  "Failed to rename workspace": "無法重新命名工作區",
+  "Forbidden": "沒有權限",
+  "Workspace name is required": "必須填寫工作區名稱",
+  "Workspace name cannot be empty": "工作區名稱不能空白",
 };
 
 export function pairOfficialAdminStatus(status: string): string {
@@ -54,6 +59,10 @@ export function pairOfficialAdminStatus(status: string): string {
   if (isCompleteBilingualPair(status)) return status;
   const savedTip = status.match(/^Saved tip [“"](.+)[”"]\.$/);
   if (savedTip) return `Saved tip “${savedTip[1]}”. / 已儲存提示「${savedTip[1]}」。`;
+  const tooLong = status.match(/^Workspace name cannot be longer than (\d+) characters$/);
+  if (tooLong) {
+    return `Workspace name cannot be longer than ${tooLong[1]} characters / 工作區名稱不可超過 ${tooLong[1]} 個字元`;
+  }
   const zh = OFFICIAL_ADMIN_STATUS_ZH[status];
   if (zh) return `${status} / ${zh}`;
   return status;

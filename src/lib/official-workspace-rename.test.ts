@@ -34,13 +34,13 @@ describe("workspace rename wiring", () => {
     expect(ui).toContain('method: "PATCH"');
     expect(ui).toContain("parseWorkspaceName");
     expect(ui).toContain("WORKSPACE_NAME_MAX_LENGTH");
-    expect(ui).toContain('aria-label="Rename"');
-    expect(ui).toContain('title="Rename"');
+    expect(ui).toContain('aria-label={tx("Rename / 重新命名")}');
+    expect(ui).toContain('title={tx("Rename / 重新命名")}');
     expect(ui).toContain('className="workspace-rename-btn"');
     expect(ui).toContain("<svg");
     expect(ui).not.toMatch(/>\s*Rename\s*</);
-    expect(ui).toMatch(/>\s*Save\s*</);
-    expect(ui).toMatch(/>\s*Cancel\s*</);
+    expect(ui).toContain('tx("Save / 儲存")');
+    expect(ui).toContain('tx("Cancel / 取消")');
     expect(ui).toContain("setWorkspaces((prev) => prev.map((w) => (w.id === data.id ? { ...w, name: data.name } : w)))");
     expect(ui).toContain('id="workspace-name"');
     expect(ui).not.toMatch(/\bHost\b/);

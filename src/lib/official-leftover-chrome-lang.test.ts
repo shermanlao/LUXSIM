@@ -1,0 +1,64 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { pairOfficialAdminStatus } from "./official-admin-lang";
+
+function read(rel: string): string {
+  return readFileSync(path.join(process.cwd(), rel), "utf8");
+}
+
+describe("leftover official chrome language", () => {
+  it("switches the workspace-owner Members page with the app language helper", () => {
+    const ui = read("src/components/WorkspaceMembersClient.tsx");
+    const guide = read("docs/USER_GUIDE.md");
+
+    expect(ui).toContain("useLocalizedText");
+    expect(ui).toContain('tx("Workspace members / 工作區成員")');
+    expect(ui).toContain('tx("Add by existing email / 以已有電郵加入")');
+    expect(ui).toContain('tx("Add member / 加入成員")');
+    expect(ui).toContain("tx(pairOfficialAdminStatus(error))");
+    expect(ui).toContain("officialAdminRolePair");
+    expect(ui).toContain("officialAdminStatusPair");
+    expect(ui).toContain("Failed to load members");
+    expect(ui).toContain("Failed to rename workspace");
+    expect(ui).toContain("要將 ${member.email} 移出此工作區嗎？");
+    expect(ui).not.toMatch(/DIALux/i);
+    expect(guide).toMatch(/工作區擁有者的成員頁/);
+    expect(guide).toMatch(/workspace-owner Members page/);
+    expect(guide).toMatch(/此頁的按鈕、表格標題與提示會跟從同一個語言開關/);
+  });
+
+  it("pairs known Members and workspace-name status and leaves unknown wording unchanged", () => {
+    expect(pairOfficialAdminStatus("Failed to add member")).toBe("Failed to add member / 無法加入成員");
+    expect(pairOfficialAdminStatus("No account with that email")).toBe(
+      "No account with that email / 沒有使用該電子郵件的帳戶"
+    );
+    expect(pairOfficialAdminStatus("User is already a member of this workspace")).toBe(
+      "User is already a member of this workspace / 此使用者已是此工作區的成員"
+    );
+    expect(pairOfficialAdminStatus("Unexpected members API failure xyz")).toBe(
+      "Unexpected members API failure xyz"
+    );
+  });
+
+  it("switches the Calculation results strip and scale-template dialogs to one language", () => {
+    const strip = read("src/components/editor/EditorResultsStrip.tsx");
+    const templates = read("src/components/editor/FalseColorScaleTemplateDialogs.tsx");
+    const guide = read("docs/USER_GUIDE.md");
+
+    expect(strip).toContain("useLocalizedText");
+    expect(strip).toContain('tx("Calculation results / 計算結果")');
+    expect(strip).toContain('tx("Active room / 目前房間")');
+    expect(strip).toContain('tx("Active storey / 目前樓層")');
+    expect(strip).toContain('tx("Maint. Ēm / 維持 Ēm")');
+    expect(strip).toContain('tx("EN assist / EN 輔助")');
+    expect(strip).toContain('tx("Pass / 通過")');
+    expect(strip).toContain('tx("Fail / 不合格")');
+    expect(templates).toContain("useLocalizedText");
+    expect(templates).not.toContain("falsecolor-template-zh");
+    expect(guide).toMatch(/計算結果列/);
+    expect(guide).toMatch(/Calculation results strip/);
+    expect(guide).toMatch(/比例尺範本對話框/);
+    expect(guide).toMatch(/scale-template dialogs/);
+  });
+});

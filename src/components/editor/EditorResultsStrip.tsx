@@ -2,6 +2,7 @@
 
 import { clampMf, resultsStripLpdMetric, type En12464Check } from "@luxsim/project-io";
 import type { CalcResults } from "@luxsim/solver";
+import { useLocalizedText } from "@/components/AppLangProvider";
 
 type Props = {
   results: CalcResults | null;
@@ -18,28 +19,31 @@ export function EditorResultsStrip({
   roomName,
   scope = "room",
 }: Props) {
+  const { tx } = useLocalizedText();
   const mf = clampMf(maintenanceFactor);
   const s = results?.summary;
   const lpdMetric = resultsStripLpdMetric(s?.lpd, s?.eave);
 
   return (
-    <div className="cad-results-strip" role="region" aria-label="Calculation results">
+    <div className="cad-results-strip" role="region" aria-label={tx("Calculation results / 計算結果")}>
       <div className="cad-results-strip__room">
         {roomName ? (
           <>
             <span className="cad-results-strip__label">
-              {scope === "storey" ? "Active storey" : "Active room"}
+              {scope === "storey" ? tx("Active storey / 目前樓層") : tx("Active room / 目前房間")}
             </span>
             <span className="cad-results-strip__room-name">{roomName}</span>
           </>
         ) : (
-          <span className="cad-results-strip__muted">Select a room · run Calc to populate</span>
+          <span className="cad-results-strip__muted">
+            {tx("Select a room · run Calc to populate / 請選擇房間並執行 Calc 以顯示數值")}
+          </span>
         )}
       </div>
       <div className="cad-results-metrics">
         <Metric label="Ēm" value={s ? `${s.eave.toFixed(0)} lx` : "—"} />
         <Metric
-          label="Maint. Ēm"
+          label={tx("Maint. Ēm / 維持 Ēm")}
           value={s ? `${(s.eave * mf).toFixed(0)} lx` : "—"}
           sub={`MF ${mf.toFixed(2)}`}
         />
@@ -51,7 +55,7 @@ export function EditorResultsStrip({
         <Metric
           label="UGR"
           value={s?.ugr != null ? s.ugr.toFixed(1) : "—"}
-          sub={scope === "storey" && s?.ugr != null ? "max" : undefined}
+          sub={scope === "storey" && s?.ugr != null ? tx("max / 最大") : undefined}
           assist
         />
         <Metric
@@ -61,8 +65,8 @@ export function EditorResultsStrip({
         />
         {en12464Check && (
           <Metric
-            label="EN assist"
-            value={en12464Check.overallPass === null ? "—" : en12464Check.overallPass ? "Pass" : "Fail"}
+            label={tx("EN assist / EN 輔助")}
+            value={en12464Check.overallPass === null ? "—" : en12464Check.overallPass ? tx("Pass / 通過") : tx("Fail / 不合格")}
             sub={en12464Check.templateLabel.replace(/ — .*/, "")}
           />
         )}
@@ -82,11 +86,12 @@ function Metric({
   sub?: string;
   assist?: boolean;
 }) {
+  const { tx } = useLocalizedText();
   return (
     <div className="cad-metric">
       <div className="cad-metric__label">
         {label}
-        {assist && <span className="cad-metric__assist">assist</span>}
+        {assist && <span className="cad-metric__assist">{tx("assist / 輔助")}</span>}
       </div>
       <div className="cad-metric__value">{value}</div>
       {sub && <div className="cad-metric__sub">{sub}</div>}

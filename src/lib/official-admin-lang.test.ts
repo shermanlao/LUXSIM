@@ -26,6 +26,20 @@ describe("official admin language", () => {
     expect(pairOfficialAdminStatus("Some unexpected backend failure xyz")).toBe(
       "Some unexpected backend failure xyz"
     );
+    expect(pairOfficialAdminStatus("Failed to load members")).toBe("Failed to load members / 無法載入成員");
+    expect(pairOfficialAdminStatus("Failed to rename workspace")).toBe(
+      "Failed to rename workspace / 無法重新命名工作區"
+    );
+    expect(pairOfficialAdminStatus("Workspace name is required")).toBe(
+      "Workspace name is required / 必須填寫工作區名稱"
+    );
+    expect(pairOfficialAdminStatus("Workspace name cannot be empty")).toBe(
+      "Workspace name cannot be empty / 工作區名稱不能空白"
+    );
+    expect(pairOfficialAdminStatus("Workspace name cannot be longer than 100 characters")).toBe(
+      "Workspace name cannot be longer than 100 characters / 工作區名稱不可超過 100 個字元"
+    );
+    expect(pairOfficialAdminStatus("Forbidden")).toBe("Forbidden / 沒有權限");
     expect(officialAdminRolePair("owner")).toBe("Owner / 擁有人");
     expect(officialAdminStatusPair(true)).toBe("Disabled / 已停用");
     expect(officialAutosaveIntervalPair(0)).toBe("Off / 關閉");
