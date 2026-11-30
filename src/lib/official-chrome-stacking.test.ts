@@ -116,7 +116,7 @@ function zIndexValue(decls: Record<string, string>, vars: Record<string, string>
   const raw = decls["z-index"];
   expect(raw, `missing z-index in ${JSON.stringify(decls)}`).toBeDefined();
   const trimmed = raw.trim();
-  const varMatch = trimmed.match(/^var\((--official-stack-(?:editor|chrome|header))\)$/);
+  const varMatch = trimmed.match(/^var\((--official-stack-(?:editor|chrome|header|popover))\)$/);
   if (varMatch) return cssNumber(vars[varMatch[1]]);
   return cssNumber(trimmed);
 }
@@ -148,11 +148,15 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
     expect(zIndexValue(editorHeader, vars)).toBe(cssNumber(vars["--official-stack-header"]));
 
     const popover = mergedDecls(rules, ".account-popover");
-    expect(popover.position).toBe("absolute");
-    expect(cssNumber(popover["z-index"])).toBeGreaterThan(0);
+    expect(popover.position).toBe("fixed");
+    expect(zIndexValue(popover, vars)).toBe(cssNumber(vars["--official-stack-popover"]));
+    expect(zIndexValue(popover, vars)).toBeGreaterThan(cssNumber(vars["--official-stack-header"]));
+    expect(zIndexValue(popover, vars)).toBeLessThan(200);
 
     const navAuth = read("src/components/NavAuth.tsx");
     expect(navAuth).toContain('className="account-popover"');
+    expect(navAuth).toContain("OfficialFloating");
+    expect(navAuth).toContain("useOfficialFloatingPlacement");
     const shell = read("src/components/AppShell.tsx");
     expect(shell).toContain("<NavAuth");
     expect(shell).toMatch(/<header[\s\S]*<NavAuth/);
@@ -231,5 +235,34 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
     const wait = read("src/components/OfficialWaitDialog.tsx");
     expect(wait).not.toMatch(/onClick/);
     expect(wait).not.toMatch(/<button/i);
+  });
+
+  it("portals official HelpTips so rail and viewport overflow cannot clip them", () => {
+    const help = read("src/components/HelpTip.tsx");
+    expect(help).toContain("OfficialFloating");
+    expect(help).toContain("useOfficialFloatingPlacement");
+    expect(help).toContain("official-help-tip");
+    expect(help).toContain("resolveOfficialTip");
+    expect(help).not.toMatch(/absolute z-20 right-0 top-full/);
+
+    const tip = mergedDecls(rules, ".official-help-tip");
+    expect(tip.position).toBe("fixed");
+    expect(zIndexValue(tip, vars)).toBe(cssNumber(vars["--official-stack-popover"]));
+    expect(zIndexValue(tip, vars)).toBeLessThan(200);
+
+    const overlay = read("src/components/OfficialOverlay.tsx");
+    expect(overlay).toContain("export function OfficialFloating");
+    expect(overlay).toContain("document.body");
+
+    const leftRight = {
+      ...mergedDecls(rules, ".cad-left,.cad-right"),
+      ...mergedDecls(rules, ".cad-left"),
+      ...mergedDecls(rules, ".cad-right"),
+    };
+    const overflowY = (leftRight["overflow-y"] ?? leftRight.overflow ?? "").toLowerCase();
+    expect(overflowY).toMatch(/auto|scroll/);
+
+    const viewport = mergedDecls(rules, ".cad-viewport-wrap");
+    expect((viewport.overflow ?? "").toLowerCase()).toBe("hidden");
   });
 });

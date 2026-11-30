@@ -16,3 +16,16 @@ export function OfficialOverlay({ children }: { children: ReactNode }) {
   if (!target) return <>{children}</>;
   return createPortal(children, target);
 }
+
+/**
+ * Portal for official floating tips and menus. Used only after a client
+ * click (the layer is not rendered during SSR), so it can attach to
+ * document.body on the first paint and avoid a clipped in-place flash.
+ */
+export function OfficialFloating({ children }: { children: ReactNode }) {
+  const [target] = useState<HTMLElement | null>(() =>
+    typeof document !== "undefined" ? document.body : null,
+  );
+  if (!target) return null;
+  return createPortal(children, target);
+}

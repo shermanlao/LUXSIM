@@ -1,13 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { AUTOSAVE_INTERVALS } from "@/lib/account-settings";
+import { OfficialFloating } from "@/components/OfficialOverlay";
+import { useOfficialFloatingPlacement } from "@/components/useOfficialFloatingPlacement";
 import { useAccountSettings } from "@/components/AccountSettingsProvider";
 import { officialClearProjectOpenCache } from "@/lib/official-project-open-cache";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useLocalizedText } from "@/components/AppLangProvider";
+import {
+  OFFICIAL_ACCOUNT_GAP_PX,
+  OFFICIAL_ACCOUNT_POPOVER_WIDTH_PX,
+} from "@/lib/official-floating-box";
 
 async function officialSignOut() {
   await officialClearProjectOpenCache();
@@ -21,17 +27,33 @@ function intervalLabel(ms: number): string {
   return "15 minutes / 15 分鐘";
 }
 
+function officialVisibleAccountButton(root: HTMLElement | null): HTMLElement | null {
+  if (!root) return null;
+  const buttons = Array.from(root.querySelectorAll<HTMLElement>(".nav-account-btn"));
+  return buttons.find((btn) => btn.getClientRects().length > 0) ?? buttons[0] ?? null;
+}
+
 export function NavAuth() {
   const { data: session, status } = useSession();
   const account = useAccountSettings();
   const { tx } = useLocalizedText();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const getAnchor = useCallback(() => officialVisibleAccountButton(rootRef.current), []);
+  const close = useCallback(() => setOpen(false), []);
+  const placement = useOfficialFloatingPlacement(open, getAnchor, popoverRef, {
+    gap: OFFICIAL_ACCOUNT_GAP_PX,
+    fallbackWidth: OFFICIAL_ACCOUNT_POPOVER_WIDTH_PX,
+    onAnchorHidden: close,
+  });
 
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (rootRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
@@ -107,7 +129,18 @@ export function NavAuth() {
           {tx("Account / 帳戶")}
         </button>
         {open && (
-          <div className="account-popover" role="dialog" aria-label={tx("Account settings / 帳戶設定")}>
+          <OfficialFloating>
+          <div
+            ref={popoverRef}
+            className="account-popover"
+            role="dialog"
+            aria-label={tx("Account settings / 帳戶設定")}
+            style={{
+              top: placement?.top ?? 0,
+              left: placement?.left ?? 0,
+              visibility: placement ? "visible" : "hidden",
+            }}
+          >
             <p className="account-popover__title">{tx("Account settings / 帳戶設定")}</p>
             <p className="account-popover__email">{email}</p>
             <LanguageSwitcher id="account-language" />
@@ -159,6 +192,7 @@ export function NavAuth() {
               {tx("Sign out / 登出")}
             </button>
           </div>
+          </OfficialFloating>
         )}
       </div>
       <button

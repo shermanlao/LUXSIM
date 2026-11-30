@@ -14,11 +14,13 @@
   --font-display: "Fraunces", Georgia, serif;
   --font-body: "Source Sans 3", "Segoe UI", sans-serif;
   /* Official chrome stacking (not a z-index arms race with modal layers).
-     Header and editor chrome sit above the plan/canvas; fullscreen (100)
-     and official modal/wait backdrops (200–210) stay above the header. */
+     Header and editor chrome sit above the plan/canvas; floating HelpTips
+     and the Account menu sit above the header; fullscreen (100) and
+     official modal/wait backdrops (200–210) stay above those popovers. */
   --official-stack-editor: 0;
   --official-stack-chrome: 20;
   --official-stack-header: 40;
+  --official-stack-popover: 80;
 }
 
 @theme inline {
@@ -1660,12 +1662,17 @@ body:has(.cad-editor-root) header nav {
   background: color-mix(in srgb, currentColor 14%, transparent);
   transform: none;
 }
+.official-help-tip {
+  position: fixed;
+  z-index: var(--official-stack-popover);
+  width: 14rem;
+  box-sizing: border-box;
+}
+
 .account-popover {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.45rem);
-  /* Stacks inside the app header context (--official-stack-header). */
-  z-index: 80;
+  position: fixed;
+  /* top/left are set by officialPlaceFloatingBox so the menu stays in view. */
+  z-index: var(--official-stack-popover);
   width: 17.5rem;
   padding: 0.85rem;
   background: #f7fafb;
