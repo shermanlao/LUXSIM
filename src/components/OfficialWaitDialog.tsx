@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialOverlay } from "@/components/OfficialOverlay";
 import type { OfficialWaitCopy } from "@/lib/official-wait-dialog";
 import { clampOfficialWaitPercent } from "@/lib/official-wait-dialog";
 import { useAppLang } from "@/components/AppLangProvider";
@@ -26,6 +27,7 @@ export function OfficialWaitDialog({
   const showProgress = percent != null;
 
   return (
+    <OfficialOverlay>
     <div className="official-wait-backdrop" role="presentation">
       <div
         className={`official-wait-dialog${showProgress ? " official-wait-dialog--progress" : ""}`}
@@ -59,5 +61,6 @@ export function OfficialWaitDialog({
         )}
       </div>
     </div>
+    </OfficialOverlay>
   );
 }

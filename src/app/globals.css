@@ -13,6 +13,12 @@
   --warn: #9a6b12;
   --font-display: "Fraunces", Georgia, serif;
   --font-body: "Source Sans 3", "Segoe UI", sans-serif;
+  /* Official chrome stacking (not a z-index arms race with modal layers).
+     Header and editor chrome sit above the plan/canvas; fullscreen (100)
+     and official modal/wait backdrops (200–210) stay above the header. */
+  --official-stack-editor: 0;
+  --official-stack-chrome: 20;
+  --official-stack-header: 40;
 }
 
 @theme inline {
@@ -504,6 +510,16 @@ a {
   flex-shrink: 0;
 }
 
+
+/* App header (Account menu and other header popovers) sits above page
+   content and the official editor plan/canvas, without rising above
+   fullscreen (100) or official modal/wait backdrops (200–210). */
+.app-shell > header {
+  position: relative;
+  z-index: var(--official-stack-header);
+  overflow: visible;
+}
+
 /* ——— Dark CAD editor shell (project routes only) ——— */
 /* Keep the page behind the official CAD shell dark so the light office
    gradient cannot peek at edges, overscroll, or around the editor root.
@@ -544,6 +560,9 @@ body:has(.cad-editor-root) header {
   border-bottom-color: #2a3842;
   color: #e8eef2;
   flex-shrink: 0;
+  position: relative;
+  z-index: var(--official-stack-header);
+  overflow: visible;
 }
 
 body:has(.cad-editor-root) header > div {
@@ -611,6 +630,9 @@ body:has(.cad-editor-root) header nav {
   flex-wrap: wrap;
   align-items: stretch;
   flex-shrink: 0;
+  position: relative;
+  z-index: var(--official-stack-chrome);
+  overflow: visible;
   background: #0f171d;
   border-bottom: 1px solid #2a3842;
   min-height: 0;
@@ -743,6 +765,8 @@ body:has(.cad-editor-root) header nav {
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   overflow: hidden;
+  position: relative;
+  z-index: var(--official-stack-editor);
 }
 
 .cad-body.cad-body--no-left {
@@ -1640,6 +1664,7 @@ body:has(.cad-editor-root) header nav {
   position: absolute;
   right: 0;
   top: calc(100% + 0.45rem);
+  /* Stacks inside the app header context (--official-stack-header). */
   z-index: 80;
   width: 17.5rem;
   padding: 0.85rem;

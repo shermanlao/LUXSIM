@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialOverlay } from "@/components/OfficialOverlay";
 import { useEffect } from "react";
 import { useAppLang } from "@/components/AppLangProvider";
 import {
@@ -46,6 +47,7 @@ export function AskBuildAfterPlanDialog({ open, onSelfBuild, onCreateFromPlan }:
   if (!open) return null;
 
   return (
+    <OfficialOverlay>
     <div className="build-model-first-backdrop" role="presentation" onClick={onSelfBuild}>
       <div
         className="build-model-first-dialog"
@@ -71,5 +73,6 @@ export function AskBuildAfterPlanDialog({ open, onSelfBuild, onCreateFromPlan }:
         </div>
       </div>
     </div>
+    </OfficialOverlay>
   );
 }

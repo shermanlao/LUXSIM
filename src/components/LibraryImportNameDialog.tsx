@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialOverlay } from "@/components/OfficialOverlay";
 import { useEffect } from "react";
 import { useLocalizedText } from "@/components/AppLangProvider";
 import type { PendingPhotometryFile } from "@/lib/library-photometry-upload";
@@ -39,6 +40,7 @@ export function LibraryImportNameDialog({
   const messageId = "library-import-name-message";
 
   return (
+    <OfficialOverlay>
     <div className="library-import-backdrop" role="presentation" onClick={onCancel}>
       <div
         className="library-import-dialog"
@@ -84,5 +86,6 @@ export function LibraryImportNameDialog({
         </div>
       </div>
     </div>
+    </OfficialOverlay>
   );
 }

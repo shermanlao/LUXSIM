@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialOverlay } from "@/components/OfficialOverlay";
 import { useEffect } from "react";
 import { useAppLang } from "@/components/AppLangProvider";
 import {
@@ -34,6 +35,7 @@ export function BuildModelFirstDialog({ open, onDismiss }: Props) {
   if (!open) return null;
 
   return (
+    <OfficialOverlay>
     <div className="build-model-first-backdrop" role="presentation" onClick={onDismiss}>
       <div
         className="build-model-first-dialog"
@@ -56,5 +58,6 @@ export function BuildModelFirstDialog({ open, onDismiss }: Props) {
         </div>
       </div>
     </div>
+    </OfficialOverlay>
   );
 }

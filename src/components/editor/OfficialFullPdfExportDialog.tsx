@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialOverlay } from "@/components/OfficialOverlay";
 import { useEffect, useMemo, useState } from "react";
 import { useAppLang, useLocalizedText } from "@/components/AppLangProvider";
 import {
@@ -106,6 +107,7 @@ export function OfficialFullPdfExportDialog({ open, scene, onCancel, onExport }:
   };
 
   return (
+    <OfficialOverlay>
     <div className="official-pdf-export-backdrop" role="presentation" onClick={onCancel}>
       <div
         className="official-pdf-export-dialog"
@@ -191,5 +193,6 @@ export function OfficialFullPdfExportDialog({ open, scene, onCancel, onExport }:
         </div>
       </div>
     </div>
+    </OfficialOverlay>
   );
 }

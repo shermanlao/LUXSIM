@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialOverlay } from "@/components/OfficialOverlay";
 import { useEffect } from "react";
 import { useLocalizedText } from "@/components/AppLangProvider";
 import type { PhotometricData } from "@luxsim/photometry";
@@ -33,6 +34,7 @@ export function GenerateLdtDialog({ open, onClose, onCreated }: Props) {
   const titleId = "generate-ldt-dialog-title";
 
   return (
+    <OfficialOverlay>
     <div className="generate-ldt-backdrop" role="presentation" onClick={onClose}>
       <div
         className="generate-ldt-dialog"
@@ -62,5 +64,6 @@ export function GenerateLdtDialog({ open, onClose, onCreated }: Props) {
         </div>
       </div>
     </div>
+    </OfficialOverlay>
   );
 }

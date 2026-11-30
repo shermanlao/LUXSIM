@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialOverlay } from "@/components/OfficialOverlay";
 import { useEffect } from "react";
 import { useAppLang, useLocalizedText } from "@/components/AppLangProvider";
 import {
@@ -66,6 +67,7 @@ export function DiscardResultsDialog({
   if (!open) return null;
 
   return (
+    <OfficialOverlay>
     <div className="discard-results-backdrop" role="presentation" onClick={onCancel}>
       <div
         className="discard-results-dialog"
@@ -116,5 +118,6 @@ export function DiscardResultsDialog({
         </div>
       </div>
     </div>
+    </OfficialOverlay>
   );
 }

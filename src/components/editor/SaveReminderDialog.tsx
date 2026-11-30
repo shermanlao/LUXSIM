@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialOverlay } from "@/components/OfficialOverlay";
 import { useEffect } from "react";
 import { useAppLang } from "@/components/AppLangProvider";
 import {
@@ -40,6 +41,7 @@ export function SaveReminderDialog({ open, saving = false, onSave, onLater }: Pr
   if (!open) return null;
 
   return (
+    <OfficialOverlay>
     <div className="save-reminder-backdrop" role="presentation" onClick={onLater}>
       <div
         className="save-reminder-dialog"
@@ -65,5 +67,6 @@ export function SaveReminderDialog({ open, saving = false, onSave, onLater }: Pr
         </div>
       </div>
     </div>
+    </OfficialOverlay>
   );
 }

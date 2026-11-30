@@ -1,5 +1,6 @@
 "use client";
 
+import { OfficialOverlay } from "@/components/OfficialOverlay";
 import { useEffect, useRef, useState } from "react";
 import { useLocalizedText } from "@/components/AppLangProvider";
 import {
@@ -78,6 +79,7 @@ export function FalseColorScaleSaveTemplateDialog({
   }
 
   return (
+    <OfficialOverlay>
     <div className="falsecolor-template-backdrop" role="presentation" onClick={() => onCancelRef.current()}>
       <div
         className="falsecolor-template-dialog"
@@ -138,6 +140,7 @@ export function FalseColorScaleSaveTemplateDialog({
         </div>
       </div>
     </div>
+    </OfficialOverlay>
   );
 }
 
@@ -172,6 +175,7 @@ export function FalseColorScaleDeleteTemplateDialog({
   if (!open) return null;
 
   return (
+    <OfficialOverlay>
     <div className="falsecolor-template-backdrop" role="presentation" onClick={() => onCancelRef.current()}>
       <div
         className="falsecolor-template-dialog"
@@ -197,5 +201,6 @@ export function FalseColorScaleDeleteTemplateDialog({
         </div>
       </div>
     </div>
+    </OfficialOverlay>
   );
 }
