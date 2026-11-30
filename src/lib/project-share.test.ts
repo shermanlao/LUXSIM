@@ -4,6 +4,7 @@ import {
   newShareToken,
   parseShareLinksEnabled,
   projectShareUrl,
+  requestOriginFromHeaders,
   publicShareAllowed,
   VIEW_SHARE_PATH,
 } from "@/lib/project-share";
@@ -41,5 +42,30 @@ describe("project share", () => {
     expect(parseShareLinksEnabled(true)).toBe(true);
     expect(parseShareLinksEnabled(false)).toBe(false);
     expect(parseShareLinksEnabled("yes")).toBeNull();
+  });
+});
+
+describe("requestOriginFromHeaders", () => {
+  it("keeps a non-default forwarded port when the host has no port", () => {
+    expect(
+      requestOriginFromHeaders(
+        {
+          forwardedHost: "export.example",
+          forwardedProto: "http",
+          forwardedPort: "8088",
+          host: "127.0.0.1:3005",
+        },
+        "http://127.0.0.1:3005/api/projects/1/share"
+      )
+    ).toBe("http://export.example:8088");
+  });
+
+  it("does not invent a hostname", () => {
+    expect(
+      requestOriginFromHeaders(
+        { host: "app.example:8088", forwardedProto: "http" },
+        "http://127.0.0.1:3005/api"
+      )
+    ).toBe("http://app.example:8088");
   });
 });

@@ -62,6 +62,14 @@ export function hasOfficialProject3dIsolines(views: OfficialFullPdf3dViews): boo
   return Boolean(views.projectPerspectiveIsolines);
 }
 
+export function hasOfficialReport3dStills(views: OfficialFullPdf3dViews): boolean {
+  if (hasOfficialProject3dStills(views) || hasOfficialProject3dIsolines(views)) return true;
+  if (views.persp3dGreyscale && Object.keys(views.persp3dGreyscale).length > 0) return true;
+  if (views.persp3dFalseColor && Object.keys(views.persp3dFalseColor).length > 0) return true;
+  if (views.persp3dIsolines && Object.keys(views.persp3dIsolines).length > 0) return true;
+  return false;
+}
+
 /**
  * Capture one official 3D isoline still. Returns undefined when there is no
  * overlay or the attempt throws — never invents an image. A failed isoline
@@ -111,7 +119,7 @@ export function captureOfficialReport3dViews(opts: {
       return omitted("unavailable");
     }
     const views = mapViews(opts.render());
-    if (!hasOfficialProject3dStills(views)) {
+    if (!hasOfficialReport3dStills(views)) {
       return omitted("capture-failed");
     }
     return {
@@ -136,7 +144,7 @@ export async function captureOfficialReport3dViewsAsync(opts: {
       return omitted("unavailable");
     }
     const views = mapViews(await opts.render());
-    if (!hasOfficialProject3dStills(views)) {
+    if (!hasOfficialReport3dStills(views)) {
       return omitted("capture-failed");
     }
     return {

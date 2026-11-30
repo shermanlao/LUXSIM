@@ -267,6 +267,17 @@ export function roomContextLabel(
   return `${building} · ${storeyName} · ${room.name}`;
 }
 
+/** Running header / footer context without repeating the project name. */
+export function reportPageContextLabel(
+  scene: ProjectSceneV2,
+  room: RoomV2,
+  lang: "en" | "zh" = "en"
+): string {
+  const storey = scene.storeys.find((s) => s.id === room.storeyId);
+  const storeyName = storey?.name ?? (lang === "zh" ? "樓層" : "Storey");
+  return `${storeyName} · ${room.name}`;
+}
+
 export function workplaneHeightM(room: RoomV2): number {
   return room.workplaneHeightM;
 }

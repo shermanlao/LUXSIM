@@ -175,6 +175,30 @@ export function renderIsoluxModelPngDataUrl(
     ctx.putImageData(image, 0, 0);
   }
 
+  const clipPoly = model.roomOutline.length >= 3 ? model.roomOutline : model.workplaneOutline;
+  const hasClip = clipPoly.length >= 3;
+  if (hasClip && opts.mode === "falsecolor") {
+    // putImageData ignores clip(); punch pixels outside the room back to the background.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, model.height);
+    ctx.moveTo(clipPoly[0]!.x, clipPoly[0]!.y);
+    for (let i = 1; i < clipPoly.length; i += 1) ctx.lineTo(clipPoly[i]!.x, clipPoly[i]!.y);
+    ctx.closePath();
+    ctx.fillStyle = opts.background ?? "#ffffff";
+    ctx.fill("evenodd");
+    ctx.restore();
+  }
+
+  ctx.save();
+  if (hasClip) {
+    ctx.beginPath();
+    ctx.moveTo(clipPoly[0]!.x, clipPoly[0]!.y);
+    for (let i = 1; i < clipPoly.length; i += 1) ctx.lineTo(clipPoly[i]!.x, clipPoly[i]!.y);
+    ctx.closePath();
+    ctx.clip();
+  }
+
   const contourColor = opts.mode === "falsecolor" ? "#3a2a12" : "#222222";
   for (const contour of model.contours) {
     for (const line of contour.polylines) {
@@ -184,9 +208,6 @@ export function renderIsoluxModelPngDataUrl(
 
   if (model.workplaneOutline.length >= 3) {
     drawPolyline(ctx, [...model.workplaneOutline, model.workplaneOutline[0]!], "#c0007a", 1.4);
-  }
-  if (model.roomOutline.length >= 3) {
-    drawPolyline(ctx, [...model.roomOutline, model.roomOutline[0]!], "#222222", 1.8);
   }
 
   if (opts.showValueLabels) {
@@ -204,6 +225,11 @@ export function renderIsoluxModelPngDataUrl(
     ctx.strokeStyle = "#111111";
     ctx.lineWidth = 1.1;
     ctx.strokeRect(f.x - 4, f.y - 4, 8, 8);
+  }
+  ctx.restore();
+
+  if (model.roomOutline.length >= 3) {
+    drawPolyline(ctx, [...model.roomOutline, model.roomOutline[0]!], "#222222", 1.8);
   }
 
   if (legendH && model.legendStops.length >= 2) {

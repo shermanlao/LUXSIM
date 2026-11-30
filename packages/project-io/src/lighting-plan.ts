@@ -9,6 +9,7 @@ import {
 } from "./report-model";
 import type { FixtureInstance, ProjectSceneV2, RoomV2, Storey, Vec2 } from "./types";
 import { reportChrome, reportMountingHeightLabel, reportScaleLabel, type ReportLang } from "./report-lang";
+import { wrapOfficialPdfText } from "./official-table-wrap";
 
 export const STANDARD_PLAN_SCALES = [50, 100, 125, 150, 200, 250, 300, 400, 500, 1000] as const;
 
@@ -56,6 +57,7 @@ export const LEGEND_TO_PLAN_HEIGHT_RATIO = 0.14;
 export const LEGEND_TO_PLAN_WIDTH_RATIO = 0.22;
 export const MIN_LEGEND_STRIP_H_MM = 14;
 export const MAX_LEGEND_STRIP_H_MM = 20;
+export const MAX_WRAPPED_LEGEND_STRIP_H_MM = 42;
 export const MIN_LEGEND_SIDE_W_MM = 44;
 export const MAX_LEGEND_SIDE_W_MM = 62;
 export const LEGEND_GAP_MM = 4;
@@ -140,17 +142,31 @@ function clampMm(value: number, min: number, max: number): number {
 }
 
 /** Paper size of the legend strip from the drawn floor-plate size. */
+export function neededBottomLegendHeightMm(
+  rows: Array<{ articleName: string; manufacturer: string; catalogNumber: string; count: number }>
+): number {
+  if (!rows.length) return MIN_LEGEND_STRIP_H_MM;
+  let maxLines = 2;
+  for (const row of rows) {
+    const title = `${row.count} × ${row.manufacturer}  ${row.catalogNumber}`;
+    const article = row.articleName || "";
+    const lines =
+      Math.ceil(Math.max(title.length, 1) / 28) + Math.ceil(Math.max(article.length, 1) / 28);
+    maxLines = Math.max(maxLines, lines);
+  }
+  return clampMm(12 + maxLines * 3.8, MIN_LEGEND_STRIP_H_MM, MAX_WRAPPED_LEGEND_STRIP_H_MM);
+}
+
 export function legendStripExtentMm(
   placement: "bottom" | "right",
   drawnPlanW: number,
-  drawnPlanH: number
+  drawnPlanH: number,
+  minExtent?: number
 ): number {
   if (placement === "bottom") {
-    return clampMm(
-      drawnPlanH * LEGEND_TO_PLAN_HEIGHT_RATIO,
-      MIN_LEGEND_STRIP_H_MM,
-      MAX_LEGEND_STRIP_H_MM
-    );
+    const minH = Math.max(MIN_LEGEND_STRIP_H_MM, minExtent ?? MIN_LEGEND_STRIP_H_MM);
+    const maxH = Math.max(MAX_LEGEND_STRIP_H_MM, minExtent ?? MAX_LEGEND_STRIP_H_MM);
+    return clampMm(drawnPlanH * LEGEND_TO_PLAN_HEIGHT_RATIO, minH, maxH);
   }
   return clampMm(
     drawnPlanW * LEGEND_TO_PLAN_WIDTH_RATIO,
@@ -163,11 +179,15 @@ function layoutPlanAndLegend(
   placement: "bottom" | "right",
   content: PlanBox,
   worldW: number,
-  worldD: number
+  worldD: number,
+  minBottomLegendMm?: number
 ): PlanLegendSplit {
   const gap = LEGEND_GAP_MM;
   const pad = 2;
-  let legendExt = placement === "bottom" ? MIN_LEGEND_STRIP_H_MM : MIN_LEGEND_SIDE_W_MM;
+  let legendExt =
+    placement === "bottom"
+      ? Math.max(MIN_LEGEND_STRIP_H_MM, minBottomLegendMm ?? MIN_LEGEND_STRIP_H_MM)
+      : MIN_LEGEND_SIDE_W_MM;
   let scale = 1000;
   let planBox: PlanBox = content;
   let legendBox: PlanBox = content;
@@ -196,7 +216,7 @@ function layoutPlanAndLegend(
     );
     const drawnW = (Math.max(worldW, 0.1) * 1000) / scale;
     const drawnH = (Math.max(worldD, 0.1) * 1000) / scale;
-    const next = legendStripExtentMm(placement, drawnW, drawnH);
+    const next = legendStripExtentMm(placement, drawnW, drawnH, minBottomLegendMm);
     if (Math.abs(next - legendExt) < 0.05) {
       legendExt = next;
       break;
@@ -242,10 +262,11 @@ function layoutPlanAndLegend(
 export function splitPlanAndLegend(
   content: PlanBox,
   worldW: number,
-  worldD: number
+  worldD: number,
+  minBottomLegendMm?: number
 ): PlanLegendSplit {
-  const bottom = layoutPlanAndLegend("bottom", content, worldW, worldD);
-  const right = layoutPlanAndLegend("right", content, worldW, worldD);
+  const bottom = layoutPlanAndLegend("bottom", content, worldW, worldD, minBottomLegendMm);
+  const right = layoutPlanAndLegend("right", content, worldW, worldD, minBottomLegendMm);
   if (right.scale < bottom.scale) return right;
   return bottom;
 }
@@ -537,7 +558,22 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
   const lang = args.lang === "zh" ? "zh" : "en";
   const fontName = args.fontName ?? "helvetica";
   const bounds = unionRoomBounds(rooms);
-  const split = splitPlanAndLegend(content, bounds?.width ?? 10, bounds?.depth ?? 10);
+  const roomIds = new Set(rooms.map((r) => r.id));
+  const storeyIds = new Set(rooms.map((r) => r.storeyId));
+  const instances = scene.instances.filter(
+    (inst) => storeyIds.has(inst.storeyId) || (inst.roomId != null && roomIds.has(inst.roomId))
+  );
+  const rows = aggregateProjectLuminaires(
+    { ...scene, instances, rooms },
+    photometry,
+    wattsById
+  );
+  const split = splitPlanAndLegend(
+    content,
+    bounds?.width ?? 10,
+    bounds?.depth ?? 10,
+    neededBottomLegendHeightMm(rows)
+  );
   const scale = split.scale;
   const mmPerM = 1000 / scale;
   const pad = 2;
@@ -564,17 +600,6 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
   const legendBox = placeLegendOnPlan(split, drawnPlan, content);
   const toPaper = (x: number, y: number) => worldToPaper(x, y, bounds, originX, originY, mmPerM);
 
-  const roomIds = new Set(rooms.map((r) => r.id));
-  const storeyIds = new Set(rooms.map((r) => r.storeyId));
-  const instances = scene.instances.filter(
-    (inst) => storeyIds.has(inst.storeyId) || (inst.roomId != null && roomIds.has(inst.roomId))
-  );
-
-  const rows = aggregateProjectLuminaires(
-    { ...scene, instances, rooms },
-    photometry,
-    wattsById
-  );
   const styles = typeStylesFor(rows);
   const styleById = new Map(styles.map((s) => [s.luminaireId, s]));
   const numbers = fixtureNumbers(scene.instances);
@@ -846,15 +871,19 @@ function drawLegendStrip(
     const title = `${row.count} × ${row.manufacturer}  ${row.catalogNumber}${
       watts !== "—" ? `   ${watts}` : ""
     }`;
+    const measure = (s: string) => doc.getTextWidth(s);
+    const titleLines = wrapOfficialPdfText(measure, title, Math.max(4, textW));
+    const articleLines = wrapOfficialPdfText(measure, row.articleName || "—", Math.max(4, textW));
     planFont(doc, fontName, "bold");
     doc.setFontSize(fontPt(6.5));
     doc.setTextColor(25);
-    const titleLines = doc.splitTextToSize(title, Math.max(4, textW)) as string[];
-    doc.text(titleLines[0] ?? title, textX, y + mm(1.4));
+    const titleLead = fontPt(6.5) * 0.38;
+    doc.text(titleLines, textX, y + mm(1.4));
     planFont(doc, fontName, "normal");
     doc.setFontSize(fontPt(6));
     doc.setTextColor(80);
-    doc.text(ellipsisLine(doc, row.articleName, Math.max(4, textW)), textX, y + mm(5));
+    const articleY = y + mm(1.4) + titleLines.length * titleLead + mm(0.6);
+    doc.text(articleLines, textX, articleY);
   }
 
   doc.setTextColor(0);

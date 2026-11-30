@@ -5,12 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { flushSync } from "react-dom";
 import type { PhotometricData } from "@luxsim/photometry";
 import {
-  buildFullReportPdfAsync,
-  gridToFalseColorJpegDataUrlAsync,
-  collectOfficialIsoluxSnapshotsAsync,
   defaultDisplay3d,
   findRoomAt,
-  fitOverviewCamera,
   applyUnderlayCalibration,
   isDisplayableRasterUnderlay,
   officialImportedUnderlay,
@@ -304,8 +300,7 @@ import {
   type IsolineLevelSettings,
 } from "@luxsim/project-io";
 import { showWorkplaneFromUi } from "@/lib/workplane-display";
-import { captureOfficialReport3dViewsAsync } from "@/lib/official-pdf-3d-capture";
-import { renderAllReport3dViewsAsync, webglCaptureAvailable } from "@/lib/render-scene-3d";
+import { webglCaptureAvailable } from "@/lib/render-scene-3d";
 import { TopView2D } from "./TopView2D";
 import { PlanLayerPanel } from "./PlanLayerPanel";
 import { ElevationView2D } from "./ElevationView2D";
@@ -336,6 +331,9 @@ import { useOfficialWaitDialog } from "@/components/useOfficialWaitDialog";
 import { ProjectSharePanel } from "@/components/editor/ProjectSharePanel";
 import { OFFICIAL_WAIT_COPY, officialWaitAfterPaint, officialWaitBeforeWork, officialWaitYield } from "@/lib/official-wait-dialog";
 import { officialSaveBlob, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
+import { runOfficialFullPdfExport } from "@/lib/official-full-pdf-export";
+import { OfficialFullPdfExportDialog } from "@/components/editor/OfficialFullPdfExportDialog";
+import type { OfficialFullPdfSelection } from "@luxsim/project-io";
 import { officialFormatPlanUploadAt } from "@/lib/official-plan-upload-label";
 import { officialPlanAssetFileUrl } from "@/lib/official-content-disposition";
 import { OfficialMaybeInput, OfficialMaybeSelect } from "@/components/editor/OfficialViewField";
@@ -477,6 +475,7 @@ export function BuildingEditor({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const officialWait = useOfficialWaitDialog();
+  const [fullPdfPickerOpen, setFullPdfPickerOpen] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(null);
@@ -3140,111 +3139,30 @@ export function BuildingEditor({
     }
   }
 
-  async function exportFullPdf() {
-    await officialWait.run(OFFICIAL_WAIT_COPY.exportingPdf, async () => {
-    const photometry: Record<string, PhotometricData> = {};
-    for (const id of scene.fixtureLibraryIds) {
-      const p = await ensurePhotometry(id);
-      if (p) photometry[id] = p;
-    }
-    const wattsById: Record<string, number | null | undefined> = {};
-    for (const l of library) wattsById[l.id] = l.watts;
-    const falseColorSnapshots: Record<string, string> = {};
-    for (const room of scene.rooms) {
-      const res = results.byRoomId[room.id];
-      if (!res) continue;
-      const snap = await gridToFalseColorJpegDataUrlAsync(room, res, {
-        yieldTo: officialWaitYield,
-        colorScale: scale,
-      });
-      if (snap) falseColorSnapshots[room.id] = snap;
-      await officialWaitYield();
-    }
-    const isoluxSnapshots = await collectOfficialIsoluxSnapshotsAsync(
-      scene,
-      results,
-      undefined,
-      officialWaitYield
-    );
-    const captured3d = await captureOfficialReport3dViewsAsync({
-      captureAvailable: webglCaptureAvailable,
-      render: () =>
-        renderAllReport3dViewsAsync(
-          {
-            scene,
-            results,
-            photometry,
-            overviewCamera: fitOverviewCamera(scene),
-            falseColorScale: scale,
-          },
-          officialWaitYield
-        ),
-    });
-    if (captured3d.status) setStatus(captured3d.status);
-    const {
-      projectPerspectiveGreyscale,
-      projectPerspectiveFalseColor,
-      projectPerspectiveIsolines,
-      persp3dGreyscale,
-      persp3dFalseColor,
-      persp3dIsolines,
-    } = captured3d.views;
-    let website: string | undefined;
-    try {
-      const siteRes = await fetch("/api/site");
-      if (siteRes.ok) {
-        const site = (await siteRes.json()) as { reportWebsite?: string };
-        const trimmed = site.reportWebsite?.trim();
-        if (trimmed) website = trimmed;
-      }
-    } catch {
-      // Export still succeeds if the public site info cannot be loaded.
-    }
-    let shareUrl: string | undefined;
-    if (!readOnly) {
-      try {
-        const shareRes = await fetch(`/api/projects/${projectId}/share`);
-        if (shareRes.ok) {
-          const share = (await shareRes.json()) as { public?: boolean; url?: string | null };
-          if (share.public && share.url) {
-            const url = new URL(share.url, window.location.origin);
-            shareUrl = url.toString();
-          }
-        }
-      } catch {
-        // Cover QR is omitted when the share link cannot be loaded.
-      }
-    }
-    const doc = await buildFullReportPdfAsync(
-      {
+  function exportFullPdf() {
+    setFullPdfPickerOpen(true);
+  }
+
+  async function confirmOfficialFullPdfExport(selection: OfficialFullPdfSelection) {
+    setFullPdfPickerOpen(false);
+    await officialWait.run(OFFICIAL_WAIT_COPY.exportingPdf, (progress) =>
+      runOfficialFullPdfExport({
         projectName: name,
+        projectId,
         scene,
         results,
-        photometry,
-        wattsById,
-        falseColorSnapshots,
-        colorScale: scale,
-        isoluxSnapshots,
-        projectPerspectiveGreyscale,
-        projectPerspectiveFalseColor,
-        projectPerspectiveIsolines,
-        persp3dGreyscale,
-        persp3dFalseColor,
-        persp3dIsolines,
-        luxsimVersion: "0.1.0",
-        website,
-        shareUrl,
+        library,
+        selection,
+        scale,
         lang,
-      },
-      officialWaitYield
+        readOnly,
+        webglCaptureAvailable,
+        ensurePhotometry,
+        reportProgress: progress,
+        yieldTo: officialWaitYield,
+        setStatus,
+      })
     );
-    await officialWaitYield();
-    const reportName = `${name.replace(/[^\w\-]+/g, "_")}-report.pdf`;
-    await officialSaveBlob(doc.output("blob"), {
-      suggestedName: reportName,
-      types: [OFFICIAL_SAVE_TYPES.pdf],
-    });
-    });
   }
 
   const projectFixtures = useMemo(
@@ -3289,14 +3207,29 @@ export function BuildingEditor({
     }
     const names: Record<string, string> = {};
     for (const l of library) names[l.id] = l.name;
-    await officialWait.run(OFFICIAL_WAIT_COPY.exportingVerification, async () => {
+    await officialWait.run(OFFICIAL_WAIT_COPY.exportingVerification, async (progress) => {
+      progress({
+        percent: 0,
+        stageEn: "Collecting luminaire sources…",
+        stageZh: "正在收集燈具光源檔…",
+      });
       const collected = await collectSourcesForOfficialExport(officialExportLuminaireIds(toExport));
+      progress({
+        percent: 50,
+        stageEn: "Building the verification pack…",
+        stageZh: "正在建立核對包…",
+      });
       await exportDialuxPack({
         projectName: name,
         scene: toExport,
         results,
         sourceFiles: collected.sourceFiles,
         luminaireNames: names,
+      });
+      progress({
+        percent: 100,
+        stageEn: "Saving the verification pack…",
+        stageZh: "正在儲存核對包…",
       });
       if (collected.missingSourceIds.length) {
         setStatus(missingExportSourceStatus("dialux", collected.missingSourceIds, names));
@@ -4019,6 +3952,12 @@ export function BuildingEditor({
   return (
     <div className={`cad-editor${readOnly ? " cad-editor--view-only" : ""}${mobileReview ? " cad-editor--review" : ""}`}>
       {officialWait.dialog}
+      <OfficialFullPdfExportDialog
+        open={fullPdfPickerOpen}
+        scene={scene}
+        onCancel={() => setFullPdfPickerOpen(false)}
+        onExport={(selection) => void confirmOfficialFullPdfExport(selection)}
+      />
       <div className="cad-chrome">
       <header className="cad-file-bar">
         <span className="text-[10px] uppercase tracking-widest text-[#8fa3ad] shrink-0">{tx("Project / 專案")}</span>

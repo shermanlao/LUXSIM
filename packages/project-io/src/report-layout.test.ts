@@ -67,6 +67,8 @@ describe("official report layout", () => {
     expect(text).toContain("Storey");
     expect(text).toContain("View this project");
     expect(text).toContain("https://example.test/view/token-abc");
+    expect(text).toMatch(/1\. Project summary\s+\d+/);
+    expect(text).toMatch(/Luminaire schedule\s+\d+/);
     const raw = Buffer.from(doc.output("arraybuffer")).toString("latin1");
     const fonts = Object.keys(doc.getFontList());
     expect(fonts).toContain(REPORT_FONT);
@@ -117,3 +119,37 @@ describe("official report layout", () => {
   });
 
 });
+
+  it("prints calculation objects as an aligned table with official ratio columns", () => {
+    const doc = buildFullReportPdf({
+      projectName: "Studio 5",
+      scene,
+      results: {
+        version: 2,
+        byRoomId: {
+          r1: {
+            grid: { origin: { x: 0, y: 0, z: 0.75 }, nx: 1, ny: 1, spacing: 0.5, values: [788] },
+            summary: { eave: 788, emin: 154, emax: 1149, uo: 0.2 },
+          },
+        },
+      },
+      photometry: {},
+    });
+    const text = pdfText(doc);
+    expect(text).toContain("Workplane");
+    expect(text).toContain("Type");
+    expect(text).toContain("Height");
+    expect(text).toContain("Wall zone");
+    expect(text).toContain("Eavg");
+    expect(text).toContain("Emin");
+    expect(text).toContain("Emax");
+    expect(text).toContain("Uo (g1)");
+    expect(text).toContain("g2");
+    expect(text).toContain("788 lx");
+    expect(text).toContain("154 lx");
+    expect(text).toContain("1149 lx");
+    expect(text).toContain("0.20");
+    expect(text).toContain("0.13");
+    expect(text).not.toMatch(/Workplane  Type  Height  Wall zone  Eavg  Emin  Emax  Uo \(g1\)  g2/);
+  });
+

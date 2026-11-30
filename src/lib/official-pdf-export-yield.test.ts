@@ -47,16 +47,22 @@ function twoRoomScene(): { scene: ProjectSceneV2; results: ResultsV2 } {
 describe("Full PDF export stays responsive", () => {
   it("wires yielding export helpers in the official editor path", () => {
     const editor = read("src/components/editor/BuildingEditor.tsx");
-    const exportFn = editor.slice(editor.indexOf("async function exportFullPdf"));
-    expect(exportFn).toContain("officialWaitYield");
-    expect(exportFn).toContain("gridToFalseColorJpegDataUrlAsync");
-    expect(exportFn).toContain("collectOfficialIsoluxSnapshotsAsync");
-    expect(exportFn).toContain("captureOfficialReport3dViewsAsync");
-    expect(exportFn).toContain("renderAllReport3dViewsAsync");
-    expect(exportFn).toContain("buildFullReportPdfAsync");
-    expect(exportFn.indexOf("collectOfficialIsoluxSnapshotsAsync")).toBeLessThan(
-      exportFn.indexOf("captureOfficialReport3dViewsAsync")
+    expect(editor).toContain("function exportFullPdf()");
+    expect(editor).toContain("officialWait.run(OFFICIAL_WAIT_COPY.exportingPdf");
+    expect(editor).toContain("runOfficialFullPdfExport");
+    expect(editor).toContain("OfficialFullPdfExportDialog");
+
+    const runner = read("src/lib/official-full-pdf-export.ts");
+    expect(runner).toContain("officialWaitYield");
+    expect(runner).toContain("gridToFalseColorJpegDataUrlAsync");
+    expect(runner).toContain("collectOfficialIsoluxSnapshotsAsync");
+    expect(runner).toContain("captureOfficialReport3dViewsAsync");
+    expect(runner).toContain("renderAllReport3dViewsAsync");
+    expect(runner).toContain("buildFullReportPdfAsync");
+    expect(runner.indexOf("collectOfficialIsoluxSnapshotsAsync")).toBeLessThan(
+      runner.indexOf("captureOfficialReport3dViewsAsync")
     );
+    const exportFn = runner.slice(runner.indexOf("export async function runOfficialFullPdfExport"));
     expect(exportFn.indexOf("isoluxSnapshots,")).toBeLessThan(exportFn.indexOf("officialSaveBlob"));
 
     const hook = read("src/components/useOfficialWaitDialog.tsx");

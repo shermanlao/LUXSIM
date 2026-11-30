@@ -3,7 +3,12 @@
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { OfficialWaitDialog, type OfficialWaitCopy } from "@/components/OfficialWaitDialog";
-import { officialWaitAfterPaint, officialWaitBeforeWork } from "@/lib/official-wait-dialog";
+import {
+  officialWaitAfterPaint,
+  officialWaitBeforeWork,
+  clampOfficialWaitPercent,
+  type OfficialWaitProgressReporter,
+} from "@/lib/official-wait-dialog";
 
 /**
  * Show or hide the official wait dialog from an editor or page.
@@ -31,14 +36,30 @@ export function useOfficialWaitDialog() {
     if (generationRef.current === generation) setCopy(null);
   }, []);
 
-  const run = useCallback(async <T,>(next: OfficialWaitCopy, work: () => Promise<T> | T): Promise<T> => {
+  const run = useCallback(async <T,>(
+    next: OfficialWaitCopy,
+    work: (reportProgress: OfficialWaitProgressReporter) => Promise<T> | T
+  ): Promise<T> => {
     const generation = ++generationRef.current;
     flushSync(() => {
       setCopy(next);
     });
+    const reportProgress: OfficialWaitProgressReporter = (update) => {
+      if (generationRef.current !== generation) return;
+      flushSync(() => {
+        setCopy({
+          ...next,
+          progress: {
+            percent: clampOfficialWaitPercent(update.percent),
+            stageEn: update.stageEn,
+            stageZh: update.stageZh,
+          },
+        });
+      });
+    };
     await officialWaitBeforeWork();
     try {
-      const result = await work();
+      const result = await work(reportProgress);
       await officialWaitAfterPaint();
       return result;
     } finally {

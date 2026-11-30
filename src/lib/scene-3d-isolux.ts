@@ -28,10 +28,15 @@ export const ISOLUX_WORKPLANE_LIFT_M = OFFICIAL_ILLUMINANCE_DISPLAY_LIFT_M;
 /** Counter-scale X so billboard labels stay legible under the official mirrored root. */
 export const ISOLUX_LABEL_MIRROR_SCALE_X = -1;
 
-/** Official 3D isoline overlay styling, shared by the editor and Full PDF capture. */
+/** Official 3D isoline overlay styling for the dark-theme editor viewer. */
 export const ISOLUX_CONTOUR_COLOR = "#e8eef2";
 export const ISOLUX_CONTOUR_LABEL_FILL = "#f5f7f8";
 export const ISOLUX_VALUE_LABEL_FILL = "#dce8ff";
+/** Light-theme Full PDF capture: dark ink so isolines stay visible on greyscale floors. */
+export const OFFICIAL_REPORT_3D_ISOLINE_COLOR = "#1a2a36";
+export const OFFICIAL_REPORT_3D_ISOLINE_LABEL_FILL = "#1a2a36";
+export const OFFICIAL_REPORT_3D_ISOLINE_VALUE_FILL = "#1a2a36";
+export const OFFICIAL_REPORT_3D_ISOLINE_EXTRA_LIFT_M = 0.02;
 export const ISOLUX_LABEL_STROKE = "#0a1218";
 export const ISOLUX_CONTOUR_LABEL_HEIGHT_M = 0.2;
 export const ISOLUX_VALUE_LABEL_HEIGHT_M = 0.16;
@@ -76,6 +81,10 @@ export function addOfficial3dIsoluxOverlay(
     showWorkplane?: boolean;
     isolineSettings?: Pick<IsolineLevelSettings, "mode" | "levels"> | null;
     showValueLabels?: boolean;
+    contourColor?: string;
+    contourLabelFill?: string;
+    valueLabelFill?: string;
+    extraLiftM?: number;
   }
 ): { hasOverlay: boolean; dispose: () => void } {
   const overlays = official3dIsoluxOverlaysForRooms(rooms, results, elevationM, fixtures, {
@@ -88,8 +97,12 @@ export function addOfficial3dIsoluxOverlay(
   const group = new THREE.Group();
   group.name = "official3dIsoluxOverlay";
   const disposables: Array<{ dispose: () => void }> = [];
+  const contourColor = opts?.contourColor ?? ISOLUX_CONTOUR_COLOR;
+  const contourLabelFill = opts?.contourLabelFill ?? ISOLUX_CONTOUR_LABEL_FILL;
+  const valueLabelFill = opts?.valueLabelFill ?? ISOLUX_VALUE_LABEL_FILL;
+  const extraLiftM = opts?.extraLiftM ?? 0;
   const lineMat = new THREE.LineBasicMaterial({
-    color: ISOLUX_CONTOUR_COLOR,
+    color: contourColor,
     depthTest: true,
     depthWrite: false,
   });
@@ -108,7 +121,7 @@ export function addOfficial3dIsoluxOverlay(
         sizeAttenuation: true,
       });
       const sprite = new THREE.Sprite(material);
-      sprite.position.set(label.position[0], label.position[1], label.position[2]);
+      sprite.position.set(label.position[0], label.position[1] + extraLiftM, label.position[2]);
       sprite.scale.set(scale[0], scale[1], scale[2]);
       sprite.renderOrder = 3;
       group.add(sprite);
@@ -121,16 +134,16 @@ export function addOfficial3dIsoluxOverlay(
       for (const polyline of contour.polylines) {
         if (polyline.length < 2) continue;
         const geo = new THREE.BufferGeometry();
-        geo.setFromPoints(polyline.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+        geo.setFromPoints(polyline.map((p) => new THREE.Vector3(p[0], p[1] + extraLiftM, p[2])));
         const line = new THREE.Line(geo, lineMat);
         line.renderOrder = 2;
         group.add(line);
         disposables.push(geo);
       }
     }
-    addLabels(overlay.contourLabels, ISOLUX_CONTOUR_LABEL_FILL, ISOLUX_CONTOUR_LABEL_HEIGHT_M);
+    addLabels(overlay.contourLabels, contourLabelFill, ISOLUX_CONTOUR_LABEL_HEIGHT_M);
     if (opts?.showValueLabels !== false) {
-      addLabels(overlay.valueLabels, ISOLUX_VALUE_LABEL_FILL, ISOLUX_VALUE_LABEL_HEIGHT_M);
+      addLabels(overlay.valueLabels, valueLabelFill, ISOLUX_VALUE_LABEL_HEIGHT_M);
     }
   }
   parent.add(group);

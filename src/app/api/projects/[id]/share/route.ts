@@ -3,16 +3,20 @@ import { apiErrorResponse } from "@/lib/api-error";
 import { prisma } from "@/lib/prisma";
 import { requireProjectAccess, requireUser } from "@/lib/session";
 import { ensureProjectShareToken } from "@/lib/load-public-share";
-import { parseShareLinksEnabled, projectShareUrl, publicShareAllowed } from "@/lib/project-share";
+import { parseShareLinksEnabled, projectShareUrl, publicShareAllowed, requestOriginFromHeaders } from "@/lib/project-share";
 
 type Params = { params: Promise<{ id: string }> };
 
 function requestOrigin(req: Request): string {
-  const url = new URL(req.url);
-  const forwarded = req.headers.get("x-forwarded-host");
-  const proto = req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
-  const host = forwarded ?? req.headers.get("host") ?? url.host;
-  return `${proto}://${host}`;
+  return requestOriginFromHeaders(
+    {
+      forwardedHost: req.headers.get("x-forwarded-host"),
+      forwardedProto: req.headers.get("x-forwarded-proto"),
+      forwardedPort: req.headers.get("x-forwarded-port"),
+      host: req.headers.get("host"),
+    },
+    req.url
+  );
 }
 
 async function sharePayload(req: Request, projectId: string) {

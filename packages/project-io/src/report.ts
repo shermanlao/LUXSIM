@@ -4,7 +4,7 @@ import { polarPlane, polarToXY } from "../../photometry/src/interpolate";
 import { formatCct, formatDimensions, luminaireBody, resolvedFlux } from "../../photometry/src/flux";
 import type { ProjectSceneV2, ResultsV2, RoomV2 } from "./types";
 import { roomAreaM2 } from "./geometry";
-import { falseColorBarTicks, luxToRgb, normalizeFalseColorMapping, OFFICIAL_FALSE_COLOR_SCALE, type FalseColorScale } from "./isolux-map";
+import { falseColorBarTicks, luxToGrey, luxToRgb, normalizeFalseColorMapping, OFFICIAL_FALSE_COLOR_SCALE, type FalseColorScale } from "./isolux-map";
 import { choosePlanLayout, drawLightingPlan, storeysWithRooms, unionRoomBounds } from "./lighting-plan";
 import {
   aggregateProjectLuminaires,
@@ -20,7 +20,7 @@ import {
   luminairesInRoom,
   maintainedAverageLux,
   projectTotals,
-  roomContextLabel,
+  reportPageContextLabel,
   roomInstalledWatts,
   roomLpdFromPolygon,
   roomMaintenanceFactor,
@@ -65,20 +65,22 @@ import {
   reportPlanSymbolCaption,
   reportProjectSummaryLines,
   reportPtotal,
-  reportResultsColumnHead,
   reportResultsRows,
-  reportRoomListColumnHead,
   reportRoomListStats,
   reportRoomSummaryLeft,
   reportRoomSummaryRight,
   reportStoreyFallback,
-  reportWorkplaneTableHead,
   reportWorkingPlaneName,
   resolveReportLang,
   type ReportLang,
 } from "./report-lang";
 import { attachReportTextLog } from "./report-text-log";
+import { wrapOfficialPdfText } from "./official-table-wrap";
 import { drawQrCode } from "./qr-code";
+import {
+  officialFullPdfIncludes,
+  type OfficialFullPdfSectionId,
+} from "./official-full-pdf-options";
 
 export interface ReportInput {
   projectName: string;
@@ -117,6 +119,11 @@ export interface ReportInput {
   shareUrl?: string;
   /** App language at export (`luxsim-guide-lang`). Defaults to English. */
   lang?: ReportLang;
+  /**
+   * Official chapters to include. Omitted or undefined keeps today's full report.
+   * Unselected chapters are not generated.
+   */
+  sections?: OfficialFullPdfSectionId[];
 }
 
 const MARGIN = 20;
@@ -148,8 +155,7 @@ export const REPORT_TABLE_ROW_MIN_H = 7;
 
 /** Wrap one table cell so the full value is kept; the row height should follow this. */
 export function officialTableCellLines(doc: jsPDF, text: string, widthMm: number): string[] {
-  const lines = doc.splitTextToSize(String(text || "—"), Math.max(4, widthMm)) as string[];
-  return lines.length ? lines : ["—"];
+  return wrapOfficialPdfText((value) => doc.getTextWidth(value), String(text || "—"), widthMm);
 }
 
 export function officialTableRowHeight(lineCount: number): number {
@@ -206,15 +212,24 @@ function rasterInfo(dataUrl: string): { format: "PNG" | "JPEG"; width: number; h
 }
 
 
+type OfficialPdfTableCol = { label: string; w: number; align?: "left" | "right" };
+
 class ReportPdfBuilder {
   readonly doc: jsPDF;
   readonly input: ReportInput;
   page = 0;
   private fontName = "helvetica";
+  private sectionFirstPage = new Map<OfficialFullPdfSectionId, number>();
+  private contentsPage = 0;
+  private contentsRows: { id: OfficialFullPdfSectionId; y: number }[] = [];
 
   constructor(input: ReportInput) {
     this.doc = new jsPDF({ compress: true });
     this.input = input;
+  }
+
+  private markSectionStart(id: OfficialFullPdfSectionId) {
+    if (!this.sectionFirstPage.has(id)) this.sectionFirstPage.set(id, Math.max(1, this.page));
   }
 
   private reportLang(): ReportLang {
@@ -223,6 +238,25 @@ class ReportPdfBuilder {
 
   private chrome(key: Parameters<typeof reportChrome>[1]): string {
     return reportChrome(this.reportLang(), key);
+  }
+
+  private includes(id: OfficialFullPdfSectionId): boolean {
+    return officialFullPdfIncludes(this.input.sections, id);
+  }
+
+  /** Use the initial jsPDF page for the first chapter when Cover is omitted. */
+  private beginSectionPage(orientation: "portrait" | "landscape" = "portrait") {
+    if (this.page === 0) {
+      if (orientation === "landscape") {
+        this.doc.deletePage(1);
+        this.doc.addPage("a4", "landscape");
+        this.font("normal");
+      }
+      this.page = 1;
+      return;
+    }
+    this.addReportPage(orientation);
+    this.page += 1;
   }
 
   private applyFonts(fonts: Parameters<typeof registerReportFonts>[1]) {
@@ -284,39 +318,50 @@ class ReportPdfBuilder {
     return y + dh;
   }
 
-  private drawLuxLegend(y: number, _emin?: number, _emax?: number): number {
+  private drawLuxLegend(
+    y: number,
+    _emin?: number,
+    _emax?: number,
+    opts?: { x?: number; width?: number; mode?: "color" | "greyscale" }
+  ): number {
     const range = normalizeFalseColorMapping(this.input.colorScale ?? OFFICIAL_FALSE_COLOR_SCALE);
     const ticks = falseColorBarTicks(range.minLux, range.maxLux);
     if (ticks.length < 2) return y;
-    const barW = Math.min(this.contentWidth() * 0.62, 18 + ticks.length * 16);
+    const originX = opts?.x ?? MARGIN;
+    const barW = Math.min(opts?.width ?? this.contentWidth() * 0.62, 18 + ticks.length * 16);
     const barH = 4.2;
     const slices = Math.max(96, Math.round(barW * 8));
     const lastSlice = Math.max(1, slices - 1);
     const span = range.maxLux - range.minLux;
+    const mode = opts?.mode ?? "color";
     for (let i = 0; i < slices; i += 1) {
       const t = i / lastSlice;
       const lux = range.minLux + t * span;
-      const [r, g, b] = luxToRgb(lux, range);
+      const [r, g, b] = mode === "greyscale" ? luxToGrey(lux, range) : luxToRgb(lux, range);
       this.doc.setFillColor(Math.round(r * 255), Math.round(g * 255), Math.round(b * 255));
-      const x = MARGIN + (i / slices) * barW;
+      const x = originX + (i / slices) * barW;
       const w = barW / slices + 0.08;
       this.doc.rect(x, y, w, barH, "F");
     }
     this.doc.setDrawColor(180);
-    this.doc.rect(MARGIN, y, barW, barH, "S");
+    this.doc.rect(originX, y, barW, barH, "S");
     this.font("normal", TYPE.caption);
     setReportRgb(this.doc, "text", MUTED);
     const last = ticks.length - 1;
     ticks.forEach((lux, i) => {
       const label = i === last ? `${lux} [lx]` : String(lux);
-      const x = span > 0 ? MARGIN + ((lux - range.minLux) / span) * barW : MARGIN;
+      const x = span > 0 ? originX + ((lux - range.minLux) / span) * barW : originX;
       const align = i === 0 ? "left" : i === last ? "right" : "center";
-      this.doc.text(label, x, y + barH + 4, { align });
+      this.doc.text(label, x, y + barH + 4.6, { align });
     });
     const caption = this.chrome("illuminance");
-    this.doc.text(caption, MARGIN + barW + 4, y + barH);
+    const capX = originX + barW + 4;
+    if (capX + 8 < (opts?.x ?? MARGIN) + (opts?.width ?? this.contentWidth())) {
+      this.doc.text(caption, capX, y + barH);
+    }
     this.doc.setTextColor(0);
-    return y + barH + 8;
+    this.font("normal", TYPE.body);
+    return y + barH + 14;
   }
 
   private finishPage(sectionTitle?: string, contextLine?: string) {
@@ -331,9 +376,8 @@ class ReportPdfBuilder {
     this.font("normal", TYPE.footer);
     setReportRgb(doc, "text", MUTED);
     if (contextLine) {
-      doc.text(contextLine, MARGIN, footerY - 2, { maxWidth: contentW * 0.72 });
+      doc.text(contextLine, MARGIN, footerY + 3, { maxWidth: contentW * 0.72 });
     }
-    doc.text(this.input.projectName, MARGIN, footerY + 3, { maxWidth: contentW * 0.72 });
     if (sectionTitle) {
       doc.text(sectionTitle, pageW - MARGIN, footerY + 3, { align: "right" });
     }
@@ -387,63 +431,187 @@ class ReportPdfBuilder {
     return y;
   }
 
+  private drawOfficialTable(
+    y: number,
+    cols: OfficialPdfTableCol[],
+    rows: string[][],
+    sectionTitle: string,
+    contextLine?: string
+  ): number {
+    const tableW = cols.reduce((sum, col) => sum + col.w, 0);
+    const paintHead = (top: number) => {
+      this.font("bold", TYPE.table);
+      const lines = cols.map((col) => officialTableCellLines(this.doc, col.label, col.w - 3));
+      const headH = officialTableRowHeight(Math.max(...lines.map((line) => line.length)));
+      setReportRgb(this.doc, "fill", TABLE_HEAD);
+      setReportRgb(this.doc, "draw", RULE);
+      this.doc.rect(MARGIN, top - 4.4, tableW, headH, "FD");
+      setReportRgb(this.doc, "text", INK);
+      let x = MARGIN;
+      cols.forEach((col, i) => {
+        const tx = col.align === "right" ? x + col.w - 1.5 : x + 1.5;
+        this.doc.text(lines[i]!, tx, top, { align: col.align === "right" ? "right" : "left" });
+        x += col.w;
+      });
+      this.font("normal", TYPE.table);
+      return top + headH;
+    };
+    const headProbe = cols.map((col) => officialTableCellLines(this.doc, col.label, col.w - 3));
+    const headH = officialTableRowHeight(Math.max(...headProbe.map((line) => line.length)));
+    y = this.ensureY(y, headH + 2, sectionTitle, contextLine);
+    y = paintHead(y);
+    rows.forEach((row, idx) => {
+      this.font("normal", TYPE.table);
+      const wrapped = row.map((value, i) => officialTableCellLines(this.doc, value, cols[i]!.w - 3));
+      const needed = officialTableRowHeight(Math.max(...wrapped.map((lines) => lines.length)));
+      const before = y;
+      y = this.ensureY(y, needed + 2, sectionTitle, contextLine);
+      if (y !== before) y = paintHead(y);
+      if (idx % 2 === 0) {
+        setReportRgb(this.doc, "fill", TABLE_ALT);
+        this.doc.rect(MARGIN, y - 4.4, tableW, needed, "F");
+      }
+      setReportRgb(this.doc, "draw", RULE);
+      this.doc.rect(MARGIN, y - 4.4, tableW, needed);
+      setReportRgb(this.doc, "text", INK);
+      this.font("normal", TYPE.table);
+      let x = MARGIN;
+      wrapped.forEach((lines, i) => {
+        const col = cols[i]!;
+        const tx = col.align === "right" ? x + col.w - 1.5 : x + 1.5;
+        this.doc.text(lines, tx, y, { align: col.align === "right" ? "right" : "left" });
+        x += col.w;
+      });
+      y += needed;
+    });
+    return y;
+  }
+
+  private fillContentsPageNumbers() {
+    if (!this.contentsPage || this.contentsRows.length === 0) return;
+    const right = this.pageWidth() - MARGIN;
+    this.doc.setPage(this.contentsPage);
+    this.font("normal", TYPE.body);
+    setReportRgb(this.doc, "text", INK);
+    for (const row of this.contentsRows) {
+      const page = this.sectionFirstPage.get(row.id);
+      if (page == null) continue;
+      this.doc.text(String(page), right, row.y, { align: "right" });
+    }
+  }
+
   build(): jsPDF {
     return this.buildSync();
   }
 
-  async buildAsync(yieldTo: () => Promise<void> = () => Promise.resolve()): Promise<jsPDF> {
+  async buildAsync(
+    yieldTo: () => Promise<void> = () => Promise.resolve(),
+    onProgress?: (update: { stageEn: string; stageZh: string }) => void | Promise<void>
+  ): Promise<jsPDF> {
     const lang = this.reportLang();
+    const stage = async (en: string, zh: string) => {
+      await onProgress?.({ stageEn: en, stageZh: zh });
+    };
+    await stage("Preparing fonts…", "正在準備字型…");
     this.applyFonts(await loadReportFonts(lang, reportNeedsCjkFont(this.input, lang)));
-    this.cover();
     await yieldTo();
-    this.contents();
-    await yieldTo();
-    this.projectSummary();
-    await yieldTo();
-    this.luminaireList();
-    await yieldTo();
-    this.roomList();
-    await yieldTo();
-    this.calculationObjects();
-    await yieldTo();
-    this.lightingPlan();
-    await yieldTo();
-    this.threeDViews();
-    await yieldTo();
-    this.threeDIsolines();
-    await yieldTo();
-    for (const room of this.input.scene.rooms) {
-      this.roomSummaryProperties(room);
-      this.roomSummaryResults(room);
-      this.roomWorkingPlane(room);
+    if (this.includes("cover")) {
+      await stage("Writing the cover…", "正在寫入封面…");
+      this.cover();
       await yieldTo();
     }
-    this.productSheets();
+    await stage("Writing the contents…", "正在寫入目錄…");
+    this.contents();
     await yieldTo();
-    this.scheduleAppendix();
-    this.finishPage(this.chrome("luminaireSchedule"));
+    if (this.includes("projectSummary")) {
+      await stage("Writing the project summary…", "正在寫入專案摘要…");
+      this.projectSummary();
+      await yieldTo();
+    }
+    if (this.includes("luminaireList")) {
+      await stage("Writing the luminaire list…", "正在寫入燈具列表…");
+      this.luminaireList();
+      await yieldTo();
+    }
+    if (this.includes("roomList")) {
+      await stage("Writing the room list…", "正在寫入房間列表…");
+      this.roomList();
+      await yieldTo();
+    }
+    if (this.includes("calculationObjects")) {
+      await stage("Writing calculation objects…", "正在寫入計算物件…");
+      this.calculationObjects();
+      await yieldTo();
+    }
+    if (this.includes("lightingPlan")) {
+      await stage("Writing the lighting plan…", "正在寫入燈光平面圖…");
+      this.lightingPlan();
+      await yieldTo();
+    }
+    if (this.includes("threeDViews")) {
+      await stage("Writing 3D views…", "正在寫入 3D 視圖…");
+      this.threeDViews();
+      await yieldTo();
+    }
+    if (this.includes("threeDIsolines")) {
+      await stage("Writing 3D isolines…", "正在寫入 3D 等照度線…");
+      this.threeDIsolines();
+      await yieldTo();
+    }
+    if (this.includes("perRoomSummary")) {
+      for (const room of this.input.scene.rooms) {
+        await stage(
+          `Writing the summary for ${room.name}…`,
+          `正在寫入「${room.name}」的摘要…`
+        );
+        this.roomSummaryProperties(room);
+        this.roomSummaryResults(room);
+        this.roomWorkingPlane(room);
+        await yieldTo();
+      }
+    }
+    if (this.includes("productSheets")) {
+      await stage("Writing product sheets…", "正在寫入產品頁…");
+      this.productSheets();
+      await yieldTo();
+    }
+    if (this.includes("luminaireSchedule")) {
+      await stage("Writing the luminaire schedule…", "正在寫入燈具明細表…");
+      this.scheduleAppendix();
+      this.finishPage(this.chrome("luminaireSchedule"));
+    } else if (this.page > 0) {
+      this.finishPage();
+    }
+    this.fillContentsPageNumbers();
     return this.doc;
   }
 
   private buildSync(): jsPDF {
     this.applyFonts(loadReportFontsSync());
-    this.cover();
+    if (this.includes("cover")) this.cover();
     this.contents();
-    this.projectSummary();
-    this.luminaireList();
-    this.roomList();
-    this.calculationObjects();
-    this.lightingPlan();
-    this.threeDViews();
-    this.threeDIsolines();
-    for (const room of this.input.scene.rooms) {
-      this.roomSummaryProperties(room);
-      this.roomSummaryResults(room);
-      this.roomWorkingPlane(room);
+    if (this.includes("projectSummary")) this.projectSummary();
+    if (this.includes("luminaireList")) this.luminaireList();
+    if (this.includes("roomList")) this.roomList();
+    if (this.includes("calculationObjects")) this.calculationObjects();
+    if (this.includes("lightingPlan")) this.lightingPlan();
+    if (this.includes("threeDViews")) this.threeDViews();
+    if (this.includes("threeDIsolines")) this.threeDIsolines();
+    if (this.includes("perRoomSummary")) {
+      for (const room of this.input.scene.rooms) {
+        this.roomSummaryProperties(room);
+        this.roomSummaryResults(room);
+        this.roomWorkingPlane(room);
+      }
     }
-    this.productSheets();
-    this.scheduleAppendix();
-    this.finishPage(this.chrome("luminaireSchedule"));
+    if (this.includes("productSheets")) this.productSheets();
+    if (this.includes("luminaireSchedule")) {
+      this.scheduleAppendix();
+      this.finishPage(this.chrome("luminaireSchedule"));
+    } else if (this.page > 0) {
+      this.finishPage();
+    }
+    this.fillContentsPageNumbers();
     return this.doc;
   }
 
@@ -505,37 +673,49 @@ class ReportPdfBuilder {
     setReportRgb(doc, "text", INK);
     this.font("normal", TYPE.body);
     this.page = 1;
+    this.markSectionStart("cover");
     this.finishPage(this.chrome("cover"));
   }
 
   private contents() {
-    this.addReportPage();
-    this.page = 2;
+    const items: { id: OfficialFullPdfSectionId; label: string }[] = [
+      ...(this.includes("projectSummary") ? [{ id: "projectSummary" as const, label: this.chrome("projectSummary") }] : []),
+      ...(this.includes("luminaireList") ? [{ id: "luminaireList" as const, label: this.chrome("luminaireList") }] : []),
+      ...(this.includes("roomList") ? [{ id: "roomList" as const, label: this.chrome("roomList") }] : []),
+      ...(this.includes("calculationObjects")
+        ? [{ id: "calculationObjects" as const, label: this.chrome("calculationObjects") }]
+        : []),
+      ...(this.includes("lightingPlan") ? [{ id: "lightingPlan" as const, label: this.chrome("lightingPlan") }] : []),
+      ...(this.includes("threeDViews") && this.hasProject3dViews()
+        ? [{ id: "threeDViews" as const, label: this.chrome("threeDViews") }]
+        : []),
+      ...(this.includes("threeDIsolines") && this.hasProject3dIsolines()
+        ? [{ id: "threeDIsolines" as const, label: this.chrome("threeDIsolines") }]
+        : []),
+      ...(this.includes("perRoomSummary") ? [{ id: "perRoomSummary" as const, label: this.chrome("perRoomSummary") }] : []),
+      ...(this.includes("productSheets") ? [{ id: "productSheets" as const, label: this.chrome("productSheets") }] : []),
+      ...(this.includes("luminaireSchedule")
+        ? [{ id: "luminaireSchedule" as const, label: this.chrome("luminaireSchedule") }]
+        : []),
+    ];
+    if (items.length === 0 && this.includes("cover") && this.page > 0) return;
+    this.beginSectionPage();
+    this.contentsPage = this.page;
+    this.contentsRows = [];
     let y = this.pageHeader(this.chrome("contents"));
     this.font("normal", TYPE.body);
     setReportRgb(this.doc, "text", INK);
-    const items = [
-      this.chrome("projectSummary"),
-      this.chrome("luminaireList"),
-      this.chrome("roomList"),
-      this.chrome("calculationObjects"),
-      this.chrome("lightingPlan"),
-      ...(this.hasProject3dViews() ? [this.chrome("threeDViews")] : []),
-      ...(this.hasProject3dIsolines() ? [this.chrome("threeDIsolines")] : []),
-      this.chrome("perRoomSummary"),
-      this.chrome("productSheets"),
-      this.chrome("luminaireSchedule"),
-    ];
-    items.forEach((label, i) => {
+    items.forEach((item, i) => {
       const rowY = y + i * 8;
-      this.doc.text(`${i + 1}. ${label}`, MARGIN, rowY);
+      this.doc.text(`${i + 1}. ${item.label}`, MARGIN, rowY);
+      this.contentsRows.push({ id: item.id, y: rowY });
     });
     this.finishPage(this.chrome("contents"));
   }
 
   private projectSummary() {
-    this.addReportPage();
-    this.page += 1;
+    this.beginSectionPage();
+    this.markSectionStart("projectSummary");
     let y = this.pageHeader(this.chrome("projectSummary"));
     const { scene, photometry, wattsById } = this.input;
     const totalArea = scene.rooms.reduce((s, r) => s + roomAreaM2(r), 0);
@@ -559,8 +739,8 @@ class ReportPdfBuilder {
   }
 
   private luminaireList() {
-    this.addReportPage();
-    this.page += 1;
+    this.beginSectionPage();
+    this.markSectionStart("luminaireList");
     let y = this.pageHeader(this.chrome("luminaireList"));
     const { scene, photometry, wattsById } = this.input;
     const rows = aggregateProjectLuminaires(scene, photometry, wattsById);
@@ -584,55 +764,36 @@ class ReportPdfBuilder {
     });
     y += 22;
     const lang = this.reportLang();
-    const cols = [
-      { key: "pcs", label: reportChrome(lang, "pcs"), w: 12 },
-      { key: "mfr", label: reportChrome(lang, "manufacturer"), w: 32 },
-      { key: "cat", label: reportChrome(lang, "articleNo"), w: 28 },
-      { key: "name", label: reportChrome(lang, "articleName"), w: 52 },
-      { key: "flux", label: reportChrome(lang, "flux"), w: 20 },
-      { key: "p", label: reportChrome(lang, "p"), w: 16 },
-      { key: "eff", label: reportChrome(lang, "lmW"), w: 16 },
-    ] as const;
-    this.doc.setFontSize(TYPE.table);
-    this.font("bold");
-    let x = MARGIN;
-    this.doc.setFillColor(236, 236, 236);
-    this.doc.rect(MARGIN, y - 4, CONTENT_W, 7, "F");
-    for (const c of cols) {
-      this.doc.text(c.label, x + 1, y);
-      x += c.w;
-    }
-    this.font("normal");
-    y += 6;
-    for (const row of rows) {
-      const flux = row.flux != null ? `${Math.round(row.flux)} lm` : "—";
-      const eff = row.efficacy != null ? row.efficacy.toFixed(1) : "—";
-      const cells = [
-        officialTableCellLines(this.doc, String(row.count), cols[0].w - 2),
-        officialTableCellLines(this.doc, row.manufacturer || "—", cols[1].w - 2),
-        officialTableCellLines(this.doc, row.catalogNumber || "—", cols[2].w - 2),
-        officialTableCellLines(this.doc, row.articleName || "—", cols[3].w - 2),
-        officialTableCellLines(this.doc, flux, cols[4].w - 2),
-        officialTableCellLines(this.doc, formatWatts(row.watts), cols[5].w - 2),
-        officialTableCellLines(this.doc, eff, cols[6].w - 2),
-      ];
-      const rowH = officialTableRowHeight(Math.max(...cells.map((c) => c.length)));
-      y = this.ensureY(y, rowH, this.chrome("luminaireList"));
-      x = MARGIN;
-      this.doc.setDrawColor(220);
-      this.doc.line(MARGIN, y + rowH - 2, PAGE_W - MARGIN, y + rowH - 2);
-      cells.forEach((lines, i) => {
-        this.doc.text(lines, x + 1, y);
-        x += cols[i]!.w;
-      });
-      y += rowH;
-    }
+    const contentW = this.contentWidth();
+    const lumFixed = 10 + 22 + 16 + 14 + 14;
+    const lumRest = Math.max(40, contentW - lumFixed);
+    const catW = Math.round(lumRest * 0.42);
+    const nameW = lumRest - catW;
+    const cols: OfficialPdfTableCol[] = [
+      { label: reportChrome(lang, "pcs"), w: 10, align: "right" },
+      { label: reportChrome(lang, "manufacturer"), w: 22 },
+      { label: reportChrome(lang, "articleNo"), w: catW },
+      { label: reportChrome(lang, "articleName"), w: nameW },
+      { label: reportChrome(lang, "flux"), w: 16, align: "right" },
+      { label: reportChrome(lang, "p"), w: 14, align: "right" },
+      { label: reportChrome(lang, "lmW"), w: 14, align: "right" },
+    ];
+    const tableRows = rows.map((row) => [
+      String(row.count),
+      row.manufacturer || "—",
+      row.catalogNumber || "—",
+      row.articleName || "—",
+      row.flux != null ? `${Math.round(row.flux)} lm` : "—",
+      formatWatts(row.watts),
+      row.efficacy != null ? row.efficacy.toFixed(1) : "—",
+    ]);
+    this.drawOfficialTable(y, cols, tableRows, this.chrome("luminaireList"));
     this.finishPage(this.chrome("luminaireList"));
   }
 
   private roomList() {
-    this.addReportPage();
-    this.page += 1;
+    this.beginSectionPage();
+    this.markSectionStart("roomList");
     let y = this.pageHeader(this.chrome("roomList"));
     const { scene, results, photometry, wattsById, projectName } = this.input;
     for (const room of scene.rooms) {
@@ -663,22 +824,23 @@ class ReportPdfBuilder {
         this.doc.text(s, x + 2, yy);
       });
       y += 24;
-      this.doc.text(
-        reportRoomListColumnHead(this.reportLang()),
-        MARGIN,
-        y
-      );
-      y += 5;
-      for (const row of luminairesInRoom(room.id, scene, photometry, wattsById)) {
-        y = this.ensureY(y, 6, this.chrome("roomList"));
-        const flux = row.flux != null ? `${Math.round(row.flux)} lm` : this.chrome("na");
-        this.doc.text(
-          `${row.count}  ${row.manufacturer}  ${row.articleName.slice(0, 28)}  ${flux}  ${formatWatts(row.watts)}`,
-          MARGIN,
-          y
-        );
-        y += 5;
-      }
+      const roomContentW = this.contentWidth();
+      const articleW = Math.max(40, roomContentW - (10 + 28 + 18 + 16));
+      const roomCols: OfficialPdfTableCol[] = [
+        { label: reportChrome(this.reportLang(), "pcs"), w: 10, align: "right" },
+        { label: reportChrome(this.reportLang(), "manufacturer"), w: 28 },
+        { label: reportChrome(this.reportLang(), "articleName"), w: articleW },
+        { label: reportChrome(this.reportLang(), "flux"), w: 18, align: "right" },
+        { label: reportChrome(this.reportLang(), "p"), w: 16, align: "right" },
+      ];
+      const lumRows = luminairesInRoom(room.id, scene, photometry, wattsById).map((row) => [
+        String(row.count),
+        row.manufacturer || "—",
+        row.articleName || "—",
+        row.flux != null ? `${Math.round(row.flux)} lm` : this.chrome("na"),
+        formatWatts(row.watts),
+      ]);
+      y = this.drawOfficialTable(y, roomCols, lumRows, this.chrome("roomList"));
       y += 6;
       void projectName;
     }
@@ -686,19 +848,26 @@ class ReportPdfBuilder {
   }
 
   private calculationObjects() {
-    this.addReportPage();
-    this.page += 1;
+    this.beginSectionPage();
+    this.markSectionStart("calculationObjects");
     let y = this.pageHeader(this.chrome("calculationObjects"), this.chrome("calculationObjectsSubtitle"));
     const { scene, results } = this.input;
-    this.doc.setFontSize(TYPE.caption);
-    this.font("bold");
-    this.doc.text(
-      reportWorkplaneTableHead(this.reportLang()),
-      MARGIN,
-      y
-    );
-    this.font("normal");
-    y += 6;
+    const lang = this.reportLang();
+    const calcW = this.contentWidth();
+    const calcCols: OfficialPdfTableCol[] = [
+      { label: reportChrome(lang, "workplane"), w: 34 },
+      { label: reportChrome(lang, "type"), w: 26 },
+      { label: reportChrome(lang, "height"), w: 18, align: "right" },
+      { label: reportChrome(lang, "wallZone"), w: 18, align: "right" },
+      { label: "Eavg", w: 15, align: "right" },
+      { label: "Emin", w: 15, align: "right" },
+      { label: "Emax", w: 16, align: "right" },
+      { label: "Uo (g1)", w: 18, align: "right" },
+      { label: "g2", w: 10, align: "right" },
+    ];
+    const colSum = calcCols.reduce((s, c) => s + c.w, 0);
+    if (colSum !== calcW) calcCols[0]!.w += calcW - colSum;
+    const calcRows: string[][] = [];
     for (const room of scene.rooms) {
       const res = results.byRoomId[room.id];
       if (!res) continue;
@@ -710,69 +879,46 @@ class ReportPdfBuilder {
         this.input.wattsById
       );
       const { g2 } = uniformitiesFromResults({ ...res, summary });
-      y = this.ensureY(y, 14, this.chrome("calculationObjects"));
-      const wpName = reportWorkingPlaneName(this.reportLang(), room.name);
-      const lines = [
-        `${wpName.slice(0, 38)}`,
-        reportCalcType(this.reportLang()),
-        reportHeightAndWallZone(
-          this.reportLang(),
-          workplaneHeightM(room).toFixed(3),
-          wallZoneM(room).toFixed(3)
-        ),
-      ];
-      this.doc.text(lines[0]!, MARGIN, y);
-      this.doc.text(lines[1]!, MARGIN, y + 4);
-      this.doc.text(lines[2]!, MARGIN, y + 8);
-      const vals = [
+      calcRows.push([
+        reportWorkingPlaneName(lang, room.name),
+        reportCalcType(lang),
+        `${workplaneHeightM(room).toFixed(3)} m`,
+        `${wallZoneM(room).toFixed(3)} m`,
         formatLux(summary.eave),
         formatLux(summary.emin),
         formatLux(summary.emax),
         summary.uo.toFixed(2),
         g2.toFixed(2),
-      ];
-      this.doc.text(vals.join("   "), MARGIN + 95, y + 4);
-      y += 14;
+      ]);
     }
+    y = this.drawOfficialTable(y, calcCols, calcRows, this.chrome("calculationObjects"));
 
     const hasWalls = scene.rooms.some((room) => (results.wallsByRoomId?.[room.id] ?? []).length > 0);
     if (hasWalls) {
-      y += 4;
-      y = this.ensureY(y, 16, this.chrome("calculationObjects"));
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
       this.doc.setFontSize(TYPE.body);
       this.font("bold");
       this.doc.text(this.chrome("wallSurfaces"), MARGIN, y);
-      y += 6;
-      const wallCols = [MARGIN, 92, 108, 124, 138, 154, 170, 186];
-      const wallHeads = [
-        this.chrome("surface"),
-        this.chrome("width"),
-        this.chrome("height"),
-        this.chrome("inset"),
-        "Eavg",
-        "Emin",
-        "Emax",
-        "Uo",
+      this.font("normal");
+      y += 8;
+      const wallW = this.contentWidth();
+      const wallCols: OfficialPdfTableCol[] = [
+        { label: this.chrome("surface"), w: 52 },
+        { label: this.chrome("width"), w: 18, align: "right" },
+        { label: this.chrome("height"), w: 18, align: "right" },
+        { label: this.chrome("inset"), w: 16, align: "right" },
+        { label: "Eavg", w: 17, align: "right" },
+        { label: "Emin", w: 16, align: "right" },
+        { label: "Emax", w: 17, align: "right" },
+        { label: "Uo", w: 16, align: "right" },
       ];
-      const paintWallHeader = (at: number) => {
-        this.doc.setFontSize(TYPE.table);
-        this.font("bold");
-        wallHeads.forEach((h, i) => this.doc.text(h, wallCols[i]!, at));
-        this.font("normal");
-        return at + 4.5;
-      };
-      y = paintWallHeader(y);
+      wallCols[0]!.w += wallW - wallCols.reduce((s, c) => s + c.w, 0);
+      const wallRows: string[][] = [];
       for (const room of scene.rooms) {
-        const walls = results.wallsByRoomId?.[room.id] ?? [];
-        for (const w of walls) {
-          const pageBefore = this.page;
-          y = this.ensureY(y, 5, this.chrome("calculationObjects"));
-          if (this.page !== pageBefore) y = paintWallHeader(y);
-          this.doc.setFontSize(TYPE.table);
-          this.font("normal");
-          const name = w.name.length > 36 ? `${w.name.slice(0, 35)}…` : w.name;
-          const cells = [
-            name,
+        for (const w of results.wallsByRoomId?.[room.id] ?? []) {
+          wallRows.push([
+            w.name,
             `${w.widthM.toFixed(2)} m`,
             `${w.heightM.toFixed(2)} m`,
             `${w.insetM.toFixed(2)} m`,
@@ -780,11 +926,10 @@ class ReportPdfBuilder {
             formatLux(w.summary.emin),
             formatLux(w.summary.emax),
             w.summary.uo.toFixed(2),
-          ];
-          cells.forEach((c, i) => this.doc.text(c, wallCols[i]!, y));
-          y += 4.4;
+          ]);
         }
       }
+      y = this.drawOfficialTable(y, wallCols, wallRows, this.chrome("calculationObjects"));
     }
     this.finishPage(this.chrome("calculationObjects"));
   }
@@ -801,9 +946,9 @@ class ReportPdfBuilder {
       const worldW = bounds?.width ?? 10;
       const worldD = bounds?.depth ?? 10;
       const layout = choosePlanLayout(worldW, worldD, portraitBox, landscapeBox);
-      this.addReportPage(layout.orientation);
-      this.page += 1;
-      const ctx = `${this.input.projectName} · ${storey.name}`;
+      this.beginSectionPage(layout.orientation);
+      this.markSectionStart("lightingPlan");
+      const ctx = storey.name;
       const y = this.pageHeader(this.chrome("lightingPlan"), ctx);
       const footerTop = this.footerY() - 12;
       drawLightingPlan(this.doc, {
@@ -849,31 +994,41 @@ class ReportPdfBuilder {
     const grey = this.projectGreyscale();
     const color = this.projectFalseColor();
     if (!grey && !color) return;
-    this.addReportPage("landscape");
-    this.page += 1;
+    this.beginSectionPage("landscape");
+    this.markSectionStart("threeDViews");
     let y = this.pageHeader(this.chrome("threeDViews"));
     const contentW = this.contentWidth();
     const gap = 6;
     const colW = (contentW - gap) / 2;
     const footerTop = this.footerY() - 12;
     const { emin, emax } = this.projectRange();
-    const legendH = 16;
+    const legendH = 20;
     const labelH = 6;
     const imgMaxH = Math.max(40, footerTop - y - labelH - legendH - 8);
     this.doc.setFontSize(TYPE.body);
     this.font("bold");
-    let imgBottom = y + 3;
+    let greyBottom = y + 3;
+    let colorBottom = y + 3;
     if (grey) {
       this.doc.text(this.chrome("threeDGreyscale"), MARGIN, y);
-      imgBottom = Math.max(imgBottom, this.drawFittedImage(grey, MARGIN, y + 3, colW, imgMaxH));
+      greyBottom = this.drawFittedImage(grey, MARGIN, y + 3, colW, imgMaxH);
     }
     if (color) {
       const x = MARGIN + colW + gap;
       this.doc.text(this.chrome("threeDFalseColour"), x, y);
-      imgBottom = Math.max(imgBottom, this.drawFittedImage(color, x, y + 3, colW, imgMaxH));
+      colorBottom = this.drawFittedImage(color, x, y + 3, colW, imgMaxH);
     }
     this.font("normal");
-    this.drawLuxLegend(Math.min(imgBottom + 5, footerTop - legendH), emin, emax);
+    if (grey) {
+      this.drawLuxLegend(greyBottom + 5, emin, emax, { x: MARGIN, width: colW, mode: "greyscale" });
+    }
+    if (color) {
+      this.drawLuxLegend(colorBottom + 5, emin, emax, {
+        x: MARGIN + colW + gap,
+        width: colW,
+        mode: "color",
+      });
+    }
     this.finishPage(this.chrome("threeDViews"));
   }
 
@@ -892,8 +1047,8 @@ class ReportPdfBuilder {
   private threeDIsolines() {
     const isolines = this.projectIsolines();
     if (!isolines) return;
-    this.addReportPage("landscape");
-    this.page += 1;
+    this.beginSectionPage("landscape");
+    this.markSectionStart("threeDIsolines");
     const y = this.pageHeader(this.chrome("threeDIsolines"));
     const contentW = this.contentWidth();
     const footerTop = this.footerY() - 12;
@@ -920,9 +1075,9 @@ class ReportPdfBuilder {
   }
 
   private roomSummaryProperties(room: RoomV2) {
-    const ctx = roomContextLabel(this.input.projectName, this.input.scene, room, this.reportLang());
-    this.addReportPage("portrait");
-    this.page += 1;
+    const ctx = reportPageContextLabel(this.input.scene, room, this.reportLang());
+    this.beginSectionPage("portrait");
+    this.markSectionStart("perRoomSummary");
     let y = this.pageHeader(this.chrome("summary"), ctx);
     const area = roomPolygonArea(room);
     const mount = typicalMountingHeightM(room.id, this.input.scene);
@@ -990,12 +1145,16 @@ class ReportPdfBuilder {
     }
 
     if (isolines) {
-      y = this.ensureY(y, 70, this.chrome("summary"), ctx);
+      const footerTop = this.footerY() - 12;
+      const fitsHere = y + 80 <= footerTop;
+      if (!fitsHere) y = this.ensureY(y, 80, this.chrome("summary"), ctx);
       this.doc.setFontSize(TYPE.body);
       this.font("bold");
       this.doc.text(this.chrome("threeDIsolinesBody"), MARGIN, y);
       this.font("normal");
-      y = this.drawFittedImage(isolines, MARGIN, y + 3, 82, 56) + 4;
+      const imgMaxH = Math.max(fitsHere ? 70 : 120, footerTop - y - 8);
+      const imgMaxW = fitsHere ? Math.min(this.contentWidth(), 170) : this.contentWidth();
+      y = this.drawFittedImage(isolines, MARGIN, y + 3, imgMaxW, imgMaxH) + 4;
     }
 
     const plan = this.input.planSnapshots?.[room.id];
@@ -1009,9 +1168,8 @@ class ReportPdfBuilder {
   }
 
   private roomSummaryResults(room: RoomV2) {
-    const ctx = roomContextLabel(this.input.projectName, this.input.scene, room, this.reportLang());
-    this.addReportPage();
-    this.page += 1;
+    const ctx = reportPageContextLabel(this.input.scene, room, this.reportLang());
+    this.beginSectionPage();
     let y = this.pageHeader(this.chrome("summaryResults"), ctx);
     const res = this.input.results.byRoomId[room.id];
     this.doc.setFontSize(TYPE.body);
@@ -1053,67 +1211,61 @@ class ReportPdfBuilder {
       this.doc.setFontSize(TYPE.body);
       this.doc.text(this.chrome("wallSurfaces"), MARGIN, y);
       y += 6;
-      const wallCols = [MARGIN, 88, 112, 132, 152, 172];
-      const wallHeads = [this.chrome("surface"), "Eavg", "Emin", "Emax", "Uo"];
-      const paintWallHeader = (at: number) => {
-        this.doc.setFontSize(TYPE.table);
-        this.font("bold");
-        wallHeads.forEach((h, i) => this.doc.text(h, wallCols[i]!, at));
-        this.font("normal");
-        return at + 4.5;
-      };
-      y = paintWallHeader(y);
-      for (const w of walls) {
-        const pageBefore = this.page;
-        y = this.ensureY(y, 5, this.chrome("summaryResults"), ctx);
-        if (this.page !== pageBefore) y = paintWallHeader(y);
-        this.doc.setFontSize(TYPE.table);
-        this.font("normal");
-        const label = w.name.replace(` (${room.name})`, "");
-        const short = label.length > 34 ? `${label.slice(0, 33)}…` : label;
-        const cells = [
-          short,
-          formatLux(w.summary.eave),
-          formatLux(w.summary.emin),
-          formatLux(w.summary.emax),
-          w.summary.uo.toFixed(2),
-        ];
-        cells.forEach((c, i) => this.doc.text(c, wallCols[i]!, y));
-        y += 4.4;
-      }
+      const wallW = this.contentWidth();
+      const wallCols: OfficialPdfTableCol[] = [
+        { label: this.chrome("surface"), w: 70 },
+        { label: "Eavg", w: 25, align: "right" },
+        { label: "Emin", w: 25, align: "right" },
+        { label: "Emax", w: 25, align: "right" },
+        { label: "Uo", w: 25, align: "right" },
+      ];
+      wallCols[0]!.w += wallW - wallCols.reduce((s, c) => s + c.w, 0);
+      const wallRows = walls.map((w) => [
+        w.name.replace(` (${room.name})`, ""),
+        formatLux(w.summary.eave),
+        formatLux(w.summary.emin),
+        formatLux(w.summary.emax),
+        w.summary.uo.toFixed(2),
+      ]);
+      y = this.drawOfficialTable(y, wallCols, wallRows, this.chrome("summaryResults"), ctx);
       y += 4;
     }
     this.font("bold");
     this.doc.setFontSize(TYPE.body);
     this.doc.text(this.chrome("luminaireList"), MARGIN, y);
     this.font("normal");
-    y += 7;
-    this.doc.setFontSize(TYPE.caption);
-    this.doc.text(reportResultsColumnHead(this.reportLang()), MARGIN, y);
-    y += 5;
-    for (const row of luminairesInRoom(
+    y += 8;
+    const resLang = this.reportLang();
+    const resW = this.contentWidth();
+    const resArticleW = Math.max(36, resW - (10 + 24 + 16 + 14 + 18));
+    const resCols: OfficialPdfTableCol[] = [
+      { label: reportChrome(resLang, "pcs"), w: 10, align: "right" },
+      { label: reportChrome(resLang, "manufacturer"), w: 24 },
+      { label: reportChrome(resLang, "articleName"), w: resArticleW },
+      { label: reportChrome(resLang, "flux"), w: 16, align: "right" },
+      { label: reportChrome(resLang, "p"), w: 14, align: "right" },
+      { label: reportChrome(resLang, "lmW"), w: 18, align: "right" },
+    ];
+    const resRows = luminairesInRoom(
       room.id,
       this.input.scene,
       this.input.photometry,
       this.input.wattsById
-    )) {
-      y = this.ensureY(y, 6, this.chrome("summaryResults"), ctx);
-      this.doc.text(
-        `${row.count}  ${row.manufacturer}  ${row.articleName.slice(0, 30)}  ${
-          row.flux != null ? `${Math.round(row.flux)} lm` : this.chrome("na")
-        }  ${formatWatts(row.watts)}  ${formatEfficacy(row.flux, row.watts)}`,
-        MARGIN,
-        y
-      );
-      y += 5;
-    }
+    ).map((row) => [
+      String(row.count),
+      row.manufacturer || "—",
+      row.articleName || "—",
+      row.flux != null ? `${Math.round(row.flux)} lm` : this.chrome("na"),
+      formatWatts(row.watts),
+      formatEfficacy(row.flux, row.watts),
+    ]);
+    y = this.drawOfficialTable(y, resCols, resRows, this.chrome("summaryResults"), ctx);
     this.finishPage(this.chrome("summaryResults"), ctx);
   }
 
   private roomWorkingPlane(room: RoomV2) {
-    const ctx = roomContextLabel(this.input.projectName, this.input.scene, room, this.reportLang());
-    this.addReportPage();
-    this.page += 1;
+    const ctx = reportPageContextLabel(this.input.scene, room, this.reportLang());
+    this.beginSectionPage();
     let y = this.pageHeader(reportWorkingPlaneName(this.reportLang(), room.name), ctx);
     const res = this.input.results.byRoomId[room.id];
     if (!res) {
@@ -1134,12 +1286,13 @@ class ReportPdfBuilder {
       y = this.drawFittedImage(snap, MARGIN, y, CONTENT_W, 155) + 4;
     }
     y = this.drawLuxLegend(y, summary.emin, summary.emax);
+    y += 4;
 
-    this.doc.setFontSize(TYPE.body);
-    this.font("bold");
+    this.font("bold", TYPE.body);
+    setReportRgb(this.doc, "text", INK);
     this.doc.text(this.chrome("properties"), MARGIN, y);
-    this.font("normal");
-    y += 6;
+    this.font("normal", TYPE.table);
+    y += 8;
     const colW = [0, 32, 32, 32, 28, 22];
     const headers = ["Eavg", "Emin", "Emax", "Uo (g1)", "g2"];
     const values = [
@@ -1150,29 +1303,28 @@ class ReportPdfBuilder {
       g2.toFixed(2),
     ];
     const startX = MARGIN + 8;
-    this.doc.setFontSize(TYPE.table);
-    this.doc.setTextColor(80);
+    setReportRgb(this.doc, "text", MUTED);
     let x = startX;
     headers.forEach((label, i) => {
       this.doc.text(label, x, y);
       x += colW[i + 1] ?? 28;
     });
-    this.doc.setTextColor(0);
+    setReportRgb(this.doc, "text", INK);
     y += 2;
-    this.doc.setDrawColor(40);
-    this.doc.line(MARGIN, y, PAGE_W - MARGIN, y);
+    setReportRgb(this.doc, "draw", RULE);
+    this.doc.line(MARGIN, y, this.pageWidth() - MARGIN, y);
     y += 6;
-    this.doc.setFontSize(TYPE.caption);
+    this.font("normal", TYPE.caption);
     x = startX;
     values.forEach((v, i) => {
       this.doc.text(v, x, y);
       x += colW[i + 1] ?? 28;
     });
-    y += 6;
-    this.doc.setFontSize(TYPE.table);
-    this.doc.setTextColor(90);
+    y += 10;
+    this.font("normal", TYPE.caption);
+    setReportRgb(this.doc, "text", MUTED);
     this.doc.text(
-      `${reportCalcType(this.reportLang())}    ${reportHeightAndWallZone(
+      `${reportCalcType(this.reportLang())}  ·  ${reportHeightAndWallZone(
         this.reportLang(),
         room.workplaneHeightM.toFixed(3),
         wallZoneM(room).toFixed(3)
@@ -1180,7 +1332,7 @@ class ReportPdfBuilder {
       MARGIN,
       y
     );
-    this.doc.setTextColor(0);
+    setReportRgb(this.doc, "text", INK);
     this.finishPage(this.chrome("workingPlane"), ctx);
   }
 
@@ -1189,8 +1341,8 @@ class ReportPdfBuilder {
     for (const lid of usedIds.length ? usedIds : this.input.scene.fixtureLibraryIds) {
       const photo = this.input.photometry[lid];
       if (!photo) continue;
-      this.addReportPage();
-      this.page += 1;
+      this.beginSectionPage();
+      this.markSectionStart("productSheets");
       this.font("normal");
       let y = this.pageHeader(this.chrome("productSheet"));
       const body = luminaireBody(photo);
@@ -1275,8 +1427,8 @@ class ReportPdfBuilder {
   }
 
   private scheduleAppendix() {
-    this.addReportPage();
-    this.page += 1;
+    this.beginSectionPage();
+    this.markSectionStart("luminaireSchedule");
     this.font("normal");
     let y = this.pageHeader(this.chrome("luminaireSchedule"));
     const lang = this.reportLang();
@@ -1353,9 +1505,10 @@ export function buildFullReportPdf(input: ReportInput): jsPDF {
 /** Same official report as `buildFullReportPdf`, yielding between chapters and rooms. */
 export async function buildFullReportPdfAsync(
   input: ReportInput,
-  yieldTo: () => Promise<void> = () => Promise.resolve()
+  yieldTo: () => Promise<void> = () => Promise.resolve(),
+  onProgress?: (update: { stageEn: string; stageZh: string }) => void | Promise<void>
 ): Promise<jsPDF> {
-  return new ReportPdfBuilder(input).buildAsync(yieldTo);
+  return new ReportPdfBuilder(input).buildAsync(yieldTo, onProgress);
 }
 
 function drawPlanSymbol(

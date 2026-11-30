@@ -1,8 +1,23 @@
 /** Bilingual titles for the official wait dialog. Callers pass these to OfficialWaitDialog. */
+export type OfficialWaitProgress = {
+  /** Completed work only, 0–100. Never a smoothed or invented value. */
+  percent: number;
+  stageEn: string;
+  stageZh: string;
+};
+
 export type OfficialWaitCopy = {
   titleEn: string;
   titleZh: string;
+  progress?: OfficialWaitProgress | null;
 };
+
+export type OfficialWaitProgressReporter = (update: OfficialWaitProgress) => void;
+
+export function clampOfficialWaitPercent(percent: number): number {
+  if (!Number.isFinite(percent)) return 0;
+  return Math.max(0, Math.min(100, Math.floor(percent)));
+}
 
 export const PROJECT_LOADING_TITLE_EN = "Loading project…";
 export const PROJECT_LOADING_TITLE_ZH = "正在載入專案…";

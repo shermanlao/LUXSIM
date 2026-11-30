@@ -2027,6 +2027,125 @@ body:has(.cad-editor-root) header nav {
     transform: rotate(360deg);
   }
 }
+.official-wait-dialog--progress {
+  width: min(24rem, 100%);
+}
+.official-wait-stage {
+  margin: 0.15rem 0 0.7rem !important;
+}
+.official-wait-progress {
+  height: 0.45rem;
+  border-radius: 1px;
+  background: #1c2a32;
+  overflow: hidden;
+  border: 1px solid #2a3842;
+}
+.official-wait-progress__bar {
+  height: 100%;
+  background: #c45c26;
+  transition: width 0.16s linear;
+}
+.official-wait-percent {
+  margin: 0.45rem 0 0 !important;
+  font-variant-numeric: tabular-nums;
+  color: #e8eef2 !important;
+}
+
+.official-pdf-export-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 28, 36, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.official-pdf-export-dialog {
+  width: min(32rem, 100%);
+  max-height: min(42rem, calc(100vh - 2rem));
+  overflow: auto;
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  border-radius: 2px;
+  color: #e8eef2;
+  padding: 1.25rem 1.4rem 1.15rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.official-pdf-export-dialog h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.45rem;
+  color: #f0f4f6;
+}
+.official-pdf-export-dialog p {
+  margin: 0 0 0.75rem;
+  color: #d5dee3;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.official-pdf-export-set {
+  border: 1px solid #2a3842;
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.65rem 0.55rem;
+}
+.official-pdf-export-set legend {
+  padding: 0 0.3rem;
+  color: #b8c8d0;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.official-pdf-export-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.45rem 0.15rem;
+  color: #e8eef2;
+  font-size: 1rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.official-pdf-export-option input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.2rem 0 0;
+  flex: 0 0 auto;
+  accent-color: #c45c26;
+}
+.official-pdf-export-option--full {
+  font-weight: 600;
+  border-bottom: 1px solid #2a3842;
+  margin-bottom: 0.4rem;
+}
+.official-pdf-export-option--storey {
+  font-weight: 600;
+}
+.official-pdf-export-option--room {
+  padding-left: 1.4rem;
+}
+.official-pdf-export-storey + .official-pdf-export-storey {
+  border-top: 1px solid #2a3842;
+  margin-top: 0.2rem;
+  padding-top: 0.2rem;
+}
+.official-pdf-export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+@media (pointer: coarse) {
+  .official-pdf-export-option {
+    min-height: 2.85rem;
+  }
+  .official-pdf-export-actions .btn {
+    min-height: 2.85rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
 
 
 /* Discard-results confirmation (cancellable; fixture changes) */

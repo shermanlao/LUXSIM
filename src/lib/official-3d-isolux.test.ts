@@ -405,17 +405,21 @@ describe("official 3D isolux editor and PDF path wiring", () => {
     expect(editor).toContain("showValueLabels={planValueLabels}");
     expect(editor).toContain("planValueLabels: show");
     expect(editor).toContain("showValueLabels={planValueLabels}");
-    expect(editor).toContain("collectOfficialIsoluxSnapshotsAsync");
-    expect(editor).toContain("isoluxSnapshots,");
-    const exportFn = editor.slice(editor.indexOf("async function exportFullPdf"));
-    expect(exportFn).toContain("const isoluxSnapshots = await collectOfficialIsoluxSnapshotsAsync");
-    expect(exportFn.indexOf("const isoluxSnapshots = await collectOfficialIsoluxSnapshotsAsync")).toBeLessThan(
+    const runner = readSrc("src/lib/official-full-pdf-export.ts");
+    expect(runner).toContain("collectOfficialIsoluxSnapshotsAsync");
+    expect(runner).toContain("isoluxSnapshots,");
+    const exportFn = runner.slice(runner.indexOf("export async function runOfficialFullPdfExport"));
+    expect(exportFn).toContain("officialFullPdfNeedsIsoluxSnapshots");
+    expect(exportFn).toContain("const isoluxSnapshots");
+    expect(exportFn).toContain("collectOfficialIsoluxSnapshotsAsync");
+    expect(exportFn.indexOf("collectOfficialIsoluxSnapshotsAsync")).toBeLessThan(
       exportFn.indexOf("captureOfficialReport3dViewsAsync")
     );
     expect(exportFn.indexOf("isoluxSnapshots,")).toBeLessThan(exportFn.indexOf("officialSaveBlob"));
     expect(exportFn).toContain("projectPerspectiveIsolines");
     expect(exportFn).toContain("persp3dIsolines");
     expect(exportFn.indexOf("projectPerspectiveIsolines")).toBeLessThan(exportFn.indexOf("officialSaveBlob"));
+    expect(editor).toContain("runOfficialFullPdfExport");
 
     const capture = readSrc("src/lib/render-scene-3d.ts");
     expect(capture).toContain('greyscale: renderMode(opts, "greyscale", camera, opts.renderer)');

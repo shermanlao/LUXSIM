@@ -228,6 +228,24 @@ export { reportPdfPlainText, reportPdfPageText } from "./report-text-log";
 export { TYPE, REPORT_FONT, REPORT_FONT_CJK, loadReportFontsSync, registerReportFonts, reportFontFamily } from "./report-style";
 export { qrMatrixForUrl, drawQrCode } from "./qr-code";
 export type { ReportInput } from "./report";
+export {
+  OFFICIAL_FULL_PDF_SECTION_IDS,
+  defaultOfficialFullPdfSections,
+  defaultOfficialFullPdfSelection,
+  officialFullPdfIncludes,
+  isFullOfficialPdfSelection,
+  filterSceneForOfficialReport,
+  officialFullPdfNeedsPhotometry,
+  officialFullPdfNeedsFalseColorSnapshots,
+  officialFullPdfNeedsIsoluxSnapshots,
+  officialFullPdfNeedsProject3dViews,
+  officialFullPdfNeedsProject3dIsolines,
+  officialFullPdfNeedsRoom3dViews,
+  officialFullPdfNeedsRoom3dIsolines,
+  officialFullPdfNeedsAny3d,
+  officialFullPdfNeedsCoverShare,
+} from "./official-full-pdf-options";
+export type { OfficialFullPdfSectionId, OfficialFullPdfSelection } from "./official-full-pdf-options";
 export type { ReportLang } from "./report-lang";
 export { reportChrome, reportText, resolveReportLang } from "./report-lang";
 export { gridToFalseColorJpegDataUrl, gridToFalseColorJpegDataUrlAsync, gridToFalseColorPngDataUrl, gridToFalseColorPngDataUrlAsync, workplaneFalseColorRgb, FALSE_COLOR_JPEG_MAX_EDGE, FALSE_COLOR_JPEG_QUALITY, FALSE_COLOR_JPEG_MIN_SAMPLES, FALSE_COLOR_JPEG_YIELD_ROWS, FALSE_COLOR_PNG_YIELD_ROWS, FALSE_COLOR_PNG_MAX_EDGE, FALSE_COLOR_PNG_MIN_SAMPLES, sampleWorkplaneLuxBilinear, falseColorJpegPixelSize, falseColorPngPixelSize } from "./false-color-snapshot";

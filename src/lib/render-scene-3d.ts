@@ -21,7 +21,13 @@ import {
   assignOfficialReport3dIsolineStill,
   tryOfficialReport3dIsolineStill,
 } from "./official-pdf-3d-capture";
-import { addOfficial3dIsoluxOverlay } from "./scene-3d-isolux";
+import {
+  addOfficial3dIsoluxOverlay,
+  OFFICIAL_REPORT_3D_ISOLINE_COLOR,
+  OFFICIAL_REPORT_3D_ISOLINE_EXTRA_LIFT_M,
+  OFFICIAL_REPORT_3D_ISOLINE_LABEL_FILL,
+  OFFICIAL_REPORT_3D_ISOLINE_VALUE_FILL,
+} from "./scene-3d-isolux";
 import {
   buildBuildingThreeScene,
   createOfficialFalseColorWorkplane,
@@ -215,6 +221,10 @@ export function renderOfficialReport3dIsolines(
         showWorkplane: true,
         isolineSettings,
         showValueLabels: true,
+        contourColor: OFFICIAL_REPORT_3D_ISOLINE_COLOR,
+        contourLabelFill: OFFICIAL_REPORT_3D_ISOLINE_LABEL_FILL,
+        valueLabelFill: OFFICIAL_REPORT_3D_ISOLINE_VALUE_FILL,
+        extraLiftM: OFFICIAL_REPORT_3D_ISOLINE_EXTRA_LIFT_M,
       }
     );
     if (!isolineOverlay.hasOverlay) return null;
@@ -351,6 +361,15 @@ export function renderAllReport3dViews(opts: {
 }
 
 /** Same stills as `renderAllReport3dViews`, reusing one WebGL renderer and yielding between views. */
+export type OfficialReport3dCaptureParts = {
+  projectGreyscaleFalseColor?: boolean;
+  projectIsolines?: boolean;
+  roomGreyscaleFalseColor?: boolean;
+  roomIsolines?: boolean;
+  /** Called after each real 3D still is captured. */
+  onStill?: () => void | Promise<void>;
+};
+
 export async function renderAllReport3dViewsAsync(
   opts: {
     scene: ProjectSceneV2;
@@ -362,6 +381,7 @@ export async function renderAllReport3dViewsAsync(
     roomWidth?: number;
     roomHeight?: number;
     falseColorScale?: FalseColorScale;
+    parts?: OfficialReport3dCaptureParts;
   },
   yieldTo: () => Promise<void> = () => Promise.resolve()
 ): Promise<{
@@ -372,8 +392,23 @@ export async function renderAllReport3dViewsAsync(
   roomFalseColor: Record<string, string>;
   roomIsolines?: Record<string, string>;
 }> {
+  const parts = opts.parts ?? {};
+  const wantProjectPair = parts.projectGreyscaleFalseColor !== false;
+  const wantProjectIsolines = parts.projectIsolines !== false;
+  const wantRoomPair = parts.roomGreyscaleFalseColor !== false;
+  const wantRoomIsolines = parts.roomIsolines !== false;
+  const roomGreyscale: Record<string, string> = {};
+  const roomFalseColor: Record<string, string> = {};
+  const roomIsolines: Record<string, string> = {};
+  if (!wantProjectPair && !wantProjectIsolines && !wantRoomPair && !wantRoomIsolines) {
+    return { projectGreyscale: "", projectFalseColor: "", roomGreyscale, roomFalseColor };
+  }
+
   const storeyId = opts.scene.ui.activeStoreyId ?? opts.scene.storeys[0]?.id;
   const renderer = createOffscreenReportRenderer();
+  const noteStill = async () => {
+    await parts.onStill?.();
+  };
   try {
     await yieldTo();
     const overviewOpts = {
@@ -387,42 +422,62 @@ export async function renderAllReport3dViewsAsync(
       height: opts.overviewHeight ?? REPORT_3D_OVERVIEW_HEIGHT,
       renderer,
     };
-    const overview = renderBuilding3dPair(overviewOpts);
-    await yieldTo();
-    const projectIsolines = tryOfficialReport3dIsolineStill(() =>
-      renderOfficialReport3dIsolines(overviewOpts)
-    );
-    const roomGreyscale: Record<string, string> = {};
-    const roomFalseColor: Record<string, string> = {};
-    const roomIsolines: Record<string, string> = {};
-    for (const room of opts.scene.rooms) {
+    let projectGreyscale = "";
+    let projectFalseColor = "";
+    if (wantProjectPair) {
+      const overview = renderBuilding3dPair(overviewOpts);
+      projectGreyscale = overview.greyscale;
+      projectFalseColor = overview.falsecolor;
+      await noteStill();
       await yieldTo();
-      const storey = opts.scene.storeys.find((s) => s.id === room.storeyId);
-      const camera = fitRoomCamera(room, storey?.elevationM ?? 0);
-      const shared = {
-        scene: opts.scene,
-        results: opts.results,
-        photometry: opts.photometry,
-        falseColorScale: opts.falseColorScale,
-        isolateRoomId: room.id,
-        highlightRoomId: null as string | null,
-        storeyId: room.storeyId,
-        camera,
-        width: opts.roomWidth ?? REPORT_3D_ROOM_WIDTH,
-        height: opts.roomHeight ?? REPORT_3D_ROOM_HEIGHT,
-        renderer,
-      };
-      roomGreyscale[room.id] = renderMode(shared, "greyscale", camera, renderer);
+      await noteStill();
       await yieldTo();
-      roomFalseColor[room.id] = renderMode(shared, "falsecolor", camera, renderer);
-      await yieldTo();
-      assignOfficialReport3dIsolineStill(roomIsolines, room.id, () =>
-        renderOfficialReport3dIsolines(shared)
+    }
+    let projectIsolines: string | undefined;
+    if (wantProjectIsolines) {
+      projectIsolines = tryOfficialReport3dIsolineStill(() =>
+        renderOfficialReport3dIsolines(overviewOpts)
       );
+      if (projectIsolines) await noteStill();
+      await yieldTo();
+    }
+    if (wantRoomPair || wantRoomIsolines) {
+      for (const room of opts.scene.rooms) {
+        await yieldTo();
+        const storey = opts.scene.storeys.find((s) => s.id === room.storeyId);
+        const camera = fitRoomCamera(room, storey?.elevationM ?? 0);
+        const shared = {
+          scene: opts.scene,
+          results: opts.results,
+          photometry: opts.photometry,
+          falseColorScale: opts.falseColorScale,
+          isolateRoomId: room.id,
+          highlightRoomId: null as string | null,
+          storeyId: room.storeyId,
+          camera,
+          width: opts.roomWidth ?? REPORT_3D_ROOM_WIDTH,
+          height: opts.roomHeight ?? REPORT_3D_ROOM_HEIGHT,
+          renderer,
+        };
+        if (wantRoomPair) {
+          roomGreyscale[room.id] = renderMode(shared, "greyscale", camera, renderer);
+          await noteStill();
+          await yieldTo();
+          roomFalseColor[room.id] = renderMode(shared, "falsecolor", camera, renderer);
+          await noteStill();
+          await yieldTo();
+        }
+        if (wantRoomIsolines) {
+          assignOfficialReport3dIsolineStill(roomIsolines, room.id, () =>
+            renderOfficialReport3dIsolines(shared)
+          );
+          if (roomIsolines[room.id]) await noteStill();
+        }
+      }
     }
     return {
-      projectGreyscale: overview.greyscale,
-      projectFalseColor: overview.falsecolor,
+      projectGreyscale,
+      projectFalseColor,
       ...(projectIsolines ? { projectIsolines } : {}),
       roomGreyscale,
       roomFalseColor,

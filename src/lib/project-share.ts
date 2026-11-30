@@ -43,6 +43,29 @@ export function formatShareOrigin(raw?: string | null): string | undefined {
   return trimmed.replace(/\/+$/, "");
 }
 
+
+/** Public origin from forwarded / Host headers. Does not invent a hostname. */
+export function requestOriginFromHeaders(
+  headers: {
+    forwardedHost?: string | null;
+    forwardedProto?: string | null;
+    forwardedPort?: string | null;
+    host?: string | null;
+  },
+  fallbackUrl: string
+): string {
+  const url = new URL(fallbackUrl);
+  const proto = (headers.forwardedProto ?? url.protocol.replace(":", "")).split(",")[0]!.trim() || "http";
+  const rawHost = (headers.forwardedHost ?? headers.host ?? url.host).split(",")[0]!.trim();
+  let host = rawHost || url.host;
+  const port = headers.forwardedPort?.split(",")[0]?.trim();
+  if (port && host && !host.includes(":")) {
+    const isDefault = (proto === "https" && port === "443") || (proto === "http" && port === "80");
+    if (!isDefault) host = `${host}:${port}`;
+  }
+  return `${proto}://${host}`;
+}
+
 export function projectShareUrl(origin: string, token: string): string {
   const base = formatShareOrigin(origin) ?? origin;
   return `${base}${VIEW_SHARE_PATH}/${token}`;
