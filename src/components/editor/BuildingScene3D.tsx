@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialStoreyOutlineRing, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
+import { editorRoomCamera, officialStoreyOutlineRing, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { OrbitViewBridge } from "./OrbitViewBridge";
@@ -385,7 +385,7 @@ export function BuildingScene3D({
         <directionalLight position={[20, 30, -10]} intensity={0.85} />
         <directionalLight position={[-16, 10, 14]} intensity={0.22} />
 
-        {underlay && underlayUrl && (
+        {underlay && underlayUrl && officialUnderlayDisplayVisible(underlay) && (
           <PlanUnderlay3D
             underlay={underlay}
             underlayUrl={underlayUrl}

@@ -99,6 +99,14 @@ export interface Underlay {
   kind: "image" | "pdf" | "dxf" | "ifc" | "dwg";
   opacity: number;
   /**
+   * Master display switch for the uploaded plan as a whole. Omitted or true
+   * means the plan is shown. false hides Top-view raster/CAD strokes (including
+   * the pre-baked static plan image) and any 3D raster plan underlay. Object
+   * snap, Calibrate scale, Create from plan, and room-analysis still use the
+   * full imported CAD source.
+   */
+  visible?: boolean;
+  /**
    * Uniform metres per source unit on both axes (metres per pixel for a raster;
    * metres per drawing unit for a DXF). Raster world size = sourceWidthPx ×
    * metersPerUnit by sourceHeightPx × metersPerUnit. For a new image/PDF this

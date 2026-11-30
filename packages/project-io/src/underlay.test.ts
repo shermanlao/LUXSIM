@@ -9,6 +9,7 @@ import {
   officialDwgHasConvertedLinework,
   officialHasParsedCadLinework,
   officialImportedUnderlay,
+  officialUnderlayDisplayVisible,
   legacyScaleToMetersPerPixel,
   projectAssetKindAllowed,
   underlayCalibratedWorldSize,
@@ -265,5 +266,27 @@ describe("official underlay import kind and uncalibrated scale", () => {
     };
     expect(isUnderlayScaleCalibrated(legacy)).toBe(false);
     expect(underlayCalibratedWorldSize(legacy)).toBeNull();
+  });
+});
+
+describe("official underlay display visibility", () => {
+  it("treats omitted and true as shown, and only false as hidden", () => {
+    expect(officialUnderlayDisplayVisible(undefined)).toBe(true);
+    expect(officialUnderlayDisplayVisible(null)).toBe(true);
+    expect(officialUnderlayDisplayVisible({})).toBe(true);
+    expect(officialUnderlayDisplayVisible({ visible: true })).toBe(true);
+    expect(officialUnderlayDisplayVisible({ visible: false })).toBe(false);
+  });
+
+  it("starts a newly imported plan visible and does not write a visibility flag", () => {
+    const imported = officialImportedUnderlay({
+      id: "u1",
+      storeyId: "s1",
+      assetId: "a1",
+      assetKind: "dxf",
+      dxfEntities: [{ type: "line", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }] }],
+    });
+    expect(officialUnderlayDisplayVisible(imported)).toBe(true);
+    expect(imported.visible).toBeUndefined();
   });
 });

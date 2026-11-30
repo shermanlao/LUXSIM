@@ -215,6 +215,13 @@ export function isUnderlayScaleCalibrated(
   return !isDefaultPreviewMetersPerUnit(w, h, underlay.metersPerUnit);
 }
 
+/** The uploaded plan is shown unless visible is explicitly false. Legacy underlays stay visible. */
+export function officialUnderlayDisplayVisible(
+  underlay: { visible?: boolean } | null | undefined
+): boolean {
+  return underlay?.visible !== false;
+}
+
 /** Real-world size only after calibrate (or for DXF already in metres). */
 export function underlayCalibratedWorldSize(
   underlay: Pick<

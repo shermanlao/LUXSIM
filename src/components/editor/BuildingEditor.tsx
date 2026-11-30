@@ -10,6 +10,7 @@ import {
   applyUnderlayCalibration,
   isDisplayableRasterUnderlay,
   officialImportedUnderlay,
+  officialUnderlayDisplayVisible,
   OFFICIAL_DWG_IMPORTED_STATUS,
   officialDrawRoomAllowed,
   officialDrawRoomBlockedReason,
@@ -2390,7 +2391,31 @@ export function BuildingEditor({
     return data.entities;
   }
 
+  function setActiveUnderlayVisible(visible: boolean) {
+    if (!underlay) return;
+    patchScene((s) => ({
+      ...s,
+      underlays: s.underlays.map((u) => (u.id === underlay.id ? { ...u, visible } : u)),
+    }));
+  }
+
+  function renderShowPlanToggle() {
+    if (!underlay) return null;
+    return (
+      <label className="flex items-center gap-2 text-xs text-[#d5e2e8]" data-show-plan="">
+        <input
+          type="checkbox"
+          className="shrink-0"
+          checked={officialUnderlayDisplayVisible(underlay)}
+          onChange={(event) => setActiveUnderlayVisible(event.target.checked)}
+        />
+        <span>{tx("Show plan / 顯示圖則")}</span>
+      </label>
+    );
+  }
+
   function renderCurrentPlanFile() {
+
     if (!underlay) return null;
     const planAsset = assets.find((a) => a.id === underlay.assetId);
     if (!planAsset) return null;
@@ -4191,6 +4216,7 @@ export function BuildingEditor({
               Image / PDF / DXF / DWG / IFC
             </p>
             {renderCurrentPlanFile()}
+            {renderShowPlanToggle()}
             {underlay && (
               <div>
                 <label className="label">{tx("Underlay opacity / 底圖透明度")}</label>
@@ -4252,6 +4278,7 @@ export function BuildingEditor({
           {showConstructionPlan && readOnly && underlay ? (
             <div className="border-t border-[#3d5563] pt-2 space-y-2">
               {renderCurrentPlanFile()}
+              {renderShowPlanToggle()}
               {officialHasParsedCadLinework(underlay) ? (
                 <PlanLayerPanel
                   layerNames={officialCadLayerNames(cadSourceEntities(underlay), planLayerTable(underlay))}

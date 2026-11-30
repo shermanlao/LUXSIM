@@ -14,6 +14,7 @@ import {
   pointerPrefersDraftClose,
   resolveDraftPoint,
   isDisplayableRasterUnderlay,
+  officialUnderlayDisplayVisible,
   officialDrawRoomAllowed,
   officialDxfEntitiesToWorld,
   officialDxfPolylineStrokePoints,
@@ -959,7 +960,9 @@ export function TopView2D({
     if (!canvas || !host) return;
     const box = host.getBoundingClientRect();
     const underlayImage = underlayImageRef.current;
+    const showPlan = officialUnderlayDisplayVisible(underlay);
     const underlayReady =
+      showPlan &&
       underlay &&
       underlayScreen &&
       underlayImage &&
@@ -983,7 +986,7 @@ export function TopView2D({
       viewH,
       background: "#0f1c24",
       underlay: underlayReady,
-      polylines: dxfStrokePolylines,
+      polylines: showPlan ? dxfStrokePolylines : [],
       toScreen,
       roomFills: roomFillLayers,
       falseColor: isoluxModels,

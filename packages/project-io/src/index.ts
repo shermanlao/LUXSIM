@@ -374,6 +374,7 @@ export {
   OFFICIAL_DWG_IMPORTED_STATUS,
   isUnderlayScaleCalibrated,
   officialImportedUnderlay,
+  officialUnderlayDisplayVisible,
   applyUnderlayCalibration,
   officialDrawRoomAllowed,
   officialDrawRoomBlockedReason,

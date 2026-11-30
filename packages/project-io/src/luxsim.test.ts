@@ -504,6 +504,19 @@ describe("official .lxm underlay embedding", () => {
     expect(prepared.warnings).toEqual([]);
   });
 
+  it("keeps a hidden plan visible flag through a .lxm round-trip, and treats a legacy underlay as shown", () => {
+    const hidden = underlays.map((row, i) => (i === 0 ? { ...row, visible: false } : row));
+    const prepared = prepareLuxsimImport(
+      serializeLuxsim(sampleFile({ scene: sampleScene({ underlays: hidden }), assets: packedAssets }))
+    );
+    expect(prepared.scene.underlays[0]?.visible).toBe(false);
+    expect(prepared.scene.underlays[1]?.visible).toBeUndefined();
+    const legacy = prepareLuxsimImport(
+      serializeLuxsim(sampleFile({ scene: sampleScene({ underlays }), assets: packedAssets }))
+    );
+    expect(legacy.scene.underlays[0]?.visible).toBeUndefined();
+  });
+
   it("still parses a legacy .luxsim file that has no assets field", () => {
     const built = sampleFile();
     expect(built.assets).toBeUndefined();
