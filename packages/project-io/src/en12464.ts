@@ -6,113 +6,17 @@ import {
   type MfBreakdown,
 } from "./maintenance-factor";
 
-/** Assist-only EN 12464-1 style targets. Not certification. */
-export interface En12464Template {
-  id: string;
-  label: string;
-  /** Task / reference plane maintained average illuminance Ēm (lx) */
-  em: number;
-  /** Minimum uniformity Uo on task plane (Emin/Ēm) */
-  uo: number;
-  /** Maximum UGR on task area (null = skip) */
-  ugrMax: number | null;
-  /**
-   * Surrounding area maintained Em as fraction of task Em (EN 12464-1 practice).
-   * Evaluated only when `surroundingResults` supplied to evaluateEn12464.
-   */
-  surroundingEmRatio: number | null;
-  /** Background area maintained Em (lx), when applicable */
-  backgroundEm: number | null;
-}
+import { getAssistTemplate, type LightingAssistTemplate } from "./lighting-standards";
 
-export const EN12464_TEMPLATES: En12464Template[] = [
-  {
-    id: "",
-    label: "None (no target)",
-    em: 0,
-    uo: 0,
-    ugrMax: null,
-    surroundingEmRatio: null,
-    backgroundEm: null,
-  },
-  {
-    id: "office",
-    label: "Office — general (500 lx)",
-    em: 500,
-    uo: 0.6,
-    ugrMax: 19,
-    surroundingEmRatio: 0.6,
-    backgroundEm: null,
-  },
-  {
-    id: "corridor",
-    label: "Circulation / corridor (100 lx)",
-    em: 100,
-    uo: 0.4,
-    ugrMax: 25,
-    surroundingEmRatio: null,
-    backgroundEm: 75,
-  },
-  {
-    id: "classroom",
-    label: "Education — classroom (300 lx)",
-    em: 300,
-    uo: 0.6,
-    ugrMax: 19,
-    surroundingEmRatio: 0.6,
-    backgroundEm: null,
-  },
-  {
-    id: "warehouse",
-    label: "Storage / warehouse (200 lx)",
-    em: 200,
-    uo: 0.6,
-    ugrMax: 25,
-    surroundingEmRatio: 0.5,
-    backgroundEm: null,
-  },
-  {
-    id: "meeting",
-    label: "Meeting / conference (500 lx)",
-    em: 500,
-    uo: 0.6,
-    ugrMax: 19,
-    surroundingEmRatio: 0.6,
-    backgroundEm: null,
-  },
-  {
-    id: "retail",
-    label: "Retail sales (300 lx)",
-    em: 300,
-    uo: 0.6,
-    ugrMax: 22,
-    surroundingEmRatio: 0.6,
-    backgroundEm: null,
-  },
-  {
-    id: "lobby",
-    label: "Lobby / reception (200 lx)",
-    em: 200,
-    uo: 0.4,
-    ugrMax: 22,
-    surroundingEmRatio: 0.5,
-    backgroundEm: 100,
-  },
-  {
-    id: "restroom",
-    label: "Restroom (200 lx)",
-    em: 200,
-    uo: 0.4,
-    ugrMax: 25,
-    surroundingEmRatio: null,
-    backgroundEm: null,
-  },
-];
+export {
+  EN12464_TEMPLATES,
+  getAssistTemplate,
+  getEn12464Template,
+  type LightingAssistTemplate,
+} from "./lighting-standards";
 
-export function getEn12464Template(id: string | undefined | null): En12464Template | null {
-  if (!id) return null;
-  return EN12464_TEMPLATES.find((t) => t.id === id && t.id !== "") ?? null;
-}
+/** @deprecated Use LightingAssistTemplate. Kept as the historic assist template name. */
+export type En12464Template = LightingAssistTemplate;
 
 export type En12464ZoneCheck = {
   pass: boolean | null;
@@ -139,6 +43,8 @@ export type En12464Check = {
 
 export type En12464EvaluateInput = {
   templateId: string | undefined | null;
+  /** Project lighting standard; omitted or unknown keeps EN 12464-1:2021. */
+  standardId?: string | null;
   maintenanceFactor?: number | null;
   mfBreakdown?: Partial<MfBreakdown> | null;
   /** Primary task / reference plane results (required) */
@@ -149,7 +55,7 @@ export type En12464EvaluateInput = {
 };
 
 export function evaluateEn12464(input: En12464EvaluateInput): En12464Check | null {
-  const template = getEn12464Template(input.templateId);
+  const template = getAssistTemplate(input.standardId, input.templateId);
   if (!template) return null;
 
   const { mf, breakdown } = resolveMaintenanceFactor({

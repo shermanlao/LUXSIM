@@ -85,7 +85,7 @@ export interface RoomV2 {
     computeUgr: boolean;
     /** Maintenance factor for maintained illuminance checks (0.5–1). Default 0.8. */
     maintenanceFactor?: number;
-    /** EN 12464-1 assist template id; see en12464.ts */
+    /** Assist template id for the project's lighting standard; see lighting-standards.ts */
     en12464TemplateId?: string;
     /** CIE 97-style MF components (product overrides overall MF when set) */
     mfBreakdown?: Partial<MfBreakdown>;
@@ -264,6 +264,11 @@ export interface ProjectSceneV2 {
     showWorkplane?: boolean;
     /** Show lighting fixture symbols on Top, Front, Side, and 3D (default shown). */
     showFixtures?: boolean;
+    /**
+     * Lighting standard applied to this project's Calculation assist.
+     * Omitted on older projects, treated as EN 12464-1:2021.
+     */
+    lightingStandard?: string;
     /** Auto (default) or a custom isoline level list. Absent on older projects, treated as Auto. */
     isolineLevelsMode?: IsolineLevelsMode;
     /** Last valid custom isoline levels in lux. Empty or absent when the project has never set Custom. */

@@ -56,6 +56,8 @@ type PanelMode = ArrayMode | "automatic";
 
 type Props = {
   room: RoomV2 | null;
+  /** Project lighting standard; omitted keeps EN 12464-1:2021 assist targets. */
+  lightingStandard?: string | null;
   /** Scene instances used to omit already-occupied XY from Preview (same room, 1 mm). */
   existingInstances: OccupiedFixtureRef[];
   luminaires: LumOption[];
@@ -80,6 +82,7 @@ type Props = {
 
 export function FixtureArrayPanel({
   room,
+  lightingStandard = null,
   existingInstances,
   luminaires,
   preview,
@@ -160,7 +163,7 @@ export function FixtureArrayPanel({
   useEffect(() => {
     if (!room) return;
     setRadius(defaultCircleRadiusM(room).toFixed(2));
-    const defaults = automaticPlacementDefaultsFromRoom(room);
+    const defaults = automaticPlacementDefaultsFromRoom(room, lightingStandard);
     setTargetEm(String(defaults.targetEmMaintainedLx));
     setMaxSOverHm(String(defaults.maxSpacingToHm));
     // Prefill from the selected room only; do not reset when the same room object identity changes.
@@ -228,6 +231,7 @@ export function FixtureArrayPanel({
       rotationDeg: rot,
       maxSpacingToHm: maxS,
       utilanceIsDefault: !utilanceTouched,
+      standardId: lightingStandard,
     };
   }
 
@@ -380,7 +384,7 @@ export function FixtureArrayPanel({
 
   const previewCount = preview?.length ?? 0;
   const fluxBlocked = mode === "automatic" && (!selectedFlux || selectedFlux <= 0);
-  const placementDefaults = room ? automaticPlacementDefaultsFromRoom(room) : null;
+  const placementDefaults = room ? automaticPlacementDefaultsFromRoom(room, lightingStandard) : null;
 
   return (
     <div className="cad-props-card space-y-2">

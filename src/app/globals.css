@@ -1674,6 +1674,10 @@ body:has(.cad-editor-root) header nav {
   /* top/left are set by officialPlaceFloatingBox so the menu stays in view. */
   z-index: var(--official-stack-popover);
   width: 17.5rem;
+  max-height: min(32rem, calc(100dvh - 16px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 0.85rem;
   background: #f7fafb;
   color: #12202a;

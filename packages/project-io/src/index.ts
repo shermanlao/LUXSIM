@@ -64,8 +64,22 @@ export {
   enAssistPendingStatus,
   evaluateEn12464,
   getEn12464Template,
+  getAssistTemplate,
 } from "./en12464";
-export type { En12464Template, En12464Check, En12464ZoneCheck } from "./en12464";
+export type { En12464Template, En12464Check, En12464ZoneCheck, LightingAssistTemplate } from "./en12464";
+export {
+  DEFAULT_LIGHTING_STANDARD_ID,
+  LIGHTING_STANDARD_IDS,
+  LIGHTING_STANDARD_OPTIONS,
+  assistTemplateBilingualLabel,
+  assistTemplatesForStandard,
+  lightingStandardAssistHeading,
+  lightingStandardFromUi,
+  lightingStandardLabel,
+  parseLightingStandardId,
+  withProjectLightingStandard,
+} from "./lighting-standards";
+export type { LightingStandardId, LightingStandardOption } from "./lighting-standards";
 export {
   DEFAULT_MF_BREAKDOWN,
   applyMfComponentEdit,

@@ -1,5 +1,12 @@
+import {
+  DEFAULT_LIGHTING_STANDARD_ID,
+  parseLightingStandardId,
+  type LightingStandardId,
+} from "@luxsim/project-io";
 import { isAppLang, type AppLang } from "./app-lang";
 import { DEFAULT_SHARE_LINKS_ENABLED, parseShareLinksEnabled } from "./project-share";
+
+export { DEFAULT_LIGHTING_STANDARD_ID, parseLightingStandardId, type LightingStandardId };
 
 export { DEFAULT_SHARE_LINKS_ENABLED, parseShareLinksEnabled };
 
@@ -33,6 +40,7 @@ type AccountPatchData = {
   autosaveMs?: AutosaveMs;
   shareLinksEnabled?: boolean;
   preferredLang?: AppLang;
+  defaultLightingStandard?: LightingStandardId;
 };
 
 /** PATCH /api/account writes only the session user — never a client-supplied id. */
@@ -52,7 +60,8 @@ export function accountPatchForSessionUser(
   const hasAutosave = raw != null && "autosaveMs" in raw;
   const hasShare = raw != null && "shareLinksEnabled" in raw;
   const hasLang = raw != null && "preferredLang" in raw;
-  if (!hasAutosave && !hasShare && !hasLang) {
+  const hasStandard = raw != null && "defaultLightingStandard" in raw;
+  if (!hasAutosave && !hasShare && !hasLang && !hasStandard) {
     return { ok: false, status: 400, error: "No account settings to update" };
   }
   const data: AccountPatchData = {};
@@ -76,6 +85,13 @@ export function accountPatchForSessionUser(
       return { ok: false, status: 400, error: "Invalid language preference" };
     }
     data.preferredLang = parsed;
+  }
+  if (hasStandard) {
+    const parsed = parseLightingStandardId(raw?.defaultLightingStandard);
+    if (parsed == null) {
+      return { ok: false, status: 400, error: "Invalid lighting standard" };
+    }
+    data.defaultLightingStandard = parsed;
   }
   return {
     ok: true,

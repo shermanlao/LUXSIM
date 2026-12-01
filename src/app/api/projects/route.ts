@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiErrorResponse } from "@/lib/api-error";
 import { prisma } from "@/lib/prisma";
+import { withProjectLightingStandard } from "@luxsim/project-io";
 import { defaultScene } from "@/lib/scene";
 import { getOrgSettings } from "@/lib/org-settings";
 import { getUserOrgIds, requireOrgContext, requireUser } from "@/lib/session";
@@ -47,8 +48,12 @@ const createSchema = z.object({
 export async function POST(req: Request) {
   try {
     const body = createSchema.parse(await req.json().catch(() => ({})));
-    const { orgId } = await requireOrgContext(body.orgId);
-    const scene = defaultScene();
+    const { orgId, user } = await requireOrgContext(body.orgId);
+    const account = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { defaultLightingStandard: true },
+    });
+    const scene = withProjectLightingStandard(defaultScene(), account?.defaultLightingStandard);
     const lastUsed = (await getOrgSettings(orgId)).lastUsedFalseColorScale;
     if (lastUsed) {
       scene.ui = {

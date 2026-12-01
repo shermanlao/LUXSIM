@@ -1,4 +1,4 @@
-import { getEn12464Template, pointInPolygon, roomAreaM2, type RoomV2, type Vec2 } from "@luxsim/project-io";
+import { getAssistTemplate, pointInPolygon, roomAreaM2, type RoomV2, type Vec2 } from "@luxsim/project-io";
 import {
   pointOnClosedPolygonOutline,
   type ArrayParams,
@@ -52,6 +52,8 @@ export type AutomaticPlacementInput = {
   rotationDeg: number;
   maxSpacingToHm: number;
   utilanceIsDefault?: boolean;
+  /** Project lighting standard; omitted keeps EN 12464-1:2021 assist targets. */
+  standardId?: string | null;
 };
 
 export type AutomaticPlacementEstimate = {
@@ -133,8 +135,11 @@ export type AutomaticPlacementDefaults = {
   templateUo: number | null;
 };
 
-export function automaticPlacementDefaultsFromRoom(room: RoomV2): AutomaticPlacementDefaults {
-  const template = getEn12464Template(room.calc.en12464TemplateId);
+export function automaticPlacementDefaultsFromRoom(
+  room: RoomV2,
+  standardId?: string | null
+): AutomaticPlacementDefaults {
+  const template = getAssistTemplate(standardId, room.calc.en12464TemplateId);
   if (template && template.em > 0) {
     return {
       targetEmMaintainedLx: template.em,
@@ -646,7 +651,7 @@ export function planAutomaticPlacement(room: RoomV2, input: AutomaticPlacementIn
     return { ok: false, reason: "no-usable-area" };
   }
 
-  const defaults = automaticPlacementDefaultsFromRoom(room);
+  const defaults = automaticPlacementDefaultsFromRoom(room, input.standardId);
   let n = lumenMethodCount;
   let chosen: PackedLayout | null = null;
   let guard = 0;

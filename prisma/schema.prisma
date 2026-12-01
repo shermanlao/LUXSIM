@@ -16,6 +16,8 @@ model User {
   shareLinksEnabled  Boolean  @default(true)
   /// App language ("en" | "zh"). Null means no account preference yet.
   preferredLang      String?
+  /// Account default lighting standard applied to newly created projects.
+  defaultLightingStandard String @default("en-12464-1-2021")
   isSiteAdmin        Boolean  @default(false)
   disabled     Boolean     @default(false)
   createdAt    DateTime    @default(now())

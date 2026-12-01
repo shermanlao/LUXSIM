@@ -4,10 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useSession } from "next-auth/react";
 import {
   DEFAULT_AUTOSAVE_MS,
+  DEFAULT_LIGHTING_STANDARD_ID,
   DEFAULT_SHARE_LINKS_ENABLED,
   parseAutosaveMs,
+  parseLightingStandardId,
   parsePreferredLang,
   parseShareLinksEnabled,
+  type LightingStandardId,
 } from "@/lib/account-settings";
 import { APP_LANG_EVENT, isAppLang, writeStoredAppLang, type AppLang } from "@/lib/app-lang";
 
@@ -17,10 +20,12 @@ type AccountSettingsValue = {
   autosaveMs: number;
   shareLinksEnabled: boolean;
   preferredLang: AppLang | null;
+  defaultLightingStandard: LightingStandardId;
   loaded: boolean;
   saveAutosaveMs: (ms: number) => Promise<boolean>;
   saveShareLinksEnabled: (enabled: boolean) => Promise<boolean>;
   savePreferredLang: (lang: AppLang) => Promise<boolean>;
+  saveDefaultLightingStandard: (id: LightingStandardId) => Promise<boolean>;
   refresh: () => Promise<void>;
 };
 
@@ -33,6 +38,9 @@ export function AccountSettingsProvider({ children }: { children: React.ReactNod
   const [autosaveMs, setAutosaveMs] = useState(DEFAULT_AUTOSAVE_MS);
   const [shareLinksEnabled, setShareLinksEnabled] = useState(DEFAULT_SHARE_LINKS_ENABLED);
   const [preferredLang, setPreferredLang] = useState<AppLang | null>(null);
+  const [defaultLightingStandard, setDefaultLightingStandard] = useState<LightingStandardId>(
+    DEFAULT_LIGHTING_STANDARD_ID
+  );
   const [loaded, setLoaded] = useState(false);
   const lastPersistedLang = useRef<AppLang | null>(null);
 
@@ -54,11 +62,15 @@ export function AccountSettingsProvider({ children }: { children: React.ReactNod
       autosaveMs?: unknown;
       shareLinksEnabled?: unknown;
       preferredLang?: unknown;
+      defaultLightingStandard?: unknown;
     };
     setEmail(data.email ?? null);
     setName(data.name ?? null);
     setAutosaveMs(parseAutosaveMs(data.autosaveMs) ?? DEFAULT_AUTOSAVE_MS);
     setShareLinksEnabled(parseShareLinksEnabled(data.shareLinksEnabled) ?? DEFAULT_SHARE_LINKS_ENABLED);
+    setDefaultLightingStandard(
+      parseLightingStandardId(data.defaultLightingStandard) ?? DEFAULT_LIGHTING_STANDARD_ID
+    );
     const accountLang = parsePreferredLang(data.preferredLang);
     setPreferredLang(accountLang);
     if (accountLang) {
@@ -110,6 +122,19 @@ export function AccountSettingsProvider({ children }: { children: React.ReactNod
     return true;
   }, []);
 
+  const saveDefaultLightingStandard = useCallback(async (id: LightingStandardId) => {
+    const parsed = parseLightingStandardId(id);
+    if (parsed == null) return false;
+    const res = await fetch("/api/account", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ defaultLightingStandard: parsed }),
+    });
+    if (!res.ok) return false;
+    setDefaultLightingStandard(parsed);
+    return true;
+  }, []);
+
   useEffect(() => {
     if (status !== "authenticated") return;
     const onCustom = (event: Event) => {
@@ -129,10 +154,12 @@ export function AccountSettingsProvider({ children }: { children: React.ReactNod
       autosaveMs,
       shareLinksEnabled,
       preferredLang,
+      defaultLightingStandard,
       loaded,
       saveAutosaveMs,
       saveShareLinksEnabled,
       savePreferredLang,
+      saveDefaultLightingStandard,
       refresh,
     }),
     [
@@ -141,10 +168,12 @@ export function AccountSettingsProvider({ children }: { children: React.ReactNod
       autosaveMs,
       shareLinksEnabled,
       preferredLang,
+      defaultLightingStandard,
       loaded,
       saveAutosaveMs,
       saveShareLinksEnabled,
       savePreferredLang,
+      saveDefaultLightingStandard,
       refresh,
     ]
   );
@@ -163,10 +192,12 @@ export function useAccountSettings(): AccountSettingsValue {
       autosaveMs: DEFAULT_AUTOSAVE_MS,
       shareLinksEnabled: DEFAULT_SHARE_LINKS_ENABLED,
       preferredLang: null,
+      defaultLightingStandard: DEFAULT_LIGHTING_STANDARD_ID,
       loaded: false,
       saveAutosaveMs: async () => false,
       saveShareLinksEnabled: async () => false,
       savePreferredLang: async () => false,
+      saveDefaultLightingStandard: async () => false,
       refresh: async () => {},
     };
   }

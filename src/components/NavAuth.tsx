@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { AUTOSAVE_INTERVALS } from "@/lib/account-settings";
+import { LIGHTING_STANDARD_OPTIONS } from "@luxsim/project-io";
 import { OfficialFloating } from "@/components/OfficialOverlay";
 import { useOfficialFloatingPlacement } from "@/components/useOfficialFloatingPlacement";
 import { useAccountSettings } from "@/components/AccountSettingsProvider";
@@ -182,6 +183,28 @@ export function NavAuth() {
             <p className="account-popover__hint">
               {tx(
                 "When on, each project can have a link and QR code that lets visitors browse but not edit. You can still turn a single project off in Documentation. / 開啟後，每個專案可產生讓訪客瀏覽但不能編輯的連結與 QR 碼。仍可在文件模式單獨關閉某個專案的分享。"
+              )}
+            </p>
+            <label className="account-popover__label" htmlFor="default-lighting-standard">
+              {tx("Default lighting standard / 預設照明標準")}
+            </label>
+            <select
+              id="default-lighting-standard"
+              className="account-popover__select"
+              value={account.defaultLightingStandard}
+              onChange={(e) => {
+                void account.saveDefaultLightingStandard(e.target.value as typeof account.defaultLightingStandard);
+              }}
+            >
+              {LIGHTING_STANDARD_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {tx(opt.label)}
+                </option>
+              ))}
+            </select>
+            <p className="account-popover__hint">
+              {tx(
+                "Used when you create a new project. Existing projects keep their own standard. Assist only — not certification. / 建立新專案時使用。既有專案保留各自的標準。僅為輔助，不是認證。"
               )}
             </p>
             <button

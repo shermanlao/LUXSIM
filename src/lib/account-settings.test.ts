@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   AUTOSAVE_INTERVALS,
   DEFAULT_AUTOSAVE_MS,
+  DEFAULT_LIGHTING_STANDARD_ID,
   accountPatchForSessionUser,
   parseAutosaveMs,
+  parseLightingStandardId,
   parsePreferredLang,
 } from "./account-settings";
 import { DEFAULT_SHARE_LINKS_ENABLED } from "./project-share";
@@ -148,6 +150,53 @@ describe("preferred language account setting", () => {
       ok: false,
       status: 400,
       error: "Invalid language preference",
+    });
+    expect(accountPatchForSessionUser("user_session", {})).toEqual({
+      ok: false,
+      status: 400,
+      error: "No account settings to update",
+    });
+  });
+});
+
+
+describe("default lighting standard account setting", () => {
+  it("defaults to EN 12464-1:2021 and rejects unknown ids", () => {
+    expect(DEFAULT_LIGHTING_STANDARD_ID).toBe("en-12464-1-2021");
+    expect(parseLightingStandardId("en-12464-1-2021")).toBe("en-12464-1-2021");
+    expect(parseLightingStandardId("asr-a3-4-2011")).toBe("asr-a3-4-2011");
+    expect(parseLightingStandardId("en-12464-2-2014")).toBeNull();
+    expect(parseLightingStandardId(undefined)).toBeNull();
+  });
+
+  it("patches only the session user and ignores a body userId", () => {
+    const out = accountPatchForSessionUser("user_session", {
+      defaultLightingStandard: "as-nzs-1680-1-2006",
+      userId: "user_other",
+      id: "user_other",
+    });
+    expect(out).toEqual({
+      ok: true,
+      where: { id: "user_session" },
+      data: { defaultLightingStandard: "as-nzs-1680-1-2006" },
+    });
+    if (out.ok) {
+      expect(out.where.id).not.toBe("user_other");
+    }
+  });
+
+  it("rejects an invalid standard and still rejects an empty body", () => {
+    expect(
+      accountPatchForSessionUser("user_session", { defaultLightingStandard: "en-12464-2-2014" })
+    ).toEqual({
+      ok: false,
+      status: 400,
+      error: "Invalid lighting standard",
+    });
+    expect(accountPatchForSessionUser("user_session", { defaultLightingStandard: null })).toEqual({
+      ok: false,
+      status: 400,
+      error: "Invalid lighting standard",
     });
     expect(accountPatchForSessionUser("user_session", {})).toEqual({
       ok: false,

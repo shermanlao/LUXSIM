@@ -100,9 +100,12 @@ import {
   type ResultsV2,
   type Vec2,
   type ViewMode,
-  EN12464_TEMPLATES,
+  assistTemplateBilingualLabel,
+  assistTemplatesForStandard,
   enAssistPendingStatus,
   evaluateEn12464,
+  lightingStandardAssistHeading,
+  lightingStandardFromUi,
   clampMf,
   clampGridSpacingM,
   clampWorkplaneHeightM,
@@ -609,11 +612,12 @@ export function BuildingEditor({
     if (!activeRoom || !activeResults) return null;
     return evaluateEn12464({
       templateId: activeRoom.calc.en12464TemplateId,
+      standardId: lightingStandardFromUi(scene.ui),
       maintenanceFactor: activeRoom.calc.maintenanceFactor,
       mfBreakdown: activeRoom.calc.mfBreakdown,
       taskResults: activeResults,
     });
-  }, [activeRoom, activeResults]);
+  }, [activeRoom, activeResults, scene.ui.lightingStandard]);
   const mfResolved = activeRoom
     ? resolveMaintenanceFactor({
         maintenanceFactor: activeRoom.calc.maintenanceFactor,
@@ -3665,6 +3669,7 @@ export function BuildingEditor({
     mobileReview && reviewStripRoom && reviewStripResults
       ? evaluateEn12464({
           templateId: reviewStripRoom.calc.en12464TemplateId,
+          standardId: lightingStandardFromUi(scene.ui),
           maintenanceFactor: reviewStripRoom.calc.maintenanceFactor,
           mfBreakdown: reviewStripRoom.calc.mfBreakdown,
           taskResults: reviewStripResults,
@@ -5056,7 +5061,9 @@ export function BuildingEditor({
                  />
               </details>
               <div className="flex items-center justify-between gap-1">
-                <label className="label mb-0">{tx("EN 12464-1 assist / EN 12464-1 輔助")}</label>
+                <label className="label mb-0">
+                  {tx(lightingStandardAssistHeading(lightingStandardFromUi(scene.ui)))}
+                </label>
                 <HelpTip helpKey="room.en12464" />
               </div>
               <OfficialMaybeSelect
@@ -5075,12 +5082,15 @@ export function BuildingEditor({
                     ),
                   }));
                 }}>
-                {EN12464_TEMPLATES.map((t) => (
-                  <option key={t.id || "none"} value={t.id}>
-                    {tx(EN12464_TEMPLATE_LABEL_COPY[t.id] ?? t.label)}
+                {assistTemplatesForStandard(lightingStandardFromUi(scene.ui)).map((row) => (
+                  <option key={row.id || "none"} value={row.id}>
+                    {tx(assistTemplateBilingualLabel(row))}
                   </option>
                 ))}
               </OfficialMaybeSelect>
+              <p className="text-[10px] text-[var(--muted)] leading-snug">
+                {tx("Assist only — not certification. / 僅為輔助，不是認證。")}
+              </p>
               {en12464Check && (
                 <div className="text-xs space-y-1 pt-1 border-t border-[var(--line)]">
                   <p className="text-[var(--muted)]">
@@ -5257,6 +5267,7 @@ export function BuildingEditor({
           {workflow === "light" && !readOnly && (
             <FixtureArrayPanel
               room={activeRoom}
+              lightingStandard={lightingStandardFromUi(scene.ui)}
               existingInstances={scene.instances}
               luminaires={arrayLuminaireOptions}
               preview={arrayPreview}
@@ -5567,18 +5578,6 @@ const OFFICIAL_ROOM_DISTRIBUTE_AXIS_LABEL_ZH = {
   horizontal: "水平",
   vertical: "垂直",
 } as const;
-
-const EN12464_TEMPLATE_LABEL_COPY: Record<string, string> = {
-  "": "None (no target) / 無（不設目標）",
-  office: "Office — general (500 lx) / 辦公室 — 一般（500 lx）",
-  corridor: "Circulation / corridor (100 lx) / 通道／走廊（100 lx）",
-  classroom: "Education — classroom (300 lx) / 教育 — 課室（300 lx）",
-  warehouse: "Storage / warehouse (200 lx) / 儲藏／倉儲（200 lx）",
-  meeting: "Meeting / conference (500 lx) / 會議（500 lx）",
-  retail: "Retail sales (300 lx) / 零售（300 lx）",
-  lobby: "Lobby / reception (200 lx) / 大堂／接待（200 lx）",
-  restroom: "Restroom (200 lx) / 洗手間（200 lx）",
-};
 
 const PASS_ROW_LABEL_COPY: Record<string, string> = {
   "Task Em": "Task Em / 作業面照度",
