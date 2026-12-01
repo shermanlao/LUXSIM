@@ -255,6 +255,7 @@ import { officialAssetCacheScope } from "@/lib/official-project-open-flow";
 import { useOfficialCachedAssetObjectUrl } from "@/components/useOfficialCachedAssetObjectUrl";
 import { useEditorPerformanceMonitor } from "@/lib/editor-display-quality";
 import { saveReminderDue, startSaveReminderEpoch } from "@/lib/save-reminder";
+import { shouldWarnBeforeLeaving } from "@/lib/unsaved-leave";
 import { useAccountSettings } from "@/components/AccountSettingsProvider";
 import {
   calcStatusTone,
@@ -333,6 +334,8 @@ import {
 import { pairOfficialEnAssistStatus } from "@/lib/official-en-assist-lang";
 import { pairOfficialEditorStatus } from "@/lib/official-editor-status-lang";
 import { SaveReminderDialog } from "./SaveReminderDialog";
+import { UnsavedLeaveDialog } from "./UnsavedLeaveDialog";
+import { useUnsavedLeaveGuard } from "./useUnsavedLeaveGuard";
 import { FixtureLightConePreview } from "./FixtureLightConePreview";
 import { PolarPreview } from "@/components/PolarPreview";
 import { PhotometricColorQuality } from "@/components/PhotometricColorQuality";
@@ -978,24 +981,26 @@ export function BuildingEditor({
   }
 
 
-  async function save(nextScene = scene, nextResults = results, nextName = name) {
-    if (readOnly || holdServerPersist) return;
+  async function save(nextScene = scene, nextResults = results, nextName = name): Promise<boolean> {
+    if (readOnly || holdServerPersist) return false;
     if (saveInFlight.current) {
       saveQueued.current = true;
-      return;
+      return false;
     }
     const toSave = sceneWithView(nextScene);
     const current = snapshotProject(nextName, toSave, nextResults);
     const body = projectPatchDiff(current, lastSavedRef.current, toSave, nextResults);
-    if (!body) return;
+    if (!body) return true;
 
     saveInFlight.current = true;
     setSaving(true);
     setScene(toSave);
+    let saved = false;
     try {
       await officialWait.run(OFFICIAL_WAIT_COPY.saving, async () => {
         const { ok, updatedAt } = await patchProjectMinimal(projectId, body);
         if (ok) {
+          saved = true;
           lastSavedRef.current = current;
           reminderEpochRef.current = null;
           setSaveReminderOpen(false);
@@ -1030,6 +1035,7 @@ export function BuildingEditor({
       const latest = latestRef.current;
       void save(latest.scene, latest.results, latest.name);
     }
+    return saved;
   }
 
   useEffect(() => {
@@ -1068,6 +1074,27 @@ export function BuildingEditor({
   function saveFromReminder() {
     const latest = latestRef.current;
     void save(latest.scene, latest.results, latest.name);
+  }
+
+  const persistableDirty = Boolean(
+    projectPatchDiff(
+      snapshotProject(name, sceneWithView(scene), results),
+      lastSavedRef.current,
+      sceneWithView(scene),
+      results
+    )
+  );
+  const shouldWarnLeave = shouldWarnBeforeLeaving({
+    persistableDirty,
+    readOnly,
+    holdServerPersist,
+  });
+  const leaveGuard = useUnsavedLeaveGuard(shouldWarnLeave);
+
+  async function saveFromLeave() {
+    const latest = latestRef.current;
+    const saved = await save(latest.scene, latest.results, latest.name);
+    if (saved) leaveGuard.confirmLeave();
   }
 
   useEffect(() => {
@@ -5542,6 +5569,13 @@ export function BuildingEditor({
         saving={saving}
         onSave={saveFromReminder}
         onLater={deferSaveReminder}
+      />
+      <UnsavedLeaveDialog
+        open={leaveGuard.leaveOpen}
+        saving={saving}
+        onStay={leaveGuard.cancelLeave}
+        onLeave={leaveGuard.confirmLeave}
+        onSave={() => void saveFromLeave()}
       />
       {!readOnly && (
         <GenerateLdtDialog

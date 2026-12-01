@@ -96,9 +96,11 @@ describe("official save reminder copy and wiring", () => {
     expect(editor).toContain("saveFromReminder");
     expect(editor).toContain("deferSaveReminder");
     expect(editor).not.toMatch(/visibilitychange/);
-    expect(editor).not.toMatch(/beforeunload/);
     expect(editor).not.toMatch(/Autosave after idle/);
     expect(editor).not.toMatch(/document\.visibilityState === "hidden"/);
+    expect(editor).toContain("useUnsavedLeaveGuard");
+    expect(editor).toContain("UnsavedLeaveDialog");
+    expect(editor).not.toMatch(/visibilityState/);
     expect(nav).toContain("Save reminder");
     expect(nav).not.toContain("Autosave duration");
     expect(nav).toMatch(/No reminder/);
