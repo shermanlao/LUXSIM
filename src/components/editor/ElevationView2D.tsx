@@ -29,6 +29,8 @@ type Props = {
   onBeginMoveInstance?: (instanceId: string) => boolean;
   photometry?: Record<string, PhotometricData>;
   readOnly?: boolean;
+  /** When false, hide lighting fixture symbols and do not let them take hits. Default shown. */
+  showFixtures?: boolean;
 };
 
 /** Front: X–Z plane; Side: Y–Z plane */
@@ -42,6 +44,7 @@ export function ElevationView2D({
   onBeginMoveInstance,
   photometry,
   readOnly = false,
+  showFixtures = true,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -180,7 +183,7 @@ export function ElevationView2D({
             />
           );
         })}
-        {instances.map((inst) => {
+        {showFixtures && instances.map((inst) => {
           const a = mode === "front" ? inst.position.x : inst.position.y;
           const s = toScreen(a, inst.position.z);
           const selected = inst.instanceId === selectedId;

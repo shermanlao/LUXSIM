@@ -307,6 +307,7 @@ import {
   type IsolineLevelSettings,
 } from "@luxsim/project-io";
 import { showWorkplaneFromUi } from "@/lib/workplane-display";
+import { showFixturesFromUi } from "@/lib/fixtures-display";
 import { webglCaptureAvailable } from "@/lib/render-scene-3d";
 import { TopView2D } from "./TopView2D";
 import { PlanLayerPanel } from "./PlanLayerPanel";
@@ -3416,6 +3417,7 @@ export function BuildingEditor({
 
   const display3d: Display3dMode = defaultDisplay3d(results, scene.ui.display3d);
   const showWorkplane = showWorkplaneFromUi(scene.ui);
+  const showFixtures = showFixturesFromUi(scene.ui);
   const planShowFalseColor = planShowFalseColorFromUi(scene.ui);
   const planShowIsolines = planShowIsolinesFromUi(scene.ui);
   const planValueLabels = scene.ui.planValueLabels === true;
@@ -3743,6 +3745,13 @@ export function BuildingEditor({
                 ui: { ...s.ui, showWorkplane: show },
               }))
             }
+            showFixtures={showFixtures}
+            onShowFixturesChange={(show) =>
+              patchSceneUi((s) => ({
+                ...s,
+                ui: { ...s.ui, showFixtures: show },
+              }))
+            }
           />
         )}
         {(viewMode === "top") && (
@@ -3780,6 +3789,13 @@ export function BuildingEditor({
                 ui: { ...s.ui, planValueLabels: show },
               }))
             }
+            showFixtures={showFixtures}
+            onShowFixturesChange={(show) =>
+              patchSceneUi((s) => ({
+                ...s,
+                ui: { ...s.ui, showFixtures: show },
+              }))
+            }
             enabled={planIsoluxControls.enabled}
             reason={planIsoluxControls.reason}
           />
@@ -3806,6 +3822,7 @@ export function BuildingEditor({
           paintFalseColorField={planShowFalseColor && !scaleDirty}
           showIsolines={planShowIsolines}
           showValueLabels={planValueLabels}
+          showFixtures={showFixtures}
           falseColorScale={scale}
           onFalseColorFieldReady={markScaleFieldReady}
           underlayUrl={underlayUrl}
@@ -3865,6 +3882,7 @@ export function BuildingEditor({
         <ElevationView2D
           readOnly={readOnly}
           scene={scene}
+          showFixtures={showFixtures}
           mode="front"
           selectedId={selectedId}
           onSelect={setSelectedId}
@@ -3891,6 +3909,7 @@ export function BuildingEditor({
         <ElevationView2D
           readOnly={readOnly}
           scene={scene}
+          showFixtures={showFixtures}
           mode="side"
           selectedId={selectedId}
           onSelect={setSelectedId}
@@ -3942,6 +3961,7 @@ export function BuildingEditor({
           showValueLabels={planValueLabels}
           showIsolines={planShowIsolines}
           showWorkplane={showWorkplane}
+          showFixtures={showFixtures}
           active={scene3dActive}
           viewReadyGeneration={scene3dReadyGeneration}
           onViewReady={markOfficialViewReady}

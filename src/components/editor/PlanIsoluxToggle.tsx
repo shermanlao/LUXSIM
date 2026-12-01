@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocalizedText } from "@/components/AppLangProvider";
 import { HelpTip } from "@/components/HelpTip";
 
 function overlayButtonClass(on: boolean, enabled: boolean) {
@@ -11,6 +12,8 @@ function overlayButtonClass(on: boolean, enabled: boolean) {
 }
 
 export function PlanIsoluxToggle({
+  showFixtures,
+  onShowFixturesChange,
   showFalseColor,
   onShowFalseColorChange,
   showIsolines,
@@ -21,6 +24,8 @@ export function PlanIsoluxToggle({
   reason,
   className = "",
 }: {
+  showFixtures: boolean;
+  onShowFixturesChange: (show: boolean) => void;
   showFalseColor: boolean;
   onShowFalseColorChange: (show: boolean) => void;
   showIsolines: boolean;
@@ -31,6 +36,7 @@ export function PlanIsoluxToggle({
   reason: string | null;
   className?: string;
 }) {
+  const { tx } = useLocalizedText();
   const btn = (on: boolean, label: string, onToggle: (next: boolean) => void) => (
     <button
       type="button"
@@ -46,6 +52,15 @@ export function PlanIsoluxToggle({
   return (
     <div className={`flex flex-col gap-1 ${className}`} data-plan-isolux-toggle="">
       <div className="inline-flex items-center gap-1" role="group" aria-label="Plan results display">
+        <button
+          type="button"
+          className={overlayButtonClass(showFixtures, true)}
+          aria-pressed={showFixtures}
+          data-plan-show-fixtures=""
+          onClick={() => onShowFixturesChange(!showFixtures)}
+        >
+          {tx("Fixtures / 燈具")}
+        </button>
         {btn(showFalseColor, "False colour", onShowFalseColorChange)}
         {btn(showIsolines, "Isolines", onShowIsolinesChange)}
         {btn(showValueLabels, "Value labels", onShowValueLabelsChange)}

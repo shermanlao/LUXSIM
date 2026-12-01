@@ -262,6 +262,8 @@ export interface ProjectSceneV2 {
     planValueLabels?: boolean;
     /** Show the 3D workplane / calculation plane (default shown). */
     showWorkplane?: boolean;
+    /** Show lighting fixture symbols on Top, Front, Side, and 3D (default shown). */
+    showFixtures?: boolean;
     /** Auto (default) or a custom isoline level list. Absent on older projects, treated as Auto. */
     isolineLevelsMode?: IsolineLevelsMode;
     /** Last valid custom isoline levels in lux. Empty or absent when the project has never set Custom. */

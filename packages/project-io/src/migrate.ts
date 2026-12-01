@@ -236,6 +236,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         planShowIsolines: scene.ui?.planShowIsolines,
         planValueLabels: normalizePlanValueLabels(scene.ui?.planValueLabels),
         showWorkplane: scene.ui?.showWorkplane,
+        showFixtures: scene.ui?.showFixtures,
         ...isolineSettingsToUi(isolineSettingsFromUi(scene.ui)),
         ...falseColorScaleMemoryToUi(scene.ui ?? {}),
       },

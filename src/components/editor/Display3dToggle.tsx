@@ -25,6 +25,8 @@ export function Display3dToggle({
   onShowValueLabelsChange,
   showWorkplane = true,
   onShowWorkplaneChange,
+  showFixtures = true,
+  onShowFixturesChange,
   className = "",
 }: {
   value: Display3dMode;
@@ -39,6 +41,8 @@ export function Display3dToggle({
   onShowValueLabelsChange?: (show: boolean) => void;
   showWorkplane?: boolean;
   onShowWorkplaneChange?: (show: boolean) => void;
+  showFixtures?: boolean;
+  onShowFixturesChange?: (show: boolean) => void;
   className?: string;
 }) {
   const surface = value === "greyscale" ? "greyscale" : "falsecolor";
@@ -71,6 +75,8 @@ export function Display3dToggle({
       <div className="inline-flex items-center gap-1" role="group" aria-label={tx("3D display mode / 3D 顯示模式")}>
         {btn("greyscale", tx("Greyscale / 灰階"))}
         {btn("falsecolor", tx("False colour / 偽彩"))}
+        {onShowFixturesChange &&
+          overlayBtn(showFixtures, tx("Fixtures / 燈具"), true, onShowFixturesChange)}
         {showIsolines &&
           onShowIsolinesChange &&
           overlayBtn(isolinesOn, tx("Isolines / 等照度線"), isolinesEnabled, onShowIsolinesChange)}

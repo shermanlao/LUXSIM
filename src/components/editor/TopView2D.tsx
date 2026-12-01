@@ -155,6 +155,8 @@ type Props = {
   falseColorScale?: FalseColorScale;
   /** Called after the static plan bitmap has been painted with the applied field. */
   onFalseColorFieldReady?: () => void;
+  /** When false, hide lighting fixture symbols and do not let them take hits. Default shown. */
+  showFixtures?: boolean;
   /** View-only: select is allowed, edit handles and moves are not. */
   readOnly?: boolean;
   /** When false, keep the plan mounted but ignore window shortcuts and pointer input. */
@@ -217,6 +219,7 @@ export function TopView2D({
   paintFalseColorField,
   showIsolines = false,
   showValueLabels = false,
+  showFixtures = true,
   falseColorScale,
   onFalseColorFieldReady,
   readOnly = false,
@@ -1079,21 +1082,22 @@ export function TopView2D({
       <canvas
         ref={staticRasterRef}
         data-plan-static-raster=""
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none absolute inset-0 z-0"
         style={{ display: "block", transformOrigin: "0 0" }}
         aria-hidden
       />
       <canvas
         ref={navSnapshotRef}
         data-plan-nav-snapshot=""
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none absolute inset-0 z-[2]"
         style={{ display: "none", transformOrigin: "0 0" }}
         aria-hidden
       />
       <svg
         ref={svgRef}
         viewBox={`0 0 ${viewW} ${viewH}`}
-        className="w-full h-full"
+        className="relative z-[1] w-full h-full"
+        data-plan-live-svg=""
         preserveAspectRatio="xMidYMid meet"
         onMouseDown={(e) => {
           if (e.button === PLAN_PAN_BUTTON || e.button !== 0 || panningRef.current) return;
@@ -1757,7 +1761,7 @@ export function TopView2D({
           );
         })}
 
-        {instances.map((inst) => {
+        {showFixtures && instances.map((inst) => {
           const s = toScreen(inst.position.x, inst.position.y);
           const selected = inst.instanceId === selectedId;
           return (

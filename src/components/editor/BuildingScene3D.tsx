@@ -273,6 +273,7 @@ export function BuildingScene3D({
   showValueLabels = false,
   showIsolines = false,
   showWorkplane = true,
+  showFixtures = true,
   active = true,
   viewReadyGeneration = 0,
   onViewReady,
@@ -298,6 +299,8 @@ export function BuildingScene3D({
   showValueLabels?: boolean;
   showIsolines?: boolean;
   showWorkplane?: boolean;
+  /** When false, hide lighting fixture meshes and do not let them take hits. Default shown. */
+  showFixtures?: boolean;
   /** When false, keep the WebGL tree mounted but pause rendering and input. */
   active?: boolean;
   /** Bumped each time the 3D view is shown so onViewReady can fire again. */
@@ -454,7 +457,7 @@ export function BuildingScene3D({
           />
         )}
 
-        {instances.map((lum) => {
+        {showFixtures && instances.map((lum) => {
           const selected = lum.instanceId === selectedId;
           return (
             <group
