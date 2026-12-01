@@ -6,6 +6,7 @@ import { absolutePath } from "@/lib/storage";
 import {
   officialAssetFileDownloadRequested,
   officialContentDisposition,
+  OFFICIAL_ASSET_FILE_CACHE_CONTROL,
 } from "@/lib/official-content-disposition";
 
 type Params = { params: Promise<{ token: string; assetId: string }> };
@@ -37,6 +38,7 @@ export async function GET(req: Request, { params }: Params) {
     return new NextResponse(data, {
       headers: {
         "Content-Type": MIME[ext] ?? "application/octet-stream",
+        "Cache-Control": OFFICIAL_ASSET_FILE_CACHE_CONTROL,
         "Content-Disposition": officialContentDisposition(
           download ? "attachment" : "inline",
           asset.fileName

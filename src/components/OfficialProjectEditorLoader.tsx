@@ -9,18 +9,39 @@ import { ProjectLoadingDialog } from "@/components/ProjectLoadingDialog";
 import type { OfficialProjectEditorPayload } from "@/lib/official-project-editor-state";
 import { officialProjectEditorEtag } from "@/lib/official-project-editor-state";
 import {
+  officialCanPaintCachedProjectOpen,
+  officialHoldServerPersist,
+  officialProjectOpenAfterRevision,
+} from "@/lib/official-project-open-flow";
+import {
   officialReadCachedProjectOpen,
   officialTouchCachedProjectOpen,
   officialWriteCachedProjectOpen,
-  officialProjectRevisionMatches,
 } from "@/lib/official-project-open-cache";
 
 type LoadState =
   | { status: "loading" }
-  | { status: "ready"; payload: OfficialProjectEditorPayload }
+  | {
+      status: "ready";
+      payload: OfficialProjectEditorPayload;
+      holdServerPersist: boolean;
+      editorGeneration: string;
+    }
+  | { status: "refreshing" }
   | { status: "missing" }
   | { status: "unauthorized" }
   | { status: "error"; message: string };
+
+function payloadFromCache(cached: OfficialProjectEditorPayload): OfficialProjectEditorPayload {
+  return {
+    id: cached.id,
+    name: cached.name,
+    updatedAt: cached.updatedAt,
+    scene: cached.scene,
+    results: cached.results,
+    assets: cached.assets,
+  };
+}
 
 export function OfficialProjectEditorLoader({
   projectId,
@@ -30,7 +51,7 @@ export function OfficialProjectEditorLoader({
   userId: string;
 }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
-  const { lang, tx } = useLocalizedText();
+  const { tx } = useLocalizedText();
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -39,49 +60,58 @@ export function OfficialProjectEditorLoader({
     async function load() {
       setState({ status: "loading" });
       try {
-        const [cached, revision] = await Promise.all([
-          officialReadCachedProjectOpen(userId, projectId),
-          fetchProjectRevision(projectId),
-        ]);
+        const cached = await officialReadCachedProjectOpen(userId, projectId);
         if (cancelled) return;
 
-        if (revision.kind === "unauthorized") {
+        const canPaint = officialCanPaintCachedProjectOpen(cached);
+        if (canPaint && cached) {
+          setState({
+            status: "ready",
+            payload: payloadFromCache(cached),
+            holdServerPersist: officialHoldServerPersist({
+              paintedFromCache: true,
+              revisionMatched: false,
+              refreshing: false,
+            }),
+            editorGeneration: cached.updatedAt,
+          });
+        }
+
+        const revision = await fetchProjectRevision(projectId);
+        if (cancelled) return;
+
+        const decision = officialProjectOpenAfterRevision(cached?.updatedAt ?? null, revision);
+
+        if (decision.action === "unauthorized") {
           setState({ status: "unauthorized" });
           return;
         }
-        if (revision.kind === "missing") {
+        if (decision.action === "missing") {
           setState({ status: "missing" });
           return;
         }
-        if (revision.kind === "error") {
-          setState({ status: "error", message: revision.message });
+        if (decision.action === "error") {
+          setState({ status: "error", message: decision.message });
           return;
         }
-
-        if (
-          cached &&
-          officialProjectRevisionMatches(cached.updatedAt, revision.updatedAt)
-        ) {
+        if (decision.action === "keep" && cached) {
           void officialTouchCachedProjectOpen(userId, projectId);
           setState({
             status: "ready",
-            payload: {
-              id: cached.id,
-              name: cached.name,
-              updatedAt: cached.updatedAt,
-              scene: cached.scene,
-              results: cached.results,
-              assets: cached.assets,
-            },
+            payload: payloadFromCache(cached),
+            holdServerPersist: false,
+            editorGeneration: cached.updatedAt,
           });
           return;
         }
 
+        if (decision.action === "refresh") {
+          setState({ status: "refreshing" });
+        }
+
         const payload = await fetchProjectEditorPayload(
           projectId,
-          cached
-            ? officialProjectEditorEtag(cached.id, cached.updatedAt)
-            : null
+          cached ? officialProjectEditorEtag(cached.id, cached.updatedAt) : null
         );
         if (cancelled) return;
         if (payload.kind === "unauthorized") {
@@ -97,24 +127,13 @@ export function OfficialProjectEditorLoader({
           return;
         }
         if (payload.kind === "not-modified") {
-          // Should not happen: revision already disagreed, or the cache
-          // disappeared after we sent its ETag. Fall through as an error
-          // rather than opening a snapshot we no longer have.
-          if (
-            cached &&
-            officialProjectRevisionMatches(cached.updatedAt, revision.updatedAt)
-          ) {
+          if (cached) {
             void officialTouchCachedProjectOpen(userId, projectId);
             setState({
               status: "ready",
-              payload: {
-                id: cached.id,
-                name: cached.name,
-                updatedAt: cached.updatedAt,
-                scene: cached.scene,
-                results: cached.results,
-                assets: cached.assets,
-              },
+              payload: payloadFromCache(cached),
+              holdServerPersist: false,
+              editorGeneration: cached.updatedAt,
             });
             return;
           }
@@ -134,7 +153,12 @@ export function OfficialProjectEditorLoader({
           results: payload.payload.results,
           assets: payload.payload.assets,
         });
-        setState({ status: "ready", payload: payload.payload });
+        setState({
+          status: "ready",
+          payload: payload.payload,
+          holdServerPersist: false,
+          editorGeneration: payload.payload.updatedAt,
+        });
       } catch {
         if (!cancelled) {
           setState({
@@ -157,11 +181,7 @@ export function OfficialProjectEditorLoader({
     }
   }, [state.status]);
 
-  if (state.status === "loading") {
-    return <ProjectLoadingDialog />;
-  }
-
-  if (state.status === "unauthorized") {
+  if (state.status === "loading" || state.status === "unauthorized" || state.status === "refreshing") {
     return <ProjectLoadingDialog />;
   }
 
@@ -192,6 +212,7 @@ export function OfficialProjectEditorLoader({
   return (
     <ProjectEditorLoadGate>
       <BuildingEditor
+        key={state.editorGeneration}
         projectId={state.payload.id}
         initialName={state.payload.name}
         initialScene={state.payload.scene}
@@ -199,6 +220,7 @@ export function OfficialProjectEditorLoader({
         initialAssets={state.payload.assets}
         initialUpdatedAt={state.payload.updatedAt}
         cacheUserId={userId}
+        holdServerPersist={state.holdServerPersist}
       />
     </ProjectEditorLoadGate>
   );

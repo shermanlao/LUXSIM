@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { OFFICIAL_ASSET_FILE_CACHE_CONTROL } from "@/lib/official-content-disposition";
 import fs from "fs/promises";
 import { prisma } from "@/lib/prisma";
 import { apiErrorResponse } from "@/lib/api-error";
@@ -49,7 +50,10 @@ export async function GET(_req: Request, { params }: Params) {
       data,
       metaJson: asset.metaJson,
     });
-    return NextResponse.json({ entities });
+    return NextResponse.json(
+      { entities },
+      { headers: { "Cache-Control": OFFICIAL_ASSET_FILE_CACHE_CONTROL } }
+    );
   } catch (e) {
     const authRes = apiErrorResponse(e);
     if (authRes.status !== 500) return authRes;

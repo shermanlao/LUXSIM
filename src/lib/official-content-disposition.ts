@@ -37,3 +37,10 @@ export function officialPlanAssetFileUrl(
   const url = `${assetApiBase}/assets/${assetId}/file`;
   return opts?.download ? `${url}?download=1` : url;
 }
+
+/**
+ * Browser HTTP cache for authenticated (or token-scoped) asset file fetches.
+ * private: do not store in shared caches. immutable + long max-age is safe
+ * because a replaced plan uses a new asset id and must not reuse the old file.
+ */
+export const OFFICIAL_ASSET_FILE_CACHE_CONTROL = "private, max-age=31536000, immutable";

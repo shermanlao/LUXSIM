@@ -243,7 +243,13 @@ import {
   snapshotProject,
   type ProjectSnapshot,
 } from "@/lib/project-autosave";
-import { officialWriteCachedProjectOpen } from "@/lib/official-project-open-cache";
+import {
+  officialReadCachedCadSourceEntities,
+  officialWriteCachedCadSourceEntities,
+  officialWriteCachedProjectOpen,
+} from "@/lib/official-project-open-cache";
+import { officialAssetCacheScope } from "@/lib/official-project-open-flow";
+import { useOfficialCachedAssetObjectUrl } from "@/components/useOfficialCachedAssetObjectUrl";
 import { useEditorPerformanceMonitor } from "@/lib/editor-display-quality";
 import { saveReminderDue, startSaveReminderEpoch } from "@/lib/save-reminder";
 import { useAccountSettings } from "@/components/AccountSettingsProvider";
@@ -443,6 +449,8 @@ type Props = {
   initialUpdatedAt?: string;
   /** Signed-in user, used to write the recent-project open cache after a save. */
   cacheUserId?: string;
+  /** When true, do not PATCH/save: a cache-first open is still verifying the server revision. */
+  holdServerPersist?: boolean;
 };
 
 export function BuildingEditor({
@@ -456,6 +464,7 @@ export function BuildingEditor({
   readOnly = false,
   shareBasePath,
   cacheUserId,
+  holdServerPersist = false,
 }: Props) {
   const { lang, tx } = useLocalizedText();
   const mobileReviewViewport = useMobileReviewLayout();
@@ -623,9 +632,16 @@ export function BuildingEditor({
       ? (underlay.pageRasterAssetId ?? underlay.assetId)
       : null;
   const assetApiBase = shareBasePath ?? `/api/projects/${projectId}`;
-  const underlayUrl = underlayDisplayAssetId
+  const networkUnderlayUrl = underlayDisplayAssetId
     ? `${assetApiBase}/assets/${underlayDisplayAssetId}/file`
     : null;
+  const assetCacheScope = officialAssetCacheScope({ cacheUserId, shareBasePath });
+  const underlayUrl = useOfficialCachedAssetObjectUrl({
+    scopeUserId: assetCacheScope,
+    projectId,
+    assetId: underlayDisplayAssetId,
+    networkUrl: networkUnderlayUrl,
+  });
   const dxfEntities: DxfEntity[] = underlay?.dxfEntities ?? EMPTY_DXF_ENTITIES;
 
   useEffect(() => {
@@ -958,7 +974,7 @@ export function BuildingEditor({
 
 
   async function save(nextScene = scene, nextResults = results, nextName = name) {
-    if (readOnly) return;
+    if (readOnly || holdServerPersist) return;
     if (saveInFlight.current) {
       saveQueued.current = true;
       return;
@@ -1012,7 +1028,7 @@ export function BuildingEditor({
   }
 
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || holdServerPersist) return;
     if (!accountLoaded) return;
     const toSave = sceneWithView(scene);
     const current = snapshotProject(name, toSave, results);
@@ -1036,7 +1052,7 @@ export function BuildingEditor({
     const timer = window.setTimeout(() => setSaveReminderOpen(true), due.remainingMs);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reminder interval on persistable data
-  }, [name, scene, results, autosaveMs, accountLoaded, reminderGeneration]);
+  }, [name, scene, results, autosaveMs, accountLoaded, reminderGeneration, holdServerPersist]);
 
   function deferSaveReminder() {
     setSaveReminderOpen(false);
@@ -2372,6 +2388,15 @@ export function BuildingEditor({
     if (!target) return [];
     const local = cadSourceEntitiesFromAsset(target.assetId);
     if (local.length) return local;
+    const scope = officialAssetCacheScope({ cacheUserId, shareBasePath });
+    if (scope && target.assetId) {
+      const cached = await officialReadCachedCadSourceEntities(scope, projectId, target.assetId);
+      if (Array.isArray(cached) && cached.length) {
+        const entities = cached as DxfEntity[];
+        cadSourceEntitiesByAssetRef.current.set(target.assetId, entities);
+        return entities;
+      }
+    }
     if (readOnly || shareBasePath || !target.assetId) {
       return target.dxfEntities ?? [];
     }
@@ -2388,6 +2413,14 @@ export function BuildingEditor({
       throw new Error(data.error || "Could not update plan layers / 無法更新圖則圖層");
     }
     cadSourceEntitiesByAssetRef.current.set(target.assetId, data.entities);
+    if (scope) {
+      void officialWriteCachedCadSourceEntities({
+        userId: scope,
+        projectId,
+        assetId: target.assetId,
+        entities: data.entities,
+      });
+    }
     return data.entities;
   }
 
