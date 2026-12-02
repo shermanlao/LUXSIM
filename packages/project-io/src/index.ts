@@ -714,6 +714,29 @@ export type {
 } from "./official-storey-outline";
 
 export {
+  STOREY_CONTOUR_FROM_PLAN_CREATED_STATUS,
+  STOREY_CONTOUR_FROM_PLAN_NO_OUTLINE_STATUS,
+  STOREY_CONTOUR_FROM_PLAN_NO_RASTER_STATUS,
+  STOREY_CONTOUR_FROM_PLAN_REPLACED_STATUS,
+  STOREY_CONTOUR_FROM_PLAN_USE_DXF_STATUS,
+  UNCALIBRATED_STOREY_CONTOUR_FROM_PLAN_STATUS,
+  officialCanShowCreateStoreyContourFromPlan,
+  officialInkMaskFromLuma,
+  officialOtsuThreshold,
+  officialPixelRingFromInkMask,
+  officialRasterStoreyContourBlockedReason,
+  officialSimplifyClosedRing,
+  officialStoreyContourFromInkMask,
+  officialStoreyContourFromLuma,
+  officialTraceOuterInkRing,
+  officialUnderlayPixelToWorldM,
+} from "./official-storey-contour-from-raster";
+export type {
+  OfficialRasterStoreyContourFailure,
+  OfficialRasterStoreyContourResult,
+} from "./official-storey-contour-from-raster";
+
+export {
   OFFICIAL_DXF_DEFAULT_LAYER,
   officialCadEntitiesLackLayerNames,
   officialCadLayerMetaIncomplete,

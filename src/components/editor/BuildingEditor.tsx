@@ -17,6 +17,11 @@ import {
   officialAppendDrawnRoom,
   officialApplyFromPlanGeometry,
   officialCanCreateRoomsFromDxf,
+  officialCanShowCreateStoreyContourFromPlan,
+  officialRasterStoreyContourBlockedReason,
+  STOREY_CONTOUR_FROM_PLAN_CREATED_STATUS,
+  STOREY_CONTOUR_FROM_PLAN_NO_OUTLINE_STATUS,
+  STOREY_CONTOUR_FROM_PLAN_REPLACED_STATUS,
   officialEnsureActiveStoreyForPlanBuild,
   formatOfficialFromPlanStatus,
   officialHasParsedCadLinework,
@@ -1425,6 +1430,44 @@ export function BuildingEditor({
   async function createStoreyAndRoomsFromPlan() {
     setAskBuildAfterPlanOpen(false);
     await runOfficialBuildFromPlan();
+  }
+
+  async function createStoreyContourFromPlan() {
+    const blocked = officialRasterStoreyContourBlockedReason(underlay);
+    if (blocked) {
+      setStatus(blocked.status);
+      return;
+    }
+    await officialWait.run(OFFICIAL_WAIT_COPY.creatingStoreyContourFromPlan, async () => {
+      const prepared = officialEnsureActiveStoreyForPlanBuild(scene, () => nid("storey"));
+      const storeyId = prepared.ui.activeStoreyId;
+      const planUnderlay = prepared.underlays.find((item) => item.storeyId === storeyId) ?? null;
+      const res = await fetch(`/api/projects/${projectId}/build-storey-contour-from-plan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ underlayId: planUnderlay?.id ?? null }),
+      });
+      const local = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        outline?: { x: number; y: number }[] | null;
+      };
+      if (!res.ok || !local.ok || !local.outline) {
+        setStatus(local.error || STOREY_CONTOUR_FROM_PLAN_NO_OUTLINE_STATUS);
+        return;
+      }
+      const applied = officialSetStoreyOutline(prepared, storeyId, local.outline);
+      if (!applied.ok) {
+        setStatus(applied.status || STOREY_CONTOUR_FROM_PLAN_NO_OUTLINE_STATUS);
+        return;
+      }
+      patchScene(() => applied.scene);
+      setStatus(
+        applied.replaced
+          ? STOREY_CONTOUR_FROM_PLAN_REPLACED_STATUS
+          : STOREY_CONTOUR_FROM_PLAN_CREATED_STATUS
+      );
+    });
   }
 
   function currentStoreyRoomIds(): string[] {
@@ -4592,6 +4635,20 @@ export function BuildingEditor({
                 </button>
                 <HelpTip helpKey="tool.createRoomsFromDxf" />
               </div>
+              {officialCanShowCreateStoreyContourFromPlan(underlay) && (
+              <div className="flex items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  data-help-key="tool.createStoreyContourFromPlan"
+                  className="btn btn-secondary w-full !text-xs justify-start"
+                  onClick={() => void createStoreyContourFromPlan()}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Create from plan / 從圖則建立")}
+                </button>
+                <HelpTip helpKey="tool.createStoreyContourFromPlan" />
+              </div>
+              )}
               <div className="flex items-center gap-1 pt-1">
                 <button
                   type="button"

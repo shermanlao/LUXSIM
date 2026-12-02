@@ -102,6 +102,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "目前樓層若有 DXF 底圖，或已轉換並含線稿的 DWG 底圖，此指令會先依主要可見線稿叢集的外邊界建立樓層輪廓（不會覆寫既有輪廓），再尋找房間或建築佈局——不是燈光或天花網格——並從佈局圖層上的封閉多段線、簡單封閉迴路或牆網面，或不是均勻小格網的房間大小封閉形狀，建立面積至少 1 m² 的房間。大型規則的相似小矩形網格會被略過。官方房間是沒有洞的簡單多邊形：若一間房完全落在另一間內且沒有連接牆，只保留內房。CIRCLE、ARC、ELLIPSE、SPLINE（只含擬合點的樣條亦同）、舊式 POLYLINE，以及 LWPOLYLINE 凸度也會描成多邊形。非網格的 3D POLYLINE 會以平面描繪（忽略 Z）。圖紙空間實體（組碼 67 = 1）不會顯示、吸附、取界或用來建房。多邊形網與多面網 POLYLINE 也會以平面描繪（忽略 Z）。CIRCLE、ARC、ELLIPSE、LWPOLYLINE 與 2D POLYLINE 的 3D 擠出（組碼 210/220/230）在平面描繪時會套用。LINE、SPLINE、3D POLYLINE 與網格頂點維持世界座標；變換後仍忽略 Z。新房間使用官方預設（維護係數 0.80、無 EN 範本）以及「房間高度」。比例跟隨目前的校正比例。既有房間不會被改動。若找不到房間佈局，而網站管理員已在管理設定啟用房間辨認 AI 並儲存 API 金鑰，應用程式會嘗試 AI 分析。若尚未設定 AI，會保留輪廓且不會加入雜亂房間。輪廓與任何新房間為一個復原步驟。",
   },
   {
+    helpKey: "tool.createStoreyContourFromPlan",
+    title: "Create from plan",
+    titleZh: "從圖則建立",
+    body: "When the current storey’s underlay is an imported PDF or image plan (with no CAD linework), use this after Calibrate scale to build the official storey contour from the calibrated plan. The command does not guess a scale: if the plan is not calibrated, the status bar asks you to calibrate first. On success, the existing official 3D view can show the storey even with no rooms. An explicit run replaces a previous official contour. If no valid outer outline can be found, the status bar says so and an existing contour is left unchanged. This command does not create rooms from a PDF or image; draw rooms by hand, or import a DXF or DWG and use Create rooms from DXF. Hidden on a DXF or converted DWG underlay, where Create rooms from DXF stays the official path.",
+    bodyZh: "若目前樓層的底圖是已匯入的 PDF 或圖像圖則（沒有 CAD 描線），請先用「校正比例」設定實際距離，再使用此指令從已校正的圖則建立官方樓層輪廓。指令不會自行猜測比例：尚未校正時，狀態列會提示先校正。成功後即可用現有的官方 3D 視圖查看該樓層（即使尚未有房間）。明確再執行會取代先前的官方輪廓。若找不到有效外廓，狀態列會說明，既有輪廓維持不變。此指令不會由 PDF 或圖像建立房間；請手動畫房，或匯入 DXF／DWG 後使用「從 DXF 建立房間」。在 DXF 或已轉換的 DWG 底圖上不會顯示此指令，仍請使用「從 DXF 建立房間」。",
+  },
+  {
     helpKey: "tool.unionRooms",
     title: "Union rooms",
     titleZh: "聯集房間",
