@@ -34,6 +34,8 @@ export function ViewOnlyProject(props: {
   results: ResultsV2;
   assets: AssetRow[];
   luminaires: LumRow[];
+  /** Official iframe-ready view: still view-only, with compact site chrome. */
+  embed?: boolean;
 }) {
   const photometry: Record<string, PhotometricData> = {};
   for (const lum of props.luminaires) {
@@ -51,6 +53,7 @@ export function ViewOnlyProject(props: {
           initialLibrary={props.luminaires}
           initialPhotometry={photometry}
           readOnly
+          embed={props.embed}
           shareBasePath={`/api/share/${props.token}`}
         />
       </ProjectEditorLoadGate>

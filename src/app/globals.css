@@ -2445,3 +2445,21 @@ body:has(.cad-editor-root) header nav {
 .generate-ldt-dialog .label {
   color: #b8c8d0;
 }
+
+/* Official embed view (/embed/[token]): compact chrome, no account/login,
+   fills the iframe. Site footer stays hidden via the CAD editor shell rules. */
+.app-shell--embed {
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.app-shell--embed > header {
+  flex-shrink: 0;
+}
+.app-shell--embed > main {
+  min-height: 0;
+  overflow: hidden;
+}
+.cad-editor--embed {
+  min-height: 0;
+}

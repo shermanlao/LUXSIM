@@ -453,6 +453,8 @@ type Props = {
   initialPhotometry?: Record<string, PhotometricData>;
   /** When set, the editor is browse-only: no save, calc, or scene edits. */
   readOnly?: boolean;
+  /** Official embed view of a view-only share (still browse-only). */
+  embed?: boolean;
   /** Prefix for underlay/asset fetches, e.g. /api/share/<token>. */
   shareBasePath?: string;
   /** Server updatedAt of the snapshot this editor was opened from. */
@@ -472,6 +474,7 @@ export function BuildingEditor({
   initialLibrary = [],
   initialPhotometry = {},
   readOnly = false,
+  embed = false,
   shareBasePath,
   cacheUserId,
   holdServerPersist = false,
@@ -4235,7 +4238,7 @@ export function BuildingEditor({
   );
 
   return (
-    <div className={`cad-editor${readOnly ? " cad-editor--view-only" : ""}${mobileReview ? " cad-editor--review" : ""}`}>
+    <div className={`cad-editor${readOnly ? " cad-editor--view-only" : ""}${embed ? " cad-editor--embed" : ""}${mobileReview ? " cad-editor--review" : ""}`}>
       {officialWait.dialog}
       <OfficialFullPdfExportDialog
         open={fullPdfPickerOpen}
