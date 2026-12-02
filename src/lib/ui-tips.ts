@@ -91,8 +91,15 @@ export const UI_TIPS: UiTipSeed[] = [
     helpKey: "tool.addWindow",
     title: "Add window",
     titleZh: "加窗",
-    body: "Click a wall in Top view to place a window. The opening sits on the room wall you click, or on the official storey contour if that is the closer wall. It is an opening in the wall, not a hole in the room polygon. Set width, height, and sill height in millimetres before placing, or edit them in Properties afterwards (bare numbers are millimetres). Drag the window along the wall to move it. Delete or Backspace removes the selected window. If two rooms share a wall, only the wall you clicked gets the opening. Doors are not included yet.",
-    bodyZh: "在俯視圖的牆上點一下以放置窗戶。開孔會落在你點選的房間牆上；若較接近的是官方樓層輪廓，則落在該輪廓牆上。這是牆上的開孔，不是在房間多邊形上挖洞。放置前可先設定寬度、高度與窗台高度（毫米；純數字即為毫米），也可在放置後於屬性中修改。沿牆拖曳可移動窗戶。Delete 或 Backspace 會刪除已選窗戶。兩房共用牆時，只會在你點選的那一面牆上開孔。本版本尚未包含門。",
+    body: "Click a wall in Top view to place a window. The opening sits on the room wall you click, or on the official storey contour if that is the closer wall. It is an opening in the wall, not a hole in the room polygon. Set width, height, and sill height in millimetres before placing, or edit them in Properties afterwards (bare numbers are millimetres). Drag the window along the wall to move it. Delete or Backspace removes the selected window. If two rooms share a wall, only the wall you clicked gets the opening. A window cannot overlap another window or a door on the same wall.",
+    bodyZh: "在俯視圖的牆上點一下以放置窗戶。開孔會落在你點選的房間牆上；若較接近的是官方樓層輪廓，則落在該輪廓牆上。這是牆上的開孔，不是在房間多邊形上挖洞。放置前可先設定寬度、高度與窗台高度（毫米；純數字即為毫米），也可在放置後於屬性中修改。沿牆拖曳可移動窗戶。Delete 或 Backspace 會刪除已選窗戶。兩房共用牆時，只會在你點選的那一面牆上開孔。窗戶不可與同一面牆上的另一個窗戶或門重疊。",
+  },
+  {
+    helpKey: "tool.addDoor",
+    title: "Add door",
+    titleZh: "加門",
+    body: "Click a wall in Top view to place a door. The opening sits on the room wall you click, or on the official storey contour if that is the closer wall. It is an opening in the wall, not a hole in the room polygon. Set width, height, and threshold height in millimetres before placing, or edit them in Properties afterwards (bare numbers are millimetres). The default threshold is 0 mm, flush with the finished floor (the same height field as a window sill). Drag the door along the wall to move it. Delete or Backspace removes the selected door. If two rooms share a wall, only the wall you clicked gets the opening. A door cannot overlap another door or a window on the same wall.",
+    bodyZh: "在俯視圖的牆上點一下以放置門。開孔會落在你點選的房間牆上；若較接近的是官方樓層輪廓，則落在該輪廓牆上。這是牆上的開孔，不是在房間多邊形上挖洞。放置前可先設定寬度、高度與門檻高度（毫米；純數字即為毫米），也可在放置後於屬性中修改。門檻預設為 0 mm，與完成地面齊平（與窗台使用同一高度欄位）。沿牆拖曳可移動門。Delete 或 Backspace 會刪除已選門。兩房共用牆時，只會在你點選的那一面牆上開孔。門不可與同一面牆上的另一道門或窗戶重疊。",
   },
   {
     helpKey: "tool.drawRect",

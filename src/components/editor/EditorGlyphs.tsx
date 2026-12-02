@@ -118,3 +118,14 @@ export function IconAddWindow({ className = "w-4 h-4" }: { className?: string })
     </svg>
   );
 }
+
+export function IconAddDoor({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="6" y="3" width="12" height="18" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M18 21c0-6.6-5.4-12-12-12" stroke="currentColor" strokeWidth="1.4" />
+      <line x1="18" y1="21" x2="8" y2="11" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+

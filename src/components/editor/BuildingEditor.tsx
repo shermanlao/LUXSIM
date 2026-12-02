@@ -28,7 +28,6 @@ import {
   officialSetRoomPolygon,
   officialAddWindowAt,
   officialDeleteWindow,
-  officialRebindWindowsOnHost,
   officialUpdateWindow,
   officialWindowsOf,
   officialWindowHostPolygon,
@@ -38,6 +37,15 @@ import {
   OFFICIAL_DEFAULT_WINDOW_HEIGHT_M,
   OFFICIAL_DEFAULT_WINDOW_SILL_M,
   OFFICIAL_DEFAULT_WINDOW_WIDTH_M,
+  officialAddDoorAt,
+  officialDeleteDoor,
+  officialUpdateDoor,
+  officialDoorsOf,
+  officialRebindOpeningsOnHost,
+  ADD_DOOR_HINT_STATUS,
+  OFFICIAL_DEFAULT_DOOR_HEIGHT_M,
+  OFFICIAL_DEFAULT_DOOR_THRESHOLD_M,
+  OFFICIAL_DEFAULT_DOOR_WIDTH_M,
   officialUnionRooms,
   officialSubtractRooms,
   officialIntersectRooms,
@@ -359,6 +367,7 @@ import { OfficialWaitDialog } from "@/components/OfficialWaitDialog";
 import { useOfficialWaitDialog } from "@/components/useOfficialWaitDialog";
 import { ProjectSharePanel } from "@/components/editor/ProjectSharePanel";
 import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
+import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
 import { OFFICIAL_WAIT_COPY, officialWaitAfterPaint, officialWaitBeforeWork, officialWaitYield } from "@/lib/official-wait-dialog";
 import { officialSaveBlob, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
 import { runOfficialFullPdfExport } from "@/lib/official-full-pdf-export";
@@ -372,6 +381,7 @@ import { falseColorScalesEqual, shouldApplyViewFalseColorScale } from "@/lib/fal
 import { HelpTip } from "@/components/HelpTip";
 import { libraryConeLabel, luminaireListLabel } from "@/lib/luminaire-origin";
 import {
+  IconAddDoor,
   IconAddWindow,
   IconCalibrate,
   IconDrawRoom,
@@ -511,9 +521,13 @@ export function BuildingEditor({
   sourceCacheRef.current = sourceCache;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedWindowId, setSelectedWindowId] = useState<string | null>(null);
+  const [selectedDoorId, setSelectedDoorId] = useState<string | null>(null);
   const [windowWidthMm, setWindowWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_WIDTH_M))));
   const [windowHeightMm, setWindowHeightMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_HEIGHT_M))));
   const [windowSillMm, setWindowSillMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_SILL_M))));
+  const [doorWidthMm, setDoorWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_DOOR_WIDTH_M))));
+  const [doorHeightMm, setDoorHeightMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_DOOR_HEIGHT_M))));
+  const [doorThresholdMm, setDoorThresholdMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_DOOR_THRESHOLD_M))));
   const [status, setStatus] = useState<string | null>(null);
   const officialWait = useOfficialWaitDialog();
   const [fullPdfPickerOpen, setFullPdfPickerOpen] = useState(false);
@@ -625,6 +639,7 @@ export function BuildingEditor({
 
   const selected = scene.instances.find((l) => l.instanceId === selectedId) ?? null;
   const selectedWindow = officialWindowsOf(scene).find((w) => w.id === selectedWindowId) ?? null;
+  const selectedDoor = officialDoorsOf(scene).find((d) => d.id === selectedDoorId) ?? null;
   const activeRoom = scene.rooms.find((r) => r.id === scene.ui.activeRoomId) ?? null;
   const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
   const storeyAggregate = useMemo(
@@ -1160,6 +1175,8 @@ export function BuildingEditor({
       storeyId: nid("storey"),
       nextRoomId: () => nid("room"),
       nextInstanceId: () => nid("fix"),
+      nextWindowId: () => nid("win"),
+      nextDoorId: () => nid("door"),
     });
     setStatus(result.status);
     if (result.ok) {
@@ -1214,6 +1231,7 @@ export function BuildingEditor({
     }
     patchSceneUi((s) => ({ ...s, ui: { ...s.ui, tool } }));
     if (tool === "addWindow") setStatus(ADD_WINDOW_HINT_STATUS);
+    if (tool === "addDoor") setStatus(ADD_DOOR_HINT_STATUS);
   }
 
   function windowPlaceDims() {
@@ -1239,6 +1257,7 @@ export function BuildingEditor({
       setStatus(result.status);
       if (result.ok) {
         setSelectedWindowId(result.window.id);
+        setSelectedDoorId(null);
         setSelectedId(null);
         return result.scene;
       }
@@ -1304,6 +1323,95 @@ export function BuildingEditor({
     setSelectedWindowId((id) => (id === windowId ? null : id));
   }
 
+  function doorPlaceDims() {
+    return {
+      widthM: parseLengthToM(doorWidthMm) ?? OFFICIAL_DEFAULT_DOOR_WIDTH_M,
+      heightM: parseLengthToM(doorHeightMm) ?? OFFICIAL_DEFAULT_DOOR_HEIGHT_M,
+      sillHeightM: parseLengthToM(doorThresholdMm) ?? OFFICIAL_DEFAULT_DOOR_THRESHOLD_M,
+    };
+  }
+
+  function addDoorAtPoint(point: { x: number; y: number }, maxDistanceM: number) {
+    if (readOnly) return;
+    const dims = doorPlaceDims();
+    patchScene((s) => {
+      const result = officialAddDoorAt(s, {
+        id: nid("door"),
+        storeyId: s.ui.activeStoreyId,
+        point,
+        maxDistanceM,
+        preferHostId: s.ui.activeRoomId,
+        ...dims,
+      });
+      setStatus(result.status);
+      if (result.ok) {
+        setSelectedDoorId(result.door.id);
+        setSelectedWindowId(null);
+        setSelectedId(null);
+        return result.scene;
+      }
+      return s;
+    });
+  }
+
+  function updateSelectedDoor(
+    patch: Partial<{ widthM: number; heightM: number; sillHeightM: number; offsetM: number }>
+  ) {
+    if (readOnly || !selectedDoorId) return;
+    patchScene((s) => {
+      const result = officialUpdateDoor(s, selectedDoorId, patch);
+      if (!result.ok) {
+        setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    });
+  }
+
+  function moveDoorOffset(doorId: string, offsetM: number, opts?: { discrete?: boolean }) {
+    if (readOnly) return;
+    const apply = (s: ProjectSceneV2) => {
+      const current = officialDoorsOf(s).find((d) => d.id === doorId);
+      if (!current) return s;
+      const polygon = officialWindowHostPolygon(s, current);
+      if (!polygon) return s;
+      const edge = officialWindowEdge(polygon, current.wallIndex);
+      if (!edge) return s;
+      const clamped = officialClampWindowOffsetM(offsetM, current.widthM, edge.lengthM);
+      const result = officialUpdateDoor(s, doorId, { offsetM: clamped });
+      if (!result.ok) {
+        if (opts?.discrete) setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    };
+    if (opts?.discrete) {
+      endCoalesce();
+      patchScene(apply);
+      return;
+    }
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    patchScene(apply);
+  }
+
+  function deleteDoorById(doorId: string) {
+    if (readOnly) return;
+    endCoalesce();
+    patchScene((s) => {
+      const result = officialDeleteDoor(s, doorId);
+      setStatus(result.status);
+      return result.ok ? result.scene : s;
+    });
+    setSelectedDoorId((id) => (id === doorId ? null : id));
+  }
+
   function drawRoomPolygon(points: Vec2[]) {
     if (refuseUncalibratedDrawRoom()) return;
     const valid = officialValidateSimplePolygon(points);
@@ -1335,7 +1443,7 @@ export function BuildingEditor({
       const prev = s.storeys.find((storey) => storey.id === storeyId)?.outline;
       const result = officialSetStoreyOutline(s, storeyId, points);
       if (!result.ok) return s;
-      return officialRebindWindowsOnHost(
+      return officialRebindOpeningsOnHost(
         result.scene,
         { hostKind: "storey", hostId: storeyId },
         prev ?? null,
@@ -1420,7 +1528,7 @@ export function BuildingEditor({
         });
         next =
           outline && outline.length >= 3
-            ? officialRebindWindowsOnHost(
+            ? officialRebindOpeningsOnHost(
                 applied.scene,
                 { hostKind: "storey", hostId: storeyId },
                 prevOutline ?? null,
@@ -1617,7 +1725,7 @@ export function BuildingEditor({
         });
         next =
           outline && outline.length >= 3
-            ? officialRebindWindowsOnHost(
+            ? officialRebindOpeningsOnHost(
                 applied.scene,
                 { hostKind: "storey", hostId: storeyId },
                 prevOutline ?? null,
@@ -2506,7 +2614,7 @@ export function BuildingEditor({
       patchScene((s) => {
         const prev = s.rooms.find((room) => room.id === roomId)?.polygon;
         const next = officialSetRoomPolygon(s, roomId, polygon);
-        return officialRebindWindowsOnHost(next, { hostKind: "room", hostId: roomId }, prev, polygon);
+        return officialRebindOpeningsOnHost(next, { hostKind: "room", hostId: roomId }, prev, polygon);
       });
       return;
     }
@@ -2521,7 +2629,7 @@ export function BuildingEditor({
     patchScene((s) => {
       const prev = s.rooms.find((room) => room.id === roomId)?.polygon;
       const next = officialSetRoomPolygon(s, roomId, polygon);
-      return officialRebindWindowsOnHost(next, { hostKind: "room", hostId: roomId }, prev, polygon);
+      return officialRebindOpeningsOnHost(next, { hostKind: "room", hostId: roomId }, prev, polygon);
     });
   }
 
@@ -3970,6 +4078,7 @@ export function BuildingEditor({
   const showConstructionTools = workflow === "construction" && !readOnly;
   const showRightConstructionRoom = workflow === "construction" && !selected && !!activeRoom;
   const showRightWindow = workflow === "construction" && !!selectedWindow;
+  const showRightDoor = workflow === "construction" && !!selectedDoor;
   const showRightCalculationRoom = workflow === "calculation" && !!activeRoom;
   const showRightFixtureProps = workflow === "light" && !!selected;
   const showRightFixtureLibrary = workflow === "light";
@@ -3980,6 +4089,7 @@ export function BuildingEditor({
       hasRightContent:
         showRightConstructionRoom ||
         showRightWindow ||
+        showRightDoor ||
         showRightCalculationRoom ||
         showRightFixtureProps ||
         showRightFixtureLibrary ||
@@ -4189,17 +4299,35 @@ export function BuildingEditor({
           selectedId={selectedId}
           onSelect={(id) => {
             setSelectedId(id);
-            if (id) setSelectedWindowId(null);
+            if (id) {
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+            }
           }}
           selectedWindowId={selectedWindowId}
           onSelectWindow={(id) => {
             setSelectedWindowId(id);
-            if (id) setSelectedId(null);
+            if (id) {
+              setSelectedId(null);
+              setSelectedDoorId(null);
+            }
           }}
           onAddWindowAt={addWindowAtPoint}
           onMoveWindowOffset={moveWindowOffset}
           onDeleteWindow={deleteWindowById}
           onCancelAddWindow={() => selectEditorTool("select")}
+          selectedDoorId={selectedDoorId}
+          onSelectDoor={(id) => {
+            setSelectedDoorId(id);
+            if (id) {
+              setSelectedId(null);
+              setSelectedWindowId(null);
+            }
+          }}
+          onAddDoorAt={addDoorAtPoint}
+          onMoveDoorOffset={moveDoorOffset}
+          onDeleteDoor={deleteDoorById}
+          onCancelAddDoor={() => selectEditorTool("select")}
           photometry={photoCache}
           onDropLuminaire={(id, x, y) => placeAt(id, x, y)}
           onMoveInstance={(id, x, y) => moveInstance(id, x, y)}
@@ -4854,6 +4982,7 @@ export function BuildingEditor({
                 ["drawRoom", "Draw room / 畫房", "tool.drawRoom", IconDrawRoom] as const,
                 ["drawStoreyContour", "Draw storey contour / 樓層輪廓", "tool.drawStoreyContour", IconDrawRoom] as const,
                 ["addWindow", "Add window / 加窗", "tool.addWindow", IconAddWindow] as const,
+                ["addDoor", "Add door / 加門", "tool.addDoor", IconAddDoor] as const,
                 ["calibrate", "Calibrate scale / 校正比例", null, IconCalibrate] as const,
               ] as const
             ).map(([tool, label, helpKey, Icon]) => (
@@ -4916,6 +5045,34 @@ export function BuildingEditor({
                 />
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(ADD_WINDOW_HINT_STATUS)}
+                </p>
+              </div>
+            )}
+            {scene.ui.tool === "addDoor" && (
+              <div className="space-y-2">
+                <label className="label">{tx("Width (mm) / 寬度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={doorWidthMm}
+                  onChange={(e) => setDoorWidthMm(e.target.value)}
+                />
+                <label className="label">{tx("Height (mm) / 高度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={doorHeightMm}
+                  onChange={(e) => setDoorHeightMm(e.target.value)}
+                />
+                <label className="label">{tx("Threshold (mm) / 門檻高度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={doorThresholdMm}
+                  onChange={(e) => setDoorThresholdMm(e.target.value)}
+                />
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(ADD_DOOR_HINT_STATUS)}
                 </p>
               </div>
             )}
@@ -5251,7 +5408,7 @@ export function BuildingEditor({
               />
             </details>
           )}
-          {(showRightConstructionRoom || showRightWindow || showRightCalculationRoom || showRightFixtureProps) && (
+          {(showRightConstructionRoom || showRightWindow || showRightDoor || showRightCalculationRoom || showRightFixtureProps) && (
             <p className="cad-section-title">{tx("Properties / 屬性")}</p>
           )}
           {showRightWindow && selectedWindow && (
@@ -5263,7 +5420,16 @@ export function BuildingEditor({
               onDelete={() => deleteWindowById(selectedWindow.id)}
             />
           )}
-          {showRightConstructionRoom && !showRightWindow && (
+          {showRightDoor && selectedDoor && (
+            <OfficialDoorPanel
+              door={selectedDoor}
+              scene={scene}
+              readOnly={readOnly}
+              onChange={updateSelectedDoor}
+              onDelete={() => deleteDoorById(selectedDoor.id)}
+            />
+          )}
+          {showRightConstructionRoom && !showRightWindow && !showRightDoor && (
             <div className="cad-props-card space-y-2" data-construction-room-props="">
               <p className="text-xs font-semibold">{activeRoom.name}</p>
               <div className="flex items-center justify-between">

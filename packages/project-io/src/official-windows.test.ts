@@ -183,7 +183,7 @@ describe("official windows model", () => {
     expect(officialValidateWindow(added.scene, added.window)).toBeNull();
   });
 
-  it("rebinds a window onto the edited wall and does not invent a door object", () => {
+  it("rebinds a window onto the edited wall", () => {
     const added = addAt(roomScene(), { x: 3, y: 0 });
     expect(added.ok).toBe(true);
     if (!added.ok) return;
@@ -206,10 +206,7 @@ describe("official windows model", () => {
     const types = readFileSync(path.join(process.cwd(), "packages/project-io/src/types.ts"), "utf8");
     expect(types).toContain("export interface OfficialWindow");
     expect(types).toContain("Not a door object");
-    expect(types).not.toMatch(/export interface OfficialDoor/);
-    expect(types).not.toMatch(/\bdoors\s*\?:/);
     const moduleSrc = readFileSync(path.join(process.cwd(), "packages/project-io/src/official-windows.ts"), "utf8");
-    expect(moduleSrc).not.toMatch(/\bdoors\s*:/);
-    expect(moduleSrc).not.toMatch(/export interface OfficialDoor/);
+    expect(moduleSrc).toContain("officialOpeningsOverlap");
   });
 });

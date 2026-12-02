@@ -30,6 +30,8 @@ import {
   officialWindowHostPolygon,
   officialWindowPlanEnds,
   officialWindowEdge,
+  officialDoorsOnStorey,
+  officialDoorPlanEnds,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
 import { applyRoomDrag, ROOM_TRANSLATE_ENABLED, shouldBeginRoomDrag } from "@/lib/room-drag";
@@ -171,6 +173,12 @@ type Props = {
   onMoveWindowOffset?: (windowId: string, offsetM: number, opts?: { discrete?: boolean }) => void;
   onDeleteWindow?: (windowId: string) => void;
   onCancelAddWindow?: () => void;
+  selectedDoorId?: string | null;
+  onSelectDoor?: (id: string | null) => void;
+  onAddDoorAt?: (point: Vec2, maxDistanceM: number) => void;
+  onMoveDoorOffset?: (doorId: string, offsetM: number, opts?: { discrete?: boolean }) => void;
+  onDeleteDoor?: (doorId: string) => void;
+  onCancelAddDoor?: () => void;
 };
 
 function isTypingField(el: EventTarget | null) {
@@ -240,6 +248,12 @@ export function TopView2D({
   onMoveWindowOffset,
   onDeleteWindow,
   onCancelAddWindow,
+  selectedDoorId = null,
+  onSelectDoor,
+  onAddDoorAt,
+  onMoveDoorOffset,
+  onDeleteDoor,
+  onCancelAddDoor,
 }: Props) {
   const anyFilletPickActive = filletPickActive || filletAllPickActive;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -269,6 +283,7 @@ export function TopView2D({
   const [activeVertex, setActiveVertex] = useState<{ roomId: string; index: number } | null>(null);
   const lastPointerRef = useRef<{ clientX: number; clientY: number; world: Vec2 } | null>(null);
   const windowDragRef = useRef<{ id: string; a: Vec2; b: Vec2 } | null>(null);
+  const doorDragRef = useRef<{ id: string; a: Vec2; b: Vec2 } | null>(null);
   const grabOffset = useRef({ x: 0, y: 0 });
   const roomDragOrigin = useRef<Vec2 | null>(null);
   const roomDragApplied = useRef<Vec2>({ x: 0, y: 0 });
@@ -442,6 +457,7 @@ export function TopView2D({
   }
 
   const storeyWindows = officialWindowsOnStorey(scene, storeyId);
+  const storeyDoors = officialDoorsOnStorey(scene, storeyId);
 
   const dxfWorldEntities = useMemo(
     () => officialDxfEntitiesToWorld(dxfEntities, underlay),
@@ -580,6 +596,21 @@ export function TopView2D({
         onCancelAddWindow?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "addDoor") {
+        e.preventDefault();
+        onCancelAddDoor?.();
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedDoorId &&
+        onDeleteDoor &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteDoor(selectedDoorId);
+        return;
+      }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
         selectedWindowId &&
@@ -655,6 +686,9 @@ export function TopView2D({
     selectedWindowId,
     onDeleteWindow,
     onCancelAddWindow,
+    selectedDoorId,
+    onDeleteDoor,
+    onCancelAddDoor,
     readOnly,
   ]);
 
@@ -1195,9 +1229,14 @@ export function TopView2D({
             onAddWindowAt(w, addWindowPickDistanceM(e.clientX, e.clientY));
             return;
           }
+          if (scene.ui.tool === "addDoor" && onAddDoorAt && !readOnly) {
+            onAddDoorAt(w, addWindowPickDistanceM(e.clientX, e.clientY));
+            return;
+          }
           setActiveVertex(null);
           onSelect(null);
           onSelectWindow?.(null);
+          onSelectDoor?.(null);
         }}
         onMouseMove={(e) => {
           if (panningRef.current) return;
@@ -1207,6 +1246,12 @@ export function TopView2D({
           if (windowDragRef.current && onMoveWindowOffset && !readOnly) {
             const drag = windowDragRef.current;
             onMoveWindowOffset(drag.id, offsetAlongSegment(drag.a, drag.b, raw));
+            snapMarkerRef.current?.setHit(null);
+            return;
+          }
+          if (doorDragRef.current && onMoveDoorOffset && !readOnly) {
+            const drag = doorDragRef.current;
+            onMoveDoorOffset(drag.id, offsetAlongSegment(drag.a, drag.b, raw));
             snapMarkerRef.current?.setHit(null);
             return;
           }
@@ -1272,6 +1317,12 @@ export function TopView2D({
                   e.stopPropagation();
                   const snapped = snappedWorldAt(e.clientX, e.clientY);
                   onAddWindowAt({ x: snapped.x, y: snapped.y }, addWindowPickDistanceM(e.clientX, e.clientY));
+                  return;
+                }
+                if (scene.ui.tool === "addDoor" && onAddDoorAt && !readOnly) {
+                  e.stopPropagation();
+                  const snapped = snappedWorldAt(e.clientX, e.clientY);
+                  onAddDoorAt({ x: snapped.x, y: snapped.y }, addWindowPickDistanceM(e.clientX, e.clientY));
                   return;
                 }
                 if (drawing || scene.ui.tool === "calibrate") return;
@@ -1661,7 +1712,7 @@ export function TopView2D({
                 e.stopPropagation();
                 onSelectWindow?.(windowItem.id);
                 onSelect(null);
-                if (readOnly || scene.ui.tool === "addWindow") return;
+                if (readOnly || scene.ui.tool === "addWindow" || scene.ui.tool === "addDoor") return;
                 if (!edge || !onMoveWindowOffset) return;
                 windowDragRef.current = { id: windowItem.id, a: edge.a, b: edge.b };
                 const finish = (ev: MouseEvent) => {
@@ -1705,6 +1756,93 @@ export function TopView2D({
               />
               <line x1={gax2.x} y1={gax2.y} x2={ga.x} y2={ga.y} stroke={stroke} strokeWidth={1.6} />
               <line x1={gbx2.x} y1={gbx2.y} x2={gb.x} y2={gb.y} stroke={stroke} strokeWidth={1.6} />
+            </g>
+          );
+        })}
+
+        {storeyDoors.map((doorItem) => {
+          const polygon = officialWindowHostPolygon(scene, doorItem);
+          if (!polygon) return null;
+          const ends = officialDoorPlanEnds(polygon, doorItem);
+          if (!ends) return null;
+          const edge = officialWindowEdge(polygon, doorItem.wallIndex);
+          const selected = doorItem.id === selectedDoorId;
+          const stroke = selected ? "#e8c27a" : "#c48a4a";
+          const sa = toScreen(ends.a.x, ends.a.y);
+          const sb = toScreen(ends.b.x, ends.b.y);
+          const alongX = ends.b.x - ends.a.x;
+          const alongY = ends.b.y - ends.a.y;
+          const alongLen = Math.hypot(alongX, alongY) || 1;
+          const ux = alongX / alongLen;
+          const uy = alongY / alongLen;
+          const nlen = Math.hypot(ends.inward.x, ends.inward.y) || 1;
+          const nx = ends.inward.x / nlen;
+          const ny = ends.inward.y / nlen;
+          const swing = Math.PI / 5;
+          const lx = ux * Math.cos(swing) + nx * Math.sin(swing);
+          const ly = uy * Math.cos(swing) + ny * Math.sin(swing);
+          const tip = toScreen(ends.a.x + lx * alongLen, ends.a.y + ly * alongLen);
+          const arcPts: string[] = [];
+          for (let i = 0; i <= 8; i += 1) {
+            const ang = (swing * i) / 8;
+            const px = ends.a.x + (ux * Math.cos(ang) + nx * Math.sin(ang)) * alongLen;
+            const py = ends.a.y + (uy * Math.cos(ang) + ny * Math.sin(ang)) * alongLen;
+            const s = toScreen(px, py);
+            arcPts.push(`${s.x},${s.y}`);
+          }
+          return (
+            <g
+              key={doorItem.id}
+              data-official-door={doorItem.id}
+              data-official-door-selected={selected ? "true" : undefined}
+              style={{ cursor: "pointer" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || panningRef.current) return;
+                e.stopPropagation();
+                onSelectDoor?.(doorItem.id);
+                onSelect(null);
+                onSelectWindow?.(null);
+                if (readOnly || scene.ui.tool === "addWindow" || scene.ui.tool === "addDoor") return;
+                if (!edge || !onMoveDoorOffset) return;
+                doorDragRef.current = { id: doorItem.id, a: edge.a, b: edge.b };
+                const finish = (ev: MouseEvent) => {
+                  window.removeEventListener("mouseup", finish);
+                  const drag = doorDragRef.current;
+                  if (!drag) return;
+                  const worldPt = toWorld(ev.clientX, ev.clientY);
+                  onMoveDoorOffset(drag.id, offsetAlongSegment(drag.a, drag.b, worldPt), {
+                    discrete: true,
+                  });
+                  doorDragRef.current = null;
+                };
+                window.addEventListener("mouseup", finish);
+              }}
+            >
+              <line
+                x1={sa.x}
+                y1={sa.y}
+                x2={sb.x}
+                y2={sb.y}
+                stroke="transparent"
+                strokeWidth={12}
+              />
+              <line
+                x1={sa.x}
+                y1={sa.y}
+                x2={sb.x}
+                y2={sb.y}
+                stroke={stroke}
+                strokeWidth={selected ? 3 : 2.5}
+                strokeLinecap="butt"
+              />
+              <line x1={sa.x} y1={sa.y} x2={tip.x} y2={tip.y} stroke={stroke} strokeWidth={1.8} />
+              <polyline
+                points={arcPts.join(" ")}
+                fill="none"
+                stroke={stroke}
+                strokeWidth={1.2}
+                opacity={0.95}
+              />
             </g>
           );
         })}

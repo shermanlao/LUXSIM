@@ -28,6 +28,8 @@ import {
   officialStoreyOutlineRing,
   officialWindowOpeningSpec,
   officialWindowsForHost,
+  officialDoorOpeningSpec,
+  officialDoorsForHost,
 } from "@luxsim/project-io";
 import { officialIlluminanceFieldHeightM } from "./workplane-display";
 
@@ -904,6 +906,126 @@ export function createWindowGlassGeometries(
   return geos;
 }
 
+
+const DOOR_LEAF_ANGLE_RAD = (36 * Math.PI) / 180;
+const DOOR_LEAF_THICKNESS_M = 0.04;
+
+/** Simple slightly-open inward door leaf in the same official 3D engine (no second engine). */
+export function createDoorLeafGeometries(
+  polygon: Vec2[] | { x: number; y: number }[],
+  elevationM: number,
+  heightM: number,
+  openings?: OfficialWallOpening[]
+): THREE.BufferGeometry[] {
+  const ring = closedRing(polygon);
+  if (ring.length < 3 || !openings?.length) return [];
+  const h = Math.max(0.1, heightM);
+  const y0 = elevationM;
+  const y1 = elevationM + h;
+  const ccw = signedPolygonArea(ring) >= 0;
+  const outer = offsetRing(ring, WALL_SHELL_OUTER_INSET_M, ccw);
+  const inner = offsetRing(ring, WALL_SHELL_INNER_INSET_M, ccw);
+  const geos: THREE.BufferGeometry[] = [];
+  const n = ring.length;
+  for (let i = 0; i < n; i += 1) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % n]!;
+    const inward = inwardEdgeNormal(a, b, ccw);
+    if (!inward) continue;
+    const lengthM = Math.hypot(b.x - a.x, b.y - a.y);
+    const edgeOpenings = openingsOnEdge(openings, i, lengthM, y0, y1);
+    if (!edgeOpenings.length) continue;
+    const oa = outer[i]!;
+    const ob = outer[(i + 1) % n]!;
+    const ia = inner[i]!;
+    const ib = inner[(i + 1) % n]!;
+    const inLen = Math.hypot(inward.x, inward.z) || 1;
+    const inx = inward.x / inLen;
+    const inz = inward.z / inLen;
+    for (const opening of edgeOpenings) {
+      const o0 = lerpPlan(oa, ob, opening.t0);
+      const o1 = lerpPlan(oa, ob, opening.t1);
+      const i0 = lerpPlan(ia, ib, opening.t0);
+      const i1 = lerpPlan(ia, ib, opening.t1);
+      const hinge = lerpPlan(lerpPlan(o0, i0, 0.5), lerpPlan(o0, i0, 0.5), 1);
+      const closedTip = lerpPlan(lerpPlan(o1, i1, 0.5), lerpPlan(o1, i1, 0.5), 1);
+      const ux = closedTip.x - hinge.x;
+      const uz = closedTip.y - hinge.y;
+      const uLen = Math.hypot(ux, uz) || 1;
+      const leafW = uLen;
+      const ldx = (ux / uLen) * Math.cos(DOOR_LEAF_ANGLE_RAD) + inx * Math.sin(DOOR_LEAF_ANGLE_RAD);
+      const ldz = (uz / uLen) * Math.cos(DOOR_LEAF_ANGLE_RAD) + inz * Math.sin(DOOR_LEAF_ANGLE_RAD);
+      const lLen = Math.hypot(ldx, ldz) || 1;
+      const lx = (ldx / lLen) * leafW;
+      const lz = (ldz / lLen) * leafW;
+      const px = -lz / leafW;
+      const pz = lx / leafW;
+      const half = DOOR_LEAF_THICKNESS_M / 2;
+      const aPlan = { x: hinge.x + px * half, y: hinge.y + pz * half };
+      const bPlan = { x: hinge.x + lx + px * half, y: hinge.y + lz + pz * half };
+      const cPlan = { x: hinge.x + lx - px * half, y: hinge.y + lz - pz * half };
+      const dPlan = { x: hinge.x - px * half, y: hinge.y - pz * half };
+      const positions: number[] = [];
+      const normals: number[] = [];
+      pushHorizontalQuad(positions, normals, aPlan, bPlan, cPlan, dPlan, opening.ySill, -1);
+      pushHorizontalQuad(positions, normals, aPlan, dPlan, cPlan, bPlan, opening.yHead, 1);
+      pushVerticalQuad(
+        positions,
+        normals,
+        aPlan.x,
+        aPlan.y,
+        bPlan.x,
+        bPlan.y,
+        opening.ySill,
+        opening.yHead,
+        px,
+        pz
+      );
+      pushVerticalQuad(
+        positions,
+        normals,
+        cPlan.x,
+        cPlan.y,
+        dPlan.x,
+        dPlan.y,
+        opening.ySill,
+        opening.yHead,
+        -px,
+        -pz
+      );
+      pushVerticalQuad(
+        positions,
+        normals,
+        dPlan.x,
+        dPlan.y,
+        aPlan.x,
+        aPlan.y,
+        opening.ySill,
+        opening.yHead,
+        -ldx / lLen,
+        -ldz / lLen
+      );
+      pushVerticalQuad(
+        positions,
+        normals,
+        bPlan.x,
+        bPlan.y,
+        cPlan.x,
+        cPlan.y,
+        opening.ySill,
+        opening.yHead,
+        ldx / lLen,
+        ldz / lLen
+      );
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+      geos.push(geo);
+    }
+  }
+  return geos;
+}
+
 export function createWallGeometry(
   room: RoomV2,
   elevationM: number,
@@ -1205,9 +1327,13 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
       content.add(new THREE.Mesh(contourFloor, contourFloorMat));
       content.add(new THREE.LineSegments(track(new THREE.EdgesGeometry(contourFloor)), contourEdgeMat));
     }
-    const contourOpenings = storey
+    const contourWindowOpenings = storey
       ? officialWindowsForHost(opts.scene, "storey", storey.id).map(officialWindowOpeningSpec)
       : [];
+    const contourDoorOpenings = storey
+      ? officialDoorsForHost(opts.scene, "storey", storey.id).map(officialDoorOpeningSpec)
+      : [];
+    const contourOpenings = [...contourWindowOpenings, ...contourDoorOpenings];
     const contourWalls = createStoreyContourWallGeometry(
       outlineRing,
       elev,
@@ -1245,10 +1371,27 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
         outlineRing,
         elev,
         Math.max(0.1, storey?.heightM ?? 3),
-        contourOpenings
+        contourWindowOpenings
       )) {
         track(glass);
         content.add(new THREE.Mesh(glass, contourGlassMat));
+      }
+      const contourDoorMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0xc48a4a,
+          roughness: 0.55,
+          metalness: 0.08,
+          side: THREE.DoubleSide,
+        })
+      );
+      for (const leaf of createDoorLeafGeometries(
+        outlineRing,
+        elev,
+        Math.max(0.1, storey?.heightM ?? 3),
+        contourDoorOpenings
+      )) {
+        track(leaf);
+        content.add(new THREE.Mesh(leaf, contourDoorMat));
       }
     }
   }
@@ -1262,7 +1405,9 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
       const floorEdges = new THREE.LineSegments(track(new THREE.EdgesGeometry(floor)), active ? edgeMatActive : edgeMat);
       content.add(floorEdges);
     }
-    const roomOpenings = officialWindowsForHost(opts.scene, "room", room.id).map(officialWindowOpeningSpec);
+    const roomWindowOpenings = officialWindowsForHost(opts.scene, "room", room.id).map(officialWindowOpeningSpec);
+    const roomDoorOpenings = officialDoorsForHost(opts.scene, "room", room.id).map(officialDoorOpeningSpec);
+    const roomOpenings = [...roomWindowOpenings, ...roomDoorOpenings];
     const walls = createWallGeometry(room, elev, roomOpenings);
     if (walls) {
       track(walls);
@@ -1280,9 +1425,21 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
           side: THREE.DoubleSide,
         })
       );
-      for (const glass of createWindowGlassGeometries(room.polygon, elev, room.heightM, roomOpenings)) {
+      for (const glass of createWindowGlassGeometries(room.polygon, elev, room.heightM, roomWindowOpenings)) {
         track(glass);
         content.add(new THREE.Mesh(glass, roomGlassMat));
+      }
+      const roomDoorMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0xc48a4a,
+          roughness: 0.55,
+          metalness: 0.08,
+          side: THREE.DoubleSide,
+        })
+      );
+      for (const leaf of createDoorLeafGeometries(room.polygon, elev, room.heightM, roomDoorOpenings)) {
+        track(leaf);
+        content.add(new THREE.Mesh(leaf, roomDoorMat));
       }
     }
     const ceiling = createCeilingGeometry(room, elev);

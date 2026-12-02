@@ -5,6 +5,7 @@ import type {
   Storey,
   Vec2,
 } from "./types";
+import { officialOpeningsOverlap } from "./official-opening-overlap";
 import {
   officialClosestPointOnSegment,
   officialRoomEdges,
@@ -30,7 +31,7 @@ export const WINDOW_REFUSE_FIT_STATUS =
 export const WINDOW_REFUSE_HEIGHT_STATUS =
   "Sill and height must fit within the wall height. / 窗台高度與窗高必須落在牆高之內。";
 export const WINDOW_REFUSE_OVERLAP_STATUS =
-  "This window would overlap another window on the same wall. / 此窗戶會與同一面牆上的另一個窗戶重疊。";
+  "This window would overlap another window or door on the same wall. / 此窗戶會與同一面牆上的另一個窗戶或門重疊。";
 
 export type OfficialWindowRefuseReason = "wall" | "size" | "fit" | "height" | "overlap";
 
@@ -153,12 +154,6 @@ function interval(window: Pick<OfficialWindow, "offsetM" | "widthM">): { lo: num
   return { lo: window.offsetM - half, hi: window.offsetM + half };
 }
 
-function intervalsOverlap(a: OfficialWindow, b: OfficialWindow): boolean {
-  if (a.hostKind !== b.hostKind || a.hostId !== b.hostId || a.wallIndex !== b.wallIndex) return false;
-  const A = interval(a);
-  const B = interval(b);
-  return A.lo < B.hi - OFFICIAL_WINDOW_OVERLAP_EPS_M && B.lo < A.hi - OFFICIAL_WINDOW_OVERLAP_EPS_M;
-}
 
 export function officialWindowRefuseStatus(reason: OfficialWindowRefuseReason): string {
   if (reason === "wall") return WINDOW_REFUSE_WALL_STATUS;
@@ -213,7 +208,9 @@ export function officialValidateWindow(
   if (lo < -1e-6 || hi > edge.lengthM + 1e-6) return "fit";
 
   const peers = (others ?? officialWindowsOf(scene)).filter((w) => w.id !== window.id);
-  if (peers.some((peer) => intervalsOverlap(window, peer))) return "overlap";
+  if (peers.some((peer) => officialOpeningsOverlap(window, peer))) return "overlap";
+  const doors = Array.isArray(scene.doors) ? scene.doors : [];
+  if (doors.some((door) => officialOpeningsOverlap(window, door))) return "overlap";
   return null;
 }
 

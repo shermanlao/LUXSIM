@@ -12,7 +12,7 @@ describe("official windows editor chrome", () => {
     expect(editor).toContain("OfficialWindowPanel");
     expect(editor).toContain("officialAddWindowAt");
     expect(editor).toContain("officialDeleteWindow");
-    expect(editor).toContain("officialRebindWindowsOnHost");
+    expect(editor).toContain("officialRebindOpeningsOnHost");
     expect(editor).toContain("officialSetRoomPolygon(s, roomId, polygon)");
     expect(editor).toContain("showConstructionTools &&");
     expect(editor).toContain("showRightWindow");
@@ -32,26 +32,21 @@ describe("official windows editor chrome", () => {
     expect(panel).not.toMatch(/door/i);
   });
 
-  it("documents official windows and does not introduce doors or a competitor name", () => {
+  it("documents official windows and does not use a competitor name", () => {
     const guide = read("docs/USER_GUIDE.md");
     expect(guide).toMatch(/## 窗戶 \/ Windows/);
     expect(guide).toContain("Add window／加窗");
     expect(guide).toContain("choose **Add window**");
     expect(guide).toContain("not a hole cut into the room polygon");
     expect(guide).toContain("不會在房間多邊形上挖洞");
-    expect(guide).toContain("Doors are not included in this step");
-    expect(guide).toContain("本段不包含門");
     expect(guide).toContain("/docs/guide/add-window.svg");
     expect(guide).not.toMatch(/DIALux|Relux/);
     expect(guide).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
 
     const types = read("packages/project-io/src/types.ts");
     expect(types).toContain("export interface OfficialWindow");
-    expect(types).not.toMatch(/export interface OfficialDoor/);
-    expect(types).not.toMatch(/\bdoors\s*\?:/);
 
     const tips = read("src/lib/ui-tips.ts");
     expect(tips).toContain('helpKey: "tool.addWindow"');
-    expect(tips).toContain("Doors are not included yet.");
   });
 });

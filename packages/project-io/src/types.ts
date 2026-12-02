@@ -95,6 +95,25 @@ export interface OfficialWindow {
   sillHeightM: number;
 }
 
+/**
+ * Official door: an opening in a wall, not a hole in the room polygon.
+ * Uses the same wall-opening fields as OfficialWindow. `sillHeightM` is the
+ * official threshold height above the finished floor (default 0).
+ * Lengths are stored in metres; the editor types them in millimetres.
+ */
+export interface OfficialDoor {
+  id: string;
+  storeyId: string;
+  hostKind: OfficialWindowHostKind;
+  hostId: string;
+  wallIndex: number;
+  offsetM: number;
+  widthM: number;
+  heightM: number;
+  /** Threshold height above the finished floor, in metres (same model as a window sill). */
+  sillHeightM: number;
+}
+
 export interface RoomV2 {
   id: string;
   storeyId: string;
@@ -264,9 +283,15 @@ export interface ProjectSceneV2 {
   instances: FixtureInstance[];
   /**
    * Official windows on room walls or the official storey contour.
-   * Omitted on older projects (treated as none). Not a door object.
+   * Omitted on older projects (treated as none). Not a door object;
+   * official doors are stored separately on `doors`.
    */
   windows?: OfficialWindow[];
+  /**
+   * Official doors on room walls or the official storey contour.
+   * Omitted on older projects (treated as none).
+   */
+  doors?: OfficialDoor[];
   /** Fixture code map rules for RCP/schedule import pipelines (project-scoped). */
   fixtureCodeMap?: FixtureCodeMapRule[];
   /** Pending RCP code detections from plan OCR (F2.2). */
@@ -275,7 +300,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */

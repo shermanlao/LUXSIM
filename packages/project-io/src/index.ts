@@ -24,6 +24,7 @@ export type {
   AnyScene,
   Vec2,
   OfficialWindow,
+  OfficialDoor,
   OfficialWindowHostKind,
   EditorWorkflowMode,
   WallSurfaceResult,
@@ -172,6 +173,42 @@ export type {
   OfficialWallHit,
   OfficialWindowRefuseReason,
 } from "./official-windows";
+export {
+  ADD_DOOR_HINT_STATUS,
+  DOOR_ADDED_STATUS,
+  DOOR_DELETED_STATUS,
+  DOOR_REFUSE_FIT_STATUS,
+  DOOR_REFUSE_HEIGHT_STATUS,
+  DOOR_REFUSE_OVERLAP_STATUS,
+  DOOR_REFUSE_SIZE_STATUS,
+  DOOR_REFUSE_WALL_STATUS,
+  OFFICIAL_DEFAULT_DOOR_HEIGHT_M,
+  OFFICIAL_DEFAULT_DOOR_THRESHOLD_M,
+  OFFICIAL_DEFAULT_DOOR_WIDTH_M,
+  OFFICIAL_MIN_DOOR_HEIGHT_M,
+  OFFICIAL_MIN_DOOR_THRESHOLD_M,
+  OFFICIAL_MIN_DOOR_WIDTH_M,
+  officialAddDoorAt,
+  officialCopyDoorsForStorey,
+  officialDeleteDoor,
+  officialDoorOpeningSpec,
+  officialDoorPlanEnds,
+  officialDoorRefuseStatus,
+  officialDoorsForHost,
+  officialDoorsOf,
+  officialDoorsOnStorey,
+  officialNormalizeDoors,
+  officialPruneDoors,
+  officialRebindDoorsOnHost,
+  officialRebindOpeningsOnHost,
+  officialUpdateDoor,
+  officialValidateDoor,
+} from "./official-doors";
+export type {
+  OfficialAddDoorInput,
+  OfficialAddDoorResult,
+  OfficialDoorRefuseReason,
+} from "./official-doors";
 
 export { roomToCalcOptions, clipResultsToPolygon, roomSpecFromV2 } from "./room-adapter";
 export { ugrObserverPositionsInRoom, polygonCentroid, interiorTarget } from "./ugr-observers";

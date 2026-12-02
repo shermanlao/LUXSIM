@@ -25,6 +25,6 @@
     <text x="556" y="136" fill="#c5d0d6" font-size="12">4. Drag along the wall</text>
     <text x="556" y="158" fill="#c5d0d6" font-size="12">5. Delete to remove</text>
     <text x="20" y="220" fill="#e8eef2" font-size="13">The opening sits in the wall. Official rooms stay simple polygons without holes.</text>
-    <text x="20" y="240" fill="#8aa0ad" font-size="12">開孔在牆上，不會在房間多邊形上挖洞。官方房間仍是無洞的簡單多邊形。本步驟尚未包含門。</text>
+    <text x="20" y="240" fill="#8aa0ad" font-size="12">開孔在牆上，不會在房間多邊形上挖洞。官方房間仍是無洞的簡單多邊形。</text>
   </g>
 </svg>

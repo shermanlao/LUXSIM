@@ -15,6 +15,8 @@ import {
   officialCopyStoreyName,
 } from "./official-copy-storey";
 import type { FixtureInstance, ProjectSceneV2, Vec2 } from "./types";
+import { officialAddDoorAt, officialDoorsOf } from "./official-doors";
+import { officialAddWindowAt, officialWindowsOf } from "./official-windows";
 
 const L_POLYGON: Vec2[] = [
   { x: 0, y: 0 },
@@ -203,6 +205,53 @@ describe("officialCopyStorey", () => {
 });
 
 describe("official editor Copy storey wiring", () => {
+  it("copies official windows and doors with the storey outline", () => {
+    const scene = defaultSceneV2();
+    const storeyId = scene.storeys[0]!.id;
+    addRoom(scene, "office", rectPolygon(0, 0, 6, 4), "Office");
+    scene.storeys[0]!.outline = rectPolygon(-1, -1, 8, 6);
+    const withWindow = officialAddWindowAt(scene, {
+      id: "win_src",
+      storeyId,
+      point: { x: 3, y: 0 },
+      maxDistanceM: 0.3,
+    });
+    expect(withWindow.ok).toBe(true);
+    if (!withWindow.ok) return;
+    const withDoor = officialAddDoorAt(withWindow.scene, {
+      id: "door_src",
+      storeyId,
+      point: { x: 1, y: 0 },
+      maxDistanceM: 0.3,
+    });
+    expect(withDoor.ok).toBe(true);
+    if (!withDoor.ok) return;
+    const result = officialCopyStorey(withDoor.scene, {
+      storeyId: "storey-copy",
+      sourceStoreyId: storeyId,
+      nextRoomId: () => "copy-room-1",
+      nextInstanceId: () => "copy-fix-1",
+      nextWindowId: () => "copy-win-1",
+      nextDoorId: () => "copy-door-1",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const windows = officialWindowsOf(result.scene);
+    const doors = officialDoorsOf(result.scene);
+    const copiedWindow = windows.find((w) => w.id === "copy-win-1");
+    const copiedDoor = doors.find((d) => d.id === "copy-door-1");
+    expect(copiedWindow).toBeTruthy();
+    expect(copiedDoor).toBeTruthy();
+    expect(copiedWindow?.storeyId).toBe("storey-copy");
+    expect(copiedDoor?.storeyId).toBe("storey-copy");
+    expect(copiedWindow?.hostKind).toBe("room");
+    expect(copiedWindow?.hostId).toBe("copy-room-1");
+    expect(copiedDoor?.hostKind).toBe("room");
+    expect(copiedDoor?.hostId).toBe("copy-room-1");
+    expect(windows.some((w) => w.id === "win_src" && w.storeyId === storeyId)).toBe(true);
+    expect(doors.some((d) => d.id === "door_src" && d.storeyId === storeyId)).toBe(true);
+  });
+
   it("places the official command in Building beside Add storey", () => {
     const src = readFileSync(
       path.join(process.cwd(), "src/components/editor/BuildingEditor.tsx"),
