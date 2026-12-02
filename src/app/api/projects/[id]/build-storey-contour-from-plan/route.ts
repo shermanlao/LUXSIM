@@ -7,7 +7,7 @@ import {
   STOREY_CONTOUR_FROM_PLAN_USE_DXF_STATUS,
 } from "@luxsim/project-io";
 import { apiErrorResponse } from "@/lib/api-error";
-import { officialStoreyContourFromRasterBuffer } from "@/lib/official-storey-contour-from-raster";
+import { officialStoreyAndRoomsFromRasterBuffer } from "@/lib/official-storey-contour-from-raster";
 import { parseProjectScene } from "@/lib/project-scene";
 import { prisma } from "@/lib/prisma";
 import { requireProjectAccess } from "@/lib/session";
@@ -17,7 +17,7 @@ import type { ProjectSceneV2, Underlay } from "@luxsim/project-io";
 
 type Params = { params: Promise<{ id: string }> };
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 function findUnderlay(scene: ProjectSceneV2, underlayId?: string | null): Underlay | null {
   if (underlayId) {
@@ -38,19 +38,19 @@ export async function POST(req: Request, { params }: Params) {
     const blocked = officialRasterStoreyContourBlockedReason(underlay);
     if (blocked) {
       return NextResponse.json(
-        { ok: false, error: blocked.status, reason: blocked.reason, outline: null },
+        { ok: false, error: blocked.status, reason: blocked.reason, outline: null, rooms: [] },
         { status: 400 }
       );
     }
     if (!underlay) {
       return NextResponse.json(
-        { ok: false, error: STOREY_CONTOUR_FROM_PLAN_NO_RASTER_STATUS, reason: "no-underlay", outline: null },
+        { ok: false, error: STOREY_CONTOUR_FROM_PLAN_NO_RASTER_STATUS, reason: "no-underlay", outline: null, rooms: [] },
         { status: 400 }
       );
     }
     if (officialHasParsedCadLinework(underlay)) {
       return NextResponse.json(
-        { ok: false, error: STOREY_CONTOUR_FROM_PLAN_USE_DXF_STATUS, reason: "has-cad-linework", outline: null },
+        { ok: false, error: STOREY_CONTOUR_FROM_PLAN_USE_DXF_STATUS, reason: "has-cad-linework", outline: null, rooms: [] },
         { status: 400 }
       );
     }
@@ -58,7 +58,7 @@ export async function POST(req: Request, { params }: Params) {
     const gate = validateUnderlayForRcpDetect(underlay);
     if (!gate.ok) {
       return NextResponse.json(
-        { ok: false, error: gate.error, reason: "no-underlay", outline: null },
+        { ok: false, error: gate.error, reason: "no-underlay", outline: null, rooms: [] },
         { status: gate.status }
       );
     }
@@ -68,17 +68,19 @@ export async function POST(req: Request, { params }: Params) {
     });
     if (!asset) {
       return NextResponse.json(
-        { ok: false, error: "Raster asset missing", reason: "no-underlay", outline: null },
+        { ok: false, error: "Raster asset missing", reason: "no-underlay", outline: null, rooms: [] },
         { status: 404 }
       );
     }
 
     const image = await fs.readFile(absolutePath(asset.fileKey));
-    const result = await officialStoreyContourFromRasterBuffer(image, gate.underlay);
-    console.info("Build storey contour from plan", {
+    const result = await officialStoreyAndRoomsFromRasterBuffer(image, gate.underlay);
+    console.info("Build storey and rooms from plan raster", {
       ok: result.ok,
       reason: result.ok ? "ok" : result.reason,
       vertexCount: result.ok ? result.outline.length : 0,
+      roomCount: result.rooms.length,
+      layoutFound: result.layoutFound,
       duration_ms: Date.now() - started,
     });
     if (!result.ok) {
@@ -87,19 +89,30 @@ export async function POST(req: Request, { params }: Params) {
         error: result.status,
         reason: result.reason,
         outline: null,
+        rooms: [],
+        layoutFound: false,
       });
     }
     return NextResponse.json({
       ok: true,
       outline: result.outline,
+      rooms: result.rooms,
+      layoutFound: result.layoutFound,
+      analysis: result.analysis,
+      shouldAnalyseLeftover: result.shouldAnalyseLeftover,
       outlineCreated: true,
     });
   } catch (e) {
-    const authRes = apiErrorResponse(e, "Could not build a storey contour from the plan");
+    const authRes = apiErrorResponse(e, "Could not build the storey and rooms from the plan");
     if (authRes.status !== 500) return authRes;
     console.error(e);
     return NextResponse.json(
-      { ok: false, error: "Could not build a storey contour from the plan. / 無法從圖則建立樓層輪廓。", outline: null },
+      {
+        ok: false,
+        error: "Could not build the storey and rooms from the plan. / 無法從圖則建立樓層與房間。",
+        outline: null,
+        rooms: [],
+      },
       { status: 500 }
     );
   }

@@ -1,9 +1,21 @@
 import { NextResponse } from "next/server";
-import type { OfficialRoomAnalysisSummary, Vec2 } from "@luxsim/project-io";
+import fs from "fs/promises";
+import {
+  isDisplayableRasterUnderlay,
+  officialHasParsedCadLinework,
+  type OfficialRoomAnalysisSummary,
+  type ProjectSceneV2,
+  type Underlay,
+  type Vec2,
+} from "@luxsim/project-io";
 import { analyseRoomsWithConfiguredAi } from "@/lib/analyse-rooms-ai";
 import { apiErrorResponse } from "@/lib/api-error";
+import { parseProjectScene } from "@/lib/project-scene";
+import { prisma } from "@/lib/prisma";
 import { requireProjectAccess } from "@/lib/session";
 import { getRoomAnalysisAiRuntimeConfig } from "@/lib/site-settings";
+import { absolutePath } from "@/lib/storage";
+import { validateUnderlayForRcpDetect } from "@/lib/rcp-ocr";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -13,11 +25,36 @@ function logRoomAnalysis(entry: Record<string, unknown>) {
   console.info("Room-analysis AI", entry);
 }
 
+
+function findActiveUnderlay(scene: ProjectSceneV2): Underlay | null {
+  return scene.underlays.find((u) => u.storeyId === scene.ui.activeStoreyId) ?? null;
+}
+
+async function loadOfficialPlanRasterForRoomAnalysis(
+  projectId: string,
+  sceneJson: unknown
+): Promise<{ buffer: Buffer; underlay: Underlay } | null> {
+  const raw = typeof sceneJson === "string" ? sceneJson : JSON.stringify(sceneJson ?? null);
+  const scene = parseProjectScene(raw);
+  const underlay = findActiveUnderlay(scene);
+  if (!underlay || !isDisplayableRasterUnderlay(underlay) || officialHasParsedCadLinework(underlay)) {
+    return null;
+  }
+  const gate = validateUnderlayForRcpDetect(underlay);
+  if (!gate.ok) return null;
+  const asset = await prisma.projectAsset.findFirst({
+    where: { id: gate.rasterId, projectId },
+  });
+  if (!asset) return null;
+  const buffer = await fs.readFile(absolutePath(asset.fileKey));
+  return { buffer, underlay: gate.underlay };
+}
+
 export async function POST(req: Request, { params }: Params) {
   const started = Date.now();
   try {
     const { id: projectId } = await params;
-    await requireProjectAccess(projectId);
+    const { project } = await requireProjectAccess(projectId);
 
     const body = (await req.json().catch(() => ({}))) as {
       analysis?: OfficialRoomAnalysisSummary;
@@ -51,10 +88,12 @@ export async function POST(req: Request, { params }: Params) {
       });
     }
 
+    const planRaster = await loadOfficialPlanRasterForRoomAnalysis(projectId, project.sceneJson);
     const result = await analyseRoomsWithConfiguredAi(
       config,
       analysis,
-      body.outline ?? analysis.contour ?? null
+      body.outline ?? analysis.contour ?? null,
+      planRaster ? { planRaster } : undefined
     );
     logRoomAnalysis({
       configured: result.configured,

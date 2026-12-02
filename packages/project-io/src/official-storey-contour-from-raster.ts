@@ -13,10 +13,10 @@ export const STOREY_CONTOUR_FROM_PLAN_NO_OUTLINE_STATUS =
   "Could not find a storey outline on this plan. Check the plan is clear and the scale is calibrated, or draw the storey contour yourself. / 無法在此圖則上找到樓層外廓。請確認圖則清晰且已校正比例，或自行描繪樓層輪廓。";
 
 export const STOREY_CONTOUR_FROM_PLAN_CREATED_STATUS =
-  "Storey contour created from the plan. You can open 3D. Rooms from a PDF or image plan are not in this command yet. / 已從圖則建立樓層輪廓。現在可以開啟 3D。此指令尚未支援由 PDF 或圖像建立房間。";
+  "Storey contour created from the plan. / 已從圖則建立樓層輪廓。";
 
 export const STOREY_CONTOUR_FROM_PLAN_REPLACED_STATUS =
-  "Storey contour updated from the plan. You can open 3D. Rooms from a PDF or image plan are not in this command yet. / 已從圖則更新樓層輪廓。現在可以開啟 3D。此指令尚未支援由 PDF 或圖像建立房間。";
+  "Storey contour updated from the plan. / 已從圖則更新樓層輪廓。";
 
 export const STOREY_CONTOUR_FROM_PLAN_USE_DXF_STATUS =
   "This plan has CAD linework. Use Create rooms from DXF. / 此圖則已有 CAD 描線。請使用「從 DXF 建立房間」。";

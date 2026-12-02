@@ -1,8 +1,9 @@
-import { createCanvas } from "@napi-rs/canvas";
-import type { OfficialRoomAnalysisSummary, Vec2 } from "@luxsim/project-io";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
+import type { OfficialRoomAnalysisSummary, Underlay, Vec2 } from "@luxsim/project-io";
 import {
   officialDropRoomsOverlappingAccepted,
   officialFilterFromPlanRoomRings,
+  officialWorldToUnderlayPixel,
 } from "@luxsim/project-io";
 import { loadRoomAnalysisAiSkill } from "@/lib/ai-room-analysis-skill";
 import {
@@ -227,6 +228,56 @@ function mapRingFromPixels(
   }));
 }
 
+
+const PLAN_RASTER_MAX_EDGE = IMAGE_MAX_EDGE;
+
+export type OfficialPlanRasterForRoomAnalysis = {
+  buffer: Buffer | Uint8Array;
+  underlay: Underlay;
+};
+
+/** Full imported plan image with an optional official contour overlay. Never cropped. */
+export async function officialFullPlanRasterPngForRoomAnalysis(
+  plan: OfficialPlanRasterForRoomAnalysis,
+  contour?: Vec2[] | null
+): Promise<{ buffer: Buffer; width: number; height: number } | null> {
+  const img = await loadImage(plan.buffer);
+  const sourceW = img.width;
+  const sourceH = img.height;
+  if (!(sourceW > 0 && sourceH > 0)) return null;
+  const scale = Math.min(1, PLAN_RASTER_MAX_EDGE / Math.max(sourceW, sourceH));
+  const width = Math.max(32, Math.round(sourceW * scale));
+  const height = Math.max(32, Math.round(sourceH * scale));
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+  if (contour && contour.length >= 3) {
+    ctx.strokeStyle = "#0f766e";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    let started = false;
+    for (const p of contour) {
+      const pix = officialWorldToUnderlayPixel(plan.underlay, p.x, p.y, width, height);
+      if (!pix) continue;
+      if (!started) {
+        ctx.moveTo(pix.x, pix.y);
+        started = true;
+      } else {
+        ctx.lineTo(pix.x, pix.y);
+      }
+    }
+    if (started) {
+      ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+  return { buffer: canvas.toBuffer("image/png"), width, height };
+}
+
 export function mapAnalysedRoomRingsToMetres(
   rings: Vec2[][],
   summary: OfficialRoomAnalysisSummary,
@@ -242,7 +293,8 @@ export function mapAnalysedRoomRingsToMetres(
 export async function analyseRoomsWithConfiguredAi(
   config: ResolvedRoomAnalysisAiConfig,
   summary: OfficialRoomAnalysisSummary,
-  outline?: Vec2[] | null
+  outline?: Vec2[] | null,
+  options?: { planRaster?: OfficialPlanRasterForRoomAnalysis | null }
 ): Promise<AnalyseRoomsAiResult> {
   const started = Date.now();
   const metricsBase = {
@@ -264,19 +316,28 @@ export async function analyseRoomsWithConfiguredAi(
   }
 
   const skill = loadRoomAnalysisAiSkill();
-  const rendered = renderPlanPng({
-    ...summary,
-    contour: outline ?? summary.contour,
-  });
+  const contour = outline ?? summary.contour;
+  const rasterImage = options?.planRaster
+    ? await officialFullPlanRasterPngForRoomAnalysis(options.planRaster, contour)
+    : null;
+  const rendered =
+    rasterImage ??
+    renderPlanPng({
+      ...summary,
+      contour,
+    });
   const acceptedCount = summary.acceptedRooms?.length ?? 0;
   const identifyLine =
     acceptedCount > 0
       ? "Identify official room polygons in the leftover space inside the storey contour that is not already covered by acceptedRooms. Do not replace, rewrite, or overlap those rooms. If leftover space surrounds accepted rooms, return simple polygons without holes that do not cover them."
       : "Identify official room polygons on this plan.";
+  const unitsLine = rasterImage
+    ? "Return JSON only, using official scene metres matching the plan bounds and contour below. The attached image is the full imported plan, not a crop. Use room-name text labels as guidance."
+    : "Return JSON only, using official scene metres matching the cropped bounds and contour below. Use room-name text labels as guidance.";
   const userText = [
     identifyLine,
-    "Return JSON only, using official scene metres matching the cropped bounds and contour below. Use room-name text labels as guidance.",
-    JSON.stringify(compactSummary({ ...summary, contour: outline ?? summary.contour })),
+    unitsLine,
+    JSON.stringify(compactSummary({ ...summary, contour })),
   ].join("\n\n");
 
   const userContent: unknown[] = [{ type: "text", text: userText }];

@@ -19,9 +19,7 @@ import {
   officialCanCreateRoomsFromDxf,
   officialCanShowCreateStoreyContourFromPlan,
   officialRasterStoreyContourBlockedReason,
-  STOREY_CONTOUR_FROM_PLAN_CREATED_STATUS,
   STOREY_CONTOUR_FROM_PLAN_NO_OUTLINE_STATUS,
-  STOREY_CONTOUR_FROM_PLAN_REPLACED_STATUS,
   officialEnsureActiveStoreyForPlanBuild,
   formatOfficialFromPlanStatus,
   officialHasParsedCadLinework,
@@ -1438,10 +1436,17 @@ export function BuildingEditor({
       setStatus(blocked.status);
       return;
     }
+    const heightM = resolveNewRoomHeightM();
     await officialWait.run(OFFICIAL_WAIT_COPY.creatingStoreyContourFromPlan, async () => {
       const prepared = officialEnsureActiveStoreyForPlanBuild(scene, () => nid("storey"));
       const storeyId = prepared.ui.activeStoreyId;
       const planUnderlay = prepared.underlays.find((item) => item.storeyId === storeyId) ?? null;
+      const storey = prepared.storeys.find((item) => item.id === storeyId);
+      const existingOutline =
+        storey && Array.isArray(storey.outline) && storey.outline.length >= 3
+          ? storey.outline
+          : null;
+
       const res = await fetch(`/api/projects/${projectId}/build-storey-contour-from-plan`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1451,22 +1456,149 @@ export function BuildingEditor({
         ok?: boolean;
         error?: string;
         outline?: { x: number; y: number }[] | null;
+        rooms?: { x: number; y: number }[][];
+        layoutFound?: boolean;
+        analysis?: unknown;
+        shouldAnalyseLeftover?: boolean;
       };
       if (!res.ok || !local.ok || !local.outline) {
         setStatus(local.error || STOREY_CONTOUR_FROM_PLAN_NO_OUTLINE_STATUS);
         return;
       }
-      const applied = officialSetStoreyOutline(prepared, storeyId, local.outline);
-      if (!applied.ok) {
-        setStatus(applied.status || STOREY_CONTOUR_FROM_PLAN_NO_OUTLINE_STATUS);
-        return;
+
+      let next = prepared;
+      let created = 0;
+      let outlineCreated = false;
+      let outlineReplaced = false;
+      const apply = (
+        outline: { x: number; y: number }[] | null | undefined,
+        rooms: { x: number; y: number }[][]
+      ) => {
+        const applied = officialApplyFromPlanGeometry(next, {
+          outline: outline ?? null,
+          rooms,
+          heightM,
+          nextRoomId: () => nid("room"),
+          keepExistingOutline: false,
+        });
+        next = applied.scene;
+        created += applied.created;
+        outlineCreated = outlineCreated || applied.outlineCreated;
+        outlineReplaced = outlineReplaced || applied.outlineReplaced;
+      };
+
+      const localRooms = local.layoutFound ? (local.rooms ?? []) : [];
+      apply(local.outline, localRooms);
+
+      const layoutCreated = created;
+      const contourStatus = () => ({
+        outlineCreated,
+        outlineExisting: Boolean(existingOutline) && !outlineReplaced && !outlineCreated,
+        outlineReplaced,
+        outlineFailed: false,
+        usedFullSource: true,
+      });
+      const aiFailReasonOf = (reason: OfficialFromPlanAiFailReason | undefined) =>
+        reason === "timeout" ||
+        reason === "model-unavailable" ||
+        reason === "provider-error" ||
+        reason === "invalid-response"
+          ? reason
+          : undefined;
+
+      const shouldAnalyse =
+        local.shouldAnalyseLeftover === true || !local.layoutFound;
+
+      if (shouldAnalyse) {
+        officialWait.updateCopy(OFFICIAL_WAIT_COPY.analysingRooms);
+        await officialWaitBeforeWork();
+        const aiRes = await fetch(`/api/projects/${projectId}/analyse-rooms`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            analysis: local.analysis,
+            outline: local.outline,
+          }),
+        });
+        const ai = (await aiRes.json().catch(() => ({}))) as {
+          configured?: boolean;
+          failed?: boolean;
+          failReason?: OfficialFromPlanAiFailReason;
+          rooms?: { x: number; y: number }[][];
+          error?: string;
+        };
+        if (!aiRes.ok) {
+          setStatus(
+            formatOfficialFromPlanStatus({
+              ...contourStatus(),
+              created: layoutCreated,
+              layoutCreated,
+              aiCreated: 0,
+              aiLeftoverAttempted: layoutCreated > 0,
+              roomSource: layoutCreated > 0 ? "layout" : "none",
+              aiFailed: true,
+              aiFailReason: aiRes.status === 408 ? "timeout" : undefined,
+            })
+          );
+        } else if (!ai.configured) {
+          setStatus(
+            formatOfficialFromPlanStatus({
+              ...contourStatus(),
+              created: layoutCreated,
+              layoutCreated,
+              aiCreated: 0,
+              aiLeftoverAttempted: layoutCreated > 0,
+              roomSource: layoutCreated > 0 ? "layout" : "none",
+              aiConfigured: false,
+            })
+          );
+        } else {
+          const beforeAi = created;
+          apply(null, ai.rooms ?? []);
+          const aiCreated = created - beforeAi;
+          setStatus(
+            formatOfficialFromPlanStatus({
+              ...contourStatus(),
+              created,
+              layoutCreated,
+              aiCreated,
+              aiLeftoverAttempted: layoutCreated > 0,
+              roomSource:
+                layoutCreated > 0 ? "layout" : ai.failed && aiCreated === 0 ? "none" : "ai",
+              aiConfigured: true,
+              aiFailed: Boolean(ai.failed) && aiCreated === 0,
+              aiFailReason: aiFailReasonOf(ai.failReason),
+            })
+          );
+        }
+      } else if (layoutCreated > 0) {
+        setStatus(
+          formatOfficialFromPlanStatus({
+            ...contourStatus(),
+            created: layoutCreated,
+            layoutCreated,
+            roomSource: "layout",
+          })
+        );
+      } else {
+        setStatus(
+          formatOfficialFromPlanStatus({
+            ...contourStatus(),
+            created: 0,
+            roomSource: "none",
+          })
+        );
       }
-      patchScene(() => applied.scene);
-      setStatus(
-        applied.replaced
-          ? STOREY_CONTOUR_FROM_PLAN_REPLACED_STATUS
-          : STOREY_CONTOUR_FROM_PLAN_CREATED_STATUS
-      );
+
+      const changed =
+        created > 0 ||
+        outlineCreated ||
+        outlineReplaced ||
+        next.storeys.length !== scene.storeys.length ||
+        next.ui.activeStoreyId !== scene.ui.activeStoreyId;
+      if (changed) {
+        patchScene(() => next);
+      }
     });
   }
 

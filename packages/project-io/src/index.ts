@@ -737,6 +737,14 @@ export type {
 } from "./official-storey-contour-from-raster";
 
 export {
+  officialRasterRoomAnalysisSummary,
+  officialRoomsFromInkMask,
+  officialStoreyAndRoomsFromLuma,
+  officialWorldToUnderlayPixel,
+} from "./official-rooms-from-raster";
+export type { OfficialRasterRoomsFromPlanResult } from "./official-rooms-from-raster";
+
+export {
   OFFICIAL_DXF_DEFAULT_LAYER,
   officialCadEntitiesLackLayerNames,
   officialCadLayerMetaIncomplete,

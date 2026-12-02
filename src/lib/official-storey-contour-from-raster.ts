@@ -2,7 +2,9 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import type { Underlay } from "@luxsim/project-io";
 import {
   officialRasterStoreyContourBlockedReason,
+  officialStoreyAndRoomsFromLuma,
   officialStoreyContourFromLuma,
+  type OfficialRasterRoomsFromPlanResult,
   type OfficialRasterStoreyContourResult,
 } from "@luxsim/project-io";
 
@@ -46,4 +48,16 @@ export async function officialStoreyContourFromRasterBuffer(
   if (blocked) return { ok: false, reason: blocked.reason, status: blocked.status };
   const { width, height, luma } = await officialLumaFromImageBuffer(buffer);
   return officialStoreyContourFromLuma(underlay, luma, width, height);
+}
+
+export async function officialStoreyAndRoomsFromRasterBuffer(
+  buffer: Buffer | Uint8Array,
+  underlay: Underlay
+): Promise<OfficialRasterRoomsFromPlanResult> {
+  const blocked = officialRasterStoreyContourBlockedReason(underlay);
+  if (blocked) {
+    return officialStoreyAndRoomsFromLuma(underlay, new Uint8Array(1), 1, 1);
+  }
+  const { width, height, luma } = await officialLumaFromImageBuffer(buffer);
+  return officialStoreyAndRoomsFromLuma(underlay, luma, width, height);
 }

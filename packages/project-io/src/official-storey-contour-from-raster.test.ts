@@ -143,7 +143,7 @@ describe("officialStoreyContourFromInkMask", () => {
     expect(Math.max(...xs)).toBeCloseTo(18.0, 0);
     expect(Math.min(...ys)).toBeCloseTo(6.0, 0);
     expect(Math.max(...ys)).toBeCloseTo(15.0, 0);
-    expect(STOREY_CONTOUR_FROM_PLAN_CREATED_STATUS).toMatch(/not in this command yet/);
+    expect(STOREY_CONTOUR_FROM_PLAN_CREATED_STATUS).toMatch(/Storey contour created from the plan/);
   });
 
   it("maps flipped rasters with the official underlay formula", () => {

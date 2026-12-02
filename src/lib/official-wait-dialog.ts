@@ -113,8 +113,8 @@ export const OFFICIAL_WAIT_COPY = {
     titleZh: "正在從 DXF 建立房間…",
   },
   creatingStoreyContourFromPlan: {
-    titleEn: "Creating storey contour from plan…",
-    titleZh: "正在從圖則建立樓層輪廓…",
+    titleEn: "Creating storey and rooms from plan…",
+    titleZh: "正在從圖則建立樓層與房間…",
   },
   analysingRooms: {
     titleEn: "Analysing rooms…",
