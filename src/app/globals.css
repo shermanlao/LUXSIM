@@ -1736,9 +1736,16 @@ body:has(.cad-editor-root) header nav {
   flex-direction: column;
   gap: 0.4rem;
 }
-.share-link-box input[type="text"] {
+.share-link-box input[type="text"],
+.share-link-box textarea {
   width: 100%;
   font-size: 11px;
+}
+.share-link-box textarea {
+  min-height: 5.5rem;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.35;
 }
 .share-qr {
   width: 128px;
