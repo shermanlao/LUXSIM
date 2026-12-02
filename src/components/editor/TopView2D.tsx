@@ -26,6 +26,10 @@ import {
   deleteRoomVertex,
   moveRoomVertex,
   resolveOfficialEdgeInsert,
+  officialWindowsOnStorey,
+  officialWindowHostPolygon,
+  officialWindowPlanEnds,
+  officialWindowEdge,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
 import { applyRoomDrag, ROOM_TRANSLATE_ENABLED, shouldBeginRoomDrag } from "@/lib/room-drag";
@@ -161,6 +165,12 @@ type Props = {
   readOnly?: boolean;
   /** When false, keep the plan mounted but ignore window shortcuts and pointer input. */
   active?: boolean;
+  selectedWindowId?: string | null;
+  onSelectWindow?: (id: string | null) => void;
+  onAddWindowAt?: (point: Vec2, maxDistanceM: number) => void;
+  onMoveWindowOffset?: (windowId: string, offsetM: number, opts?: { discrete?: boolean }) => void;
+  onDeleteWindow?: (windowId: string) => void;
+  onCancelAddWindow?: () => void;
 };
 
 function isTypingField(el: EventTarget | null) {
@@ -224,6 +234,12 @@ export function TopView2D({
   onFalseColorFieldReady,
   readOnly = false,
   active = true,
+  selectedWindowId = null,
+  onSelectWindow,
+  onAddWindowAt,
+  onMoveWindowOffset,
+  onDeleteWindow,
+  onCancelAddWindow,
 }: Props) {
   const anyFilletPickActive = filletPickActive || filletAllPickActive;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -252,6 +268,7 @@ export function TopView2D({
   );
   const [activeVertex, setActiveVertex] = useState<{ roomId: string; index: number } | null>(null);
   const lastPointerRef = useRef<{ clientX: number; clientY: number; world: Vec2 } | null>(null);
+  const windowDragRef = useRef<{ id: string; a: Vec2; b: Vec2 } | null>(null);
   const grabOffset = useRef({ x: 0, y: 0 });
   const roomDragOrigin = useRef<Vec2 | null>(null);
   const roomDragApplied = useRef<Vec2>({ x: 0, y: 0 });
@@ -411,6 +428,21 @@ export function TopView2D({
     };
   };
 
+  function offsetAlongSegment(a: Vec2, b: Vec2, point: Vec2): number {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    if (!(len2 > 0)) return 0;
+    const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / len2));
+    return Math.sqrt(len2) * t;
+  }
+
+  function addWindowPickDistanceM(clientX: number, clientY: number): number {
+    return Math.max(0.2, 12 * worldMetresPerCssPixel(toWorld, clientX, clientY));
+  }
+
+  const storeyWindows = officialWindowsOnStorey(scene, storeyId);
+
   const dxfWorldEntities = useMemo(
     () => officialDxfEntitiesToWorld(dxfEntities, underlay),
     [dxfEntities, underlay]
@@ -543,6 +575,21 @@ export function TopView2D({
     if (!active || drawing) return;
     const onKey = (e: KeyboardEvent) => {
       if (isTypingField(e.target)) return;
+      if (e.key === "Escape" && scene.ui.tool === "addWindow") {
+        e.preventDefault();
+        onCancelAddWindow?.();
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedWindowId &&
+        onDeleteWindow &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteWindow(selectedWindowId);
+        return;
+      }
       if (
         officialVertexDeleteKeyAction({
           key: e.key,
@@ -605,6 +652,10 @@ export function TopView2D({
     activeVertex,
     onSetRoomPolygon,
     onVertexStretchStatus,
+    selectedWindowId,
+    onDeleteWindow,
+    onCancelAddWindow,
+    readOnly,
   ]);
 
   useEffect(() => {
@@ -1140,14 +1191,25 @@ export function TopView2D({
             commitPolygonPathClick(e.clientX, e.clientY);
             return;
           }
+          if (scene.ui.tool === "addWindow" && onAddWindowAt && !readOnly) {
+            onAddWindowAt(w, addWindowPickDistanceM(e.clientX, e.clientY));
+            return;
+          }
           setActiveVertex(null);
           onSelect(null);
+          onSelectWindow?.(null);
         }}
         onMouseMove={(e) => {
           if (panningRef.current) return;
           setOrtho(e.shiftKey);
           const raw = toWorld(e.clientX, e.clientY);
           lastPointerRef.current = { clientX: e.clientX, clientY: e.clientY, world: raw };
+          if (windowDragRef.current && onMoveWindowOffset && !readOnly) {
+            const drag = windowDragRef.current;
+            onMoveWindowOffset(drag.id, offsetAlongSegment(drag.a, drag.b, raw));
+            snapMarkerRef.current?.setHit(null);
+            return;
+          }
           const snapNeeded =
             drawing ||
             scene.ui.tool === "calibrate" ||
@@ -1206,6 +1268,12 @@ export function TopView2D({
               }}
               onMouseDown={(e) => {
                 if (e.button !== 0 || panningRef.current) return;
+                if (scene.ui.tool === "addWindow" && onAddWindowAt && !readOnly) {
+                  e.stopPropagation();
+                  const snapped = snappedWorldAt(e.clientX, e.clientY);
+                  onAddWindowAt({ x: snapped.x, y: snapped.y }, addWindowPickDistanceM(e.clientX, e.clientY));
+                  return;
+                }
                 if (drawing || scene.ui.tool === "calibrate") return;
                 if (linePickActive && onLinePickChange) {
                   e.stopPropagation();
@@ -1563,6 +1631,83 @@ export function TopView2D({
             pointerEvents="none"
           />
         )}
+
+        {storeyWindows.map((windowItem) => {
+          const polygon = officialWindowHostPolygon(scene, windowItem);
+          if (!polygon) return null;
+          const ends = officialWindowPlanEnds(polygon, windowItem);
+          if (!ends) return null;
+          const edge = officialWindowEdge(polygon, windowItem.wallIndex);
+          const selected = windowItem.id === selectedWindowId;
+          const stroke = selected ? "#e8c27a" : "#5cb8e6";
+          const sa = toScreen(ends.a.x, ends.a.y);
+          const sb = toScreen(ends.b.x, ends.b.y);
+          const nlen = Math.hypot(ends.inward.x, ends.inward.y) || 1;
+          const insetM = Math.max(0.04, 4 / Math.max(scale, 1));
+          const ix = (ends.inward.x / nlen) * insetM;
+          const iy = (ends.inward.y / nlen) * insetM;
+          const ga = toScreen(ends.a.x + ix, ends.a.y + iy);
+          const gb = toScreen(ends.b.x + ix, ends.b.y + iy);
+          const gax2 = toScreen(ends.a.x - ix, ends.a.y - iy);
+          const gbx2 = toScreen(ends.b.x - ix, ends.b.y - iy);
+          return (
+            <g
+              key={windowItem.id}
+              data-official-window={windowItem.id}
+              data-official-window-selected={selected ? "true" : undefined}
+              style={{ cursor: "pointer" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || panningRef.current) return;
+                e.stopPropagation();
+                onSelectWindow?.(windowItem.id);
+                onSelect(null);
+                if (readOnly || scene.ui.tool === "addWindow") return;
+                if (!edge || !onMoveWindowOffset) return;
+                windowDragRef.current = { id: windowItem.id, a: edge.a, b: edge.b };
+                const finish = (ev: MouseEvent) => {
+                  window.removeEventListener("mouseup", finish);
+                  const drag = windowDragRef.current;
+                  if (!drag) return;
+                  const worldPt = toWorld(ev.clientX, ev.clientY);
+                  onMoveWindowOffset(drag.id, offsetAlongSegment(drag.a, drag.b, worldPt), {
+                    discrete: true,
+                  });
+                  windowDragRef.current = null;
+                };
+                window.addEventListener("mouseup", finish);
+              }}
+            >
+              <line
+                x1={sa.x}
+                y1={sa.y}
+                x2={sb.x}
+                y2={sb.y}
+                stroke="transparent"
+                strokeWidth={12}
+              />
+              <line
+                x1={sa.x}
+                y1={sa.y}
+                x2={sb.x}
+                y2={sb.y}
+                stroke={stroke}
+                strokeWidth={selected ? 3 : 2.5}
+                strokeLinecap="butt"
+              />
+              <line
+                x1={ga.x}
+                y1={ga.y}
+                x2={gb.x}
+                y2={gb.y}
+                stroke={stroke}
+                strokeWidth={1.25}
+                opacity={0.95}
+              />
+              <line x1={gax2.x} y1={gax2.y} x2={ga.x} y2={ga.y} stroke={stroke} strokeWidth={1.6} />
+              <line x1={gbx2.x} y1={gbx2.y} x2={gb.x} y2={gb.y} stroke={stroke} strokeWidth={1.6} />
+            </g>
+          );
+        })}
 
         {draft.length > 0 && (
           <polyline

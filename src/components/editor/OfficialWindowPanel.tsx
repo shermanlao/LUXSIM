@@ -1,0 +1,104 @@
+"use client";
+
+import { mToMm, parseLengthToM, type OfficialWindow, type ProjectSceneV2 } from "@luxsim/project-io";
+import { useLocalizedText } from "@/components/AppLangProvider";
+import { OfficialMaybeInput } from "@/components/editor/OfficialViewField";
+
+function mmField(metres: number): string {
+  return String(Math.round(mToMm(metres)));
+}
+
+export function OfficialWindowPanel({
+  window,
+  scene,
+  readOnly = false,
+  onChange,
+  onDelete,
+}: {
+  window: OfficialWindow;
+  scene: ProjectSceneV2;
+  readOnly?: boolean;
+  onChange: (patch: Partial<Pick<OfficialWindow, "widthM" | "heightM" | "sillHeightM" | "offsetM">>) => void;
+  onDelete: () => void;
+}) {
+  const { tx } = useLocalizedText();
+  const room = window.hostKind === "room" ? scene.rooms.find((r) => r.id === window.hostId) : null;
+  const hostLabel =
+    window.hostKind === "storey"
+      ? tx("Storey contour wall / 樓層輪廓牆")
+      : tx("Room wall / 房間牆") + (room ? ` — ${room.name}` : "");
+
+  function commit(field: "widthM" | "heightM" | "sillHeightM" | "offsetM", raw: string) {
+    const metres = parseLengthToM(raw);
+    if (metres == null) return;
+    onChange({ [field]: metres });
+  }
+
+  return (
+    <div className="cad-props-card space-y-2" data-official-window-props="">
+      <p className="text-xs font-semibold">{tx("Window / 窗戶")}</p>
+      <p className="text-[10px] text-[var(--muted)]">{hostLabel}</p>
+      <label className="label" htmlFor="officialWindowWidthMm">
+        {tx("Width (mm) / 寬度（毫米）")}
+      </label>
+      <OfficialMaybeInput
+        readOnly={readOnly}
+        id="officialWindowWidthMm"
+        className="input"
+        defaultValue={mmField(window.widthM)}
+        key={`w-${window.id}-${window.widthM}`}
+        onBlur={(e) => commit("widthM", e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit("widthM", e.currentTarget.value);
+        }}
+      />
+      <label className="label" htmlFor="officialWindowHeightMm">
+        {tx("Height (mm) / 高度（毫米）")}
+      </label>
+      <OfficialMaybeInput
+        readOnly={readOnly}
+        id="officialWindowHeightMm"
+        className="input"
+        defaultValue={mmField(window.heightM)}
+        key={`h-${window.id}-${window.heightM}`}
+        onBlur={(e) => commit("heightM", e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit("heightM", e.currentTarget.value);
+        }}
+      />
+      <label className="label" htmlFor="officialWindowSillMm">
+        {tx("Sill height (mm) / 窗台高度（毫米）")}
+      </label>
+      <OfficialMaybeInput
+        readOnly={readOnly}
+        id="officialWindowSillMm"
+        className="input"
+        defaultValue={mmField(window.sillHeightM)}
+        key={`s-${window.id}-${window.sillHeightM}`}
+        onBlur={(e) => commit("sillHeightM", e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit("sillHeightM", e.currentTarget.value);
+        }}
+      />
+      <label className="label" htmlFor="officialWindowOffsetMm">
+        {tx("Offset along wall (mm) / 沿牆偏移（毫米）")}
+      </label>
+      <OfficialMaybeInput
+        readOnly={readOnly}
+        id="officialWindowOffsetMm"
+        className="input"
+        defaultValue={mmField(window.offsetM)}
+        key={`o-${window.id}-${window.offsetM}`}
+        onBlur={(e) => commit("offsetM", e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit("offsetM", e.currentTarget.value);
+        }}
+      />
+      {!readOnly && (
+        <button type="button" className="btn btn-secondary w-full !text-xs" onClick={onDelete}>
+          {tx("Delete window / 刪除窗戶")}
+        </button>
+      )}
+    </div>
+  );
+}

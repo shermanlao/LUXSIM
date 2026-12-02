@@ -23,6 +23,8 @@ export type {
   OfficialDxfLayer,
   AnyScene,
   Vec2,
+  OfficialWindow,
+  OfficialWindowHostKind,
   EditorWorkflowMode,
   WallSurfaceResult,
   WallSurfaceGrid,
@@ -128,6 +130,49 @@ export {
   pointerPrefersDraftClose,
 } from "./geometry";
 export { mmToM, mToMm, parseLengthToM } from "./units";
+export {
+  ADD_WINDOW_HINT_STATUS,
+  OFFICIAL_DEFAULT_WINDOW_HEIGHT_M,
+  OFFICIAL_DEFAULT_WINDOW_SILL_M,
+  OFFICIAL_DEFAULT_WINDOW_WIDTH_M,
+  OFFICIAL_MIN_WINDOW_HEIGHT_M,
+  OFFICIAL_MIN_WINDOW_SILL_M,
+  OFFICIAL_MIN_WINDOW_WIDTH_M,
+  WINDOW_ADDED_STATUS,
+  WINDOW_DELETED_STATUS,
+  WINDOW_REFUSE_FIT_STATUS,
+  WINDOW_REFUSE_HEIGHT_STATUS,
+  WINDOW_REFUSE_OVERLAP_STATUS,
+  WINDOW_REFUSE_SIZE_STATUS,
+  WINDOW_REFUSE_WALL_STATUS,
+  officialAddWindowAt,
+  officialClampWindowOffsetM,
+  officialCopyWindowsForStorey,
+  officialDeleteWindow,
+  officialNormalizeWindows,
+  officialPickWallAt,
+  officialPruneWindows,
+  officialRebindWindowsOnHost,
+  officialUpdateWindow,
+  officialValidateWindow,
+  officialWallHeightM,
+  officialWindowCentreOnWall,
+  officialWindowEdge,
+  officialWindowHostPolygon,
+  officialWindowOpeningSpec,
+  officialWindowPlanEnds,
+  officialWindowRefuseStatus,
+  officialWindowsForHost,
+  officialWindowsOf,
+  officialWindowsOnStorey,
+} from "./official-windows";
+export type {
+  OfficialAddWindowInput,
+  OfficialAddWindowResult,
+  OfficialWallHit,
+  OfficialWindowRefuseReason,
+} from "./official-windows";
+
 export { roomToCalcOptions, clipResultsToPolygon, roomSpecFromV2 } from "./room-adapter";
 export { ugrObserverPositionsInRoom, polygonCentroid, interiorTarget } from "./ugr-observers";
 export {

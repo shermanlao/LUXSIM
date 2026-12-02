@@ -88,6 +88,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "以與畫房相同的方式，點選角點繪製目前樓層的樓板外輪廓：輸入毫米長度鎖定下一點，Shift 限制為 90°，點近第一點（或在閉合吸附範圍內按 Enter）閉合，Esc 取消，Backspace 先清除已輸入長度再刪除上一角點。閉合有效輪廓時，會以一個步驟建立或取代樓層輪廓；它不是房間，不會出現在房間列表、燈具表或計算中。無效輪廓（少於 3 個不重複角點、自交，或面積小於 0.01 m²）會被拒絕。沒有輪廓仍可直接畫房。復原與重做包含輪廓編輯。",
   },
   {
+    helpKey: "tool.addWindow",
+    title: "Add window",
+    titleZh: "加窗",
+    body: "Click a wall in Top view to place a window. The opening sits on the room wall you click, or on the official storey contour if that is the closer wall. It is an opening in the wall, not a hole in the room polygon. Set width, height, and sill height in millimetres before placing, or edit them in Properties afterwards (bare numbers are millimetres). Drag the window along the wall to move it. Delete or Backspace removes the selected window. If two rooms share a wall, only the wall you clicked gets the opening. Doors are not included yet.",
+    bodyZh: "在俯視圖的牆上點一下以放置窗戶。開孔會落在你點選的房間牆上；若較接近的是官方樓層輪廓，則落在該輪廓牆上。這是牆上的開孔，不是在房間多邊形上挖洞。放置前可先設定寬度、高度與窗台高度（毫米；純數字即為毫米），也可在放置後於屬性中修改。沿牆拖曳可移動窗戶。Delete 或 Backspace 會刪除已選窗戶。兩房共用牆時，只會在你點選的那一面牆上開孔。本版本尚未包含門。",
+  },
+  {
     helpKey: "tool.drawRect",
     title: "Rectangle L×W",
     titleZh: "矩形長×寬",

@@ -109,3 +109,12 @@ export function IconModeExport({ className = "w-4 h-4" }: { className?: string }
     </svg>
   );
 }
+
+export function IconAddWindow({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="5" y="4" width="14" height="16" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M5 12h14M12 4v16" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}

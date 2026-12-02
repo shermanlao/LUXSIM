@@ -26,6 +26,8 @@ import {
   type Vec2,
   type WallSurfaceResult,
   officialStoreyOutlineRing,
+  officialWindowOpeningSpec,
+  officialWindowsForHost,
 } from "@luxsim/project-io";
 import { officialIlluminanceFieldHeightM } from "./workplane-display";
 
@@ -696,10 +698,74 @@ function pushVerticalQuad(
 }
 
 /** Thin inward wall slab (not a zero-thickness plane) so adjacent rooms and inner/outer faces do not z-fight. */
+export type OfficialWallOpening = {
+  wallIndex: number;
+  offsetM: number;
+  widthM: number;
+  sillHeightM: number;
+  heightM: number;
+};
+
+function lerpPlan(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  t: number
+): { x: number; y: number } {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+function pushHorizontalQuad(
+  positions: number[],
+  normals: number[],
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  c: { x: number; y: number },
+  d: { x: number; y: number },
+  y: number,
+  ny: number
+): void {
+  positions.push(a.x, y, a.y, b.x, y, b.y, c.x, y, c.y);
+  positions.push(a.x, y, a.y, c.x, y, c.y, d.x, y, d.y);
+  for (let k = 0; k < 6; k += 1) normals.push(0, ny, 0);
+}
+
+type EdgeOpening = { t0: number; t1: number; ySill: number; yHead: number };
+
+function openingsOnEdge(
+  openings: OfficialWallOpening[] | undefined,
+  wallIndex: number,
+  lengthM: number,
+  y0: number,
+  y1: number
+): EdgeOpening[] {
+  if (!openings?.length || !(lengthM > 0)) return [];
+  const list: EdgeOpening[] = [];
+  for (const opening of openings) {
+    if (opening.wallIndex !== wallIndex) continue;
+    const half = opening.widthM / 2;
+    const t0 = Math.max(0, (opening.offsetM - half) / lengthM);
+    const t1 = Math.min(1, (opening.offsetM + half) / lengthM);
+    if (t1 - t0 < 1e-5) continue;
+    const ySill = Math.min(Math.max(y0, y0 + opening.sillHeightM), y1);
+    const yHead = Math.min(Math.max(ySill + 0.02, y0 + opening.sillHeightM + opening.heightM), y1);
+    if (yHead - ySill < 1e-4) continue;
+    list.push({ t0, t1, ySill, yHead });
+  }
+  list.sort((a, b) => a.t0 - b.t0);
+  const merged: EdgeOpening[] = [];
+  for (const opening of list) {
+    const prev = merged[merged.length - 1];
+    if (prev && opening.t0 < prev.t1 - 1e-6) continue;
+    merged.push(opening);
+  }
+  return merged;
+}
+
 export function createPolygonWallGeometry(
   polygon: Vec2[] | { x: number; y: number }[],
   elevationM: number,
-  heightM: number
+  heightM: number,
+  openings?: OfficialWallOpening[]
 ): THREE.BufferGeometry | null {
   const ring = closedRing(polygon);
   if (ring.length < 3) return null;
@@ -721,32 +787,65 @@ export function createPolygonWallGeometry(
     const ob = outer[(i + 1) % n]!;
     const ia = inner[i]!;
     const ib = inner[(i + 1) % n]!;
-    // Outer face: front points out of the room.
-    pushVerticalQuad(
-      positions,
-      normals,
-      oa.x,
-      oa.y,
-      ob.x,
-      ob.y,
-      y0,
-      y1,
-      -inward.x,
-      -inward.z
-    );
-    // Inner face: front points into the room (walk the edge in reverse).
-    pushVerticalQuad(
-      positions,
-      normals,
-      ib.x,
-      ib.y,
-      ia.x,
-      ia.y,
-      y0,
-      y1,
-      inward.x,
-      inward.z
-    );
+    const lengthM = Math.hypot(b.x - a.x, b.y - a.y);
+    const edgeOpenings = openingsOnEdge(openings, i, lengthM, y0, y1);
+
+    const pushSlab = (tA: number, tB: number, yBot: number, yTop: number) => {
+      if (tB - tA < 1e-5 || yTop - yBot < 1e-5) return;
+      const oA = lerpPlan(oa, ob, tA);
+      const oB = lerpPlan(oa, ob, tB);
+      const iA = lerpPlan(ia, ib, tA);
+      const iB = lerpPlan(ia, ib, tB);
+      pushVerticalQuad(positions, normals, oA.x, oA.y, oB.x, oB.y, yBot, yTop, -inward.x, -inward.z);
+      pushVerticalQuad(positions, normals, iB.x, iB.y, iA.x, iA.y, yBot, yTop, inward.x, inward.z);
+    };
+
+    if (!edgeOpenings.length) {
+      pushVerticalQuad(positions, normals, oa.x, oa.y, ob.x, ob.y, y0, y1, -inward.x, -inward.z);
+      pushVerticalQuad(positions, normals, ib.x, ib.y, ia.x, ia.y, y0, y1, inward.x, inward.z);
+      continue;
+    }
+
+    const ux = (b.x - a.x) / lengthM;
+    const uz = (b.y - a.y) / lengthM;
+    let cursor = 0;
+    for (const opening of edgeOpenings) {
+      pushSlab(cursor, opening.t0, y0, y1);
+      pushSlab(opening.t0, opening.t1, y0, opening.ySill);
+      pushSlab(opening.t0, opening.t1, opening.yHead, y1);
+      const o0 = lerpPlan(oa, ob, opening.t0);
+      const o1 = lerpPlan(oa, ob, opening.t1);
+      const i0 = lerpPlan(ia, ib, opening.t0);
+      const i1 = lerpPlan(ia, ib, opening.t1);
+      pushHorizontalQuad(positions, normals, o0, o1, i1, i0, opening.ySill, 1);
+      pushHorizontalQuad(positions, normals, o0, i0, i1, o1, opening.yHead, -1);
+      pushVerticalQuad(
+        positions,
+        normals,
+        o0.x,
+        o0.y,
+        i0.x,
+        i0.y,
+        opening.ySill,
+        opening.yHead,
+        ux,
+        uz
+      );
+      pushVerticalQuad(
+        positions,
+        normals,
+        i1.x,
+        i1.y,
+        o1.x,
+        o1.y,
+        opening.ySill,
+        opening.yHead,
+        -ux,
+        -uz
+      );
+      cursor = opening.t1;
+    }
+    pushSlab(cursor, 1, y0, y1);
   }
   if (positions.length < 9) return null;
   const geo = new THREE.BufferGeometry();
@@ -755,16 +854,71 @@ export function createPolygonWallGeometry(
   return geo;
 }
 
-export function createWallGeometry(room: RoomV2, elevationM: number): THREE.BufferGeometry | null {
-  return createPolygonWallGeometry(room.polygon, elevationM, room.heightM);
+export function createWindowGlassGeometries(
+  polygon: Vec2[] | { x: number; y: number }[],
+  elevationM: number,
+  heightM: number,
+  openings?: OfficialWallOpening[]
+): THREE.BufferGeometry[] {
+  const ring = closedRing(polygon);
+  if (ring.length < 3 || !openings?.length) return [];
+  const h = Math.max(0.1, heightM);
+  const y0 = elevationM;
+  const y1 = elevationM + h;
+  const ccw = signedPolygonArea(ring) >= 0;
+  const outer = offsetRing(ring, WALL_SHELL_OUTER_INSET_M, ccw);
+  const inner = offsetRing(ring, WALL_SHELL_INNER_INSET_M, ccw);
+  const geos: THREE.BufferGeometry[] = [];
+  const n = ring.length;
+  for (let i = 0; i < n; i += 1) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % n]!;
+    const lengthM = Math.hypot(b.x - a.x, b.y - a.y);
+    const edgeOpenings = openingsOnEdge(openings, i, lengthM, y0, y1);
+    if (!edgeOpenings.length) continue;
+    const oa = outer[i]!;
+    const ob = outer[(i + 1) % n]!;
+    const ia = inner[i]!;
+    const ib = inner[(i + 1) % n]!;
+    for (const opening of edgeOpenings) {
+      const o0 = lerpPlan(oa, ob, opening.t0);
+      const o1 = lerpPlan(oa, ob, opening.t1);
+      const i0 = lerpPlan(ia, ib, opening.t0);
+      const i1 = lerpPlan(ia, ib, opening.t1);
+      const m0 = lerpPlan(o0, i0, 0.5);
+      const m1 = lerpPlan(o1, i1, 0.5);
+      const positions = [
+        m0.x, opening.ySill, m0.y,
+        m1.x, opening.ySill, m1.y,
+        m1.x, opening.yHead, m1.y,
+        m0.x, opening.ySill, m0.y,
+        m1.x, opening.yHead, m1.y,
+        m0.x, opening.yHead, m0.y,
+      ];
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.computeVertexNormals();
+      geos.push(geo);
+    }
+  }
+  return geos;
+}
+
+export function createWallGeometry(
+  room: RoomV2,
+  elevationM: number,
+  openings?: OfficialWallOpening[]
+): THREE.BufferGeometry | null {
+  return createPolygonWallGeometry(room.polygon, elevationM, room.heightM, openings);
 }
 
 export function createStoreyContourWallGeometry(
   polygon: Vec2[] | { x: number; y: number }[],
   elevationM: number,
-  heightM: number
+  heightM: number,
+  openings?: OfficialWallOpening[]
 ): THREE.BufferGeometry | null {
-  return createPolygonWallGeometry(polygon, elevationM, heightM);
+  return createPolygonWallGeometry(polygon, elevationM, heightM, openings);
 }
 
 export function createCeilingEdgeGeometry(room: RoomV2, elevationM: number): THREE.BufferGeometry | null {
@@ -1051,10 +1205,14 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
       content.add(new THREE.Mesh(contourFloor, contourFloorMat));
       content.add(new THREE.LineSegments(track(new THREE.EdgesGeometry(contourFloor)), contourEdgeMat));
     }
+    const contourOpenings = storey
+      ? officialWindowsForHost(opts.scene, "storey", storey.id).map(officialWindowOpeningSpec)
+      : [];
     const contourWalls = createStoreyContourWallGeometry(
       outlineRing,
       elev,
-      Math.max(0.1, storey?.heightM ?? 3)
+      Math.max(0.1, storey?.heightM ?? 3),
+      contourOpenings
     );
     if (contourWalls) {
       track(contourWalls);
@@ -1072,6 +1230,26 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
       const contourEdgeMat = track(new THREE.LineBasicMaterial({ color: STOREY_CONTOUR_EDGE_COLOR }));
       content.add(new THREE.Mesh(contourWalls, contourWallMat));
       content.add(new THREE.LineSegments(track(new THREE.EdgesGeometry(contourWalls, 20)), contourEdgeMat));
+      const contourGlassMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0x9fd4ee,
+          roughness: 0.08,
+          metalness: 0.02,
+          transparent: true,
+          opacity: 0.35,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      for (const glass of createWindowGlassGeometries(
+        outlineRing,
+        elev,
+        Math.max(0.1, storey?.heightM ?? 3),
+        contourOpenings
+      )) {
+        track(glass);
+        content.add(new THREE.Mesh(glass, contourGlassMat));
+      }
     }
   }
 
@@ -1084,12 +1262,28 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
       const floorEdges = new THREE.LineSegments(track(new THREE.EdgesGeometry(floor)), active ? edgeMatActive : edgeMat);
       content.add(floorEdges);
     }
-    const walls = createWallGeometry(room, elev);
+    const roomOpenings = officialWindowsForHost(opts.scene, "room", room.id).map(officialWindowOpeningSpec);
+    const walls = createWallGeometry(room, elev, roomOpenings);
     if (walls) {
       track(walls);
       content.add(new THREE.Mesh(walls, active ? wallMatActive : wallMat));
       const wallEdges = new THREE.LineSegments(track(new THREE.EdgesGeometry(walls, 20)), active ? edgeMatActive : edgeMat);
       content.add(wallEdges);
+      const roomGlassMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0x9fd4ee,
+          roughness: 0.08,
+          metalness: 0.02,
+          transparent: true,
+          opacity: 0.35,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      for (const glass of createWindowGlassGeometries(room.polygon, elev, room.heightM, roomOpenings)) {
+        track(glass);
+        content.add(new THREE.Mesh(glass, roomGlassMat));
+      }
     }
     const ceiling = createCeilingGeometry(room, elev);
     if (ceiling) {

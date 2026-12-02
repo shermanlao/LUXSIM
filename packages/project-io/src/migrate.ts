@@ -10,6 +10,7 @@ import type {
   ResultsV2,
   RoomV2,
 } from "./types";
+import { officialNormalizeWindows } from "./official-windows";
 import type { CalcResults } from "../../solver/src/types";
 import { rectPolygon } from "./geometry";
 
@@ -65,6 +66,7 @@ export function defaultSceneV2(): ProjectSceneV2 {
     underlays: [],
     fixtureLibraryIds: [],
     instances: [],
+    windows: [],
     ui: {
       activeStoreyId: storeyId,
       activeRoomId: null,
@@ -117,6 +119,7 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     ],
     underlays: [],
     fixtureLibraryIds: libraryIds,
+    windows: [],
     instances: scene.luminaires.map((l) => ({
       instanceId: l.instanceId,
       luminaireId: l.luminaireId,
@@ -211,9 +214,18 @@ function normalizeRoom(room: RoomV2): RoomV2 {
   };
 }
 
+const EDITOR_TOOLS = new Set(["select", "drawRoom", "drawStoreyContour", "calibrate", "addWindow"]);
+
+function normalizeEditorTool(raw: unknown): ProjectSceneV2["ui"]["tool"] {
+  if (typeof raw === "string" && EDITOR_TOOLS.has(raw)) {
+    return raw as ProjectSceneV2["ui"]["tool"];
+  }
+  return "select";
+}
+
 export function normalizeScene(scene: unknown): ProjectSceneV2 {
   if (isSceneV2(scene)) {
-    return {
+    const next: ProjectSceneV2 = {
       ...scene,
       underlays: scene.underlays ?? [],
       fixtureLibraryIds: scene.fixtureLibraryIds ?? [],
@@ -227,7 +239,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
           scene.ui?.activeStoreyId ?? scene.storeys[0]?.id ?? defaultSceneV2().storeys[0]!.id,
         activeRoomId: scene.ui?.activeRoomId ?? null,
         viewMode: normalizeViewMode(scene.ui?.viewMode),
-        tool: scene.ui?.tool ?? "select",
+        tool: normalizeEditorTool(scene.ui?.tool),
         workflowMode: normalizeWorkflowMode(scene.ui?.workflowMode),
         camera3d: normalizeCamera3d(scene.ui?.camera3d),
         display3d: normalizeDisplay3d(scene.ui?.display3d),
@@ -242,6 +254,8 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         ...falseColorScaleMemoryToUi(scene.ui ?? {}),
       },
     };
+    next.windows = officialNormalizeWindows(scene.windows, next);
+    return next;
   }
   if (isSceneV1(scene)) return migrateSceneV1toV2(scene);
   return defaultSceneV2();

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 260" role="img" aria-labelledby="t d">
+  <title id="t">Add a window on a wall</title>
+  <desc id="d">Choose Add window in Construction, set width, height and sill height in millimetres, then click a wall in Top view. The opening is in the wall, not a hole in the room polygon.</desc>
+  <rect width="840" height="260" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="20" y="16" width="500" height="180" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <polyline points="80,150 80,50 360,50 360,150 80,150" fill="none" stroke="#c45c26" stroke-width="2"/>
+    <line x1="170" y1="150" x2="270" y2="150" stroke="#5cb8e6" stroke-width="3"/>
+    <line x1="170" y1="140" x2="270" y2="140" stroke="#5cb8e6" stroke-width="1.5"/>
+    <line x1="170" y1="136" x2="170" y2="154" stroke="#5cb8e6" stroke-width="1.6"/>
+    <line x1="270" y1="136" x2="270" y2="154" stroke="#5cb8e6" stroke-width="1.6"/>
+    <text x="220" y="128" text-anchor="middle" fill="#e8eef2" font-size="12">Window / 窗戶</text>
+    <text x="220" y="176" text-anchor="middle" fill="#c5d0d6" font-size="11">Click the wall / 在牆上點一下</text>
+    <g fill="#f4d35e" stroke="#1a1510">
+      <circle cx="80" cy="150" r="4"/>
+      <circle cx="80" cy="50" r="4"/>
+      <circle cx="360" cy="50" r="4"/>
+      <circle cx="360" cy="150" r="4"/>
+    </g>
+    <rect x="540" y="16" width="280" height="180" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="556" y="44" fill="#e8eef2" font-size="13">Add window / 加窗</text>
+    <text x="556" y="70" fill="#c5d0d6" font-size="12">1. Choose Add window</text>
+    <text x="556" y="92" fill="#c5d0d6" font-size="12">2. Set W, H, sill (mm)</text>
+    <text x="556" y="114" fill="#c5d0d6" font-size="12">3. Click a wall in Top</text>
+    <text x="556" y="136" fill="#c5d0d6" font-size="12">4. Drag along the wall</text>
+    <text x="556" y="158" fill="#c5d0d6" font-size="12">5. Delete to remove</text>
+    <text x="20" y="220" fill="#e8eef2" font-size="13">The opening sits in the wall. Official rooms stay simple polygons without holes.</text>
+    <text x="20" y="240" fill="#8aa0ad" font-size="12">開孔在牆上，不會在房間多邊形上挖洞。官方房間仍是無洞的簡單多邊形。本步驟尚未包含門。</text>
+  </g>
+</svg>

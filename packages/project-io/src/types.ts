@@ -70,6 +70,31 @@ export interface Storey {
   outline?: Vec2[];
 }
 
+/** Host wall for an official window: a room ring or the official storey contour. */
+export type OfficialWindowHostKind = "room" | "storey";
+
+/**
+ * Official window: an opening in a wall, not a hole in the room polygon.
+ * Lengths are stored in metres; the editor types them in millimetres.
+ */
+export interface OfficialWindow {
+  id: string;
+  storeyId: string;
+  hostKind: OfficialWindowHostKind;
+  /** Room id when hostKind is "room"; storey id when hostKind is "storey". */
+  hostId: string;
+  /** 0-based wall segment index on the host polygon. */
+  wallIndex: number;
+  /** Distance along the wall from the segment start to the opening centre, in metres. */
+  offsetM: number;
+  /** Opening width in metres. */
+  widthM: number;
+  /** Opening height in metres. */
+  heightM: number;
+  /** Sill height above the finished floor of the host storey, in metres. */
+  sillHeightM: number;
+}
+
 export interface RoomV2 {
   id: string;
   storeyId: string;
@@ -237,6 +262,11 @@ export interface ProjectSceneV2 {
   underlays: Underlay[];
   fixtureLibraryIds: string[];
   instances: FixtureInstance[];
+  /**
+   * Official windows on room walls or the official storey contour.
+   * Omitted on older projects (treated as none). Not a door object.
+   */
+  windows?: OfficialWindow[];
   /** Fixture code map rules for RCP/schedule import pipelines (project-scoped). */
   fixtureCodeMap?: FixtureCodeMapRule[];
   /** Pending RCP code detections from plan OCR (F2.2). */
@@ -245,7 +275,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
