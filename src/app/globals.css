@@ -1249,6 +1249,34 @@ body:has(.cad-editor-root) header nav {
   display: none !important;
 }
 
+.cad-sync-overlap {
+  flex-shrink: 0;
+  padding: 0.35rem 0.7rem 0.45rem;
+  background: #0f171d;
+  border-bottom: 1px solid #2a3842;
+}
+
+.cad-sync-overlap__title {
+  margin: 0 0 0.15rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #d4a45a;
+}
+
+.cad-sync-overlap__body {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #c5d0d6;
+}
+
+.cad-editor--view-only .cad-sync-overlap,
+.cad-editor--embed .cad-sync-overlap,
+.cad-editor--review .cad-sync-overlap {
+  display: none !important;
+}
+
 /* Phone review path for official view-only shares (/view/[token]).
    Matches useMobileReviewLayout / MOBILE_REVIEW_MEDIA_QUERY so first paint
    already hides editor rails before the hook hydrates. */

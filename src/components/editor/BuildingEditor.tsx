@@ -365,9 +365,11 @@ import { PhotometricColorQuality } from "@/components/PhotometricColorQuality";
 import { GenerateLdtDialog } from "./GenerateLdtDialog";
 import { OfficialWaitDialog } from "@/components/OfficialWaitDialog";
 import { useOfficialWaitDialog } from "@/components/useOfficialWaitDialog";
+import { OfficialSyncOverlapNotice } from "@/components/editor/OfficialSyncOverlapNotice";
 import { ProjectInvitePanel } from "@/components/editor/ProjectInvitePanel";
 import { ProjectPresenceBar } from "@/components/editor/ProjectPresenceBar";
 import { ProjectSharePanel } from "@/components/editor/ProjectSharePanel";
+import { useOfficialSceneSync } from "@/lib/useOfficialSceneSync";
 import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
 import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
 import { OFFICIAL_WAIT_COPY, officialWaitAfterPaint, officialWaitBeforeWork, officialWaitYield } from "@/lib/official-wait-dialog";
@@ -624,6 +626,7 @@ export function BuildingEditor({
   const latestRef = useRef({ name: initialName, scene: initialScene, results: initialResults });
   const saveInFlight = useRef(false);
   const saveQueued = useRef(false);
+  const syncFlushRef = useRef<(() => Promise<void>) | null>(null);
 
   const { autosaveMs, loaded: accountLoaded } = useAccountSettings();
   const [calcTarget, setCalcTarget] = useState<CalcScope | null>(null);
@@ -1033,6 +1036,7 @@ export function BuildingEditor({
     const current = snapshotProject(nextName, toSave, nextResults);
     const body = projectPatchDiff(current, lastSavedRef.current, toSave, nextResults);
     if (!body) return true;
+    await syncFlushRef.current?.();
 
     saveInFlight.current = true;
     setSaving(true);
@@ -1132,6 +1136,34 @@ export function BuildingEditor({
     holdServerPersist,
   });
   const leaveGuard = useUnsavedLeaveGuard(shouldWarnLeave);
+
+  const sceneSync = useOfficialSceneSync({
+    projectId,
+    enabled: !readOnly && !holdServerPersist,
+    getLatest: () => ({
+      name: latestRef.current.name,
+      scene: latestRef.current.scene,
+      results: latestRef.current.results,
+      assets: assets.map((asset) => ({
+        id: asset.id,
+        kind: asset.kind,
+        fileName: asset.fileName,
+        metaJson: asset.metaJson,
+        createdAt: asset.createdAt ?? "",
+      })),
+    }),
+    apply: (next) => {
+      applyEditorSnapshot({ name: next.name, scene: next.scene, results: next.results });
+      setAssets(next.assets);
+      if (next.fromOthers) {
+        undoStackRef.current.clear();
+        bumpUndoUi();
+        coalesceRef.current = null;
+        setStatus("Updated from other editors / 已從其他編輯者更新");
+      }
+    },
+  });
+  syncFlushRef.current = sceneSync.flush;
 
   async function saveFromLeave() {
     const latest = latestRef.current;
@@ -4672,6 +4704,7 @@ export function BuildingEditor({
       </nav>
       )}
       </div>
+      {!readOnly && <OfficialSyncOverlapNotice overlaps={sceneSync.overlaps} />}
 
       {mobileReview && (
         <div className="review-export">

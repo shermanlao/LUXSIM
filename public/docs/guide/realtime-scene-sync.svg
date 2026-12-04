@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 260" role="img" aria-labelledby="t d">
+  <title id="t">Realtime project sync between official editors</title>
+  <desc id="d">When two people edit the same official project, rooms, storey contours, fixtures, windows and doors update in the other editor without reloading the page. Overlapping edits to the same object keep both versions until official save and conflict rules follow.</desc>
+  <rect width="840" height="260" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="20" y="16" width="390" height="156" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="36" y="40" fill="#e8eef2" font-size="13">Your official editor / 你的官方編輯器</text>
+    <polyline points="50,122 50,62 200,62 200,122 50,122" fill="none" stroke="#c45c26" stroke-width="2"/>
+    <text x="125" y="98" text-anchor="middle" fill="#e8eef2" font-size="12">Room / 房間</text>
+    <circle cx="230" cy="90" r="7" fill="#f4d35e" stroke="#1a1510"/>
+    <text x="246" y="94" fill="#c5d0d6" font-size="11">Fixture / 燈具</text>
+    <text x="36" y="154" fill="#8aa0ad" font-size="11">You add a fixture and edit a wall.</text>
+
+    <rect x="430" y="16" width="390" height="156" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="446" y="40" fill="#e8eef2" font-size="13">Their official editor / 對方的官方編輯器</text>
+    <polyline points="460,122 460,62 610,62 610,122 460,122" fill="none" stroke="#c45c26" stroke-width="2"/>
+    <text x="535" y="98" text-anchor="middle" fill="#e8eef2" font-size="12">Room / 房間</text>
+    <circle cx="640" cy="90" r="7" fill="#f4d35e" stroke="#1a1510"/>
+    <text x="656" y="94" fill="#c5d0d6" font-size="11">Appears live / 即時出現</text>
+    <text x="446" y="154" fill="#8aa0ad" font-size="11">No full page reload. View-only is not synced.</text>
+
+    <path d="M360,90 L430,90" stroke="#7eb8c9" stroke-width="1.6" marker-end="none"/>
+    <polygon points="424,86 436,90 424,94" fill="#7eb8c9"/>
+
+    <text x="20" y="196" fill="#e8eef2" font-size="13">If both people change the same object at once, both versions are kept. Official save and conflict rules will follow.</text>
+    <text x="20" y="216" fill="#8aa0ad" font-size="12">若兩人同時改同一個物件，兩個版本都會保留，不會丟棄任何一方。正式的儲存與衝突規則稍後會提供。</text>
+    <text x="20" y="236" fill="#8aa0ad" font-size="12">Pan and zoom stay local. Selecting a fixture still does not change the active room.</text>
+  </g>
+</svg>
