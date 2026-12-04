@@ -12,9 +12,10 @@ type Props = {
   name: string;
   updatedLabel: string;
   hasResults: boolean;
+  sharedWithMe?: boolean;
 };
 
-export function ProjectListCard({ href, name, updatedLabel, hasResults }: Props) {
+export function ProjectListCard({ href, name, updatedLabel, hasResults, sharedWithMe = false }: Props) {
   const { tx } = useLocalizedText();
   const router = useRouter();
   const [opening, setOpening] = useState(false);
@@ -48,6 +49,9 @@ export function ProjectListCard({ href, name, updatedLabel, hasResults }: Props)
         <p className="text-xs mt-3 text-[var(--accent-2)]">
           {hasResults ? tx("Has calculation results / 已有計算結果") : tx("Not calculated yet / 尚未計算")}
         </p>
+        {sharedWithMe && (
+          <p className="text-xs mt-1 text-[var(--muted)]">{tx("Shared with me / 與我共享")}</p>
+        )}
       </Link>
     </>
   );

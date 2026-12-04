@@ -9,7 +9,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(_req: Request, { params }: Params) {
   try {
     const { id } = await params;
-    const { luminaire } = await requireLuminaireAccess(id);
+    const { luminaire } = await requireLuminaireAccess(id, "read");
     const photometric = JSON.parse(luminaire.photometricJson);
     let sourceText: string | null = null;
     try {

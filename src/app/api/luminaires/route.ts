@@ -9,13 +9,13 @@ import {
 import { apiErrorResponse } from "@/lib/api-error";
 import { officialLuminaireDisplayName } from "@/lib/official-luminaire-name";
 import { prisma } from "@/lib/prisma";
-import { getUserOrgIds, requireOrgContext, requireUser } from "@/lib/session";
+import { getCollaboratorOrgIds, getUserOrgIds, requireOrgContext, requireUser } from "@/lib/session";
 import { saveTextFile } from "@/lib/storage";
 
 export async function GET() {
   try {
     const user = await requireUser();
-    const orgIds = await getUserOrgIds(user.id);
+    const orgIds = [...new Set([...(await getUserOrgIds(user.id)), ...(await getCollaboratorOrgIds(user.id))])];
     const luminaires = await prisma.luminaire.findMany({
       where: { orgId: { in: orgIds } },
       orderBy: { updatedAt: "desc" },

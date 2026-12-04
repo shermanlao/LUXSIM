@@ -11,30 +11,57 @@ export async function GET() {
   try {
     const user = await requireUser();
     const orgIds = await getUserOrgIds(user.id);
-    const projects = await prisma.project.findMany({
-      where: { orgId: { in: orgIds } },
-      orderBy: { updatedAt: "desc" },
-      select: {
-        id: true,
-        name: true,
-        orgId: true,
-        createdAt: true,
-        updatedAt: true,
-        resultsJson: true,
-        org: { select: { id: true, name: true } },
+    const memberProjects = orgIds.length
+      ? await prisma.project.findMany({
+          where: { orgId: { in: orgIds } },
+          orderBy: { updatedAt: "desc" },
+          select: {
+            id: true,
+            name: true,
+            orgId: true,
+            createdAt: true,
+            updatedAt: true,
+            resultsJson: true,
+            org: { select: { id: true, name: true } },
+          },
+        })
+      : [];
+    const memberIds = new Set(memberProjects.map((p) => p.id));
+    const shared = await prisma.projectCollaborator.findMany({
+      where: memberIds.size
+        ? { userId: user.id, projectId: { notIn: [...memberIds] } }
+        : { userId: user.id },
+      include: {
+        project: {
+          select: {
+            id: true,
+            name: true,
+            orgId: true,
+            createdAt: true,
+            updatedAt: true,
+            resultsJson: true,
+            org: { select: { id: true, name: true } },
+          },
+        },
       },
     });
-    return NextResponse.json(
-      projects.map((p) => ({
-        id: p.id,
-        name: p.name,
-        orgId: p.orgId,
-        orgName: p.org.name,
-        createdAt: p.createdAt,
-        updatedAt: p.updatedAt,
-        hasResults: Boolean(p.resultsJson),
-      }))
-    );
+    const sharedProjects = shared
+      .map((row) => row.project)
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+    const payload = (p: (typeof memberProjects)[number], sharedWithMe: boolean) => ({
+      id: p.id,
+      name: p.name,
+      orgId: p.orgId,
+      orgName: p.org.name,
+      createdAt: p.createdAt,
+      updatedAt: p.updatedAt,
+      hasResults: Boolean(p.resultsJson),
+      sharedWithMe,
+    });
+    return NextResponse.json([
+      ...memberProjects.map((p) => payload(p, false)),
+      ...sharedProjects.map((p) => payload(p, true)),
+    ]);
   } catch (e) {
     return apiErrorResponse(e);
   }

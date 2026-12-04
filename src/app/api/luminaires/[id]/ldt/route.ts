@@ -14,7 +14,7 @@ function dispositionFilename(name: string): string {
 export async function GET(_req: Request, { params }: Params) {
   try {
     const { id } = await params;
-    const { luminaire } = await requireLuminaireAccess(id);
+    const { luminaire } = await requireLuminaireAccess(id, "read");
     let text: string;
     try {
       text = await readTextFile(luminaire.fileKey);

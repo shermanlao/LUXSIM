@@ -99,9 +99,23 @@ export function canListOrgProjects(isMember: boolean): boolean {
   return isMember;
 }
 
-/** Open or edit a project: any member of its workspace, or a site admin (support access). */
-export function canOpenProject(isMember: boolean, isSiteAdmin: boolean): boolean {
-  return isMember || isSiteAdmin;
+/** Open or edit a project: workspace member, project collaborator, or a site admin (support access). */
+export function canOpenProject(
+  isMember: boolean,
+  isSiteAdmin: boolean,
+  isProjectCollaborator = false
+): boolean {
+  return isMember || isSiteAdmin || isProjectCollaborator;
+}
+
+/** Invite or revoke project editors: workspace owners, or a site admin. */
+export function canManageProjectInvites(role: string | null | undefined, isSiteAdmin: boolean): boolean {
+  return canManageWorkspaceMembers(role, isSiteAdmin);
+}
+
+/** Delete a project, or change its view-only share: workspace members or a site admin, not invite-only editors. */
+export function canAdministerProject(isWorkspaceMember: boolean, isSiteAdmin: boolean): boolean {
+  return isWorkspaceMember || isSiteAdmin;
 }
 
 /** Workspace-members API/page: owners of that workspace, or a site admin. */

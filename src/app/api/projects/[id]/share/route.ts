@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api-error";
 import { prisma } from "@/lib/prisma";
-import { requireProjectAccess, requireUser } from "@/lib/session";
+import { canAdministerProject } from "@/lib/access-control";
+import { requireProjectAccess, requireProjectAdministration, requireUser } from "@/lib/session";
 import { ensureProjectShareToken } from "@/lib/load-public-share";
 import { parseShareLinksEnabled, projectShareUrl, publicShareAllowed, requestOriginFromHeaders } from "@/lib/project-share";
 
@@ -21,7 +22,8 @@ function requestOrigin(req: Request): string {
 
 async function sharePayload(req: Request, projectId: string) {
   const sessionUser = await requireUser();
-  const { project } = await requireProjectAccess(projectId);
+  const access = await requireProjectAccess(projectId);
+  const { project } = access;
   const token = project.shareEnabled ? await ensureProjectShareToken(project.id) : project.shareToken;
   const fresh = await prisma.project.findUnique({
     where: { id: project.id },
@@ -44,6 +46,7 @@ async function sharePayload(req: Request, projectId: string) {
   return {
     enabled: fresh?.shareEnabled ?? true,
     accountEnabled,
+    canChange: canAdministerProject(access.isWorkspaceMember, access.user.isSiteAdmin),
     public: enabled && !!shareToken,
     url:
       enabled && shareToken
@@ -64,7 +67,7 @@ export async function GET(req: Request, { params }: Params) {
 export async function PATCH(req: Request, { params }: Params) {
   try {
     const { id } = await params;
-    await requireProjectAccess(id);
+    await requireProjectAdministration(id);
     const body = (await req.json().catch(() => null)) as { enabled?: unknown } | null;
     const parsed = parseShareLinksEnabled(body?.enabled);
     if (parsed == null) {

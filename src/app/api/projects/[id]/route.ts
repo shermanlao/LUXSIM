@@ -3,7 +3,7 @@ import { z } from "zod";
 import { normalizeScene, normalizeResults } from "@luxsim/project-io";
 import { apiErrorResponse } from "@/lib/api-error";
 import { prisma } from "@/lib/prisma";
-import { requireProjectAccess } from "@/lib/session";
+import { requireProjectAccess, requireProjectAdministration } from "@/lib/session";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -92,7 +92,7 @@ export async function PATCH(req: Request, { params }: Params) {
 export async function DELETE(_req: Request, { params }: Params) {
   try {
     const { id } = await params;
-    const { project: existing } = await requireProjectAccess(id);
+    const { project: existing } = await requireProjectAdministration(id);
     await prisma.project.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (e) {

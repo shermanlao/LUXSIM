@@ -8,6 +8,7 @@ import { officialEmbedIframeSnippet, officialEmbedSrcForCopy } from "@/lib/offic
 type ShareState = {
   enabled: boolean;
   accountEnabled: boolean;
+  canChange?: boolean;
   public: boolean;
   url: string | null;
 };
@@ -120,7 +121,7 @@ export function ProjectSharePanel({ projectId }: { projectId: string }) {
         <input
           type="checkbox"
           checked={state?.enabled ?? true}
-          disabled={!state}
+          disabled={!state || state.canChange === false}
           onChange={(e) => void onToggle(e.target.checked)}
         />
         <span>{tx("Allow visitors to browse this project / 允許訪客瀏覽此專案")}</span>

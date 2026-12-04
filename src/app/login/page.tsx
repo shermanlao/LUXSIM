@@ -3,9 +3,16 @@
 import { useLocalizedText } from "@/components/AppLangProvider";
 import { pairOfficialLoginStatus } from "@/lib/official-login-lang";
 
+import { registerHrefWithReturn, safeAppReturnPath } from "@/lib/safe-app-return-path";
+
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+
+function returnPathFromWindow(): string | null {
+  if (typeof window === "undefined") return null;
+  return safeAppReturnPath(new URLSearchParams(window.location.search).get("next"));
+}
 
 type Mode = "signin" | "forgot-request" | "forgot-verify" | "forgot-done";
 
@@ -16,6 +23,11 @@ export default function LoginPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [resetEmail, setResetEmail] = useState("");
+  const [returnPath, setReturnPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    setReturnPath(returnPathFromWindow());
+  }, []);
 
   function go(next: Mode) {
     setError(null);
@@ -38,7 +50,7 @@ export default function LoginPage() {
       setError("Invalid email or password / 電郵或密碼不正確");
       return;
     }
-    window.location.href = "/projects";
+    window.location.href = returnPathFromWindow() ?? "/projects";
   }
 
   async function onRequestCode(e: FormEvent<HTMLFormElement>) {
@@ -138,7 +150,7 @@ export default function LoginPage() {
           </form>
           <p className="mt-4 text-sm text-[var(--muted)]">
             {tx("No account? / 還沒有帳戶？")}{" "}
-            <Link href="/register" className="text-[var(--accent-2)] underline">
+            <Link href={registerHrefWithReturn(returnPath)} className="text-[var(--accent-2)] underline">
               {tx("Register / 註冊")}
             </Link>
           </p>

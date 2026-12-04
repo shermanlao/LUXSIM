@@ -26,6 +26,9 @@ model User {
   accounts           Account[]
   sessions           Session[]
   passwordResetOtps  PasswordResetOtp[]
+  projectInvitesSent ProjectInvite[] @relation("ProjectInvitesSent")
+  projectCollaborations ProjectCollaborator[]
+  projectCollaboratorsInvited ProjectCollaborator[] @relation("ProjectCollaboratorsInvited")
 }
 
 model PasswordResetOtp {
@@ -137,9 +140,11 @@ model Project {
   shareToken   String?         @unique
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
-  org          Org             @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  exports      ProjectExport[]
-  assets       ProjectAsset[]
+  org            Org                   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  exports        ProjectExport[]
+  assets         ProjectAsset[]
+  invites        ProjectInvite[]
+  collaborators  ProjectCollaborator[]
 
   @@index([orgId])
 }
@@ -156,6 +161,40 @@ model ProjectAsset {
 
   @@index([projectId])
 }
+
+model ProjectInvite {
+  id          String    @id @default(cuid())
+  projectId   String
+  email       String
+  invitedById String
+  token       String    @unique
+  status      String    @default("pending")
+  role        String    @default("editor")
+  createdAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+  expiresAt   DateTime
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  invitedBy   User      @relation("ProjectInvitesSent", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([projectId, email])
+  @@index([email])
+}
+
+model ProjectCollaborator {
+  id          String   @id @default(cuid())
+  projectId   String
+  userId      String
+  role        String   @default("editor")
+  invitedById String?
+  createdAt   DateTime @default(now())
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy   User?    @relation("ProjectCollaboratorsInvited", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
 
 model ProjectExport {
   id        String   @id @default(cuid())

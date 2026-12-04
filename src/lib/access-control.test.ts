@@ -4,7 +4,9 @@ import {
   assertNotLastSiteAdmin,
   assertRegistrationOpen,
   assertSiteAdmin,
+  canAdministerProject,
   canListOrgProjects,
+  canManageProjectInvites,
   canManageWorkspaceMembers,
   canOpenProject,
   canRenameWorkspace,
@@ -168,5 +170,24 @@ describe("project access for workspace members only", () => {
     expect(canOpenProject(true, false)).toBe(true);
     expect(canOpenProject(false, false)).toBe(false);
     expect(canOpenProject(false, true)).toBe(true);
+  });
+
+  it("lets a project collaborator open that project without workspace membership", () => {
+    expect(canOpenProject(false, false, true)).toBe(true);
+    expect(canOpenProject(false, false, false)).toBe(false);
+  });
+
+  it("lets a workspace owner or site admin manage project invites, but not a member", () => {
+    expect(canManageProjectInvites("owner", false)).toBe(true);
+    expect(canManageProjectInvites("member", false)).toBe(false);
+    expect(canManageProjectInvites("member", true)).toBe(true);
+    expect(canManageProjectInvites(null, false)).toBe(false);
+    expect(canManageProjectInvites(null, true)).toBe(true);
+  });
+
+  it("does not let an invite-only collaborator delete a project or change its view-only share", () => {
+    expect(canAdministerProject(true, false)).toBe(true);
+    expect(canAdministerProject(false, true)).toBe(true);
+    expect(canAdministerProject(false, false)).toBe(false);
   });
 });

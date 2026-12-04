@@ -3,15 +3,27 @@
 import { useLocalizedText } from "@/components/AppLangProvider";
 import { pairOfficialLoginStatus } from "@/lib/official-login-lang";
 
+import { loginHrefWithReturn, safeAppReturnPath } from "@/lib/safe-app-return-path";
+
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { FormEvent, useEffect, useState } from "react";
+
+function returnPathFromWindow(): string | null {
+  if (typeof window === "undefined") return null;
+  return safeAppReturnPath(new URLSearchParams(window.location.search).get("next"));
+}
 
 export default function RegisterPage() {
   const { tx } = useLocalizedText();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [registrationOpen, setRegistrationOpen] = useState<boolean | null>(null);
+  const [returnPath, setReturnPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    setReturnPath(returnPathFromWindow());
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,10 +68,10 @@ export default function RegisterPage() {
     setLoading(false);
     if (sign?.error) {
       setError("Account created — please sign in / 帳戶已建立 — 請登入");
-      window.location.href = "/login";
+      window.location.href = loginHrefWithReturn(returnPath);
       return;
     }
-    window.location.href = "/projects";
+    window.location.href = returnPathFromWindow() ?? "/projects";
   }
 
   return (
@@ -71,7 +83,7 @@ export default function RegisterPage() {
           <p>{tx("Public registration is closed. Ask a site administrator to create your account. / 公開註冊已關閉。請網站管理員為你開戶。")}</p>
           <p className="text-sm text-[var(--muted)]">
             {tx("Already registered? / 已經註冊？")}{" "}
-            <Link href="/login" className="text-[var(--accent-2)] underline">
+            <Link href={loginHrefWithReturn(returnPath)} className="text-[var(--accent-2)] underline">
               {tx("Sign in / 登入")}
             </Link>
           </p>
@@ -117,7 +129,7 @@ export default function RegisterPage() {
           </form>
           <p className="mt-4 text-sm text-[var(--muted)]">
             {tx("Already registered? / 已經註冊？")}{" "}
-            <Link href="/login" className="text-[var(--accent-2)] underline">
+            <Link href={loginHrefWithReturn(returnPath)} className="text-[var(--accent-2)] underline">
               {tx("Sign in / 登入")}
             </Link>
           </p>

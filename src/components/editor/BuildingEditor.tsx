@@ -365,6 +365,7 @@ import { PhotometricColorQuality } from "@/components/PhotometricColorQuality";
 import { GenerateLdtDialog } from "./GenerateLdtDialog";
 import { OfficialWaitDialog } from "@/components/OfficialWaitDialog";
 import { useOfficialWaitDialog } from "@/components/useOfficialWaitDialog";
+import { ProjectInvitePanel } from "@/components/editor/ProjectInvitePanel";
 import { ProjectSharePanel } from "@/components/editor/ProjectSharePanel";
 import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
 import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
@@ -4719,7 +4720,10 @@ export function BuildingEditor({
           <div className="border-t border-[#3d5563] pt-2 space-y-2" data-documentation-export="">
             <p className="cad-section-title">{tx("Documentation & export / 文件與匯出")}</p>
             {!readOnly && (
-              <ProjectSharePanel projectId={projectId} />
+              <>
+                <ProjectSharePanel projectId={projectId} />
+                <ProjectInvitePanel projectId={projectId} />
+              </>
             )}
             <button
               type="button"
