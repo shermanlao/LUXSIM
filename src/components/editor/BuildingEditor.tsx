@@ -366,6 +366,7 @@ import { GenerateLdtDialog } from "./GenerateLdtDialog";
 import { OfficialWaitDialog } from "@/components/OfficialWaitDialog";
 import { useOfficialWaitDialog } from "@/components/useOfficialWaitDialog";
 import { ProjectInvitePanel } from "@/components/editor/ProjectInvitePanel";
+import { ProjectPresenceBar } from "@/components/editor/ProjectPresenceBar";
 import { ProjectSharePanel } from "@/components/editor/ProjectSharePanel";
 import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
 import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
@@ -4554,6 +4555,7 @@ export function BuildingEditor({
         {readOnly && (
           <span className="cad-file-bar__view-only">{tx("View only / 唯讀")}</span>
         )}
+        {!readOnly && <ProjectPresenceBar projectId={projectId} />}
         {!mobileReview && (
         <p className="cad-disclaimer hidden lg:block">
           Design assist · not tender-certified

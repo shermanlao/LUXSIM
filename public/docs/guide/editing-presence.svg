@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 260" role="img" aria-labelledby="t d">
+  <title id="t">See who is editing a project</title>
+  <desc id="d">When more than one person has the official editor open, the file bar lists each person by their official account name. View-only and embed visitors are not shown.</desc>
+  <rect width="840" height="260" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="20" y="16" width="800" height="72" rx="6" fill="#0f171d" stroke="#2a3842"/>
+    <text x="36" y="38" fill="#8fa3ad" font-size="10" letter-spacing="1.2">PROJECT / 專案</text>
+    <text x="36" y="62" fill="#e8eef2" font-size="16" font-weight="600">Lobby</text>
+    <text x="250" y="38" fill="#8fa3ad" font-size="10" letter-spacing="1.2">EDITING NOW / 正在編輯</text>
+    <circle cx="262" cy="56" r="10" fill="#7eb8c9"/>
+    <text x="262" y="59" text-anchor="middle" fill="#0f171d" font-size="8" font-weight="700">SL</text>
+    <text x="278" y="60" fill="#e8eef2" font-size="11">Sherman Lao (You / 你)</text>
+    <circle cx="448" cy="56" r="10" fill="#d4a45a"/>
+    <text x="448" y="59" text-anchor="middle" fill="#0f171d" font-size="8" font-weight="700">AC</text>
+    <text x="464" y="60" fill="#e8eef2" font-size="11">Alex Chan</text>
+    <circle cx="548" cy="56" r="10" fill="#8fbf7a"/>
+    <text x="548" y="59" text-anchor="middle" fill="#0f171d" font-size="8" font-weight="700">E</text>
+    <text x="564" y="60" fill="#e8eef2" font-size="11">editor@example.com</text>
+
+    <rect x="20" y="104" width="390" height="100" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="36" y="132" fill="#e8eef2" font-size="13">Official editor / 官方編輯器</text>
+    <text x="36" y="156" fill="#c5d0d6" font-size="12">Workspace members and invited editors</text>
+    <text x="36" y="176" fill="#8aa0ad" font-size="11">Names update as people join or leave,</text>
+    <text x="36" y="192" fill="#8aa0ad" font-size="11">without reloading the page.</text>
+
+    <rect x="430" y="104" width="390" height="100" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="446" y="132" fill="#e8eef2" font-size="13">View only / 唯讀</text>
+    <text x="446" y="156" fill="#c5d0d6" font-size="12">View-only and embed visitors</text>
+    <text x="446" y="176" fill="#8aa0ad" font-size="11">do not appear in the editing list,</text>
+    <text x="446" y="192" fill="#8aa0ad" font-size="11">and they cannot edit the project.</text>
+
+    <text x="20" y="226" fill="#e8eef2" font-size="13">Each person is shown by their official account name, or by their email if no name is set.</text>
+    <text x="20" y="244" fill="#8aa0ad" font-size="12">每位在場的人會顯示官方帳戶名稱；若未有名稱，則清楚顯示帳戶電郵。不會自製暱稱。</text>
+  </g>
+</svg>

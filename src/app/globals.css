@@ -1161,6 +1161,94 @@ body:has(.cad-editor-root) header nav {
   color: #8fa3ad;
 }
 
+.cad-presence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  min-width: 0;
+  flex: 1 1 180px;
+  margin-left: auto;
+}
+
+.cad-presence__title {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8fa3ad;
+}
+
+.cad-presence__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.cad-presence__person,
+.cad-presence__empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  color: #e8eef2;
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+.cad-presence__empty,
+.cad-presence__hint {
+  margin: 0;
+  color: #8fa3ad;
+  font-size: 0.72rem;
+}
+
+.cad-presence__avatar {
+  flex-shrink: 0;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #0f171d;
+}
+
+.cad-presence__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 9.5rem;
+}
+
+.cad-presence .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cad-editor--view-only .cad-presence,
+.cad-editor--embed .cad-presence,
+.cad-editor--review .cad-presence {
+  display: none !important;
+}
+
 /* Phone review path for official view-only shares (/view/[token]).
    Matches useMobileReviewLayout / MOBILE_REVIEW_MEDIA_QUERY so first paint
    already hides editor rails before the hook hydrates. */
