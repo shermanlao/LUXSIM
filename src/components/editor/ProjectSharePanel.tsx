@@ -3,7 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { qrMatrixForUrl } from "@luxsim/project-io";
 import { useLocalizedText } from "@/components/AppLangProvider";
-import { officialEmbedIframeSnippet, officialEmbedSrcForCopy } from "@/lib/official-embed";
+import { OfficialEmbedCover } from "@/components/embed/OfficialEmbedCover";
+import {
+  OFFICIAL_EMBED_DEFAULT_SIZE,
+  OFFICIAL_EMBED_SIZES,
+  officialEmbedIframeSnippet,
+  officialEmbedSizeById,
+  officialEmbedSizeCaption,
+  officialEmbedSrcForCopy,
+  type OfficialEmbedSizeId,
+} from "@/lib/official-embed";
 
 type ShareState = {
   enabled: boolean;
@@ -40,13 +49,20 @@ async function copyOfficialText(text: string): Promise<boolean> {
   }
 }
 
-export function ProjectSharePanel({ projectId }: { projectId: string }) {
+export function ProjectSharePanel({
+  projectId,
+  projectName,
+}: {
+  projectId: string;
+  projectName?: string | null;
+}) {
   const { tx } = useLocalizedText();
   const [state, setState] = useState<ShareState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [siteOrigin, setSiteOrigin] = useState<string | null>(null);
   const [copied, setCopied] = useState<CopiedKind>(null);
   const [copyFailed, setCopyFailed] = useState(false);
+  const [embedSize, setEmbedSize] = useState<OfficialEmbedSizeId>(OFFICIAL_EMBED_DEFAULT_SIZE);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const embedCodeRef = useRef<HTMLTextAreaElement | null>(null);
   const embedLinkRef = useRef<HTMLInputElement | null>(null);
@@ -94,7 +110,14 @@ export function ProjectSharePanel({ projectId }: { projectId: string }) {
     () => (state?.url ? officialEmbedSrcForCopy(state.url, siteOrigin) : null),
     [state?.url, siteOrigin]
   );
-  const embedSnippet = useMemo(() => (embedSrc ? officialEmbedIframeSnippet(embedSrc) : null), [embedSrc]);
+  const embedSnippet = useMemo(
+    () =>
+      embedSrc
+        ? officialEmbedIframeSnippet(embedSrc, { size: embedSize, projectName })
+        : null,
+    [embedSrc, embedSize, projectName]
+  );
+  const sizeCaption = officialEmbedSizeCaption(officialEmbedSizeById(embedSize).id);
 
   async function onCopy(kind: "code" | "link") {
     const text = kind === "code" ? embedSnippet : embedSrc;
@@ -148,6 +171,42 @@ export function ProjectSharePanel({ projectId }: { projectId: string }) {
           {embedSrc && embedSnippet && (
             <>
               <p className="cad-section-title">{tx("Embed / 嵌入")}</p>
+              <label className="share-embed-size">
+                <span>{tx("Embed size / 嵌入尺寸")}</span>
+                <select
+                  value={embedSize}
+                  aria-label={tx("Embed size / 嵌入尺寸")}
+                  onChange={(e) => setEmbedSize(officialEmbedSizeById(e.target.value).id)}
+                >
+                  {OFFICIAL_EMBED_SIZES.map((size) => {
+                    const caption = officialEmbedSizeCaption(size.id);
+                    return (
+                      <option key={size.id} value={size.id}>
+                        {size.id === "responsive" ? tx(`${caption.en} / ${caption.zh}`) : caption.en}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              <div className="official-embed-preview">
+                <div
+                  className="official-embed-preview__frame"
+                  aria-label={tx(`Embed preview (${sizeCaption.en}) / 嵌入預覽（${sizeCaption.zh}）`)}
+                >
+                  <OfficialEmbedCover
+                    projectName={projectName}
+                    playLabel={tx("Play / 播放")}
+                    viewOnlyLabel={tx("View only / 唯讀")}
+                    decorative
+                    showChrome
+                  />
+                </div>
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Preview of the official 16:9 embed window. This is a scaled frame, not a second editor. / 官方 16:9 嵌入視窗預覽。這是縮放的外框，不會再開一個編輯器。"
+                  )}
+                </p>
+              </div>
               <input
                 ref={embedLinkRef}
                 type="text"
@@ -159,7 +218,7 @@ export function ProjectSharePanel({ projectId }: { projectId: string }) {
               <textarea
                 ref={embedCodeRef}
                 readOnly
-                rows={5}
+                rows={7}
                 value={embedSnippet}
                 aria-label={tx("Embed code / 嵌入程式碼")}
                 onFocus={(e) => e.currentTarget.select()}

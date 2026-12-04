@@ -3,6 +3,7 @@ import {
   normalizeScene,
   officialCadAssetMetaJsonWithoutSourceEntities,
 } from "@luxsim/project-io";
+import { OfficialEmbedClickToPlay } from "@/components/embed/OfficialEmbedClickToPlay";
 import { OfficialEmbedUnavailable } from "@/components/embed/OfficialEmbedUnavailable";
 import { ViewOnlyProject } from "@/components/editor/ViewOnlyProject";
 import { officialEmbedTokenFromParam } from "@/lib/official-embed";
@@ -47,40 +48,42 @@ export default async function EmbedProjectPage({ params }: Props) {
     : [];
 
   return (
-    <ViewOnlyProject
-      token={token}
-      projectId={project.id}
-      name={project.name}
-      scene={scene}
-      results={results}
-      embed
-      assets={project.assets.map((a) => ({
-        id: a.id,
-        kind: a.kind,
-        fileName: a.fileName,
-        metaJson: officialCadAssetMetaJsonWithoutSourceEntities(a.metaJson),
-        createdAt: a.createdAt.toISOString(),
-      }))}
-      luminaires={luminaires.map((l) => {
-        let photometric = null;
-        try {
-          photometric = l.photometricJson ? JSON.parse(l.photometricJson) : null;
-        } catch {
-          photometric = null;
-        }
-        return {
-          id: l.id,
-          name: l.name,
-          sourceFormat: l.sourceFormat,
-          originalName: l.originalName,
-          watts: l.watts,
-          lumens: l.lumens,
-          origin: l.origin,
-          libraryFamily: l.libraryFamily,
-          libraryBeamDeg: l.libraryBeamDeg,
-          photometric,
-        };
-      })}
-    />
+    <OfficialEmbedClickToPlay projectName={project.name}>
+      <ViewOnlyProject
+        token={token}
+        projectId={project.id}
+        name={project.name}
+        scene={scene}
+        results={results}
+        embed
+        assets={project.assets.map((a) => ({
+          id: a.id,
+          kind: a.kind,
+          fileName: a.fileName,
+          metaJson: officialCadAssetMetaJsonWithoutSourceEntities(a.metaJson),
+          createdAt: a.createdAt.toISOString(),
+        }))}
+        luminaires={luminaires.map((l) => {
+          let photometric = null;
+          try {
+            photometric = l.photometricJson ? JSON.parse(l.photometricJson) : null;
+          } catch {
+            photometric = null;
+          }
+          return {
+            id: l.id,
+            name: l.name,
+            sourceFormat: l.sourceFormat,
+            originalName: l.originalName,
+            watts: l.watts,
+            lumens: l.lumens,
+            origin: l.origin,
+            libraryFamily: l.libraryFamily,
+            libraryBeamDeg: l.libraryBeamDeg,
+            photometric,
+          };
+        })}
+      />
+    </OfficialEmbedClickToPlay>
   );
 }

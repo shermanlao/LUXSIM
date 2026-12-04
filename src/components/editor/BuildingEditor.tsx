@@ -4774,7 +4774,7 @@ export function BuildingEditor({
             <p className="cad-section-title">{tx("Documentation & export / 文件與匯出")}</p>
             {!readOnly && (
               <>
-                <ProjectSharePanel projectId={projectId} />
+                <ProjectSharePanel projectId={projectId} projectName={name} />
                 <ProjectInvitePanel projectId={projectId} />
               </>
             )}
