@@ -365,7 +365,9 @@ import { PhotometricColorQuality } from "@/components/PhotometricColorQuality";
 import { GenerateLdtDialog } from "./GenerateLdtDialog";
 import { OfficialWaitDialog } from "@/components/OfficialWaitDialog";
 import { useOfficialWaitDialog } from "@/components/useOfficialWaitDialog";
+import { OfficialSyncConflictDialog } from "@/components/editor/OfficialSyncConflictDialog";
 import { OfficialSyncOverlapNotice } from "@/components/editor/OfficialSyncOverlapNotice";
+import type { OfficialSyncOverlap } from "@/lib/official-scene-sync";
 import { ProjectInvitePanel } from "@/components/editor/ProjectInvitePanel";
 import { ProjectPresenceBar } from "@/components/editor/ProjectPresenceBar";
 import { ProjectSharePanel } from "@/components/editor/ProjectSharePanel";
@@ -626,7 +628,9 @@ export function BuildingEditor({
   const latestRef = useRef({ name: initialName, scene: initialScene, results: initialResults });
   const saveInFlight = useRef(false);
   const saveQueued = useRef(false);
-  const syncFlushRef = useRef<(() => Promise<void>) | null>(null);
+  const syncFlushRef = useRef<(() => Promise<OfficialSyncOverlap[]>) | null>(null);
+  const syncMarkSavedRef = useRef<(() => Promise<void>) | null>(null);
+  const [syncConflictOpen, setSyncConflictOpen] = useState(false);
 
   const { autosaveMs, loaded: accountLoaded } = useAccountSettings();
   const [calcTarget, setCalcTarget] = useState<CalcScope | null>(null);
@@ -1032,11 +1036,20 @@ export function BuildingEditor({
       saveQueued.current = true;
       return false;
     }
-    const toSave = sceneWithView(nextScene);
-    const current = snapshotProject(nextName, toSave, nextResults);
-    const body = projectPatchDiff(current, lastSavedRef.current, toSave, nextResults);
-    if (!body) return true;
-    await syncFlushRef.current?.();
+    const flushedOverlaps = (await syncFlushRef.current?.()) ?? [];
+    if (flushedOverlaps.length > 0) {
+      setSyncConflictOpen(true);
+      setStatus("Resolve overlapping edits before saving / 請先解決重疊的編輯再儲存");
+      return false;
+    }
+    const latestAfterSync = latestRef.current;
+    const toSave = sceneWithView(latestAfterSync.scene);
+    const current = snapshotProject(latestAfterSync.name, toSave, latestAfterSync.results);
+    const body = projectPatchDiff(current, lastSavedRef.current, toSave, latestAfterSync.results);
+    if (!body) {
+      await syncMarkSavedRef.current?.();
+      return true;
+    }
 
     saveInFlight.current = true;
     setSaving(true);
@@ -1051,6 +1064,7 @@ export function BuildingEditor({
           reminderEpochRef.current = null;
           setSaveReminderOpen(false);
           setStatus("Saved");
+          await syncMarkSavedRef.current?.();
           if (updatedAt && cacheUserId) {
             void officialWriteCachedProjectOpen({
               userId: cacheUserId,
@@ -1122,21 +1136,6 @@ export function BuildingEditor({
     void save(latest.scene, latest.results, latest.name);
   }
 
-  const persistableDirty = Boolean(
-    projectPatchDiff(
-      snapshotProject(name, sceneWithView(scene), results),
-      lastSavedRef.current,
-      sceneWithView(scene),
-      results
-    )
-  );
-  const shouldWarnLeave = shouldWarnBeforeLeaving({
-    persistableDirty,
-    readOnly,
-    holdServerPersist,
-  });
-  const leaveGuard = useUnsavedLeaveGuard(shouldWarnLeave);
-
   const sceneSync = useOfficialSceneSync({
     projectId,
     enabled: !readOnly && !holdServerPersist,
@@ -1164,6 +1163,23 @@ export function BuildingEditor({
     },
   });
   syncFlushRef.current = sceneSync.flush;
+  syncMarkSavedRef.current = sceneSync.markSaved;
+
+  const persistableDirty = Boolean(
+    projectPatchDiff(
+      snapshotProject(name, sceneWithView(scene), results),
+      lastSavedRef.current,
+      sceneWithView(scene),
+      results
+    )
+  );
+  const shouldWarnLeave = shouldWarnBeforeLeaving({
+    persistableDirty,
+    readOnly,
+    holdServerPersist,
+    lastEditorLiveUnsaved: sceneSync.lastEditorLiveUnsaved,
+  });
+  const leaveGuard = useUnsavedLeaveGuard(shouldWarnLeave);
 
   async function saveFromLeave() {
     const latest = latestRef.current;
@@ -4704,7 +4720,9 @@ export function BuildingEditor({
       </nav>
       )}
       </div>
-      {!readOnly && <OfficialSyncOverlapNotice overlaps={sceneSync.overlaps} />}
+      {!readOnly && (
+        <OfficialSyncOverlapNotice overlaps={sceneSync.overlaps} onReview={() => setSyncConflictOpen(true)} />
+      )}
 
       {mobileReview && (
         <div className="review-export">
@@ -6169,10 +6187,19 @@ export function BuildingEditor({
       <UnsavedLeaveDialog
         open={leaveGuard.leaveOpen}
         saving={saving}
+        lastEditorLiveUnsaved={sceneSync.lastEditorLiveUnsaved}
         onStay={leaveGuard.cancelLeave}
         onLeave={leaveGuard.confirmLeave}
         onSave={() => void saveFromLeave()}
       />
+      {!readOnly && (
+        <OfficialSyncConflictDialog
+          open={syncConflictOpen}
+          overlaps={sceneSync.overlaps}
+          onClose={() => setSyncConflictOpen(false)}
+          onResolve={sceneSync.resolve}
+        />
+      )}
       {!readOnly && (
         <GenerateLdtDialog
           open={generateLdtOpen}

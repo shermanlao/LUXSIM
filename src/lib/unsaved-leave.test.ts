@@ -25,6 +25,18 @@ describe("shouldWarnBeforeLeaving", () => {
     expect(shouldWarnBeforeLeaving({ persistableDirty: false, readOnly: false })).toBe(false);
   });
 
+  it("warns the last editor when the live session has unsaved work, even if this editor looks clean", () => {
+    expect(
+      shouldWarnBeforeLeaving({ persistableDirty: false, lastEditorLiveUnsaved: true })
+    ).toBe(true);
+    expect(
+      shouldWarnBeforeLeaving({ persistableDirty: false, readOnly: true, lastEditorLiveUnsaved: true })
+    ).toBe(false);
+    expect(
+      shouldWarnBeforeLeaving({ persistableDirty: false, holdServerPersist: true, lastEditorLiveUnsaved: true })
+    ).toBe(false);
+  });
+
   it("does not warn in view-only or phone review, or while server persist is held", () => {
     expect(shouldWarnBeforeLeaving({ persistableDirty: true, readOnly: true })).toBe(false);
     expect(
@@ -73,6 +85,8 @@ describe("official close and in-app leave wiring", () => {
   const editor = read("src/components/editor/BuildingEditor.tsx");
   const hook = read("src/components/editor/useUnsavedLeaveGuard.ts");
   const dialog = read("src/components/editor/UnsavedLeaveDialog.tsx");
+  const conflict = read("src/components/editor/OfficialSyncConflictDialog.tsx");
+  const notice = read("src/components/editor/OfficialSyncOverlapNotice.tsx");
   const guide = read("docs/USER_GUIDE.md");
 
   it("shows the native beforeunload warning when dirty, and does not bring back silent autosave", () => {
@@ -106,6 +120,26 @@ describe("official close and in-app leave wiring", () => {
     expect(hook).toContain("router.push");
   });
 
+  it("blocks official Save until overlaps are resolved, and actually resolves them", () => {
+    expect(editor).toContain("OfficialSyncConflictDialog");
+    expect(editor).toContain("setSyncConflictOpen");
+    expect(editor).toContain("sceneSync.resolve");
+    expect(editor).toContain("sceneSync.markSaved");
+    expect(editor).toContain("lastEditorLiveUnsaved");
+    expect(editor).toMatch(/Resolve overlapping edits before saving/);
+    expect(editor).not.toMatch(/official-save-conflict-next/);
+    expect(notice).toContain("onReview");
+    expect(notice).toContain("Review overlapping edits");
+    expect(notice).not.toMatch(/will follow/);
+    expect(conflict).toContain("Use this editor");
+    expect(conflict).toContain("Use the other editor");
+    expect(conflict).toContain("Merge / 合併");
+    expect(conflict).toContain("officialSafeMergeOverlap");
+    expect(conflict).not.toMatch(/Relux|DIALux/i);
+    expect(dialog).toContain("lastEditorLiveUnsaved");
+    expect(dialog).toContain("LAST_EDITOR_LIVE_LEAVE_EN");
+  });
+
   it("documents the close-tab warning, view-only exception, and unchanged interval reminder", () => {
     expect(guide).toMatch(/離開頁面的警告/);
     expect(guide).toMatch(/leave-page warning/);
@@ -121,6 +155,16 @@ describe("official close and in-app leave wiring", () => {
     expect(guide).toMatch(/the interval save reminder is unchanged/);
     expect(guide).toMatch(/does not silently autosave/);
     expect(guide).toMatch(/不會在背景自動儲存/);
+    expect(guide).toMatch(/最後一位正在編輯的人/);
+    expect(guide).toMatch(/last person editing and the live shared session/);
+    expect(guide).toMatch(/Resolve overlapping edits/);
+    expect(guide).toMatch(/解決重疊的編輯/);
+    expect(guide).toMatch(/official-save-conflict\.svg/);
+    expect(guide).toMatch(/will not quietly pick a side/);
+    expect(guide).toMatch(/不會默默選擇其中一方/);
+    expect(guide).toMatch(/late joiner still cannot overwrite/);
+    expect(guide).not.toMatch(/規則仍稍後提供/);
+    expect(guide).not.toMatch(/rules will still follow/);
     expect(guide).not.toMatch(/Relux/i);
     expect(guide).not.toMatch(/DIALux/);
   });

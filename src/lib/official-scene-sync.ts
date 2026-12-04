@@ -1,4 +1,4 @@
-/** Official live scene sync: persistable project data only. Not save/conflict resolution. */
+/** Official live scene sync and conflict resolution for persistable project data. */
 
 import type {
   FixtureCodeMapRule,
@@ -72,9 +72,13 @@ export type OfficialSyncOverlap = {
   id: string;
   current: unknown;
   incoming: unknown;
+  /** Shared ancestor when the overlap was detected. Used for a safe field merge. */
+  base?: unknown;
   incomingUserId: string;
   incomingLabel: string;
 };
+
+export type OfficialSyncResolveChoice = "current" | "incoming" | "merge";
 
 export function officialSyncCanonical(value: unknown): string {
   return JSON.stringify(canonicalize(value));
@@ -253,6 +257,7 @@ export function officialMergeIdList<T>(
       id,
       current: current === undefined ? { __deleted: true } : current,
       incoming: incoming === undefined ? { __deleted: true } : incoming,
+      base: base === undefined ? { __deleted: true } : base,
       incomingUserId,
       incomingLabel,
     });
@@ -351,6 +356,7 @@ export function officialMergeSyncDocuments(args: {
       id: "name",
       current: args.current.name,
       incoming: args.incoming.name,
+      base: args.base.name,
       incomingUserId: user,
       incomingLabel: label,
     });
@@ -382,6 +388,7 @@ export function officialMergeSyncDocuments(args: {
       id: String(key),
       current: args.current.uiPersist[key] ?? { __deleted: true },
       incoming: args.incoming.uiPersist[key] ?? { __deleted: true },
+      base: args.base.uiPersist[key] ?? { __deleted: true },
       incomingUserId: user,
       incomingLabel: label,
     });
@@ -537,10 +544,207 @@ export function officialMergeOverlapLists(
   return [...map.values()];
 }
 
-/** Hook for the following save/conflict increment. Intentionally does not resolve overlaps. */
-export type OfficialSyncConflictHook = {
-  overlaps: OfficialSyncOverlap[];
-  document: OfficialSyncDocument;
-};
 
-export const OFFICIAL_SYNC_CONFLICT_HOOK = "official-save-conflict-next";
+export function officialIsSyncDeleted(value: unknown): value is OfficialSyncDeleted {
+  return Boolean(value && typeof value === "object" && (value as OfficialSyncDeleted).__deleted === true);
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value) && !officialIsSyncDeleted(value);
+}
+
+/**
+ * Safe official merge of one overlapping object. Only when every field can be
+ * taken from one side without both sides changing the same field differently.
+ * Arrays (including room polygons) are atomic. A delete versus an edit is not
+ * auto-merged — the person must choose.
+ */
+export function officialSafeMergeValues(
+  base: unknown,
+  current: unknown,
+  incoming: unknown
+): { ok: true; value: unknown } | { ok: false } {
+  if (officialSyncHash(current) === officialSyncHash(incoming)) return { ok: true, value: current };
+  if (officialSyncHash(incoming) === officialSyncHash(base)) return { ok: true, value: current };
+  if (officialSyncHash(current) === officialSyncHash(base)) return { ok: true, value: incoming };
+  if (officialIsSyncDeleted(current) || officialIsSyncDeleted(incoming) || officialIsSyncDeleted(base)) {
+    return { ok: false };
+  }
+  if (isPlainObject(current) && isPlainObject(incoming) && isPlainObject(base)) {
+    const keys = new Set([...Object.keys(base), ...Object.keys(current), ...Object.keys(incoming)]);
+    const out: Record<string, unknown> = {};
+    for (const key of keys) {
+      const merged = officialSafeMergeValues(base[key], current[key], incoming[key]);
+      if (!merged.ok) return { ok: false };
+      if (merged.value !== undefined) out[key] = merged.value;
+    }
+    return { ok: true, value: out };
+  }
+  return { ok: false };
+}
+
+export function officialSafeMergeOverlap(
+  overlap: OfficialSyncOverlap
+): { ok: true; value: unknown } | { ok: false } {
+  if (overlap.base === undefined) return { ok: false };
+  return officialSafeMergeValues(overlap.base, overlap.current, overlap.incoming);
+}
+
+export function officialResolvedOverlapValue(
+  overlap: OfficialSyncOverlap,
+  choice: OfficialSyncResolveChoice
+): { ok: true; value: unknown } | { ok: false } {
+  if (choice === "current") return { ok: true, value: overlap.current };
+  if (choice === "incoming") return { ok: true, value: overlap.incoming };
+  return officialSafeMergeOverlap(overlap);
+}
+
+export function officialPutSyncValue(
+  doc: OfficialSyncDocument,
+  collection: OfficialSyncCollection,
+  id: string,
+  value: unknown
+): OfficialSyncDocument {
+  const next: OfficialSyncDocument = {
+    ...doc,
+    storeys: doc.storeys.slice(),
+    rooms: doc.rooms.slice(),
+    instances: doc.instances.slice(),
+    windows: doc.windows.slice(),
+    doors: doc.doors.slice(),
+    underlays: doc.underlays.slice(),
+    fixtureLibraryIds: doc.fixtureLibraryIds.slice(),
+    fixtureCodeMap: doc.fixtureCodeMap.slice(),
+    rcpProposals: doc.rcpProposals.slice(),
+    assets: doc.assets.slice(),
+    results: {
+      version: 2,
+      byRoomId: { ...doc.results.byRoomId },
+      wallsByRoomId: doc.results.wallsByRoomId ? { ...doc.results.wallsByRoomId } : undefined,
+    },
+    uiPersist: { ...doc.uiPersist },
+  };
+  const deleted = officialIsSyncDeleted(value);
+  const replace = <T,>(list: T[], idOf: (item: T) => string): T[] => {
+    if (deleted) return list.filter((row) => idOf(row) !== id);
+    const item = value as T;
+    const index = list.findIndex((row) => idOf(row) === id);
+    if (index < 0) return [...list, item];
+    const copy = list.slice();
+    copy[index] = item;
+    return copy;
+  };
+  switch (collection) {
+    case "name":
+      if (!deleted && typeof value === "string") next.name = value;
+      return next;
+    case "fixtureLibraryIds":
+      if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+        next.fixtureLibraryIds = value as string[];
+      }
+      return next;
+    case "uiPersist": {
+      const key = id as keyof OfficialSyncUiPersist;
+      if (deleted) delete next.uiPersist[key];
+      else next.uiPersist[key] = value as never;
+      return next;
+    }
+    case "results":
+      if (deleted) delete next.results.byRoomId[id];
+      else next.results.byRoomId[id] = value as OfficialSyncDocument["results"]["byRoomId"][string];
+      return next;
+    case "wallResults":
+      if (!next.results.wallsByRoomId) next.results.wallsByRoomId = {};
+      if (deleted) delete next.results.wallsByRoomId[id];
+      else next.results.wallsByRoomId[id] = value as NonNullable<ResultsV2["wallsByRoomId"]>[string];
+      if (next.results.wallsByRoomId && Object.keys(next.results.wallsByRoomId).length === 0) {
+        delete next.results.wallsByRoomId;
+      }
+      return next;
+    case "storeys":
+      next.storeys = replace(next.storeys, (row) => row.id);
+      return next;
+    case "rooms":
+      next.rooms = replace(next.rooms, (row) => row.id);
+      return next;
+    case "instances":
+      next.instances = replace(next.instances, (row) => row.instanceId);
+      return next;
+    case "windows":
+      next.windows = replace(next.windows, (row) => row.id);
+      return next;
+    case "doors":
+      next.doors = replace(next.doors, (row) => row.id);
+      return next;
+    case "underlays":
+      next.underlays = replace(next.underlays, (row) => row.id);
+      return next;
+    case "fixtureCodeMap":
+      next.fixtureCodeMap = replace(next.fixtureCodeMap, (row) => row.id);
+      return next;
+    case "rcpProposals":
+      next.rcpProposals = replace(next.rcpProposals, (row) => row.id);
+      return next;
+    case "assets":
+      next.assets = replace(next.assets, (row) => row.id);
+      return next;
+    default:
+      return next;
+  }
+}
+
+export function officialApplyOverlapResolution(
+  doc: OfficialSyncDocument,
+  overlaps: OfficialSyncOverlap[],
+  overlap: OfficialSyncOverlap,
+  value: unknown
+): { doc: OfficialSyncDocument; overlaps: OfficialSyncOverlap[] } {
+  const nextDoc = officialPutSyncValue(doc, overlap.collection, overlap.id, value);
+  const nextOverlaps = officialPruneResolvedOverlaps(
+    nextDoc,
+    overlaps.filter((row) => !(row.collection === overlap.collection && row.id === overlap.id))
+  );
+  return { doc: nextDoc, overlaps: nextOverlaps };
+}
+
+export function officialSyncCollectionLabel(collection: OfficialSyncCollection): string {
+  const labels: Record<OfficialSyncCollection, string> = {
+    storeys: "Storey / 樓層",
+    rooms: "Room / 房間",
+    instances: "Fixture / 燈具",
+    windows: "Window / 窗",
+    doors: "Door / 門",
+    underlays: "Plan / 圖則",
+    fixtureCodeMap: "Fixture code map / 燈具代碼對照",
+    rcpProposals: "Plan detection / 圖則偵測",
+    results: "Calculation results / 計算結果",
+    wallResults: "Wall results / 牆面結果",
+    name: "Project name / 專案名稱",
+    fixtureLibraryIds: "Fixture library / 燈具庫",
+    uiPersist: "Project setting / 專案設定",
+    assets: "Asset / 資產",
+  };
+  return labels[collection];
+}
+
+export function officialSyncOverlapSubject(overlap: OfficialSyncOverlap): string {
+  const source = officialIsSyncDeleted(overlap.current) ? overlap.incoming : overlap.current;
+  if (source && typeof source === "object" && "name" in source && typeof (source as { name: unknown }).name === "string") {
+    const objectName = (source as { name: string }).name.trim();
+    if (objectName) return `${officialSyncCollectionLabel(overlap.collection)} · ${objectName}`;
+  }
+  if (overlap.collection === "name") {
+    return officialSyncCollectionLabel("name");
+  }
+  return `${officialSyncCollectionLabel(overlap.collection)} · ${overlap.id}`;
+}
+
+export const OFFICIAL_SYNC_SAVE_BLOCKED_EN =
+  "Resolve overlapping edits before saving. Save will not pick a side for you.";
+export const OFFICIAL_SYNC_SAVE_BLOCKED_ZH = "請先解決重疊的編輯再儲存。儲存不會代你選擇其中一方。";
+export const OFFICIAL_SYNC_SAVE_BLOCKED = `${OFFICIAL_SYNC_SAVE_BLOCKED_EN} / ${OFFICIAL_SYNC_SAVE_BLOCKED_ZH}`;
+
+export const OFFICIAL_SYNC_LAST_EDITOR_LEAVE_EN =
+  "You are the last person editing this project. The live shared work has not been saved to the project file. If you leave without saving, that live work will be lost.";
+export const OFFICIAL_SYNC_LAST_EDITOR_LEAVE_ZH =
+  "你是最後一位正在編輯此專案的人。即時共用的工作尚未儲存到專案檔。若不儲存就離開，這些即時工作將會消失。";

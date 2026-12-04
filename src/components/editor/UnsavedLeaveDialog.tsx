@@ -11,6 +11,8 @@ import {
   SAVE_REMINDER_TITLE_ZH,
 } from "@/lib/save-reminder";
 import {
+  LAST_EDITOR_LIVE_LEAVE_EN,
+  LAST_EDITOR_LIVE_LEAVE_ZH,
   SAVE_LEAVE_LEAVE_LABEL_EN,
   SAVE_LEAVE_LEAVE_LABEL_ZH,
   SAVE_LEAVE_STAY_LABEL_EN,
@@ -20,6 +22,7 @@ import {
 type Props = {
   open: boolean;
   saving?: boolean;
+  lastEditorLiveUnsaved?: boolean;
   onStay: () => void;
   onLeave: () => void;
   onSave: () => void;
@@ -29,10 +32,18 @@ type Props = {
  * Official leave warning for in-app navigation away from a dirty editor.
  * Stay is the safe default (Esc / backdrop). Does not autosave.
  */
-export function UnsavedLeaveDialog({ open, saving = false, onStay, onLeave, onSave }: Props) {
+export function UnsavedLeaveDialog({
+  open,
+  saving = false,
+  lastEditorLiveUnsaved = false,
+  onStay,
+  onLeave,
+  onSave,
+}: Props) {
   const { lang } = useAppLang();
   const title = lang === "zh" ? SAVE_REMINDER_TITLE_ZH : SAVE_REMINDER_TITLE_EN;
   const body = lang === "zh" ? SAVE_REMINDER_BODY_ZH : SAVE_REMINDER_BODY_EN;
+  const lastEditorBody = lang === "zh" ? LAST_EDITOR_LIVE_LEAVE_ZH : LAST_EDITOR_LIVE_LEAVE_EN;
   const stayLabel = lang === "zh" ? SAVE_LEAVE_STAY_LABEL_ZH : SAVE_LEAVE_STAY_LABEL_EN;
   const leaveLabel = lang === "zh" ? SAVE_LEAVE_LEAVE_LABEL_ZH : SAVE_LEAVE_LEAVE_LABEL_EN;
   const saveLabel = lang === "zh" ? "儲存" : SAVE_REMINDER_SAVE_LABEL;
@@ -68,6 +79,7 @@ export function UnsavedLeaveDialog({ open, saving = false, onStay, onLeave, onSa
           </h2>
           <div id="unsaved-leave-message">
             <p>{body}</p>
+            {lastEditorLiveUnsaved ? <p data-last-editor-live-leave="">{lastEditorBody}</p> : null}
           </div>
           <div className="save-reminder-actions">
             <button type="button" className="btn btn-secondary" onClick={onLeave} disabled={saving}>

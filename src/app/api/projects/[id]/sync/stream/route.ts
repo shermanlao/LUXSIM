@@ -1,6 +1,6 @@
 import { apiErrorResponse } from "@/lib/api-error";
 import { normalizePresenceSessionId } from "@/lib/official-presence";
-import { officialSyncSnapshot, subscribeOfficialSync } from "@/lib/official-scene-sync-store";
+import { officialSyncSnapshot, subscribeOfficialSync, type OfficialSyncLiveEvent } from "@/lib/official-scene-sync-store";
 import { requireProjectAccess } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -32,6 +32,28 @@ export async function GET(req: Request, { params }: Params) {
             /* stream already closed */
           }
         };
+        unsubscribe = subscribeOfficialSync(id, (payload: OfficialSyncLiveEvent) => {
+          if (payload.fromSessionId === sessionId) return;
+          if (payload.kind === "meta") {
+            send({
+              kind: "meta",
+              subscriberCount: payload.subscriberCount,
+              unsavedVersusFile: payload.unsavedVersusFile,
+              fromSessionId: "",
+            });
+            return;
+          }
+          send({
+            rev: payload.rev,
+            doc: payload.doc,
+            overlaps: payload.overlaps,
+            fromSessionId: payload.fromSessionId,
+            fromUserId: payload.fromUserId,
+            fromLabel: payload.fromLabel,
+            subscriberCount: payload.subscriberCount,
+            unsavedVersusFile: payload.unsavedVersusFile,
+          });
+        });
         const current = officialSyncSnapshot(id);
         if (current) {
           send({
@@ -41,21 +63,18 @@ export async function GET(req: Request, { params }: Params) {
             fromSessionId: current.fromSessionId,
             fromUserId: current.fromUserId,
             fromLabel: current.fromLabel,
+            subscriberCount: current.subscriberCount,
+            unsavedVersusFile: current.unsavedVersusFile,
           });
         } else {
-          send({ rev: 0, doc: null, overlaps: [] });
-        }
-        unsubscribe = subscribeOfficialSync(id, (payload) => {
-          if (payload.fromSessionId === sessionId) return;
           send({
-            rev: payload.rev,
-            doc: payload.doc,
-            overlaps: payload.overlaps,
-            fromSessionId: payload.fromSessionId,
-            fromUserId: payload.fromUserId,
-            fromLabel: payload.fromLabel,
+            rev: 0,
+            doc: null,
+            overlaps: [],
+            subscriberCount: 1,
+            unsavedVersusFile: false,
           });
-        });
+        }
         ping = setInterval(() => {
           try {
             controller.enqueue(encoder.encode(`: ping\n\n`));

@@ -13,6 +13,7 @@ import {
   OFFICIAL_SYNC_THROTTLE_MS,
   type OfficialSyncDocument,
   type OfficialSyncOverlap,
+  type OfficialSyncResolveChoice,
 } from "@/lib/official-scene-sync";
 import type { ProjectSceneV2, ResultsV2 } from "@luxsim/project-io";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -40,6 +41,8 @@ type Payload = {
   fromSessionId?: string;
   fromUserId?: string;
   fromLabel?: string;
+  subscriberCount?: number;
+  unsavedVersusFile?: boolean;
 };
 
 function newSessionId(): string {
@@ -56,21 +59,37 @@ export function useOfficialSceneSync(opts: {
   apply: (next: OfficialSceneSyncApply) => void;
 }): {
   overlaps: OfficialSyncOverlap[];
-  flush: () => Promise<void>;
+  flush: () => Promise<OfficialSyncOverlap[]>;
+  resolve: (overlap: OfficialSyncOverlap, choice: OfficialSyncResolveChoice) => Promise<boolean>;
+  markSaved: () => Promise<void>;
+  lastEditorLiveUnsaved: boolean;
 } {
   const { projectId, enabled, getLatest, apply } = opts;
   const [overlaps, setOverlaps] = useState<OfficialSyncOverlap[]>([]);
+  const [subscriberCount, setSubscriberCount] = useState(0);
+  const [unsavedVersusFile, setUnsavedVersusFile] = useState(false);
+  const overlapsRef = useRef<OfficialSyncOverlap[]>([]);
   const sessionIdRef = useRef("");
   if (!sessionIdRef.current) sessionIdRef.current = newSessionId();
   const baseRevRef = useRef(0);
   const baseDocRef = useRef<OfficialSyncDocument | null>(null);
   const baselineHashRef = useRef<string>("");
   const readyRef = useRef(false);
-  const flushRef = useRef<() => Promise<void>>(async () => undefined);
+  const flushRef = useRef<() => Promise<OfficialSyncOverlap[]>>(async () => []);
   const applyRef = useRef(apply);
   const getLatestRef = useRef(getLatest);
   applyRef.current = apply;
   getLatestRef.current = getLatest;
+
+  const setOpenOverlaps = useCallback((next: OfficialSyncOverlap[]) => {
+    overlapsRef.current = next;
+    setOverlaps(next);
+  }, []);
+
+  const applyMeta = useCallback((payload: Payload) => {
+    if (typeof payload.subscriberCount === "number") setSubscriberCount(payload.subscriberCount);
+    if (typeof payload.unsavedVersusFile === "boolean") setUnsavedVersusFile(payload.unsavedVersusFile);
+  }, []);
 
   const localDoc = useCallback((): OfficialSyncDocument => {
     const latest = getLatestRef.current();
@@ -79,8 +98,10 @@ export function useOfficialSceneSync(opts: {
 
   const adopt = useCallback(
     (payload: Payload, fromOthers: boolean) => {
+      applyMeta(payload);
       if (!payload.doc) {
         baseRevRef.current = payload.rev;
+        if (payload.overlaps) setOpenOverlaps(payload.overlaps);
         return;
       }
       const latest = getLatestRef.current();
@@ -101,7 +122,7 @@ export function useOfficialSceneSync(opts: {
       if (!result.changed) {
         baseDocRef.current = payload.doc;
         baselineHashRef.current = officialSyncHash(local);
-        setOverlaps(mergedOverlaps);
+        setOpenOverlaps(mergedOverlaps);
         return;
       }
       const scene = officialApplySyncDocumentToScene(latest.scene, result.doc);
@@ -115,42 +136,46 @@ export function useOfficialSceneSync(opts: {
       });
       baseDocRef.current = result.doc;
       baselineHashRef.current = officialSyncHash(result.doc);
-      setOverlaps(mergedOverlaps);
+      setOpenOverlaps(mergedOverlaps);
     },
-    []
+    [applyMeta, setOpenOverlaps]
   );
 
   const publish = useCallback(async () => {
-    if (!readyRef.current) return;
+    if (!readyRef.current) return overlapsRef.current;
     const doc = localDoc();
     const hash = officialSyncHash(doc);
-    if (hash === baselineHashRef.current) return;
+    if (hash === baselineHashRef.current) return overlapsRef.current;
     const sessionId = normalizePresenceSessionId(sessionIdRef.current) ?? sessionIdRef.current;
     const res = await fetch(`/api/projects/${projectId}/sync`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sessionId, baseRev: baseRevRef.current, doc }),
     });
-    if (!res.ok) return;
+    if (!res.ok) return overlapsRef.current;
     const payload = (await res.json()) as Payload;
-    if (!payload.doc) return;
+    if (!payload.doc) return overlapsRef.current;
     const same = officialSyncHash(payload.doc) === hash && (payload.overlaps?.length ?? 0) === 0;
     if (same) {
       baseRevRef.current = payload.rev;
       baseDocRef.current = payload.doc;
       baselineHashRef.current = hash;
-      setOverlaps(payload.overlaps ?? []);
-      return;
+      applyMeta(payload);
+      setOpenOverlaps(payload.overlaps ?? []);
+      return overlapsRef.current;
     }
     adopt({ ...payload, fromLabel: payload.fromLabel ?? officialPresenceLabel({ name: "", email: "" }).label }, false);
-  }, [adopt, localDoc, projectId]);
+    return overlapsRef.current;
+  }, [adopt, applyMeta, localDoc, projectId]);
 
   flushRef.current = publish;
 
   useEffect(() => {
     if (!enabled) {
       readyRef.current = false;
-      setOverlaps([]);
+      setOpenOverlaps([]);
+      setSubscriberCount(0);
+      setUnsavedVersusFile(false);
       return;
     }
     const sessionId = sessionIdRef.current;
@@ -164,6 +189,7 @@ export function useOfficialSceneSync(opts: {
         if (!res.ok || cancelled) return;
         const payload = (await res.json()) as Payload;
         if (cancelled) return;
+        applyMeta(payload);
         if (payload.doc) {
           adopt(payload, true);
         } else {
@@ -188,8 +214,11 @@ export function useOfficialSceneSync(opts: {
         if (cancelled) return;
         try {
           const payload = JSON.parse(event.data) as Payload;
-          if (!payload.doc) return;
           if (payload.fromSessionId === sessionId) return;
+          if (!payload.doc) {
+            applyMeta(payload);
+            return;
+          }
           adopt(payload, true);
         } catch {
           /* ignore a malformed frame */
@@ -205,7 +234,7 @@ export function useOfficialSceneSync(opts: {
       if (timer) clearTimeout(timer);
       source?.close();
     };
-  }, [adopt, enabled, localDoc, projectId]);
+  }, [adopt, applyMeta, enabled, localDoc, projectId, setOpenOverlaps]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -219,8 +248,44 @@ export function useOfficialSceneSync(opts: {
   });
 
   const flush = useCallback(async () => {
-    await flushRef.current();
+    return flushRef.current();
   }, []);
 
-  return { overlaps, flush };
+  const resolve = useCallback(
+    async (overlap: OfficialSyncOverlap, choice: OfficialSyncResolveChoice) => {
+      const sessionId = normalizePresenceSessionId(sessionIdRef.current) ?? sessionIdRef.current;
+      const res = await fetch(`/api/projects/${projectId}/sync/resolve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId,
+          collection: overlap.collection,
+          id: overlap.id,
+          choice,
+        }),
+      });
+      if (!res.ok) return false;
+      const payload = (await res.json()) as Payload;
+      if (!payload.doc) return false;
+      adopt(payload, false);
+      return true;
+    },
+    [adopt, projectId]
+  );
+
+  const markSaved = useCallback(async () => {
+    const res = await fetch(`/api/projects/${projectId}/sync/saved`, { method: "POST" });
+    if (!res.ok) return;
+    const payload = (await res.json()) as { unsavedVersusFile?: boolean; subscriberCount?: number };
+    if (typeof payload.subscriberCount === "number") setSubscriberCount(payload.subscriberCount);
+    if (typeof payload.unsavedVersusFile === "boolean") setUnsavedVersusFile(payload.unsavedVersusFile);
+  }, [projectId]);
+
+  return {
+    overlaps,
+    flush,
+    resolve,
+    markSaved,
+    lastEditorLiveUnsaved: Boolean(enabled && unsavedVersusFile && subscriberCount === 1),
+  };
 }

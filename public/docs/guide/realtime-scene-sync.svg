@@ -22,8 +22,8 @@
     <path d="M360,90 L430,90" stroke="#7eb8c9" stroke-width="1.6" marker-end="none"/>
     <polygon points="424,86 436,90 424,94" fill="#7eb8c9"/>
 
-    <text x="20" y="196" fill="#e8eef2" font-size="13">If both people change the same object at once, both versions are kept. Official save and conflict rules will follow.</text>
-    <text x="20" y="216" fill="#8aa0ad" font-size="12">若兩人同時改同一個物件，兩個版本都會保留，不會丟棄任何一方。正式的儲存與衝突規則稍後會提供。</text>
+    <text x="20" y="196" fill="#e8eef2" font-size="13">If both people change the same object at once, both versions are kept. Review overlapping edits before Save.</text>
+    <text x="20" y="216" fill="#8aa0ad" font-size="12">若兩人同時改同一個物件，兩個版本都會保留。請先檢視並解決重疊的編輯再儲存。</text>
     <text x="20" y="236" fill="#8aa0ad" font-size="12">Pan and zoom stay local. Selecting a fixture still does not change the active room.</text>
   </g>
 </svg>

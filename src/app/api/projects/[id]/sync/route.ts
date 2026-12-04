@@ -16,11 +16,21 @@ export async function GET(_req: Request, { params }: Params) {
     const { id } = await params;
     await requireProjectAccess(id);
     const snapshot = officialSyncSnapshot(id);
-    if (!snapshot) return NextResponse.json({ rev: 0, doc: null, overlaps: [] });
+    if (!snapshot) {
+      return NextResponse.json({
+        rev: 0,
+        doc: null,
+        overlaps: [],
+        subscriberCount: 0,
+        unsavedVersusFile: false,
+      });
+    }
     return NextResponse.json({
       rev: snapshot.rev,
       doc: snapshot.doc,
       overlaps: snapshot.overlaps,
+      subscriberCount: snapshot.subscriberCount,
+      unsavedVersusFile: snapshot.unsavedVersusFile,
     });
   } catch (e) {
     return apiErrorResponse(e);
@@ -60,6 +70,8 @@ export async function POST(req: Request, { params }: Params) {
       fromSessionId: payload.fromSessionId,
       fromUserId: payload.fromUserId,
       fromLabel: payload.fromLabel,
+      subscriberCount: payload.subscriberCount,
+      unsavedVersusFile: payload.unsavedVersusFile,
     });
   } catch (e) {
     return apiErrorResponse(e);

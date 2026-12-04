@@ -1,17 +1,27 @@
 /** Close-tab and in-app leave warnings for unsaved persistable editor work. Not silent autosave. */
 
+import {
+  OFFICIAL_SYNC_LAST_EDITOR_LEAVE_EN,
+  OFFICIAL_SYNC_LAST_EDITOR_LEAVE_ZH,
+} from "@/lib/official-scene-sync";
+
 export const SAVE_LEAVE_STAY_LABEL_EN = "Stay";
 export const SAVE_LEAVE_STAY_LABEL_ZH = "留在本頁";
 export const SAVE_LEAVE_LEAVE_LABEL_EN = "Leave without saving";
 export const SAVE_LEAVE_LEAVE_LABEL_ZH = "不儲存並離開";
+
+export const LAST_EDITOR_LIVE_LEAVE_EN = OFFICIAL_SYNC_LAST_EDITOR_LEAVE_EN;
+export const LAST_EDITOR_LIVE_LEAVE_ZH = OFFICIAL_SYNC_LAST_EDITOR_LEAVE_ZH;
 
 /** Warn only for persistable unsaved edits in the official editor — not view-only or held persist. */
 export function shouldWarnBeforeLeaving(input: {
   persistableDirty: boolean;
   readOnly?: boolean;
   holdServerPersist?: boolean;
+  lastEditorLiveUnsaved?: boolean;
 }): boolean {
-  return Boolean(input.persistableDirty) && !input.readOnly && !input.holdServerPersist;
+  if (input.readOnly || input.holdServerPersist) return false;
+  return Boolean(input.persistableDirty || input.lastEditorLiveUnsaved);
 }
 
 /**

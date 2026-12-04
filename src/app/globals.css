@@ -1277,6 +1277,98 @@ body:has(.cad-editor-root) header nav {
   display: none !important;
 }
 
+.cad-sync-overlap__actions {
+  margin-top: 0.35rem;
+}
+
+.cad-sync-conflict-dialog {
+  width: min(44rem, 100%);
+  max-height: min(40rem, calc(100vh - 2rem));
+  overflow: auto;
+}
+
+.cad-sync-conflict-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.cad-sync-conflict-item {
+  border: 1px solid #2a3842;
+  background: #0f171d;
+  padding: 0.7rem 0.75rem 0.65rem;
+  margin: 0 0 0.7rem;
+}
+
+.cad-sync-conflict-item__title {
+  margin: 0 0 0.2rem;
+  font-size: 0.85rem;
+  color: #f0f4f6;
+}
+
+.cad-sync-conflict-item__meta,
+.cad-sync-conflict-item__hint {
+  margin: 0 0 0.45rem;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #8aa0ad;
+}
+
+.cad-sync-conflict-item__hint {
+  margin: 0.45rem 0 0;
+}
+
+.cad-sync-conflict-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.cad-sync-conflict-side {
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  padding: 0.45rem 0.5rem 0.5rem;
+  min-width: 0;
+}
+
+.cad-sync-conflict-side__label {
+  margin: 0 0 0.3rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #d4a45a;
+}
+
+.cad-sync-conflict-side pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: #c5d0d6;
+  max-height: 10rem;
+  overflow: auto;
+}
+
+.cad-sync-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+
+.cad-sync-conflict-error {
+  margin: 0 0 0.4rem;
+  color: #e8b4b4;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 640px) {
+  .cad-sync-conflict-sides {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Phone review path for official view-only shares (/view/[token]).
    Matches useMobileReviewLayout / MOBILE_REVIEW_MEDIA_QUERY so first paint
    already hides editor rails before the hook hydrates. */

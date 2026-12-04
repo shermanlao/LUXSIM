@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" width="860" height="300" role="img" aria-label="Save and overlapping edits / 儲存與重疊的編輯">
+  <rect width="860" height="300" fill="#0f171d"/>
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="20" y="16" width="390" height="150" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="36" y="40" fill="#e8eef2" font-size="13">Resolve overlapping edits / 解決重疊的編輯</text>
+    <text x="36" y="64" fill="#d4a45a" font-size="11">ROOM / 房間 · Office</text>
+    <rect x="36" y="76" width="168" height="56" fill="#0f171d" stroke="#2a3842"/>
+    <text x="46" y="94" fill="#d4a45a" font-size="10">THIS EDITOR / 此編輯器</text>
+    <text x="46" y="114" fill="#c5d0d6" font-size="11">Name: Office</text>
+    <rect x="216" y="76" width="168" height="56" fill="#0f171d" stroke="#2a3842"/>
+    <text x="226" y="94" fill="#d4a45a" font-size="10">OTHER EDITOR / 對方</text>
+    <text x="226" y="114" fill="#c5d0d6" font-size="11">Name: Lobby room</text>
+    <rect x="36" y="140" width="118" height="18" rx="2" fill="#1b2830" stroke="#2a3842"/>
+    <text x="95" y="153" text-anchor="middle" fill="#e8eef2" font-size="10">Use this editor</text>
+    <rect x="160" y="140" width="118" height="18" rx="2" fill="#1b2830" stroke="#2a3842"/>
+    <text x="219" y="153" text-anchor="middle" fill="#e8eef2" font-size="10">Use the other</text>
+    <rect x="284" y="140" width="80" height="18" rx="2" fill="#c45c26"/>
+    <text x="324" y="153" text-anchor="middle" fill="#fff6ee" font-size="10">Merge</text>
+
+    <rect x="430" y="16" width="410" height="150" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="446" y="40" fill="#e8eef2" font-size="13">Save writes the project file / 儲存會寫入專案檔</text>
+    <text x="446" y="70" fill="#c5d0d6" font-size="12">Save is blocked while overlaps are open.</text>
+    <text x="446" y="90" fill="#8aa0ad" font-size="12">儲存時若尚有重疊未解決，會先被擋住。</text>
+    <text x="446" y="116" fill="#c5d0d6" font-size="12">Save will not pick a side, and will not write</text>
+    <text x="446" y="134" fill="#c5d0d6" font-size="12">a half-resolved overlap.</text>
+    <text x="446" y="154" fill="#8aa0ad" font-size="12">不會默默選擇其中一方，也不會只儲存一半。</text>
+
+    <text x="20" y="196" fill="#e8eef2" font-size="13">After you choose a side or Merge, the live session and editors update, and that overlap notice clears.</text>
+    <text x="20" y="216" fill="#8aa0ad" font-size="12">選擇一方或合併後，即時工作階段與各編輯器會更新，該物件的重疊提示會清除。</text>
+    <text x="20" y="240" fill="#e8eef2" font-size="13">If you are the last editor with unsaved live work, leaving warns you. View-only and embed stay out.</text>
+    <text x="20" y="260" fill="#8aa0ad" font-size="12">若你是最後一位編輯者且即時工作尚未存檔，離開時會警告。只讀與嵌入檢視不會進入衝突介面。</text>
+    <text x="20" y="284" fill="#8aa0ad" font-size="12">This is not silent autosave. A late joiner still cannot overwrite a live session with a stale saved copy.</text>
+  </g>
+</svg>
