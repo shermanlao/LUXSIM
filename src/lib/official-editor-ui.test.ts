@@ -15,9 +15,10 @@ describe("official editor view chrome", () => {
 
   it("clusters view tabs, fullscreen, and isolux/3D toggles on the viewport", () => {
     expect(editor).toContain("editor-view-cluster");
-    expect(editor).toContain('aria-label="View and fullscreen"');
+    expect(editor).toContain('aria-label={tx("View and fullscreen / 視圖與全螢幕")}');
     expect(editor).toContain("editor-viewbar__fullscreen");
-    expect(editor).toMatch(/\{fullscreen \? "Exit fullscreen" : "Fullscreen"\}/);
+    expect(editor).toMatch(/tx\("Exit fullscreen \/ 退出全螢幕"\)/);
+    expect(editor).toMatch(/tx\("Fullscreen \/ 全螢幕"\)/);
     expect(editor).toContain("<Display3dToggle");
     expect(editor).toContain("<PlanIsoluxToggle");
     const clusterIdx = editor.indexOf("editor-view-cluster");

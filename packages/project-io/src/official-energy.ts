@@ -36,6 +36,25 @@ export function clampAnnualOperatingHours(raw: unknown): number {
   return Math.min(MAX_ANNUAL_OPERATING_HOURS, Math.max(MIN_ANNUAL_OPERATING_HOURS, n));
 }
 
+/**
+ * Official energy-hours field parse: coerce typed negatives (and leading "-") to 0,
+ * keep the 0–8760 clamp, and fall back to the default only for non-numeric blanks
+ * that are not an in-progress minus sign.
+ */
+export function parseOfficialAnnualOperatingHoursInput(raw: unknown): number {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (trimmed === "" || trimmed === "-" || trimmed === "+") {
+      return MIN_ANNUAL_OPERATING_HOURS;
+    }
+    if (/^-/.test(trimmed)) return MIN_ANNUAL_OPERATING_HOURS;
+  }
+  if (typeof raw === "number" && Number.isFinite(raw) && raw < 0) {
+    return MIN_ANNUAL_OPERATING_HOURS;
+  }
+  return clampAnnualOperatingHours(raw);
+}
+
 export function defaultOfficialEnergySettings(): OfficialEnergySettings {
   return { annualOperatingHours: DEFAULT_ANNUAL_OPERATING_HOURS };
 }

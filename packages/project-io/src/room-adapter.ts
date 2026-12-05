@@ -131,7 +131,7 @@ export function clipResultsToPolygon(
   const photometryUsable =
     luminaires !== undefined &&
     luminaires.every((lum) => Array.isArray(lum.photometry?.intensities));
-  if (ugrWasRequested && photometryUsable) {
+  if (ugrWasRequested && photometryUsable && luminaires.length > 0) {
     const ugrResult = computeUgr(
       roomSpecFromV2(room),
       luminaires,
@@ -140,6 +140,9 @@ export function clipResultsToPolygon(
     );
     next.summary.ugr = ugrResult.ugr;
     next.ugrObservers = ugrResult.observers;
+  } else if (ugrWasRequested && luminaires !== undefined && luminaires.length === 0) {
+    next.summary.ugr = null;
+    next.ugrObservers = undefined;
   }
   return next;
 }

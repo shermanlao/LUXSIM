@@ -327,11 +327,15 @@ export function FalseColorLegend({
     <div className={shell} data-falsecolor-legend={layout} data-scale-palette={palette}>
       <div className={`flex items-center gap-2 ${isBar ? "mb-1" : "justify-between gap-2 mb-2"}`}>
         <h3 className={isBar || compact ? "text-[10px] uppercase tracking-wider font-semibold shrink-0" : "text-sm font-semibold"}>
-          {palette === "greyscale" ? "Greyscale scale" : "False-colour scale"}
+          {palette === "greyscale"
+            ? tx("Greyscale scale / 灰階比例尺")
+            : tx("False-colour scale / 偽彩比例尺")}
         </h3>
         {!isBar && (
           <span className={`text-xs ${dark ? "text-[#8fa3ad]" : "text-[var(--muted)]"}`}>
-            {hasResults ? "Project-wide illuminance" : "Preview (run Calculate)"}
+            {hasResults
+              ? tx("Project-wide illuminance / 專案照度範圍")
+              : tx("Preview (run Calculate) / 預覽（請先計算）")}
           </span>
         )}
         <span className={`ml-auto text-[10px] ${dark ? "text-[#8fa3ad]" : "text-[var(--muted)]"}`}>lx</span>
@@ -344,7 +348,7 @@ export function FalseColorLegend({
               onReset();
             }}
           >
-            Reset
+            {tx("Reset / 重設")}
           </button>
         )}
         {onApply && canApply && (
@@ -419,7 +423,7 @@ export function FalseColorLegend({
             onBegin={beginInteract}
             onCommit={commitDraft}
             className={endBoxClass}
-            ariaLabel="Scale-bar minimum lux"
+            ariaLabel={tx("Scale-bar minimum lux / 比例尺最低照度")}
           />
         ) : null}
 
@@ -436,7 +440,7 @@ export function FalseColorLegend({
                 onCommit={commitDraft}
                 className="falsecolor-handle-input"
                 style={handleInputStyle(pctMin, pctMax)}
-                ariaLabel="Lower colour lux anchor"
+                ariaLabel={tx("Lower colour lux anchor / 下限顏色照度錨點")}
               />
               <LuxNumberField
                 min={FALSE_COLOR_BAR_MIN}
@@ -448,7 +452,7 @@ export function FalseColorLegend({
                 onCommit={commitDraft}
                 className="falsecolor-handle-input"
                 style={handleInputStyle(pctMax, pctMin)}
-                ariaLabel="Upper colour lux anchor"
+                ariaLabel={tx("Upper colour lux anchor / 上限顏色照度錨點")}
               />
             </div>
           )}
@@ -471,7 +475,7 @@ export function FalseColorLegend({
                 onPointerCancel={commitDraft}
                 onKeyUp={commitDraft}
                 className="falsecolor-range falsecolor-range--min"
-                aria-label="Lower colour"
+                aria-label={tx("Lower colour / 下限顏色")}
               />
               <input
                 type="range"
@@ -485,7 +489,7 @@ export function FalseColorLegend({
                 onPointerCancel={commitDraft}
                 onKeyUp={commitDraft}
                 className="falsecolor-range falsecolor-range--max"
-                aria-label="Upper colour"
+                aria-label={tx("Upper colour / 上限顏色")}
               />
             </div>
           )}
@@ -517,7 +521,7 @@ export function FalseColorLegend({
             onBegin={beginInteract}
             onCommit={commitDraft}
             className={endBoxClass}
-            ariaLabel="Scale-bar maximum lux"
+            ariaLabel={tx("Scale-bar maximum lux / 比例尺最高照度")}
           />
         ) : null}
       </div>

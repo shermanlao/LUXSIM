@@ -64,13 +64,18 @@ describe("official greyscale scale bar", () => {
     const editor = read("src/components/editor/BuildingEditor.tsx");
     const legend = read("src/components/editor/FalseColorLegend.tsx");
     expect(editor).toContain('display3d === "falsecolor" || display3d === "greyscale"');
-    expect(editor).toContain('palette={viewMode === "persp3d" && display3d === "greyscale" ? "greyscale" : "falsecolor"}');
-    expect(legend).toContain('palette === "greyscale" ? "Greyscale scale" : "False-colour scale"');
-    expect(legend).toContain("legendStopsForScale(current, palette)");
+    expect(editor).toContain("scaleApplyPalette");
+    expect(editor).toContain("palette={scaleApplyPalette}");
+    expect(editor).toContain(
+      'viewMode === "persp3d" && display3d === "greyscale" ? "greyscale" : "falsecolor"'
+    );
+    expect(legend).toContain('tx("Greyscale scale / 灰階比例尺")');
+    expect(legend).toContain('tx("False-colour scale / 偽彩比例尺")');
+    expect(legend).toContain("officialChartLegendStops(palette)");
     expect(legend).toContain("onReset");
-    expect(legend).toContain("Minimum lux");
-    expect(legend).toContain("Maximum lux");
-    expect(legend).toContain("Reset");
+    expect(legend).toContain('tx("Scale-bar minimum lux / 比例尺最低照度")');
+    expect(legend).toContain('tx("Scale-bar maximum lux / 比例尺最高照度")');
+    expect(legend).toContain('tx("Reset / 重設")');
   });
 });
 

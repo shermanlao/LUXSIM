@@ -78,7 +78,7 @@ export function calculate(options: CalcOptions): CalcResults {
 
   let ugr: number | null = null;
   let ugrObservers: CalcResults["ugrObservers"];
-  if (options.computeUgr) {
+  if (options.computeUgr && luminaires.length > 0) {
     const ugrResult = computeUgr(room, luminaires, eave);
     ugr = ugrResult.ugr;
     ugrObservers = ugrResult.observers;

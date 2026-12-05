@@ -100,4 +100,26 @@ describe("calculate", () => {
     expect(results.summary.annualEnergyKwh).toBeNull();
     expect(results.summary.leni).toBeNull();
   });
+
+  it("leaves UGR empty when there are no fixtures", () => {
+    const results = calculate({
+      room: {
+        width: 4,
+        depth: 4,
+        height: 2.8,
+        reflectance: { floor: 0.2, ceiling: 0.7, walls: 0.5 },
+        workplaneHeight: 0.75,
+      },
+      luminaires: [],
+      grid: { spacing: 0.5 },
+      interreflection: false,
+      bounces: 0,
+      computeUgr: true,
+    });
+    expect(results.summary.ugr).toBeNull();
+    expect(results.ugrObservers).toBeUndefined();
+    expect(results.summary.totalWatts).toBe(0);
+    expect(results.summary.annualEnergyKwh).toBeNull();
+  });
+
 });

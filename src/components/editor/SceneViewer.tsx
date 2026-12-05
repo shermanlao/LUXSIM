@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocalizedText } from "@/components/AppLangProvider";
+
 import { useEffect, useRef, useState } from "react";
 import type { CalcResults } from "@luxsim/solver";
 import type { Display3dMode, FalseColorScale, SceneJson } from "@luxsim/project-io";
@@ -22,6 +24,7 @@ export function SceneViewer({
   photometry?: Record<string, import("@luxsim/photometry").PhotometricData>;
 }) {
   const [fullscreen, setFullscreen] = useState(false);
+  const { tx } = useLocalizedText();
   const [display3d, setDisplay3d] = useState<Display3dMode>(results ? "falsecolor" : "greyscale");
   const viewRef = useRef<CameraViewState | null>(null);
   const [seedView, setSeedView] = useState<CameraViewState | null>(null);
@@ -67,15 +70,15 @@ export function SceneViewer({
           type="button"
           className="btn btn-secondary !py-1.5 !px-3 !text-xs !bg-white/90 backdrop-blur"
           onClick={toggleFullscreen}
-          aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          aria-label={fullscreen ? tx("Exit fullscreen / 退出全螢幕") : tx("Enter fullscreen / 進入全螢幕")}
         >
-          {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+          {fullscreen ? tx("Exit fullscreen / 退出全螢幕") : tx("Fullscreen / 全螢幕")}
         </button>
       </div>
 
       {fullscreen && (
         <p className="absolute top-3 left-3 z-10 mt-10 text-xs text-white/70">
-          Esc to exit · orbit drag · scroll zoom
+          {tx("Esc to exit · orbit drag · scroll zoom / Esc 退出 · 拖曳環視 · 滾輪縮放")}
         </p>
       )}
 

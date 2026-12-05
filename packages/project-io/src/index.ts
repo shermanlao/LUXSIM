@@ -251,6 +251,7 @@ export {
   MAX_ANNUAL_OPERATING_HOURS,
   MIN_ANNUAL_OPERATING_HOURS,
   clampAnnualOperatingHours,
+  parseOfficialAnnualOperatingHoursInput,
   defaultOfficialEnergySettings,
   formatAnnualEnergyKwh,
   formatInstalledPowerW,

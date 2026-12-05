@@ -36,6 +36,7 @@ import {
   officialDaylightOf,
   officialEnergyOf,
   DEFAULT_ANNUAL_OPERATING_HOURS,
+  parseOfficialAnnualOperatingHoursInput,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
   DEFAULT_GROUND_REFLECTANCE,
   DEFAULT_SITE_LATITUDE_DEG,
@@ -4377,7 +4378,7 @@ export function BuildingEditor({
       }
     >
       <div className="editor-view-cluster">
-        <div className="editor-viewbar" role="toolbar" aria-label="View and fullscreen">
+        <div className="editor-viewbar" role="toolbar" aria-label={tx("View and fullscreen / 視圖與全螢幕")}>
           {viewTabs.map(({ mode, label, icon }) => (
             <button
               key={mode}
@@ -4395,7 +4396,9 @@ export function BuildingEditor({
             className="btn btn-secondary !py-1.5 !px-3 !text-xs editor-viewbar__fullscreen"
             onClick={() => setFullscreen((v) => !v)}
           >
-            {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            {fullscreen
+              ? tx("Exit fullscreen / 退出全螢幕")
+              : tx("Fullscreen / 全螢幕")}
           </button>
           )}
         </div>
@@ -5918,14 +5921,28 @@ export function BuildingEditor({
                   min={0}
                   max={8760}
                   value={energySettings.annualOperatingHours ?? DEFAULT_ANNUAL_OPERATING_HOURS}
+                  onKeyDown={(e) => {
+                    if (e.key === "-" || e.key === "Minus" || e.key === "e" || e.key === "E" || e.key === "+") {
+                      e.preventDefault();
+                    }
+                  }}
                   onChange={(e) => {
-                    const annualOperatingHours = Number(e.target.value);
-                    if (!Number.isFinite(annualOperatingHours)) return;
+                    const annualOperatingHours = parseOfficialAnnualOperatingHoursInput(e.target.value);
                     patchScene((s) => ({
                       ...s,
                       energy: {
                         ...officialEnergyOf(s),
-                        annualOperatingHours: Math.min(8760, Math.max(0, annualOperatingHours)),
+                        annualOperatingHours,
+                      },
+                    }));
+                  }}
+                  onBlur={(e) => {
+                    const annualOperatingHours = parseOfficialAnnualOperatingHoursInput(e.target.value);
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        annualOperatingHours,
                       },
                     }));
                   }}

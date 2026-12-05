@@ -61,4 +61,16 @@ describe("leftover official chrome language", () => {
     expect(guide).toMatch(/比例尺範本對話框/);
     expect(guide).toMatch(/scale-template dialogs/);
   });
+
+  it("localizes official fullscreen and false-colour scale chrome", () => {
+    const editor = read("src/components/editor/BuildingEditor.tsx");
+    const legend = read("src/components/editor/FalseColorLegend.tsx");
+    expect(editor).toContain('tx("Fullscreen / 全螢幕")');
+    expect(editor).toContain('tx("Exit fullscreen / 退出全螢幕")');
+    expect(legend).toContain('tx("False-colour scale / 偽彩比例尺")');
+    expect(legend).toContain('tx("Greyscale scale / 灰階比例尺")');
+    expect(legend).toContain('tx("Reset / 重設")');
+    expect(legend).not.toMatch(/DIALux/i);
+    expect(editor).toContain('tx("View and fullscreen / 視圖與全螢幕")');
+  });
 });

@@ -771,6 +771,35 @@ describe("user guide", () => {
     expect(article).toContain("GUIDE_LANG_STORAGE_KEY");
   });
 
+  it("keeps the English Light cone paragraph out of the ZH guide filter", () => {
+    const parsed = parseUserGuideMarkdown(guide);
+    const zh = filterGuideBlocks(parsed, "zh");
+    const en = filterGuideBlocks(parsed, "en");
+    const zhLight = zh.filter(
+      (block) => block.type === "p" && "text" in block && /Light cone/.test(block.text)
+    );
+    const enLight = en.filter(
+      (block) =>
+        block.type === "p" &&
+        "text" in block &&
+        /Light cone/.test(block.text) &&
+        /side-elevation preview/.test(block.text)
+    );
+    // ZH may mention Light cone inside a Chinese paragraph; the English-only
+    // Properties side-elevation paragraph must not appear in ZH.
+    expect(
+      zh.some(
+        (block) =>
+          block.type === "p" &&
+          "text" in block &&
+          /side-elevation preview/.test(block.text)
+      )
+    ).toBe(false);
+    expect(enLight.length).toBeGreaterThanOrEqual(1);
+    expect(guide).toMatch(/照明能源評估/);
+    expect(zhLight.every((block) => "text" in block && /[\u3400-\u9FFF]/.test(block.text))).toBe(true);
+  });
+
   it("documents that the Lighting Plan legend scales with the floor plate", () => {
     expect(guide).toMatch(/照明平面圖例 \/ Lighting Plan legend/);
     expect(guide).toMatch(/\*\*Lighting Plan\*\*/);

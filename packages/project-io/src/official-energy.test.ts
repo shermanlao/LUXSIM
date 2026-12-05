@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ANNUAL_OPERATING_HOURS,
   clampAnnualOperatingHours,
+  parseOfficialAnnualOperatingHoursInput,
   formatAnnualEnergyKwh,
   formatInstalledPowerW,
   formatLeni,
@@ -22,6 +23,16 @@ describe("official lighting energy", () => {
     expect(clampAnnualOperatingHours(9000)).toBe(8760);
     expect(clampAnnualOperatingHours("3000")).toBe(3000);
     expect(clampAnnualOperatingHours("nope")).toBe(2500);
+  });
+
+
+  it("parses typed negative hours to 0 (not a positive value)", () => {
+    expect(parseOfficialAnnualOperatingHoursInput("-10")).toBe(0);
+    expect(parseOfficialAnnualOperatingHoursInput(-10)).toBe(0);
+    expect(parseOfficialAnnualOperatingHoursInput("-")).toBe(0);
+    expect(parseOfficialAnnualOperatingHoursInput("8761")).toBe(8760);
+    expect(parseOfficialAnnualOperatingHoursInput("2000")).toBe(2000);
+    expect(parseOfficialAnnualOperatingHoursInput("010")).toBe(10);
   });
 
   it("computes energy = watts × hours / 1000 and LENI = energy / area", () => {
