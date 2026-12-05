@@ -2,7 +2,16 @@ import {
   calculateDaylight,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
 } from "../../solver/src/daylight";
-import type { DaylightResults, DaylightWindowSpec } from "../../solver/src/types";
+import {
+  DEFAULT_DAYLIGHT_DATE_LOCAL,
+  DEFAULT_DAYLIGHT_TIME_LOCAL,
+  DEFAULT_DAYLIGHT_TIME_ZONE,
+  DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
+  DEFAULT_SITE_LATITUDE_DEG,
+  DEFAULT_SITE_LONGITUDE_DEG,
+  solarPosition,
+} from "../../solver/src/solar";
+import type { DaylightResults, DaylightWindowSpec, OfficialSkyType } from "../../solver/src/types";
 import { pointInPolygon, roomBounds } from "./geometry";
 import {
   officialWindowHostPolygon,
@@ -11,13 +20,20 @@ import {
 } from "./official-windows";
 import type {
   OfficialDaylightSettings,
-  OfficialSkyType,
   OfficialWindow,
   ProjectSceneV2,
   RoomV2,
 } from "./types";
 
 export { DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX };
+export {
+  DEFAULT_DAYLIGHT_DATE_LOCAL,
+  DEFAULT_DAYLIGHT_TIME_LOCAL,
+  DEFAULT_DAYLIGHT_TIME_ZONE,
+  DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
+  DEFAULT_SITE_LATITUDE_DEG,
+  DEFAULT_SITE_LONGITUDE_DEG,
+};
 export const OFFICIAL_DEFAULT_WINDOW_TAU = 0.75;
 export const OFFICIAL_MIN_WINDOW_TAU = 0.05;
 export const OFFICIAL_MAX_WINDOW_TAU = 1;
@@ -37,11 +53,41 @@ export function officialWindowTau(window: Pick<OfficialWindow, "visibleLightTran
   );
 }
 
+function asFiniteNumber(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
+function normalizeSkyType(raw: unknown): OfficialSkyType {
+  if (raw === "cie_clear" || raw === "cie_intermediate" || raw === "cie_overcast") return raw;
+  return "cie_overcast";
+}
+
+function normalizeDateLocal(raw: unknown): string {
+  if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) return raw.trim();
+  return DEFAULT_DAYLIGHT_DATE_LOCAL;
+}
+
+function normalizeTimeLocal(raw: unknown): string {
+  if (typeof raw === "string" && /^\d{1,2}:\d{2}(:\d{2})?$/.test(raw.trim())) {
+    const parts = raw.trim().split(":");
+    const h = String(Math.min(23, Math.max(0, Number(parts[0])))).padStart(2, "0");
+    const m = String(Math.min(59, Math.max(0, Number(parts[1])))).padStart(2, "0");
+    return `${h}:${m}`;
+  }
+  return DEFAULT_DAYLIGHT_TIME_LOCAL;
+}
+
 export function defaultOfficialDaylightSettings(): OfficialDaylightSettings {
   return {
     include: false,
     skyType: "cie_overcast",
     designOutdoorHorizontalLux: DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
+    latitudeDeg: DEFAULT_SITE_LATITUDE_DEG,
+    longitudeDeg: DEFAULT_SITE_LONGITUDE_DEG,
+    northDegCwFromPosY: DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
+    dateLocal: DEFAULT_DAYLIGHT_DATE_LOCAL,
+    timeLocal: DEFAULT_DAYLIGHT_TIME_LOCAL,
+    timeZone: DEFAULT_DAYLIGHT_TIME_ZONE,
   };
 }
 
@@ -49,18 +95,27 @@ export function officialNormalizeDaylightSettings(raw: unknown): OfficialDayligh
   const base = defaultOfficialDaylightSettings();
   if (!raw || typeof raw !== "object") return base;
   const rec = raw as Partial<OfficialDaylightSettings>;
-  const skyType: OfficialSkyType =
-    rec.skyType === "cie_overcast" ? "cie_overcast" : "cie_overcast";
-  const design =
-    typeof rec.designOutdoorHorizontalLux === "number" &&
-    Number.isFinite(rec.designOutdoorHorizontalLux) &&
-    rec.designOutdoorHorizontalLux > 0
-      ? rec.designOutdoorHorizontalLux
-      : DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX;
+  const design = asFiniteNumber(rec.designOutdoorHorizontalLux);
+  const lat = asFiniteNumber(rec.latitudeDeg);
+  const lon = asFiniteNumber(rec.longitudeDeg);
+  const north = asFiniteNumber(rec.northDegCwFromPosY);
   return {
     include: Boolean(rec.include),
-    skyType,
-    designOutdoorHorizontalLux: design,
+    skyType: normalizeSkyType(rec.skyType),
+    designOutdoorHorizontalLux:
+      design != null && design > 0 ? design : DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
+    latitudeDeg:
+      lat != null ? Math.min(90, Math.max(-90, lat)) : DEFAULT_SITE_LATITUDE_DEG,
+    longitudeDeg:
+      lon != null ? Math.min(180, Math.max(-180, lon)) : DEFAULT_SITE_LONGITUDE_DEG,
+    northDegCwFromPosY:
+      north != null ? ((north % 360) + 360) % 360 : DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
+    dateLocal: normalizeDateLocal(rec.dateLocal),
+    timeLocal: normalizeTimeLocal(rec.timeLocal),
+    timeZone:
+      typeof rec.timeZone === "string" && rec.timeZone.trim()
+        ? rec.timeZone.trim()
+        : DEFAULT_DAYLIGHT_TIME_ZONE,
   };
 }
 
@@ -72,7 +127,6 @@ export function officialDaylightIncluded(scene: ProjectSceneV2): boolean {
   return officialDaylightOf(scene).include;
 }
 
-/** Room-hosted official windows only (storey-contour openings are not indoor DF sources in this slice). */
 export function officialRoomDaylightWindows(
   scene: ProjectSceneV2,
   roomId: string
@@ -88,9 +142,6 @@ export function projectHasOfficialDaylightWindows(scene: ProjectSceneV2): boolea
   return scene.rooms.some((r) => roomHasOfficialDaylightWindows(scene, r.id));
 }
 
-/**
- * Resolve plan ends and a verified inward normal (into the room polygon).
- */
 export function officialDaylightWindowSpec(
   scene: ProjectSceneV2,
   window: OfficialWindow,
@@ -123,8 +174,8 @@ export function officialDaylightWindowSpec(
 }
 
 /**
- * Direct CIE overcast daylight on the same workplane grid frame as electric calc.
- * Returns null when the room has no room-hosted official windows.
+ * Official daylight on the same workplane grid frame as electric calc.
+ * Overcast / clear / intermediate per scene.daylight settings.
  */
 export function calculateOfficialRoomDaylight(
   scene: ProjectSceneV2,
@@ -141,8 +192,16 @@ export function calculateOfficialRoomDaylight(
   }
   if (!specs.length) return null;
 
-  // First slice: CIE overcast only (settings.skyType reserved for later skies).
-  void settings.skyType;
+  const solar =
+    settings.skyType === "cie_overcast"
+      ? null
+      : solarPosition({
+          latitudeDeg: settings.latitudeDeg ?? DEFAULT_SITE_LATITUDE_DEG,
+          longitudeDeg: settings.longitudeDeg ?? DEFAULT_SITE_LONGITUDE_DEG,
+          dateLocal: settings.dateLocal ?? DEFAULT_DAYLIGHT_DATE_LOCAL,
+          timeLocal: settings.timeLocal ?? DEFAULT_DAYLIGHT_TIME_LOCAL,
+          utcOffsetHours: 8,
+        });
 
   return calculateDaylight({
     room: {
@@ -156,6 +215,9 @@ export function calculateOfficialRoomDaylight(
     grid: { spacing: room.calc.gridSpacing },
     designOutdoorHorizontalLux:
       settings.designOutdoorHorizontalLux ?? DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
+    skyType: settings.skyType,
+    solar,
+    northDegCwFromPosY: settings.northDegCwFromPosY ?? DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
     pointInside: (lx, ly) => pointInPolygon({ x: b.minX + lx, y: b.minY + ly }, room.polygon),
   });
 }

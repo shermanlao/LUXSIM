@@ -71,7 +71,7 @@ export interface CalcResults {
 }
 
 /** Official CIE sky models supported for indoor daylight. First slice: overcast only. */
-export type OfficialSkyType = "cie_overcast";
+export type OfficialSkyType = "cie_overcast" | "cie_clear" | "cie_intermediate";
 
 /** Vertical window rectangle for daylight (plan endpoints + sill/height). Metres. */
 export interface DaylightWindowSpec {
@@ -91,8 +91,18 @@ export interface DaylightCalcOptions {
   room: RoomSpec;
   windows: DaylightWindowSpec[];
   grid: GridSettings;
-  /** Design outdoor horizontal illuminance (lux) for reporting indoor lux from DF. */
+  /** Design outdoor horizontal illuminance (lux) for reporting indoor lux from DF (overcast). */
   designOutdoorHorizontalLux: number;
+  skyType?: OfficialSkyType;
+  /** Solar position for clear / intermediate skies. */
+  solar?: {
+    elevationRad: number;
+    azimuthRadFromNorthCw: number;
+    elevationDeg: number;
+    azimuthDegFromNorthCw: number;
+  } | null;
+  /** Degrees clockwise from scene +Y to geographic north. */
+  northDegCwFromPosY?: number;
   /**
    * Optional mask in room-local XY (same frame as RoomSpec width/depth).
    * Exterior samples are zeroed and excluded from the summary mean.
@@ -103,7 +113,10 @@ export interface DaylightCalcOptions {
 export interface DaylightResults {
   version: 1;
   skyType: OfficialSkyType;
+  /** Overcast design Eext, or computed outdoor horizontal for clear/intermediate. */
   designOutdoorHorizontalLux: number;
+  /** Outdoor horizontal illuminance used for this result (lux). */
+  outdoorHorizontalLux?: number;
   grid: {
     originX: number;
     originY: number;
@@ -113,7 +126,10 @@ export interface DaylightResults {
     z: number;
     /** Row-major daylight illuminance (lux), length nx*ny */
     lux: number[];
-    /** Row-major daylight factor (fraction, not percent), length nx*ny */
+    /**
+     * Row-major daylight factor (fraction). Meaningful for overcast only;
+     * zeros for clear / intermediate (DF is overcast-only).
+     */
     df: number[];
   };
   summary: {
@@ -121,14 +137,20 @@ export interface DaylightResults {
     emin: number;
     emax: number;
     uo: number;
-    dfAve: number;
-    dfMin: number;
-    dfMax: number;
+    /** Null when sky is not overcast (DF is overcast-only). */
+    dfAve: number | null;
+    dfMin: number | null;
+    dfMax: number | null;
   };
   meta: {
-    method: "direct_sky_cie_overcast";
+    method:
+      | "direct_sky_cie_overcast"
+      | "direct_sky_sun_cie_clear"
+      | "direct_sky_sun_cie_intermediate";
     calculatedAt: string;
     disclaimer: string;
+    sunElevationDeg?: number | null;
+    sunAzimuthDegFromNorthCw?: number | null;
   };
 }
 

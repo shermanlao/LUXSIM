@@ -87,17 +87,31 @@ export function EditorResultsStrip({
             <Metric
               label={tx("Daylight Ēm / 日光 Ēm")}
               value={`${d.eave.toFixed(0)} lx`}
-              sub={tx("CIE overcast / CIE 陰天")}
-            />
-            <Metric
-              label={tx("DF avg / 平均 DF")}
-              value={`${(d.dfAve * 100).toFixed(2)} %`}
               sub={
-                daylightResults
-                  ? `Eext ${daylightResults.designOutdoorHorizontalLux.toFixed(0)} lx`
-                  : undefined
+                daylightResults?.skyType === "cie_clear"
+                  ? tx("CIE clear / CIE 晴天")
+                  : daylightResults?.skyType === "cie_intermediate"
+                    ? tx("CIE intermediate / CIE 中間天空")
+                    : tx("CIE overcast / CIE 陰天")
               }
             />
+            {d.dfAve != null ? (
+              <Metric
+                label={tx("DF avg / 平均 DF")}
+                value={`${(d.dfAve * 100).toFixed(2)} %`}
+                sub={
+                  daylightResults
+                    ? `Eext ${(daylightResults.outdoorHorizontalLux ?? daylightResults.designOutdoorHorizontalLux).toFixed(0)} lx`
+                    : undefined
+                }
+              />
+            ) : (
+              <Metric
+                label={tx("DF avg / 平均 DF")}
+                value="—"
+                sub={tx("Overcast only / 僅陰天")}
+              />
+            )}
             <Metric
               label={tx("Daylight Uo / 日光 Uo")}
               value={d.uo.toFixed(2)}

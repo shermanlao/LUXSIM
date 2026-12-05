@@ -38,6 +38,25 @@ function roomScene(): ProjectSceneV2 {
 }
 
 describe("official daylight settings and room calc", () => {
+  it("normalizes clear and intermediate sky types and site defaults", () => {
+    const clear = officialNormalizeDaylightSettings({
+      include: true,
+      skyType: "cie_clear",
+    });
+    expect(clear.skyType).toBe("cie_clear");
+    expect(clear.latitudeDeg).toBeCloseTo(22.3193, 3);
+    expect(clear.timeZone).toBe("Asia/Hong_Kong");
+    const mid = officialNormalizeDaylightSettings({
+      include: true,
+      skyType: "cie_intermediate",
+      dateLocal: "2026-03-20",
+      timeLocal: "15:30",
+    });
+    expect(mid.skyType).toBe("cie_intermediate");
+    expect(mid.dateLocal).toBe("2026-03-20");
+    expect(mid.timeLocal).toBe("15:30");
+  });
+
   it("defaults daylight off and clear-glass τ 0.75", () => {
     const settings = officialNormalizeDaylightSettings(undefined);
     expect(settings.include).toBe(false);

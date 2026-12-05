@@ -1,5 +1,20 @@
+import {
+  CIE_CLEAR_PARAMS,
+  CIE_INTERMEDIATE_PARAMS,
+  beamNormalIlluminance,
+  cieClearFamilyRelativeLuminance,
+  diffuseHorizontalIlluminance,
+  integrateDiffuseHorizontalOverLz,
+  type CieSkyParams,
+} from "./cie-sky";
 import { WORKPLANE_CLEARANCE_M, clampGridSpacingM } from "./grid-spacing";
-import type { DaylightCalcOptions, DaylightResults, DaylightWindowSpec } from "./types";
+import { sunDirectionScene, type SolarPosition } from "./solar";
+import type {
+  DaylightCalcOptions,
+  DaylightResults,
+  DaylightWindowSpec,
+  OfficialSkyType,
+} from "./types";
 
 /** Design outdoor horizontal illuminance (lux) used to report indoor lux from DF under overcast. */
 export const DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX = 10_000;
@@ -10,8 +25,12 @@ export const DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX = 10_000;
  */
 export const CIE_OVERCAST_EH_OVER_LZ = (7 / 9) * Math.PI;
 
-const DISCLAIMER =
+const DISCLAIMER_OVERCAST =
   "LUXSIM design-assist daylight (CIE overcast, direct sky through windows). Not certified. Verify critical projects with a certified daylight tool.";
+const DISCLAIMER_CLEAR =
+  "LUXSIM design-assist daylight (CIE clear sky + direct sun through windows). Not certified.";
+const DISCLAIMER_INTERMEDIATE =
+  "LUXSIM design-assist daylight (CIE intermediate sky + direct sun through windows). Not certified.";
 
 /** Relative CIE overcast luminance L(γ)/Lz = (1 + 2 sin γ) / 3. γ = elevation above horizon (rad). */
 export function cieOvercastRelativeLuminance(elevationRad: number): number {
@@ -20,14 +39,27 @@ export function cieOvercastRelativeLuminance(elevationRad: number): number {
   return (1 + 2 * sinG) / 3;
 }
 
+function clampTau(v: number): number {
+  if (!Number.isFinite(v)) return 0.75;
+  return Math.min(1, Math.max(0.05, v));
+}
+
 /**
  * Direct-sky illuminance / Lz at one workplane point from one rectangular vertical window.
- * Window patches face the room with `inward` (unit, plan XY). Only the CIE overcast sky vault
- * visible through the opening contributes; no internal reflection in this first slice.
+ * Overcast-only relative path (bit-compatible with the first daylight slice).
  */
 export function directSkyIlluminanceOverLz(
   point: { x: number; y: number; z: number },
   window: DaylightWindowSpec,
+  opts?: { widthDivs?: number; heightDivs?: number }
+): number {
+  return integrateWindowSky(point, window, (elev) => cieOvercastRelativeLuminance(elev), opts);
+}
+
+function integrateWindowSky(
+  point: { x: number; y: number; z: number },
+  window: DaylightWindowSpec,
+  relativeL: (elev: number, azFromSun: number) => number,
   opts?: { widthDivs?: number; heightDivs?: number }
 ): number {
   const widthDivs = Math.max(2, Math.min(24, opts?.widthDivs ?? 8));
@@ -49,8 +81,7 @@ export function directSkyIlluminanceOverLz(
 
   const patchW = 1 / widthDivs;
   const patchH = 1 / heightDivs;
-  const areaFull =
-    Math.hypot(bx - ax, by - ay) * Math.max(0, window.heightM);
+  const areaFull = Math.hypot(bx - ax, by - ay) * Math.max(0, window.heightM);
   if (!(areaFull > 1e-12)) return 0;
   const areaPatch = areaFull / (widthDivs * heightDivs);
 
@@ -73,17 +104,15 @@ export function directSkyIlluminanceOverLz(
       const diry = dy * inv;
       const dirz = dz * inv;
 
-      // Receiver (upward workplane): incidence from direction toward the patch.
       const cosTheta = dirz;
       if (!(cosTheta > 0)) continue;
 
-      // Patch faces the room; point must lie in front of the interior face.
       const cosAlpha = -(inx * dirx + iny * diry);
       if (!(cosAlpha > 0)) continue;
 
-      // Sky elevation of the view direction through the patch.
       const elev = Math.asin(Math.min(1, Math.max(-1, dirz)));
-      const relL = cieOvercastRelativeLuminance(elev);
+      const az = Math.atan2(dirx, diry); // from +Y
+      const relL = relativeL(elev, az);
       if (!(relL > 0)) continue;
 
       const dOmega = (areaPatch * cosAlpha) / distSq;
@@ -93,16 +122,85 @@ export function directSkyIlluminanceOverLz(
   return sum;
 }
 
-function clampTau(v: number): number {
-  if (!Number.isFinite(v)) return 0.75;
-  return Math.min(1, Math.max(0.05, v));
+/**
+ * True when the ray from `point` along unit direction `dir` (toward the sun)
+ * intersects the window rectangle from the room side.
+ */
+export function sunRayHitsWindow(
+  point: { x: number; y: number; z: number },
+  dir: { x: number; y: number; z: number },
+  window: DaylightWindowSpec
+): boolean {
+  const inx = window.inward.x;
+  const iny = window.inward.y;
+  const nLen = Math.hypot(inx, iny) || 1;
+  const nx = inx / nLen;
+  const ny = iny / nLen;
+  // Window plane at wall; outward = -inward. Ray must leave through exterior.
+  const den = -(nx * dir.x + ny * dir.y);
+  if (!(den > 1e-8)) return false; // parallel or entering from outside
+  // Plane through window centre in plan, z free — use plan projection of opening.
+  const midX = (window.a.x + window.b.x) / 2;
+  const midY = (window.a.y + window.b.y) / 2;
+  const distPlane = nx * (midX - point.x) + ny * (midY - point.y);
+  // Point is inside → inward side of plane: (mid - point)·inward should be ~0 at wall;
+  // distance from point to plane along inward: (centre - p)·inward
+  const t = distPlane / (nx * dir.x + ny * dir.y);
+  // Using plane equation n·(X - centre)=0 with n=inward:
+  // t = n·(centre - p) / n·dir
+  const tHit = (nx * (midX - point.x) + ny * (midY - point.y)) / (nx * dir.x + ny * dir.y);
+  if (!(tHit > 1e-6)) return false;
+  const hx = point.x + dir.x * tHit;
+  const hy = point.y + dir.y * tHit;
+  const hz = point.z + dir.z * tHit;
+  const z0 = window.sillHeightM;
+  const z1 = window.sillHeightM + window.heightM;
+  if (hz < z0 - 1e-6 || hz > z1 + 1e-6) return false;
+  // Along-wall coordinate between a and b
+  const wx = window.b.x - window.a.x;
+  const wy = window.b.y - window.a.y;
+  const wLenSq = wx * wx + wy * wy;
+  if (!(wLenSq > 1e-12)) return false;
+  const u = ((hx - window.a.x) * wx + (hy - window.a.y) * wy) / wLenSq;
+  if (u < -1e-6 || u > 1 + 1e-6) return false;
+  // Hit should be near the wall plane (plan distance to segment small)
+  const px = window.a.x + wx * u;
+  const py = window.a.y + wy * u;
+  const dPlan = Math.hypot(hx - px, hy - py);
+  if (dPlan > 0.05) return false;
+  void den;
+  void t;
+  return true;
+}
+
+function directSunIlluminance(
+  point: { x: number; y: number; z: number },
+  windows: DaylightWindowSpec[],
+  sunDir: { x: number; y: number; z: number },
+  Ebn: number
+): number {
+  if (!(Ebn > 0) || !(sunDir.z > 0)) return 0;
+  for (const w of windows) {
+    if (!sunRayHitsWindow(point, sunDir, w)) continue;
+    const tau = clampTau(w.visibleLightTransmittance);
+    return Ebn * tau * sunDir.z;
+  }
+  return 0;
 }
 
 function summarize(
   lux: number[],
-  df: number[],
+  df: number[] | null,
   mask?: boolean[]
-): { eave: number; emin: number; emax: number; uo: number; dfAve: number; dfMin: number; dfMax: number } {
+): {
+  eave: number;
+  emin: number;
+  emax: number;
+  uo: number;
+  dfAve: number | null;
+  dfMin: number | null;
+  dfMax: number | null;
+} {
   let sumE = 0;
   let sumD = 0;
   let emin = Infinity;
@@ -113,38 +211,42 @@ function summarize(
   for (let i = 0; i < lux.length; i += 1) {
     if (mask && !mask[i]) continue;
     const e = lux[i]!;
-    const d = df[i]!;
     sumE += e;
-    sumD += d;
     n += 1;
     emin = Math.min(emin, e);
     emax = Math.max(emax, e);
-    dfMin = Math.min(dfMin, d);
-    dfMax = Math.max(dfMax, d);
+    if (df) {
+      const d = df[i]!;
+      sumD += d;
+      dfMin = Math.min(dfMin, d);
+      dfMax = Math.max(dfMax, d);
+    }
   }
   if (n === 0) {
-    return { eave: 0, emin: 0, emax: 0, uo: 0, dfAve: 0, dfMin: 0, dfMax: 0 };
+    return {
+      eave: 0,
+      emin: 0,
+      emax: 0,
+      uo: 0,
+      dfAve: df ? 0 : null,
+      dfMin: df ? 0 : null,
+      dfMax: df ? 0 : null,
+    };
   }
   const eave = sumE / n;
-  const dfAve = sumD / n;
   return {
     eave,
     emin: Number.isFinite(emin) ? emin : 0,
     emax: Number.isFinite(emax) ? emax : 0,
     uo: eave > 1e-6 ? emin / eave : 0,
-    dfAve,
-    dfMin: Number.isFinite(dfMin) ? dfMin : 0,
-    dfMax: Number.isFinite(dfMax) ? dfMax : 0,
+    dfAve: df ? sumD / n : null,
+    dfMin: df && Number.isFinite(dfMin) ? dfMin : df ? 0 : null,
+    dfMax: df && Number.isFinite(dfMax) ? dfMax : df ? 0 : null,
   };
 }
 
-/**
- * CIE standard overcast daylight through vertical windows onto a rectangular workplane grid.
- * Reports daylight factor DF = E_in / E_ext_horizontal and lux = DF × designOutdoorHorizontalLux.
- * First slice: direct sky component only (no internally reflected daylight).
- */
-export function calculateDaylight(options: DaylightCalcOptions): DaylightResults {
-  const { room, windows, grid, designOutdoorHorizontalLux, pointInside } = options;
+function buildGrid(options: DaylightCalcOptions) {
+  const { room, grid, pointInside } = options;
   const spacing = clampGridSpacingM(grid.spacing);
   const z = Math.min(room.workplaneHeight, room.height - WORKPLANE_CLEARANCE_M);
   const margin = spacing / 2;
@@ -157,26 +259,31 @@ export function calculateDaylight(options: DaylightCalcOptions): DaylightResults
   const nx = xs.length;
   const ny = ys.length;
   const n = nx * ny;
-  const eOverLz = new Array<number>(n).fill(0);
   const mask = pointInside ? new Array<boolean>(n) : undefined;
+  return { spacing, z, xs, ys, nx, ny, n, mask, pointInside };
+}
 
+function calculateOvercast(options: DaylightCalcOptions): DaylightResults {
+  const { windows, designOutdoorHorizontalLux } = options;
+  const g = buildGrid(options);
+  const eOverLz = new Array<number>(g.n).fill(0);
   const eExtOverLz = CIE_OVERCAST_EH_OVER_LZ;
   const eExt =
-    Number.isFinite(designOutdoorHorizontalLux) && designOutdoorHorizontalLux > 0
-      ? designOutdoorHorizontalLux
+    Number.isFinite(designOutdoorHorizontalLux) && designOutdoorHorizontalLux! > 0
+      ? designOutdoorHorizontalLux!
       : DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX;
 
-  for (let j = 0; j < ny; j += 1) {
-    for (let i = 0; i < nx; i += 1) {
-      const idx = j * nx + i;
-      const lx = xs[i]!;
-      const ly = ys[j]!;
-      if (pointInside && !pointInside(lx, ly)) {
-        mask![idx] = false;
+  for (let j = 0; j < g.ny; j += 1) {
+    for (let i = 0; i < g.nx; i += 1) {
+      const idx = j * g.nx + i;
+      const lx = g.xs[i]!;
+      const ly = g.ys[j]!;
+      if (g.pointInside && !g.pointInside(lx, ly)) {
+        g.mask![idx] = false;
         continue;
       }
-      if (mask) mask[idx] = true;
-      const p = { x: lx, y: ly, z };
+      if (g.mask) g.mask[idx] = true;
+      const p = { x: lx, y: ly, z: g.z };
       let sum = 0;
       for (const w of windows) {
         sum += directSkyIlluminanceOverLz(p, w);
@@ -187,36 +294,178 @@ export function calculateDaylight(options: DaylightCalcOptions): DaylightResults
 
   const df = eOverLz.map((e) => e / eExtOverLz);
   const lux = df.map((d) => d * eExt);
-  // Zero exterior samples for summary (same convention as electric clip).
-  if (mask) {
-    for (let i = 0; i < n; i += 1) {
-      if (!mask[i]) {
+  if (g.mask) {
+    for (let i = 0; i < g.n; i += 1) {
+      if (!g.mask[i]) {
         df[i] = 0;
         lux[i] = 0;
       }
     }
   }
-  const summary = summarize(lux, df, mask);
-
+  const summary = summarize(lux, df, g.mask);
   return {
     version: 1,
     skyType: "cie_overcast",
     designOutdoorHorizontalLux: eExt,
+    outdoorHorizontalLux: eExt,
     grid: {
-      originX: xs[0]!,
-      originY: ys[0]!,
-      spacing,
-      nx,
-      ny,
-      z,
+      originX: g.xs[0]!,
+      originY: g.ys[0]!,
+      spacing: g.spacing,
+      nx: g.nx,
+      ny: g.ny,
+      z: g.z,
       lux,
       df,
     },
-    summary,
+    summary: {
+      eave: summary.eave,
+      emin: summary.emin,
+      emax: summary.emax,
+      uo: summary.uo,
+      dfAve: summary.dfAve ?? 0,
+      dfMin: summary.dfMin ?? 0,
+      dfMax: summary.dfMax ?? 0,
+    },
     meta: {
       method: "direct_sky_cie_overcast",
       calculatedAt: new Date().toISOString(),
-      disclaimer: DISCLAIMER,
+      disclaimer: DISCLAIMER_OVERCAST,
     },
   };
 }
+
+function clearFamilyParams(skyType: OfficialSkyType): {
+  params: CieSkyParams;
+  kind: "clear" | "intermediate";
+  method: DaylightResults["meta"]["method"];
+  disclaimer: string;
+} | null {
+  if (skyType === "cie_clear") {
+    return {
+      params: CIE_CLEAR_PARAMS,
+      kind: "clear",
+      method: "direct_sky_sun_cie_clear",
+      disclaimer: DISCLAIMER_CLEAR,
+    };
+  }
+  if (skyType === "cie_intermediate") {
+    return {
+      params: CIE_INTERMEDIATE_PARAMS,
+      kind: "intermediate",
+      method: "direct_sky_sun_cie_intermediate",
+      disclaimer: DISCLAIMER_INTERMEDIATE,
+    };
+  }
+  return null;
+}
+
+function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
+  const skyType = options.skyType ?? "cie_clear";
+  const cfg = clearFamilyParams(skyType)!;
+  const solar = options.solar;
+  const north = options.northDegCwFromPosY ?? 0;
+  const g = buildGrid(options);
+  const lux = new Array<number>(g.n).fill(0);
+
+  const sunElev = solar?.elevationRad ?? -1;
+  const sunDir = solar ? sunDirectionScene(solar, north) : null;
+  const Ebn = sunDir ? beamNormalIlluminance(sunElev, cfg.kind) : 0;
+  const Edh = diffuseHorizontalIlluminance(Math.max(sunElev, 0), cfg.kind);
+  const ehOverLz =
+    sunElev > 0 ? integrateDiffuseHorizontalOverLz(sunElev, cfg.params) : 0;
+  const Lz = ehOverLz > 1e-12 ? Edh / ehOverLz : 0;
+  const sunAz = solar?.azimuthRadFromNorthCw ?? 0;
+
+  for (let j = 0; j < g.ny; j += 1) {
+    for (let i = 0; i < g.nx; i += 1) {
+      const idx = j * g.nx + i;
+      const lx = g.xs[i]!;
+      const ly = g.ys[j]!;
+      if (g.pointInside && !g.pointInside(lx, ly)) {
+        g.mask![idx] = false;
+        continue;
+      }
+      if (g.mask) g.mask[idx] = true;
+      const p = { x: lx, y: ly, z: g.z };
+      let eSky = 0;
+      if (Lz > 0 && sunElev > 0) {
+        for (const w of options.windows) {
+          eSky +=
+            Lz *
+            integrateWindowSky(
+              p,
+              w,
+              (elev, azFromPosY) => {
+                // azFromPosY is atan2(x,y) of view dir; convert to az from sun (geographic sense via north)
+                const viewAzGeo = azFromPosY + (north * Math.PI) / 180;
+                let dAz = viewAzGeo - sunAz;
+                while (dAz > Math.PI) dAz -= 2 * Math.PI;
+                while (dAz < -Math.PI) dAz += 2 * Math.PI;
+                return cieClearFamilyRelativeLuminance(elev, sunElev, dAz, cfg.params);
+              }
+            );
+        }
+      }
+      const eSun =
+        sunDir && Ebn > 0 ? directSunIlluminance(p, options.windows, sunDir, Ebn) : 0;
+      lux[idx] = eSky + eSun;
+    }
+  }
+
+  if (g.mask) {
+    for (let i = 0; i < g.n; i += 1) {
+      if (!g.mask[i]) lux[i] = 0;
+    }
+  }
+
+  const outdoorHorizontal = Edh + (sunDir && sunElev > 0 ? Ebn * Math.sin(sunElev) : 0);
+  const summary = summarize(lux, null, g.mask);
+  // df grid kept as zeros — DF is overcast-only
+  const df = new Array<number>(g.n).fill(0);
+
+  return {
+    version: 1,
+    skyType,
+    designOutdoorHorizontalLux: outdoorHorizontal,
+    outdoorHorizontalLux: outdoorHorizontal,
+    grid: {
+      originX: g.xs[0]!,
+      originY: g.ys[0]!,
+      spacing: g.spacing,
+      nx: g.nx,
+      ny: g.ny,
+      z: g.z,
+      lux,
+      df,
+    },
+    summary: {
+      eave: summary.eave,
+      emin: summary.emin,
+      emax: summary.emax,
+      uo: summary.uo,
+      dfAve: null,
+      dfMin: null,
+      dfMax: null,
+    },
+    meta: {
+      method: cfg.method,
+      calculatedAt: new Date().toISOString(),
+      disclaimer: cfg.disclaimer,
+      sunElevationDeg: solar?.elevationDeg ?? null,
+      sunAzimuthDegFromNorthCw: solar?.azimuthDegFromNorthCw ?? null,
+    },
+  };
+}
+
+/**
+ * Official daylight through vertical windows onto a rectangular workplane grid.
+ * Overcast: DF + design 10000 lx (unchanged). Clear/intermediate: sky vault + direct sun; no DF.
+ */
+export function calculateDaylight(options: DaylightCalcOptions): DaylightResults {
+  const skyType: OfficialSkyType = options.skyType ?? "cie_overcast";
+  if (skyType === "cie_overcast") return calculateOvercast(options);
+  return calculateClearFamily({ ...options, skyType });
+}
+
+export type { SolarPosition };

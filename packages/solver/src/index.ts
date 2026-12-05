@@ -18,7 +18,25 @@ export {
   CIE_OVERCAST_EH_OVER_LZ,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
   directSkyIlluminanceOverLz,
+  sunRayHitsWindow,
 } from "./daylight";
+export {
+  solarPosition,
+  sunDirectionScene,
+  DEFAULT_SITE_LATITUDE_DEG,
+  DEFAULT_SITE_LONGITUDE_DEG,
+  DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
+  DEFAULT_DAYLIGHT_DATE_LOCAL,
+  DEFAULT_DAYLIGHT_TIME_LOCAL,
+  DEFAULT_DAYLIGHT_TIME_ZONE,
+} from "./solar";
+export type { SolarPosition } from "./solar";
+export {
+  CIE_CLEAR_PARAMS,
+  CIE_INTERMEDIATE_PARAMS,
+  cieClearFamilyRelativeLuminance,
+  beamNormalIlluminance,
+} from "./cie-sky";
 export {
   computeUgr,
   defaultUgrObserverPositions,

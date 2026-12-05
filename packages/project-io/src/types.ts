@@ -107,17 +107,32 @@ export interface OfficialWindow {
   visibleLightTransmittance?: number;
 }
 
-/** Project-level official daylight settings (CIE overcast first slice). */
+/** Project-level official daylight settings (CIE overcast / clear / intermediate). */
 export interface OfficialDaylightSettings {
   /** When true, Calculate also computes daylight for rooms with official room windows. */
   include: boolean;
-  /** Sky model. First slice supports CIE overcast only; UI keeps the type named for later skies. */
+  /** Sky model: CIE overcast, clear, or intermediate. */
   skyType: OfficialSkyType;
   /**
    * Design outdoor horizontal illuminance (lux) used to report indoor daylight lux from DF.
-   * Default 10000 lx for overcast. Not weather data.
+   * Default 10000 lx for overcast only. Not weather data; unused for clear/intermediate Eext.
    */
   designOutdoorHorizontalLux?: number;
+  /** Site latitude in degrees (default Hong Kong ≈ 22.3193°N). */
+  latitudeDeg?: number;
+  /** Site longitude in degrees (default Hong Kong ≈ 114.1694°E). */
+  longitudeDeg?: number;
+  /**
+   * Geographic north relative to the plan: degrees clockwise from scene +Y to north.
+   * Default 0 means scene +Y points north.
+   */
+  northDegCwFromPosY?: number;
+  /** Civil local date YYYY-MM-DD in Asia/Hong_Kong (UTC+8). */
+  dateLocal?: string;
+  /** Civil local time HH:mm in Asia/Hong_Kong (UTC+8). */
+  timeLocal?: string;
+  /** IANA zone id; official default Asia/Hong_Kong (UTC+8, no DST). */
+  timeZone?: string;
 }
 
 /**

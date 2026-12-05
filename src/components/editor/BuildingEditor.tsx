@@ -35,6 +35,11 @@ import {
   officialClampWindowOffsetM,
   officialDaylightOf,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
+  DEFAULT_SITE_LATITUDE_DEG,
+  DEFAULT_SITE_LONGITUDE_DEG,
+  DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
+  DEFAULT_DAYLIGHT_DATE_LOCAL,
+  DEFAULT_DAYLIGHT_TIME_LOCAL,
   ADD_WINDOW_HINT_STATUS,
   OFFICIAL_DEFAULT_WINDOW_HEIGHT_M,
   OFFICIAL_DEFAULT_WINDOW_SILL_M,
@@ -5782,7 +5787,11 @@ export function BuildingEditor({
                   className="select"
                   value={daylightSettings.skyType}
                   onChange={(e) => {
-                    const skyType = e.target.value === "cie_overcast" ? "cie_overcast" as const : "cie_overcast" as const;
+                    const v = e.target.value;
+                    const skyType =
+                      v === "cie_clear" || v === "cie_intermediate" || v === "cie_overcast"
+                        ? v
+                        : "cie_overcast";
                     patchScene((s) => ({
                       ...s,
                       daylight: {
@@ -5793,10 +5802,111 @@ export function BuildingEditor({
                   }}
                 >
                   <option value="cie_overcast">{tx("CIE overcast / CIE 陰天")}</option>
+                  <option value="cie_clear">{tx("CIE clear / CIE 晴天")}</option>
+                  <option value="cie_intermediate">{tx("CIE intermediate / CIE 中間天空")}</option>
                 </OfficialMaybeSelect>
+                <label className="label" htmlFor="officialDaylightLat">
+                  {tx("Latitude (°N) / 緯度（北緯°）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightLat"
+                  className="input"
+                  type="number"
+                  step={0.0001}
+                  min={-90}
+                  max={90}
+                  value={daylightSettings.latitudeDeg ?? DEFAULT_SITE_LATITUDE_DEG}
+                  onChange={(e) => {
+                    const latitudeDeg = Number(e.target.value);
+                    if (!Number.isFinite(latitudeDeg)) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: { ...officialDaylightOf(s), latitudeDeg },
+                    }));
+                  }}
+                />
+                <label className="label" htmlFor="officialDaylightLon">
+                  {tx("Longitude (°E) / 經度（東經°）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightLon"
+                  className="input"
+                  type="number"
+                  step={0.0001}
+                  min={-180}
+                  max={180}
+                  value={daylightSettings.longitudeDeg ?? DEFAULT_SITE_LONGITUDE_DEG}
+                  onChange={(e) => {
+                    const longitudeDeg = Number(e.target.value);
+                    if (!Number.isFinite(longitudeDeg)) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: { ...officialDaylightOf(s), longitudeDeg },
+                    }));
+                  }}
+                />
+                <label className="label" htmlFor="officialDaylightNorth">
+                  {tx("North from +Y (° CW) / 北向（自 +Y 順時針°）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightNorth"
+                  className="input"
+                  type="number"
+                  step={1}
+                  min={0}
+                  max={360}
+                  value={daylightSettings.northDegCwFromPosY ?? DEFAULT_NORTH_DEG_CW_FROM_POS_Y}
+                  onChange={(e) => {
+                    const northDegCwFromPosY = Number(e.target.value);
+                    if (!Number.isFinite(northDegCwFromPosY)) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: { ...officialDaylightOf(s), northDegCwFromPosY },
+                    }));
+                  }}
+                />
+                <label className="label" htmlFor="officialDaylightDate">
+                  {tx("Date (local) / 日期（本地）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightDate"
+                  className="input"
+                  type="date"
+                  value={daylightSettings.dateLocal ?? DEFAULT_DAYLIGHT_DATE_LOCAL}
+                  onChange={(e) => {
+                    const dateLocal = e.target.value;
+                    if (!dateLocal) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: { ...officialDaylightOf(s), dateLocal },
+                    }));
+                  }}
+                />
+                <label className="label" htmlFor="officialDaylightTime">
+                  {tx("Time (local) / 時間（本地）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightTime"
+                  className="input"
+                  type="time"
+                  value={daylightSettings.timeLocal ?? DEFAULT_DAYLIGHT_TIME_LOCAL}
+                  onChange={(e) => {
+                    const timeLocal = e.target.value;
+                    if (!timeLocal) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: { ...officialDaylightOf(s), timeLocal },
+                    }));
+                  }}
+                />
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
-                    `Design outdoor horizontal illuminance ${daylightSettings.designOutdoorHorizontalLux ?? DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX} lx (overcast). DF = Ein / Eext. Direct sky through room windows only — not certified. / 設計室外水平照度 ${daylightSettings.designOutdoorHorizontalLux ?? DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX} lx（陰天）。DF = Ein / Eext。僅房間窗戶直接天空分量 — 非認證。`
+                    "Civil local time in Asia/Hong_Kong (UTC+8). Default site Hong Kong. North is degrees clockwise from scene +Y. DF only for CIE overcast (design Eext 10000 lx). Clear/intermediate include direct sun through room windows — not certified. / 本地民用時 Asia/Hong_Kong（UTC+8）。預設場地香港。北向為自場景 +Y 順時針度數。DF 僅用於 CIE 陰天（設計 Eext 10000 lx）。晴天／中間天空含經房間窗戶的直射陽光 — 非認證。"
                   )}
                 </p>
               </div>
