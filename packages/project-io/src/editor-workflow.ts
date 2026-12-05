@@ -19,7 +19,7 @@ export const WORKFLOW_MODES: {
   {
     id: "calculation",
     label: "Calculation",
-    hint: "Run client calc, review lux / UGR, maintenance factor and EN assist.",
+    hint: "Run client calc, review lux · UGR, maintenance factor and EN assist.",
   },
   {
     id: "export",

@@ -651,6 +651,7 @@ export function BuildingEditor({
   });
   const fileRef = useRef<HTMLInputElement>(null);
   const planRef = useRef<HTMLInputElement>(null);
+  const [planPickName, setPlanPickName] = useState<string | null>(null);
   const cadLayerBackfillAttemptedRef = useRef<Set<string>>(new Set());
   const cadSourceEntitiesByAssetRef = useRef<Map<string, DxfEntity[]>>(new Map());
   /** Live 3D orbit; flushed into scene.ui.camera3d on save */
@@ -3031,6 +3032,7 @@ export function BuildingEditor({
     } finally {
       setUploading(false);
       if (planRef.current) planRef.current.value = "";
+      setPlanPickName(null);
     }
   }
 
@@ -4863,7 +4865,7 @@ export function BuildingEditor({
               : workflow === "light"
                 ? "Select a room, drag fixtures from the library, set rotation. / 選取房間，從燈具庫拖放燈具，並設定旋轉。"
                 : workflow === "calculation"
-                  ? "Run client calc, review lux / UGR, maintenance factor and EN assist. / 執行客戶端計算，檢視照度／UGR、維護係數與 EN 輔助。"
+                  ? "Run client calc, review lux · UGR, maintenance factor and EN assist. / 執行客戶端計算，檢視照度・UGR、維護係數與 EN 輔助。"
                   : "Reports, .lxm, verification pack. / 報告、.lxm 與核對包。"
           )}
         </span>
@@ -5042,14 +5044,31 @@ export function BuildingEditor({
             <p className="cad-section-title">{tx("Import plan / 匯入圖則")}</p>
             <input
               ref={planRef}
-              className="input text-xs"
+              className="sr-only"
               type="file"
               accept=".png,.jpg,.jpeg,.webp,.pdf,.dxf,.dwg,.ifc"
               disabled={uploading}
-              onChange={(e) => void importPlan(e.target.files?.[0] ?? null)}
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                setPlanPickName(file?.name ?? null);
+                void importPlan(file);
+              }}
             />
+            <button
+              type="button"
+              className="btn btn-secondary w-full !text-xs"
+              disabled={uploading}
+              onClick={() => planRef.current?.click()}
+            >
+              {tx("Choose file / 選擇檔案")}
+            </button>
+            <p className="text-[10px] text-[var(--muted)] truncate" title={planPickName ?? undefined}>
+              {planPickName ?? tx("No file chosen / 未選擇檔案")}
+            </p>
             <p className="text-[10px] text-[var(--muted)]">
-              Image / PDF / DXF / DWG / IFC
+              {tx("Image / PDF / DXF / DWG / IFC / 影像／PDF／DXF／DWG／IFC")}
             </p>
             {renderCurrentPlanFile()}
             {renderShowPlanToggle()}

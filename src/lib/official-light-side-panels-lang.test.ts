@@ -67,6 +67,9 @@ describe("Light-tab side-panel chrome follows the app language", () => {
     expect(rcp).toContain("tx(officialReviewStatusLabel(p.status))");
     expect(rcp).toContain("tx(pairOfficialEditorStatus(w))");
     expect(schedule).toContain('tx("Import schedule / 匯入燈具表")');
+    expect(schedule).toContain('tx("Choose file / 選擇檔案")');
+    expect(schedule).toContain('tx("No file chosen / 未選擇檔案")');
+    expect(schedule).toContain('className="sr-only"');
     expect(schedule).toContain("tx(pairOfficialEditorStatus(e))");
     expect(map).toContain('tx("Code map / 代碼對應表")');
     expect(map).toContain('tx("Import CSV / 匯入 CSV")');

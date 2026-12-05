@@ -96,14 +96,23 @@ export function ScheduleImportPanel({
         ref={fileRef}
         type="file"
         accept=".csv,text/csv"
-        className="input text-xs"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
         onChange={(e) => onFile(e.target.files?.[0] ?? null)}
       />
-      {fileName && (
-        <p className="text-[10px] text-[#8fa3ad]">
-          {tx(`Loaded ${fileName} · ${rows.length} row(s) / 已載入 ${fileName} · ${rows.length} 列`)}
-        </p>
-      )}
+      <button
+        type="button"
+        className="btn btn-secondary w-full !text-xs"
+        onClick={() => fileRef.current?.click()}
+      >
+        {tx("Choose file / 選擇檔案")}
+      </button>
+      <p className="text-[10px] text-[#8fa3ad] truncate" title={fileName ?? undefined}>
+        {fileName
+          ? tx(`Loaded ${fileName} · ${rows.length} row(s) / 已載入 ${fileName} · ${rows.length} 列`)
+          : tx("No file chosen / 未選擇檔案")}
+      </p>
       {parseErrors.length > 0 && (
         <ul className="text-[10px] text-[#ffb088] list-disc pl-4">
           {parseErrors.slice(0, 6).map((e) => (

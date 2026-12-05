@@ -26,7 +26,10 @@ describe("official Import plan panel and DWG status", () => {
     expect(window).toContain("showConstructionPlan && readOnly && underlay");
     expect(window).not.toContain("cad-panel-hidden");
     expect(window).toContain('accept=".png,.jpg,.jpeg,.webp,.pdf,.dxf,.dwg,.ifc"');
-    expect(window).toContain("Image / PDF / DXF / DWG / IFC");
+    expect(window).toContain('className="sr-only"');
+    expect(window).toContain('tx("Choose file / 選擇檔案")');
+    expect(window).toContain('tx("No file chosen / 未選擇檔案")');
+    expect(window).toContain('tx("Image / PDF / DXF / DWG / IFC / 影像／PDF／DXF／DWG／IFC")');
     expect(window).toContain("void importPlan(");
     expect(editor.indexOf('<p className="cad-section-title">{tx("Import plan / 匯入圖則")}</p>', importTitle + 1)).toBe(-1);
   });

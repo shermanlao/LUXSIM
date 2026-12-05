@@ -242,7 +242,7 @@ export function ElevationView2D({
           ? tx("Front (X-Z) · drag fixtures vertically / 前視 (X-Z) · 垂直拖移燈具")
           : tx("Side (Y-Z) · drag fixtures vertically / 側視 (Y-Z) · 垂直拖移燈具")}
         {planView.zoom !== 1
-          ? tx(" · scroll to zoom · hold middle button to pan / · 滾輪縮放 · 按住中鍵平移")
+          ? tx(" · scroll to zoom · hold middle button to pan /  · 滾輪縮放 · 按住中鍵平移")
           : ""}
       </div>
     </div>
