@@ -609,7 +609,7 @@ describe("wall calculation surfaces in the report", () => {
       luxsimVersion: "0.1.0",
     });
     const text = pdfText(doc);
-    expect(text).toContain("Working planes, wall surfaces, and ceiling grids");
+    expect(text).toContain("Working planes, wall surfaces, ceiling grids, and calculation surfaces");
     expect(text).toContain("Wall surfaces");
     expect(text).toContain("vertical illuminance");
     // PDF string literals escape parentheses as \(

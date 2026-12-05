@@ -52,8 +52,9 @@ describe("editor and guide mention ceiling grids", () => {
     expect(guide).toMatch(/Ceiling calculation grids/);
     expect(guide).toMatch(/天花計算網格/);
     expect(gap).toMatch(/Automatic horizontal ceiling calculation grids/);
-    expect(gap).toMatch(/Other user-drawn surfaces/);
-    expect(gap).not.toMatch(/Ceiling grids and other user-drawn surfaces/);
+    expect(gap).toMatch(/Official user-drawn horizontal calculation surfaces/);
+    expect(gap).toMatch(/Custom vertical surfaces are not yet available/);
+    expect(gap).not.toMatch(/Other user-drawn surfaces \(extra heights/);
   });
 
   it("EditorResultsStrip and BuildingEditor show ceilingResult", () => {

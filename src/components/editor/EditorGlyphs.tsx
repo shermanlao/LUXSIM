@@ -157,3 +157,18 @@ export function IconDrawTaskArea({ className = "w-4 h-4" }: { className?: string
   );
 }
 
+export function IconDrawCalcSurface({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M4 8h11l5 4v5H4V8z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeDasharray="2 2"
+      />
+      <path d="M7 5h8" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M9 3v4M13 3v4" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+

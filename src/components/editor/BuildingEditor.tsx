@@ -71,6 +71,14 @@ import {
   officialRenameTaskArea,
   officialDeleteTaskArea,
   TASK_AREA_REFUSE_NO_ROOM_STATUS,
+  officialCalcSurfacesOf,
+  officialCalcSurfacesForRoom,
+  officialAddCalcSurface,
+  officialRenameCalcSurface,
+  officialSetCalcSurfaceHeight,
+  officialDeleteCalcSurface,
+  CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
+  CALC_SURFACE_REFUSE_HEIGHT_STATUS,
   ADD_SKYLIGHT_HINT_STATUS,
   OFFICIAL_DEFAULT_SKYLIGHT_WIDTH_M,
   OFFICIAL_DEFAULT_SKYLIGHT_DEPTH_M,
@@ -426,6 +434,7 @@ import {
   IconAddWindow,
   IconAddSkylight,
   IconDrawTaskArea,
+  IconDrawCalcSurface,
   IconCalibrate,
   IconDrawRoom,
   IconRect,
@@ -567,6 +576,8 @@ export function BuildingEditor({
   const [selectedSkylightId, setSelectedSkylightId] = useState<string | null>(null);
   const [selectedDoorId, setSelectedDoorId] = useState<string | null>(null);
   const [selectedTaskAreaId, setSelectedTaskAreaId] = useState<string | null>(null);
+  const [selectedCalcSurfaceId, setSelectedCalcSurfaceId] = useState<string | null>(null);
+  const [calcSurfaceHeightMm, setCalcSurfaceHeightMm] = useState("750");
   const [windowWidthMm, setWindowWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_WIDTH_M))));
   const [windowHeightMm, setWindowHeightMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_HEIGHT_M))));
   const [windowSillMm, setWindowSillMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_SILL_M))));
@@ -695,9 +706,14 @@ export function BuildingEditor({
   const selectedDoor = officialDoorsOf(scene).find((d) => d.id === selectedDoorId) ?? null;
   const selectedTaskArea =
     officialTaskAreasOf(scene).find((t) => t.id === selectedTaskAreaId) ?? null;
+  const selectedCalcSurface =
+    officialCalcSurfacesOf(scene).find((s) => s.id === selectedCalcSurfaceId) ?? null;
   const activeRoom = scene.rooms.find((r) => r.id === scene.ui.activeRoomId) ?? null;
   const activeRoomTaskAreas = activeRoom
     ? officialTaskAreasForRoom(scene, activeRoom.id)
+    : [];
+  const activeRoomCalcSurfaces = activeRoom
+    ? officialCalcSurfacesForRoom(scene, activeRoom.id)
     : [];
   const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
   const storeyAggregate = useMemo(
@@ -1377,6 +1393,19 @@ export function BuildingEditor({
         );
       }
     }
+    if (tool === "drawCalcSurface") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      } else {
+        const room = scene.rooms.find((r) => r.id === scene.ui.activeRoomId);
+        if (room) {
+          setCalcSurfaceHeightMm(String(Math.round(mToMm(room.workplaneHeightM))));
+        }
+        setStatus(
+          "Click corners on the Top plan to draw a calculation surface. Close on the start. Esc cancels. / 在俯視圖點選角點畫計算面。閉合起點。Esc 取消。"
+        );
+      }
+    }
   }
 
   function windowPlaceDims() {
@@ -1727,6 +1756,93 @@ export function BuildingEditor({
       return result.ok ? result.scene : s;
     });
     if (selectedTaskAreaId === taskAreaId) setSelectedTaskAreaId(null);
+  }
+
+  function drawCalcSurfacePolygon(points: Vec2[]) {
+    if (readOnly) return;
+    const roomId = scene.ui.activeRoomId;
+    if (!roomId) {
+      setStatus(CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      return;
+    }
+    const heightM = parseLengthToM(calcSurfaceHeightMm);
+    if (heightM == null) {
+      setStatus(CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const id = nid("csurf");
+    const preview = officialAddCalcSurface(scene, {
+      id,
+      roomId,
+      polygon: points,
+      heightM,
+    });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddCalcSurface(s, {
+        id,
+        roomId,
+        polygon: points,
+        heightM,
+      });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedCalcSurfaceId(id);
+    setSelectedTaskAreaId(null);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedCalcSurface(name: string) {
+    if (readOnly || !selectedCalcSurfaceId) return;
+    const preview = officialRenameCalcSurface(scene, selectedCalcSurfaceId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameCalcSurface(s, selectedCalcSurfaceId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "calc-surface-name" }
+    );
+  }
+
+  function setSelectedCalcSurfaceHeightFromMm(raw: string) {
+    if (readOnly || !selectedCalcSurfaceId) return;
+    setCalcSurfaceHeightMm(raw);
+    const heightM = parseLengthToM(raw);
+    if (heightM == null) {
+      setStatus(CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const preview = officialSetCalcSurfaceHeight(scene, selectedCalcSurfaceId, heightM);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialSetCalcSurfaceHeight(s, selectedCalcSurfaceId, heightM);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "calc-surface-height" }
+    );
+  }
+
+  function deleteCalcSurfaceById(surfaceId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteCalcSurface(scene, surfaceId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteCalcSurface(s, surfaceId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedCalcSurfaceId === surfaceId) setSelectedCalcSurfaceId(null);
   }
 
   function drawStoreyContour(points: Vec2[]) {
@@ -4663,12 +4779,15 @@ export function BuildingEditor({
           onCancelAddDoor={() => selectEditorTool("select")}
           selectedSkylightId={selectedSkylightId}
           selectedTaskAreaId={selectedTaskAreaId}
+          selectedCalcSurfaceId={selectedCalcSurfaceId}
           onSelectSkylight={(id) => {
             setSelectedSkylightId(id);
             if (id) {
               setSelectedId(null);
               setSelectedWindowId(null);
               setSelectedDoorId(null);
+              setSelectedTaskAreaId(null);
+              setSelectedCalcSurfaceId(null);
             }
           }}
           onAddSkylightAt={addSkylightAtPoint}
@@ -4681,16 +4800,31 @@ export function BuildingEditor({
               setSelectedWindowId(null);
               setSelectedDoorId(null);
               setSelectedSkylightId(null);
+              setSelectedCalcSurfaceId(null);
             }
           }}
           onDeleteTaskArea={deleteTaskAreaById}
           onCancelDrawTaskArea={() => selectEditorTool("select")}
+          onSelectCalcSurface={(id) => {
+            setSelectedCalcSurfaceId(id);
+            if (id) {
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+              setSelectedTaskAreaId(null);
+              const surf = officialCalcSurfacesOf(scene).find((s) => s.id === id);
+              if (surf) setCalcSurfaceHeightMm(String(Math.round(mToMm(surf.heightM))));
+            }
+          }}
+          onDeleteCalcSurface={deleteCalcSurfaceById}
+          onCancelDrawCalcSurface={() => selectEditorTool("select")}
           photometry={photoCache}
           onDropLuminaire={(id, x, y) => placeAt(id, x, y)}
           onMoveInstance={(id, x, y) => moveInstance(id, x, y)}
           onBeginMoveInstance={beginMoveInstance}
           onDrawRoomPolygon={drawRoomPolygon}
           onDrawTaskAreaPolygon={drawTaskAreaPolygon}
+          onDrawCalcSurfacePolygon={drawCalcSurfacePolygon}
           onDrawStoreyContour={drawStoreyContour}
           onMoveRoom={(roomId, dx, dy) => moveRoom(roomId, dx, dy)}
           onSetRoomPolygon={(roomId, polygon, opts) => setRoomPolygon(roomId, polygon, opts)}
@@ -5961,6 +6095,86 @@ export function BuildingEditor({
                       </button>
                     </div>
                   )}
+                  <div className="flex items-center gap-1 pt-1">
+                    <button
+                      type="button"
+                      data-help-key="tool.drawCalcSurface"
+                      className={`btn w-full !text-xs justify-start ${
+                        scene.ui.tool === "drawCalcSurface" ? "btn-accent" : "btn-secondary"
+                      }`}
+                      onClick={() => selectEditorTool("drawCalcSurface")}
+                    >
+                      <IconDrawCalcSurface className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Draw calculation surface / 畫計算面")}
+                    </button>
+                    <HelpTip helpKey="tool.drawCalcSurface" />
+                  </div>
+                  <label className="label mb-0">{tx("Surface height (mm) / 計算面高度（毫米）")}</label>
+                  <OfficialMaybeInput
+                    readOnly={readOnly}
+                    className="input"
+                    value={
+                      selectedCalcSurface && selectedCalcSurface.roomId === activeRoom.id
+                        ? String(Math.round(mToMm(selectedCalcSurface.heightM)))
+                        : calcSurfaceHeightMm
+                    }
+                    onChange={(e) => {
+                      if (selectedCalcSurface && selectedCalcSurface.roomId === activeRoom.id) {
+                        setSelectedCalcSurfaceHeightFromMm(e.target.value);
+                      } else {
+                        setCalcSurfaceHeightMm(e.target.value);
+                      }
+                    }}
+                    onBlur={endCoalesce}
+                  />
+                  <p className="text-[10px] text-[var(--muted)]">
+                    {tx(
+                      "Horizontal surface; height 0–room height. Normal faces up. / 水平面；高度 0–房間高度。法線向上。"
+                    )}
+                  </p>
+                  {activeRoomCalcSurfaces.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="label mb-0">{tx("Calculation surfaces / 計算面")}</p>
+                      {activeRoomCalcSurfaces.map((surface) => {
+                        const selected = surface.id === selectedCalcSurfaceId;
+                        return (
+                          <button
+                            key={surface.id}
+                            type="button"
+                            className={`btn w-full !text-xs justify-start ${
+                              selected ? "btn-accent" : "btn-secondary"
+                            }`}
+                            onClick={() => {
+                              setSelectedCalcSurfaceId(surface.id);
+                              setSelectedTaskAreaId(null);
+                              setCalcSurfaceHeightMm(String(Math.round(mToMm(surface.heightM))));
+                            }}
+                          >
+                            {surface.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {selectedCalcSurface && selectedCalcSurface.roomId === activeRoom.id && (
+                    <div className="space-y-1">
+                      <label className="label">{tx("Calculation surface name / 計算面名稱")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={selectedCalcSurface.name}
+                        onChange={(e) => renameSelectedCalcSurface(e.target.value)}
+                        onBlur={endCoalesce}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteCalcSurfaceById(selectedCalcSurface.id)}
+                      >
+                        {tx("Delete calculation surface / 刪除計算面")}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
               <p className="label mb-0">{tx("Area / 面積")}</p>
@@ -6815,12 +7029,18 @@ export function BuildingEditor({
             ? results.taskAreasByRoomId?.[stripRoomForDisplay.id] ?? null
             : null
         }
+        calcSurfaceResults={
+          stripRoomForDisplay
+            ? results.calcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
         ceilingResult={
           stripRoomForDisplay
             ? results.ceilingsByRoomId?.[stripRoomForDisplay.id] ?? null
             : null
         }
         selectedTaskAreaId={selectedTaskAreaId}
+        selectedCalcSurfaceId={selectedCalcSurfaceId}
       />
         )}
         <EditorChromeToggle

@@ -27,11 +27,13 @@ export type {
   OfficialDoor,
   OfficialSkylight,
   OfficialTaskArea,
+  OfficialCalcSurface,
   OfficialWindowHostKind,
   EditorWorkflowMode,
   WallSurfaceResult,
   WallSurfaceGrid,
   TaskAreaResult,
+  CalcSurfaceResult,
   CeilingSurfaceResult,
 } from "./types";
 export { normalizeWorkflowMode, WORKFLOW_MODES } from "./editor-workflow";
@@ -1049,3 +1051,44 @@ export {
   calculateRoomCeiling,
 } from "./ceiling-surfaces";
 export type { CalculateCeilingInput } from "./ceiling-surfaces";
+
+export {
+  CALC_SURFACE_MIN_AREA_M2,
+  CALC_SURFACE_ADDED_STATUS,
+  CALC_SURFACE_RENAMED_STATUS,
+  CALC_SURFACE_HEIGHT_STATUS,
+  CALC_SURFACE_DELETED_STATUS,
+  CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
+  CALC_SURFACE_REFUSE_VERTICES_STATUS,
+  CALC_SURFACE_REFUSE_CROSS_STATUS,
+  CALC_SURFACE_REFUSE_AREA_STATUS,
+  CALC_SURFACE_REFUSE_OUTSIDE_STATUS,
+  CALC_SURFACE_REFUSE_MISSING_STATUS,
+  CALC_SURFACE_REFUSE_EMPTY_NAME_STATUS,
+  CALC_SURFACE_REFUSE_HEIGHT_STATUS,
+  officialCalcSurfacesOf,
+  officialCalcSurfacesForRoom,
+  officialDefaultCalcSurfaceName,
+  officialNextCalcSurfaceName,
+  officialClampCalcSurfaceHeightM,
+  officialCalcSurfaceLiesInRoom,
+  officialValidateCalcSurface,
+  officialNormalizeCalcSurfaces,
+  officialAddCalcSurface,
+  officialRenameCalcSurface,
+  officialSetCalcSurfaceHeight,
+  officialDeleteCalcSurface,
+} from "./official-calc-surfaces";
+export type {
+  OfficialCalcSurfaceRefuseReason,
+  OfficialAddCalcSurfaceResult,
+  OfficialUpdateCalcSurfaceResult,
+} from "./official-calc-surfaces";
+
+export {
+  calcSurfaceAsCalcRoom,
+  calcSurfaceResultFromCalc,
+  calculateRoomCalcSurfaces,
+  calculateSceneRoomCalcSurfaces,
+} from "./calc-surface-calc";
+export type { CalculateCalcSurfacesInput } from "./calc-surface-calc";

@@ -4,6 +4,7 @@ import {
   calculateRoomWalls,
   calculateRoomCeiling,
   calculateSceneRoomTaskAreas,
+  calculateSceneRoomCalcSurfaces,
   clipResultsToPolygon,
   combineElectricAndDaylight,
   officialEnergyOf,
@@ -70,6 +71,13 @@ export function clearResultsForRooms(
       delete nextTasks[id];
     }
     next.taskAreasByRoomId = nextTasks;
+  }
+  if (results.calcSurfacesByRoomId) {
+    const nextSurfaces = { ...results.calcSurfacesByRoomId };
+    for (const id of roomIds) {
+      delete nextSurfaces[id];
+    }
+    next.calcSurfacesByRoomId = nextSurfaces;
   }
   if (results.ceilingsByRoomId) {
     const nextCeilings = { ...results.ceilingsByRoomId };
@@ -153,6 +161,7 @@ export async function runClientCalcForRooms(
   const nextByRoom = { ...results.byRoomId };
   const nextWalls = { ...(results.wallsByRoomId ?? {}) };
   const nextTaskAreas = { ...(results.taskAreasByRoomId ?? {}) };
+  const nextCalcSurfaces = { ...(results.calcSurfacesByRoomId ?? {}) };
   const nextCeilings = { ...(results.ceilingsByRoomId ?? {}) };
   const nextDaylight = { ...(results.daylightByRoomId ?? {}) };
   const nextCombined = { ...(results.combinedByRoomId ?? {}) };
@@ -206,6 +215,20 @@ export async function runClientCalcForRooms(
         delete nextTaskAreas[room.id];
       }
       try {
+        nextCalcSurfaces[room.id] = await calculateSceneRoomCalcSurfaces(
+          scene,
+          room,
+          inst,
+          photometry,
+          watts,
+          officialEnergyOf(scene),
+          runSolver
+        );
+        if (!nextCalcSurfaces[room.id]?.length) delete nextCalcSurfaces[room.id];
+      } catch {
+        delete nextCalcSurfaces[room.id];
+      }
+      try {
         const ceiling = calculateRoomCeiling({
           room,
           instances: inst,
@@ -222,6 +245,7 @@ export async function runClientCalcForRooms(
       delete nextByRoom[room.id];
       delete nextWalls[room.id];
       delete nextTaskAreas[room.id];
+      delete nextCalcSurfaces[room.id];
       delete nextCeilings[room.id];
     }
 
@@ -247,6 +271,7 @@ export async function runClientCalcForRooms(
     byRoomId: nextByRoom,
     wallsByRoomId: nextWalls,
     ...(Object.keys(nextTaskAreas).length ? { taskAreasByRoomId: nextTaskAreas } : {}),
+    ...(Object.keys(nextCalcSurfaces).length ? { calcSurfacesByRoomId: nextCalcSurfaces } : {}),
     ...(Object.keys(nextCeilings).length ? { ceilingsByRoomId: nextCeilings } : {}),
     ...(Object.keys(nextDaylight).length ? { daylightByRoomId: nextDaylight } : {}),
     ...(Object.keys(nextCombined).length ? { combinedByRoomId: nextCombined } : {}),

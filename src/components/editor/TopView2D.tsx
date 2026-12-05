@@ -37,6 +37,7 @@ import {
   officialDoorsOnStorey,
   officialDoorPlanEnds,
   officialTaskAreasOf,
+  officialCalcSurfacesOf,
   pointInOrOnPolygon,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
@@ -117,6 +118,7 @@ type Props = {
   onDrawRoomPolygon: (points: Vec2[]) => void;
   onDrawStoreyContour?: (points: Vec2[]) => void;
   onDrawTaskAreaPolygon?: (points: Vec2[]) => void;
+  onDrawCalcSurfacePolygon?: (points: Vec2[]) => void;
   onMoveRoom?: (roomId: string, dx: number, dy: number) => void;
   onSetRoomPolygon?: (roomId: string, polygon: Vec2[], opts?: { discrete?: boolean }) => void;
   onVertexStretchStatus?: (status: string) => void;
@@ -200,6 +202,10 @@ type Props = {
   onSelectTaskArea?: (id: string | null) => void;
   onDeleteTaskArea?: (taskAreaId: string) => void;
   onCancelDrawTaskArea?: () => void;
+  selectedCalcSurfaceId?: string | null;
+  onSelectCalcSurface?: (id: string | null) => void;
+  onDeleteCalcSurface?: (surfaceId: string) => void;
+  onCancelDrawCalcSurface?: () => void;
 };
 
 function isTypingField(el: EventTarget | null) {
@@ -221,6 +227,7 @@ export function TopView2D({
   onDrawRoomPolygon,
   onDrawStoreyContour,
   onDrawTaskAreaPolygon,
+  onDrawCalcSurfacePolygon,
   onMoveRoom,
   onSetRoomPolygon,
   onVertexStretchStatus,
@@ -286,6 +293,10 @@ export function TopView2D({
   onSelectTaskArea,
   onDeleteTaskArea,
   onCancelDrawTaskArea,
+  selectedCalcSurfaceId = null,
+  onSelectCalcSurface,
+  onDeleteCalcSurface,
+  onCancelDrawCalcSurface,
 }: Props) {
   const anyFilletPickActive = filletPickActive || filletAllPickActive;
   const { tx } = useLocalizedText();
@@ -347,10 +358,12 @@ export function TopView2D({
   const underlay = scene.underlays.find((u) => u.storeyId === storeyId);
   const drawingContour = scene.ui.tool === "drawStoreyContour";
   const drawingTaskArea = scene.ui.tool === "drawTaskArea";
+  const drawingCalcSurface = scene.ui.tool === "drawCalcSurface";
   const drawing =
     ((scene.ui.tool === "drawRoom" || drawingContour) &&
       officialDrawRoomAllowed(underlay)) ||
-    drawingTaskArea;
+    drawingTaskArea ||
+    drawingCalcSurface;
   const activeStorey = scene.storeys.find((s) => s.id === storeyId);
   const storeyOutlines = useMemo(
     () => (activeStorey?.outline ? [activeStorey.outline] : []),
@@ -497,6 +510,10 @@ export function TopView2D({
     () => officialTaskAreasOf(scene).filter((t) => t.storeyId === storeyId),
     [scene.taskAreas, storeyId]
   );
+  const storeyCalcSurfaces = useMemo(
+    () => officialCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
+    [scene.calcSurfaces, storeyId]
+  );
   const storeyDoors = officialDoorsOnStorey(scene, storeyId);
 
   const dxfWorldEntities = useMemo(
@@ -542,6 +559,7 @@ export function TopView2D({
   function finishDraft(points: Vec2[]) {
     if (drawingContour && onDrawStoreyContour) onDrawStoreyContour(points);
     else if (drawingTaskArea && onDrawTaskAreaPolygon) onDrawTaskAreaPolygon(points);
+    else if (drawingCalcSurface && onDrawCalcSurfacePolygon) onDrawCalcSurfacePolygon(points);
     else onDrawRoomPolygon(points);
     setDraft([]);
     setCursor(null);
@@ -652,6 +670,11 @@ export function TopView2D({
         onCancelDrawTaskArea?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "drawCalcSurface") {
+        e.preventDefault();
+        onCancelDrawCalcSurface?.();
+        return;
+      }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
         selectedSkylightId &&
@@ -670,6 +693,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteTaskArea(selectedTaskAreaId);
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedCalcSurfaceId &&
+        onDeleteCalcSurface &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteCalcSurface(selectedCalcSurfaceId);
         return;
       }
       if (
@@ -1789,7 +1822,44 @@ export function TopView2D({
                 if (scene.ui.tool !== "select") return;
                 e.stopPropagation();
                 onSelectTaskArea?.(task.id);
+                onSelectCalcSurface?.(null);
                 onSelectRoom?.(task.roomId);
+                onSelect?.(null);
+                onSelectWindow?.(null);
+                onSelectDoor?.(null);
+                onSelectSkylight?.(null);
+              }}
+            />
+          );
+        })}
+
+        {storeyCalcSurfaces.map((surface) => {
+          const selected = surface.id === selectedCalcSurfaceId;
+          const pts = surface.polygon
+            .map((p) => {
+              const s = toScreen(p.x, p.y);
+              return `${s.x},${s.y}`;
+            })
+            .join(" ");
+          return (
+            <polygon
+              key={`csurf-${surface.id}`}
+              data-calc-surface=""
+              points={pts}
+              fill={selected ? "rgba(196,140,220,0.22)" : "rgba(140,110,180,0.14)"}
+              stroke={selected ? "#c48cdc" : "#8c6eb4"}
+              strokeWidth={selected ? 2 : 1.25}
+              strokeDasharray="4 3"
+              style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || readOnly) return;
+                if (drawing || scene.ui.tool === "drawCalcSurface" || scene.ui.tool === "drawTaskArea")
+                  return;
+                if (scene.ui.tool !== "select") return;
+                e.stopPropagation();
+                onSelectCalcSurface?.(surface.id);
+                onSelectTaskArea?.(null);
+                onSelectRoom?.(surface.roomId);
                 onSelect?.(null);
                 onSelectWindow?.(null);
                 onSelectDoor?.(null);

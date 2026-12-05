@@ -14,6 +14,7 @@ import { officialNormalizeWindows } from "./official-windows";
 import { officialNormalizeDoors } from "./official-doors";
 import { officialNormalizeSkylights } from "./official-skylights";
 import { officialNormalizeTaskAreas } from "./official-task-areas";
+import { officialNormalizeCalcSurfaces } from "./official-calc-surfaces";
 import { officialNormalizeDaylightSettings } from "./official-daylight";
 import { officialNormalizeEnergySettings } from "./official-energy";
 import type { CalcResults } from "../../solver/src/types";
@@ -77,6 +78,7 @@ export function defaultSceneV2(): ProjectSceneV2 {
     doors: [],
     skylights: [],
     taskAreas: [],
+    calcSurfaces: [],
     ui: {
       activeStoreyId: storeyId,
       activeRoomId: null,
@@ -133,6 +135,7 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     doors: [],
     skylights: [],
     taskAreas: [],
+    calcSurfaces: [],
     daylight: officialNormalizeDaylightSettings(undefined),
     energy: officialNormalizeEnergySettings(undefined),
     instances: scene.luminaires.map((l) => ({
@@ -273,6 +276,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     next.doors = officialNormalizeDoors(scene.doors, next);
     next.skylights = officialNormalizeSkylights(scene.skylights, next);
     next.taskAreas = officialNormalizeTaskAreas(scene.taskAreas, next);
+    next.calcSurfaces = officialNormalizeCalcSurfaces(scene.calcSurfaces, next);
     next.daylight = officialNormalizeDaylightSettings(scene.daylight);
     next.energy = officialNormalizeEnergySettings(scene.energy);
     return next;
@@ -297,6 +301,7 @@ export function normalizeResults(
       byRoomId: r.byRoomId,
       ...(r.wallsByRoomId ? { wallsByRoomId: r.wallsByRoomId } : {}),
       ...(r.taskAreasByRoomId ? { taskAreasByRoomId: r.taskAreasByRoomId } : {}),
+      ...(r.calcSurfacesByRoomId ? { calcSurfacesByRoomId: r.calcSurfacesByRoomId } : {}),
       ...(r.ceilingsByRoomId ? { ceilingsByRoomId: r.ceilingsByRoomId } : {}),
       ...(r.daylightByRoomId ? { daylightByRoomId: r.daylightByRoomId } : {}),
       ...(r.combinedByRoomId ? { combinedByRoomId: r.combinedByRoomId } : {}),

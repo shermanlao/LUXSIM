@@ -11,7 +11,7 @@ import {
   type En12464Check,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
-import type { CeilingSurfaceResult, TaskAreaResult, WallSurfaceResult } from "@luxsim/project-io";
+import type { CalcSurfaceResult, CeilingSurfaceResult, TaskAreaResult, WallSurfaceResult } from "@luxsim/project-io";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
 type Props = {
@@ -36,10 +36,14 @@ type Props = {
   wallResults?: WallSurfaceResult[] | null;
   /** Task-area summaries for the active room (optional; workplane metrics stay). */
   taskAreaResults?: TaskAreaResult[] | null;
+  /** User-drawn calculation-surface summaries for the active room (optional). */
+  calcSurfaceResults?: CalcSurfaceResult[] | null;
   /** Automatic ceiling summary for the active room (optional; workplane metrics stay). */
   ceilingResult?: CeilingSurfaceResult | null;
   /** Selected task area id — that area's figures are emphasised when present. */
   selectedTaskAreaId?: string | null;
+  /** Selected calculation surface id — that surface's figures are emphasised when present. */
+  selectedCalcSurfaceId?: string | null;
 };
 
 export function EditorResultsStrip({
@@ -57,8 +61,10 @@ export function EditorResultsStrip({
   emptyHint,
   wallResults = null,
   taskAreaResults = null,
+  calcSurfaceResults = null,
   ceilingResult = null,
   selectedTaskAreaId = null,
+  selectedCalcSurfaceId = null,
 }: Props) {
   const { tx } = useLocalizedText();
   const mf = clampMf(maintenanceFactor);
@@ -218,6 +224,18 @@ export function EditorResultsStrip({
               label={`${selected ? "★ " : ""}${tx("Task area / 作業區")} · ${t.name}`}
               value={`${t.summary.eave.toFixed(0)} lx`}
               sub={`Emin ${t.summary.emin.toFixed(0)} · Emax ${t.summary.emax.toFixed(0)} · Uo ${t.summary.uo.toFixed(2)}`}
+            />
+          );
+        })}
+        {(calcSurfaceResults ?? []).map((s) => {
+          const selected =
+            selectedCalcSurfaceId != null && s.calcSurfaceId === selectedCalcSurfaceId;
+          return (
+            <Metric
+              key={s.id}
+              label={`${selected ? "★ " : ""}${tx("Calculation surface / 計算面")} · ${s.name}`}
+              value={`${s.summary.eave.toFixed(0)} lx`}
+              sub={`${s.heightM.toFixed(2)} m · Emin ${s.summary.emin.toFixed(0)} · Emax ${s.summary.emax.toFixed(0)} · Uo ${s.summary.uo.toFixed(2)}`}
             />
           );
         })}

@@ -106,6 +106,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "先選取房間，再於俯視圖點選角點，在該房工作面上畫作業區。輸入毫米長度可鎖定下一點；Shift 限制為 90°。點近第一點（或在閉合吸附範圍內按 Enter）閉合。Esc 取消未完成的點選，不會退出全螢幕。多邊形須落在房間內（邊線視為在內）。自交、空白或過小的區域會被拒絕。可在計算屬性中重新命名或刪除已選作業區。Calc room／storey／all 會以與工作面相同的網格與內縮計算各作業區，並裁切到多邊形內。結果會顯示在計算結果列，與房間工作面數值並列。",
   },
   {
+    helpKey: "tool.drawCalcSurface",
+    title: "Draw calculation surface",
+    titleZh: "畫計算面",
+    body: "With a room selected, click corners on the Top plan to draw a horizontal calculation surface at a typed height (millimetres; stored in metres). Type a length in mm to lock the next point; Shift constrains to 90°. Click near the first point to close. Esc cancels an unfinished pick without exiting fullscreen. Height is clamped from 0 through the room height. Distinct from task areas (workplane-only) and from the automatic ceiling grid. Normals face upward into the useful lit volume.",
+    bodyZh: "先選取房間，再於俯視圖點選角點，以毫米輸入高度（內部以米儲存）畫水平計算面。輸入毫米長度可鎖定下一點；Shift 限制為 90°。點近第一點閉合。Esc 取消未完成點選且不退出全螢幕。高度限制在 0 至房間高度。與作業區（僅工作面）及自動天花網格不同。法線向上，朝向有用受光空間。",
+  },
+  {
     helpKey: "tool.addWindow",
     title: "Add window",
     titleZh: "加窗",

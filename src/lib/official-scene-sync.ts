@@ -6,6 +6,8 @@ import type {
   OfficialDoor,
   OfficialSkylight,
   OfficialTaskArea,
+  OfficialCalcSurface,
+  CalcSurfaceResult,
   OfficialWindow,
   ProjectSceneV2,
   RcpDetectionProposal,
@@ -30,12 +32,14 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "doors",
   "skylights",
   "taskAreas",
+  "calcSurfaces",
   "underlays",
   "fixtureCodeMap",
   "rcpProposals",
   "results",
   "wallResults",
   "taskAreaResults",
+  "calcSurfaceResults",
   "name",
   "fixtureLibraryIds",
   "uiPersist",
@@ -66,6 +70,7 @@ export type OfficialSyncDocument = {
   doors: OfficialDoor[];
   skylights: OfficialSkylight[];
   taskAreas: OfficialTaskArea[];
+  calcSurfaces: OfficialCalcSurface[];
   underlays: OfficialSyncUnderlay[];
   fixtureLibraryIds: string[];
   fixtureCodeMap: FixtureCodeMapRule[];
@@ -151,6 +156,7 @@ export function officialSyncDocumentFrom(input: {
     doors: scene.doors ?? [],
     skylights: scene.skylights ?? [],
     taskAreas: scene.taskAreas ?? [],
+    calcSurfaces: scene.calcSurfaces ?? [],
     underlays: scene.underlays.map(officialStripUnderlayEntities),
     fixtureLibraryIds: scene.fixtureLibraryIds,
     fixtureCodeMap: scene.fixtureCodeMap ?? [],
@@ -179,6 +185,7 @@ export function officialApplySyncDocumentToScene(
     doors: doc.doors,
     skylights: doc.skylights,
     taskAreas: doc.taskAreas,
+    calcSurfaces: doc.calcSurfaces,
     underlays: doc.underlays.map((underlay) => {
       const dxfEntities = dxfById.get(underlay.id);
       return dxfEntities !== undefined ? { ...underlay, dxfEntities } : underlay;
@@ -442,6 +449,18 @@ export function officialMergeSyncDocuments(args: {
     label,
     overlaps
   );
+  const calcSurfaceRows = officialMergeIdList(
+    {
+      collection: "calcSurfaceResults",
+      idOf: (row) => row.id,
+      base: recordByRoom(args.base.results.calcSurfacesByRoomId),
+      current: recordByRoom(args.current.results.calcSurfacesByRoomId),
+      incoming: recordByRoom(args.incoming.results.calcSurfacesByRoomId),
+    },
+    user,
+    label,
+    overlaps
+  );
 
   const doc: OfficialSyncDocument = {
     name,
@@ -452,6 +471,7 @@ export function officialMergeSyncDocuments(args: {
     doors: mergeList("doors", (row: OfficialDoor) => row.id, "doors"),
     skylights: mergeList("skylights", (row: OfficialSkylight) => row.id, "skylights"),
     taskAreas: mergeList("taskAreas", (row: OfficialTaskArea) => row.id, "taskAreas"),
+    calcSurfaces: mergeList("calcSurfaces", (row: OfficialCalcSurface) => row.id, "calcSurfaces"),
     underlays: mergeList("underlays", (row: OfficialSyncUnderlay) => row.id, "underlays"),
     fixtureCodeMap: mergeList("fixtureCodeMap", (row: FixtureCodeMapRule) => row.id, "fixtureCodeMap"),
     rcpProposals: mergeList("rcpProposals", (row: RcpDetectionProposal) => row.id, "rcpProposals"),
@@ -468,6 +488,9 @@ export function officialMergeSyncDocuments(args: {
       taskAreasByRoomId: taskAreaRows.length
         ? toRecord(taskAreaRows as Array<{ id: string; value: TaskAreaResult[] }>)
         : args.current.results.taskAreasByRoomId,
+      calcSurfacesByRoomId: calcSurfaceRows.length
+        ? toRecord(calcSurfaceRows as Array<{ id: string; value: CalcSurfaceResult[] }>)
+        : args.current.results.calcSurfacesByRoomId,
     },
     uiPersist,
   };
@@ -480,6 +503,13 @@ export function officialMergeSyncDocuments(args: {
     !args.incoming.results.taskAreasByRoomId
   ) {
     delete doc.results.taskAreasByRoomId;
+  }
+  if (
+    !calcSurfaceRows.length &&
+    !args.current.results.calcSurfacesByRoomId &&
+    !args.incoming.results.calcSurfacesByRoomId
+  ) {
+    delete doc.results.calcSurfacesByRoomId;
   }
   return { doc, overlaps: officialPruneResolvedOverlaps(doc, overlaps) };
 }
@@ -523,6 +553,8 @@ export function officialSyncValueAt(
       return doc.results.wallsByRoomId?.[id] ?? { __deleted: true };
     case "taskAreaResults":
       return doc.results.taskAreasByRoomId?.[id] ?? { __deleted: true };
+    case "calcSurfaceResults":
+      return doc.results.calcSurfacesByRoomId?.[id] ?? { __deleted: true };
     case "storeys":
       return doc.storeys.find((row) => row.id === id) ?? { __deleted: true };
     case "rooms":
@@ -537,6 +569,8 @@ export function officialSyncValueAt(
       return doc.skylights.find((row) => row.id === id) ?? { __deleted: true };
     case "taskAreas":
       return doc.taskAreas.find((row) => row.id === id) ?? { __deleted: true };
+    case "calcSurfaces":
+      return doc.calcSurfaces.find((row) => row.id === id) ?? { __deleted: true };
     case "underlays":
       return doc.underlays.find((row) => row.id === id) ?? { __deleted: true };
     case "fixtureCodeMap":
@@ -656,6 +690,7 @@ export function officialPutSyncValue(
     doors: doc.doors.slice(),
     skylights: doc.skylights.slice(),
     taskAreas: doc.taskAreas.slice(),
+    calcSurfaces: doc.calcSurfaces.slice(),
     underlays: doc.underlays.slice(),
     fixtureLibraryIds: doc.fixtureLibraryIds.slice(),
     fixtureCodeMap: doc.fixtureCodeMap.slice(),
@@ -667,6 +702,9 @@ export function officialPutSyncValue(
       wallsByRoomId: doc.results.wallsByRoomId ? { ...doc.results.wallsByRoomId } : undefined,
       taskAreasByRoomId: doc.results.taskAreasByRoomId
         ? { ...doc.results.taskAreasByRoomId }
+        : undefined,
+      calcSurfacesByRoomId: doc.results.calcSurfacesByRoomId
+        ? { ...doc.results.calcSurfacesByRoomId }
         : undefined,
     },
     uiPersist: { ...doc.uiPersist },
@@ -719,6 +757,20 @@ export function officialPutSyncValue(
         delete next.results.taskAreasByRoomId;
       }
       return next;
+    case "calcSurfaceResults":
+      if (!next.results.calcSurfacesByRoomId) next.results.calcSurfacesByRoomId = {};
+      if (deleted) delete next.results.calcSurfacesByRoomId[id];
+      else
+        next.results.calcSurfacesByRoomId[id] = value as NonNullable<
+          ResultsV2["calcSurfacesByRoomId"]
+        >[string];
+      if (
+        next.results.calcSurfacesByRoomId &&
+        Object.keys(next.results.calcSurfacesByRoomId).length === 0
+      ) {
+        delete next.results.calcSurfacesByRoomId;
+      }
+      return next;
     case "storeys":
       next.storeys = replace(next.storeys, (row) => row.id);
       return next;
@@ -739,6 +791,9 @@ export function officialPutSyncValue(
       return next;
     case "taskAreas":
       next.taskAreas = replace(next.taskAreas, (row) => row.id);
+      return next;
+    case "calcSurfaces":
+      next.calcSurfaces = replace(next.calcSurfaces, (row) => row.id);
       return next;
     case "underlays":
       next.underlays = replace(next.underlays, (row) => row.id);
@@ -780,12 +835,14 @@ export function officialSyncCollectionLabel(collection: OfficialSyncCollection):
     doors: "Door / 門",
     skylights: "Skylight / 天窗",
     taskAreas: "Task area / 作業區",
+    calcSurfaces: "Calculation surface / 計算面",
     underlays: "Plan / 圖則",
     fixtureCodeMap: "Fixture code map / 燈具代碼對照",
     rcpProposals: "Plan detection / 圖則偵測",
     results: "Calculation results / 計算結果",
     wallResults: "Wall results / 牆面結果",
     taskAreaResults: "Task area results / 作業區結果",
+    calcSurfaceResults: "Calculation surface results / 計算面結果",
     name: "Project name / 專案名稱",
     fixtureLibraryIds: "Fixture library / 燈具庫",
     uiPersist: "Project setting / 專案設定",

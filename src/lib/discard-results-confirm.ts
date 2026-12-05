@@ -17,6 +17,7 @@ export type FixtureChangeDecision =
 export function roomIdsWithResults(results: ResultsV2, roomIds: string[]): string[] {
   const walls = results.wallsByRoomId ?? {};
   const taskAreas = results.taskAreasByRoomId ?? {};
+  const calcSurfaces = results.calcSurfacesByRoomId ?? {};
   const ceilings = results.ceilingsByRoomId ?? {};
   const daylight = results.daylightByRoomId ?? {};
   const combined = results.combinedByRoomId ?? {};
@@ -29,6 +30,7 @@ export function roomIdsWithResults(results: ResultsV2, roomIds: string[]): strin
       results.byRoomId[id] != null ||
       walls[id] != null ||
       taskAreas[id] != null ||
+      calcSurfaces[id] != null ||
       ceilings[id] != null ||
       daylight[id] != null ||
       combined[id] != null
@@ -76,6 +78,7 @@ export type DiscardResultsPlan =
 export function allRoomIdsWithResults(results: ResultsV2): string[] {
   const walls = results.wallsByRoomId ?? {};
   const taskAreas = results.taskAreasByRoomId ?? {};
+  const calcSurfaces = results.calcSurfacesByRoomId ?? {};
   const ceilings = results.ceilingsByRoomId ?? {};
   const daylight = results.daylightByRoomId ?? {};
   const combined = results.combinedByRoomId ?? {};
@@ -85,6 +88,7 @@ export function allRoomIdsWithResults(results: ResultsV2): string[] {
     ...Object.keys(results.byRoomId ?? {}),
     ...Object.keys(walls),
     ...Object.keys(taskAreas),
+    ...Object.keys(calcSurfaces),
     ...Object.keys(ceilings),
     ...Object.keys(daylight),
     ...Object.keys(combined),
@@ -95,6 +99,7 @@ export function allRoomIdsWithResults(results: ResultsV2): string[] {
       results.byRoomId[id] != null ||
       walls[id] != null ||
       taskAreas[id] != null ||
+      calcSurfaces[id] != null ||
       ceilings[id] != null ||
       daylight[id] != null ||
       combined[id] != null
