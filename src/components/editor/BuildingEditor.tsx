@@ -410,6 +410,7 @@ import type { OfficialFullPdfSelection } from "@luxsim/project-io";
 import { officialFormatPlanUploadAt } from "@/lib/official-plan-upload-label";
 import { officialPlanAssetFileUrl } from "@/lib/official-content-disposition";
 import { OfficialMaybeInput, OfficialMaybeSelect } from "@/components/editor/OfficialViewField";
+import { OfficialEnergyClampInput } from "@/components/editor/OfficialEnergyClampInput";
 import { officialViewSwitchReady, shouldWaitForOfficialViewSwitch } from "@/lib/official-view-switch";
 import { falseColorScalesEqual, shouldApplyViewFalseColorScale } from "@/lib/false-color-scale-commit";
 import { HelpTip } from "@/components/HelpTip";
@@ -5939,32 +5940,17 @@ export function BuildingEditor({
                 <label className="label" htmlFor="officialAnnualOperatingHours">
                   {tx("Annual operating hours (h/a) / 年運行時數（小時／年）")}
                 </label>
-                <OfficialMaybeInput
+                <OfficialEnergyClampInput
                   readOnly={readOnly}
                   id="officialAnnualOperatingHours"
                   className="input"
-                  type="number"
                   step={1}
                   min={0}
                   max={8760}
+                  inputMode="numeric"
                   value={energySettings.annualOperatingHours ?? DEFAULT_ANNUAL_OPERATING_HOURS}
-                  onKeyDown={(e) => {
-                    if (e.key === "-" || e.key === "Minus" || e.key === "e" || e.key === "E" || e.key === "+") {
-                      e.preventDefault();
-                    }
-                  }}
-                  onChange={(e) => {
-                    const annualOperatingHours = parseOfficialAnnualOperatingHoursInput(e.target.value);
-                    patchScene((s) => ({
-                      ...s,
-                      energy: {
-                        ...officialEnergyOf(s),
-                        annualOperatingHours,
-                      },
-                    }));
-                  }}
-                  onBlur={(e) => {
-                    const annualOperatingHours = parseOfficialAnnualOperatingHoursInput(e.target.value);
+                  parse={parseOfficialAnnualOperatingHoursInput}
+                  onCommit={(annualOperatingHours) => {
                     patchScene((s) => ({
                       ...s,
                       energy: {
@@ -5978,38 +5964,19 @@ export function BuildingEditor({
                 <label className="label" htmlFor="officialOccupancyFactor">
                   {tx("Occupancy / absence factor Fo / 在室係數 Fo")}
                 </label>
-                <OfficialMaybeInput
+                <OfficialEnergyClampInput
                   readOnly={readOnly}
                   id="officialOccupancyFactor"
                   className="input"
-                  type="number"
                   step={0.01}
                   min={0}
                   max={1}
+                  inputMode="decimal"
                   value={energySettings.occupancyFactor ?? DEFAULT_OCCUPANCY_FACTOR}
-                  onKeyDown={(e) => {
-                    if (e.key === "-" || e.key === "Minus" || e.key === "e" || e.key === "E" || e.key === "+") {
-                      e.preventDefault();
-                    }
-                  }}
-                  onChange={(e) => {
-                    const occupancyFactor = parseOfficialEnergyFactorInput(
-                      e.target.value,
-                      DEFAULT_OCCUPANCY_FACTOR
-                    );
-                    patchScene((s) => ({
-                      ...s,
-                      energy: {
-                        ...officialEnergyOf(s),
-                        occupancyFactor,
-                      },
-                    }));
-                  }}
-                  onBlur={(e) => {
-                    const occupancyFactor = parseOfficialEnergyFactorInput(
-                      e.target.value,
-                      DEFAULT_OCCUPANCY_FACTOR
-                    );
+                  parse={(raw) =>
+                    parseOfficialEnergyFactorInput(raw, DEFAULT_OCCUPANCY_FACTOR)
+                  }
+                  onCommit={(occupancyFactor) => {
                     patchScene((s) => ({
                       ...s,
                       energy: {
@@ -6023,40 +5990,24 @@ export function BuildingEditor({
                 <label className="label" htmlFor="officialConstantIlluminanceFactor">
                   {tx("Constant illuminance factor Fc / 恆照度係數 Fc")}
                 </label>
-                <OfficialMaybeInput
+                <OfficialEnergyClampInput
                   readOnly={readOnly}
                   id="officialConstantIlluminanceFactor"
                   className="input"
-                  type="number"
                   step={0.01}
                   min={0}
                   max={1}
+                  inputMode="decimal"
                   value={
                     energySettings.constantIlluminanceFactor ?? DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
                   }
-                  onKeyDown={(e) => {
-                    if (e.key === "-" || e.key === "Minus" || e.key === "e" || e.key === "E" || e.key === "+") {
-                      e.preventDefault();
-                    }
-                  }}
-                  onChange={(e) => {
-                    const constantIlluminanceFactor = parseOfficialEnergyFactorInput(
-                      e.target.value,
+                  parse={(raw) =>
+                    parseOfficialEnergyFactorInput(
+                      raw,
                       DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
-                    );
-                    patchScene((s) => ({
-                      ...s,
-                      energy: {
-                        ...officialEnergyOf(s),
-                        constantIlluminanceFactor,
-                      },
-                    }));
-                  }}
-                  onBlur={(e) => {
-                    const constantIlluminanceFactor = parseOfficialEnergyFactorInput(
-                      e.target.value,
-                      DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
-                    );
+                    )
+                  }
+                  onCommit={(constantIlluminanceFactor) => {
                     patchScene((s) => ({
                       ...s,
                       energy: {
@@ -6070,40 +6021,24 @@ export function BuildingEditor({
                 <label className="label" htmlFor="officialDaylightDependencyFactor">
                   {tx("Daylight dependency factor Fd / 日光依存係數 Fd")}
                 </label>
-                <OfficialMaybeInput
+                <OfficialEnergyClampInput
                   readOnly={readOnly}
                   id="officialDaylightDependencyFactor"
                   className="input"
-                  type="number"
                   step={0.01}
                   min={0}
                   max={1}
+                  inputMode="decimal"
                   value={
                     energySettings.daylightDependencyFactor ?? DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
                   }
-                  onKeyDown={(e) => {
-                    if (e.key === "-" || e.key === "Minus" || e.key === "e" || e.key === "E" || e.key === "+") {
-                      e.preventDefault();
-                    }
-                  }}
-                  onChange={(e) => {
-                    const daylightDependencyFactor = parseOfficialEnergyFactorInput(
-                      e.target.value,
+                  parse={(raw) =>
+                    parseOfficialEnergyFactorInput(
+                      raw,
                       DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
-                    );
-                    patchScene((s) => ({
-                      ...s,
-                      energy: {
-                        ...officialEnergyOf(s),
-                        daylightDependencyFactor,
-                      },
-                    }));
-                  }}
-                  onBlur={(e) => {
-                    const daylightDependencyFactor = parseOfficialEnergyFactorInput(
-                      e.target.value,
-                      DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
-                    );
+                    )
+                  }
+                  onCommit={(daylightDependencyFactor) => {
                     patchScene((s) => ({
                       ...s,
                       energy: {
