@@ -4,7 +4,7 @@ import {
   calculateRoomWalls,
   clipResultsToPolygon,
   combineElectricAndDaylight,
-  officialAnnualOperatingHours,
+  officialEnergyOf,
   officialDaylightIncluded,
   roomToCalcOptions,
   type FixtureInstance,
@@ -156,7 +156,7 @@ export async function runClientCalcForRooms(
         inst,
         photometry,
         watts,
-        officialAnnualOperatingHours(scene)
+        officialEnergyOf(scene)
       );
       let calc: CalcResults = await runSolver(opts);
       calc = clipResultsToPolygon(room, calc, opts.luminaires);

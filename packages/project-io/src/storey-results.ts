@@ -1,6 +1,13 @@
 import type { CalcResults } from "../../solver/src/types";
 import { roomAreaM2 } from "./geometry";
 import { resolveMaintenanceFactor } from "./maintenance-factor";
+import {
+  DEFAULT_ANNUAL_OPERATING_HOURS,
+  DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_OCCUPANCY_FACTOR,
+  clampAnnualOperatingHours,
+  clampOfficialEnergyFactor,
+} from "./official-energy";
 import type { ResultsV2, RoomV2 } from "./types";
 
 export type StoreyResultsAggregate = {
@@ -47,9 +54,27 @@ export function aggregateStoreyResults(
   const hoursList = parts
     .map((p) => p.meta.annualOperatingHours)
     .filter((h): h is number => typeof h === "number" && Number.isFinite(h));
-  const annualOperatingHours = hoursList.length ? hoursList[hoursList.length - 1]! : 2500;
+  const annualOperatingHours = clampAnnualOperatingHours(
+    hoursList.length ? hoursList[hoursList.length - 1]! : DEFAULT_ANNUAL_OPERATING_HOURS
+  );
+  const foList = parts
+    .map((p) => p.meta.occupancyFactor)
+    .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
+  const occupancyFactor = clampOfficialEnergyFactor(
+    foList.length ? foList[foList.length - 1]! : DEFAULT_OCCUPANCY_FACTOR,
+    DEFAULT_OCCUPANCY_FACTOR
+  );
+  const fcList = parts
+    .map((p) => p.meta.constantIlluminanceFactor)
+    .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
+  const constantIlluminanceFactor = clampOfficialEnergyFactor(
+    fcList.length ? fcList[fcList.length - 1]! : DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+    DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+  );
   const annualEnergyKwh =
-    totalWatts > 0 ? (totalWatts * annualOperatingHours) / 1000 : null;
+    totalWatts > 0
+      ? (totalWatts * annualOperatingHours * occupancyFactor * constantIlluminanceFactor) / 1000
+      : null;
   const leni =
     annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
   const ugrs = parts
@@ -90,6 +115,8 @@ export function aggregateStoreyResults(
         calculatedAt: latestAt,
         disclaimer: parts[0]!.meta.disclaimer,
         annualOperatingHours,
+        occupancyFactor,
+        constantIlluminanceFactor,
       },
     },
   };

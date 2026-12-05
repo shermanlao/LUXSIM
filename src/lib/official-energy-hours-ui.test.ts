@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   parseOfficialAnnualOperatingHoursInput,
+  parseOfficialEnergyFactorInput,
 } from "@luxsim/project-io";
 
 function read(rel: string): string {
@@ -25,5 +26,24 @@ describe("official energy hours UI clamp", () => {
     expect(parseOfficialAnnualOperatingHoursInput("-10")).toBe(0);
     expect(parseOfficialAnnualOperatingHoursInput(-1)).toBe(0);
     expect(parseOfficialAnnualOperatingHoursInput("8761")).toBe(8760);
+  });
+});
+
+describe("official energy Fo/Fc UI", () => {
+  it("wires occupancy and constant-illuminance factor fields", () => {
+    const editor = read("src/components/editor/BuildingEditor.tsx");
+    expect(editor).toContain("parseOfficialEnergyFactorInput");
+    expect(editor).toContain("data-energy-occupancy-factor");
+    expect(editor).toContain("data-energy-constant-illuminance-factor");
+    expect(editor).toContain("Occupancy / absence factor Fo / 在室係數 Fo");
+    expect(editor).toContain("Constant illuminance factor Fc / 恆照度係數 Fc");
+    expect(editor).toMatch(/Fo × Fc/);
+    expect(editor).toMatch(/Daylight-linked dimming \(Fd\) is not in this assessment/);
+  });
+
+  it("coerces typed negative Fo/Fc to 0 and clamps above 1", () => {
+    expect(parseOfficialEnergyFactorInput("-0.2")).toBe(0);
+    expect(parseOfficialEnergyFactorInput("1.5")).toBe(1);
+    expect(parseOfficialEnergyFactorInput("0.8")).toBe(0.8);
   });
 });

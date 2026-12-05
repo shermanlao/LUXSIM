@@ -248,18 +248,26 @@ export {
 export type { OfficialDaylightSettings } from "./types";
 export {
   DEFAULT_ANNUAL_OPERATING_HOURS,
+  DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_OCCUPANCY_FACTOR,
   MAX_ANNUAL_OPERATING_HOURS,
+  MAX_ENERGY_FACTOR,
   MIN_ANNUAL_OPERATING_HOURS,
+  MIN_ENERGY_FACTOR,
   clampAnnualOperatingHours,
+  clampOfficialEnergyFactor,
   parseOfficialAnnualOperatingHoursInput,
+  parseOfficialEnergyFactorInput,
   defaultOfficialEnergySettings,
   formatAnnualEnergyKwh,
   formatInstalledPowerW,
   formatLeni,
   officialAnnualOperatingHours,
+  officialConstantIlluminanceFactor,
   officialEnergyOf,
   officialLightingEnergyMetrics,
   officialNormalizeEnergySettings,
+  officialOccupancyFactor,
   resultsStripEnergyMetrics,
 } from "./official-energy";
 export type { OfficialEnergySettings, OfficialLightingEnergyMetrics } from "./official-energy";

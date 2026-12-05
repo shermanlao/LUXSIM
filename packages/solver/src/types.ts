@@ -42,6 +42,16 @@ export interface CalcOptions {
    * When omitted, the solver uses the official default 2500 h/a.
    */
   annualOperatingHours?: number;
+  /**
+   * Occupancy / absence factor Fo (0–1). When omitted, default 1.0.
+   * Multiplies annual energy / LENI only.
+   */
+  occupancyFactor?: number;
+  /**
+   * Constant-illuminance factor Fc (0–1). When omitted, default 1.0.
+   * Multiplies annual energy / LENI only. Daylight dimming Fd is not applied here.
+   */
+  constantIlluminanceFactor?: number;
 }
 
 export interface CalcResults {
@@ -78,6 +88,10 @@ export interface CalcResults {
     disclaimer: string;
     /** Hours used for annual energy / LENI when calculated. */
     annualOperatingHours?: number;
+    /** Occupancy / absence factor Fo used for annual energy / LENI. */
+    occupancyFactor?: number;
+    /** Constant-illuminance factor Fc used for annual energy / LENI. */
+    constantIlluminanceFactor?: number;
   };
 }
 

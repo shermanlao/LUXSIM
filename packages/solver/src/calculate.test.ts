@@ -80,6 +80,43 @@ describe("calculate", () => {
     expect(results.meta.annualOperatingHours).toBe(2000);
   });
 
+  it("applies occupancy and constant-illuminance factors to energy and LENI", () => {
+    const { data } = parseIes(fixture);
+    const results = calculate({
+      room: {
+        width: 4,
+        depth: 4,
+        height: 2.8,
+        reflectance: { floor: 0.2, ceiling: 0.7, walls: 0.5 },
+        workplaneHeight: 0.75,
+      },
+      luminaires: [
+        {
+          id: "1",
+          name: "Demo",
+          position: { x: 2, y: 2, z: 2.6 },
+          rotationDeg: 0,
+          photometry: data,
+          watts: 40,
+        },
+      ],
+      grid: { spacing: 0.5 },
+      interreflection: false,
+      bounces: 0,
+      computeUgr: false,
+      annualOperatingHours: 2000,
+      occupancyFactor: 0.5,
+      constantIlluminanceFactor: 0.8,
+    });
+    // 40 W × 2000 h × 0.5 × 0.8 / 1000 = 32 kWh/a
+    expect(results.summary.totalWatts).toBe(40);
+    expect(results.summary.lpd).toBeCloseTo(40 / 16);
+    expect(results.summary.annualEnergyKwh).toBeCloseTo(32);
+    expect(results.summary.leni).toBeCloseTo(32 / 16);
+    expect(results.meta.occupancyFactor).toBe(0.5);
+    expect(results.meta.constantIlluminanceFactor).toBe(0.8);
+  });
+
   it("leaves energy empty when there are no fixtures", () => {
     const results = calculate({
       room: {

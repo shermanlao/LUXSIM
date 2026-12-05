@@ -3,6 +3,8 @@
 import {
   clampMf,
   DEFAULT_ANNUAL_OPERATING_HOURS,
+  DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_OCCUPANCY_FACTOR,
   resultsStripEnergyMetrics,
   resultsStripLpdMetric,
   type En12464Check,
@@ -20,6 +22,10 @@ type Props = {
   scope?: "room" | "storey";
   /** Official annual operating hours (h/a) for energy / LENI. */
   annualOperatingHours?: number;
+  /** Official occupancy / absence factor Fo (0–1). */
+  occupancyFactor?: number;
+  /** Official constant-illuminance factor Fc (0–1). */
+  constantIlluminanceFactor?: number;
   /** When set, replaces the editor "run Calc" hint (used on the phone review path). */
   emptyHint?: string;
 };
@@ -33,6 +39,8 @@ export function EditorResultsStrip({
   roomName,
   scope = "room",
   annualOperatingHours = DEFAULT_ANNUAL_OPERATING_HOURS,
+  occupancyFactor = DEFAULT_OCCUPANCY_FACTOR,
+  constantIlluminanceFactor = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
   emptyHint,
 }: Props) {
   const { tx } = useLocalizedText();
@@ -44,7 +52,9 @@ export function EditorResultsStrip({
   const energyMetric = resultsStripEnergyMetrics(
     s?.totalWatts,
     s?.areaM2,
-    annualOperatingHours
+    annualOperatingHours,
+    occupancyFactor,
+    constantIlluminanceFactor
   );
 
   return (

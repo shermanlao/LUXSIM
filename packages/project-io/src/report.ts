@@ -8,7 +8,7 @@ import {
   formatAnnualEnergyKwh,
   formatInstalledPowerW,
   formatLeni,
-  officialAnnualOperatingHours,
+  officialEnergyOf,
   officialLightingEnergyMetrics,
 } from "./official-energy";
 import { falseColorBarTicks, luxToGrey, luxToRgb, normalizeFalseColorMapping, OFFICIAL_FALSE_COLOR_SCALE, type FalseColorScale } from "./isolux-map";
@@ -1194,10 +1194,13 @@ class ReportPdfBuilder {
     );
     const lpd = summary.lpd;
     const mf = roomMaintenanceFactor(room);
+    const energySettings = officialEnergyOf(this.input.scene);
     const energy = officialLightingEnergyMetrics(
       summary.totalWatts,
       summary.areaM2,
-      officialAnnualOperatingHours(this.input.scene)
+      energySettings.annualOperatingHours,
+      energySettings.occupancyFactor,
+      energySettings.constantIlluminanceFactor
     );
     const rows = reportResultsRows(this.reportLang(), {
       ePerp: formatLux(summary.eave),

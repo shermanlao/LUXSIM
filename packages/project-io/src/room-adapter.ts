@@ -1,23 +1,48 @@
 import type { CalcOptions, CalcResults, LuminaireInstance, RoomSpec } from "../../solver/src/types";
 import { computeUgr } from "../../solver/src/ugr";
 import type { PhotometricData } from "../../photometry/src/types";
-import type { FixtureInstance, RoomV2 } from "./types";
+import type { FixtureInstance, OfficialEnergySettings, RoomV2 } from "./types";
 import { pointInPolygon, roomAreaM2, roomBounds } from "./geometry";
+import {
+  DEFAULT_ANNUAL_OPERATING_HOURS,
+  DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_OCCUPANCY_FACTOR,
+  clampAnnualOperatingHours,
+  clampOfficialEnergyFactor,
+  officialNormalizeEnergySettings,
+} from "./official-energy";
 import { ugrObserverPositionsInRoom } from "./ugr-observers";
 
 /**
  * Build solver options for one room.
  * Uses AABB of polygon as RoomSpec; grid points outside polygon are zeroed after calc.
  */
+function resolveEnergyForCalc(
+  energy?: number | Partial<OfficialEnergySettings>
+): OfficialEnergySettings {
+  if (energy == null) {
+    return officialNormalizeEnergySettings(undefined);
+  }
+  if (typeof energy === "number") {
+    return officialNormalizeEnergySettings({ annualOperatingHours: energy });
+  }
+  return officialNormalizeEnergySettings(energy);
+}
+
 export function roomToCalcOptions(
   room: RoomV2,
   instances: FixtureInstance[],
   photometryById: Record<string, PhotometricData>,
   wattsById: Record<string, number | null | undefined>,
-  annualOperatingHours?: number
+  /**
+   * Official energy settings, or a bare annual-hours number for older callers.
+   * Fo / Fc default to 1.0 when omitted so parent energy numbers stay unchanged.
+   */
+  energy?: number | Partial<OfficialEnergySettings>
 ): CalcOptions {
   const b = roomBounds(room);
   const luminaires: LuminaireInstance[] = [];
+  const energySettings = resolveEnergyForCalc(energy);
 
   for (const inst of instances) {
     if (inst.roomId !== room.id) continue;
@@ -45,7 +70,9 @@ export function roomToCalcOptions(
     interreflection: room.calc.interreflection,
     bounces: room.calc.bounces,
     computeUgr: room.calc.computeUgr,
-    ...(annualOperatingHours != null ? { annualOperatingHours } : {}),
+    annualOperatingHours: energySettings.annualOperatingHours,
+    occupancyFactor: energySettings.occupancyFactor,
+    constantIlluminanceFactor: energySettings.constantIlluminanceFactor,
   };
 }
 
@@ -99,12 +126,30 @@ export function clipResultsToPolygon(
   const areaM2 = roomAreaM2(room);
   const totalWatts = results.summary.totalWatts;
   const lpd = totalWatts > 0 && areaM2 > 0 ? totalWatts / areaM2 : null;
-  const hours =
+  const hours = clampAnnualOperatingHours(
     typeof results.meta.annualOperatingHours === "number" &&
-    Number.isFinite(results.meta.annualOperatingHours)
+      Number.isFinite(results.meta.annualOperatingHours)
       ? results.meta.annualOperatingHours
-      : 2500;
-  const annualEnergyKwh = totalWatts > 0 ? (totalWatts * hours) / 1000 : null;
+      : DEFAULT_ANNUAL_OPERATING_HOURS
+  );
+  const occupancyFactor = clampOfficialEnergyFactor(
+    typeof results.meta.occupancyFactor === "number" &&
+      Number.isFinite(results.meta.occupancyFactor)
+      ? results.meta.occupancyFactor
+      : DEFAULT_OCCUPANCY_FACTOR,
+    DEFAULT_OCCUPANCY_FACTOR
+  );
+  const constantIlluminanceFactor = clampOfficialEnergyFactor(
+    typeof results.meta.constantIlluminanceFactor === "number" &&
+      Number.isFinite(results.meta.constantIlluminanceFactor)
+      ? results.meta.constantIlluminanceFactor
+      : DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+    DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+  );
+  const annualEnergyKwh =
+    totalWatts > 0
+      ? (totalWatts * hours * occupancyFactor * constantIlluminanceFactor) / 1000
+      : null;
   const leni =
     annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
   const next: CalcResults = {
@@ -124,6 +169,8 @@ export function clipResultsToPolygon(
     meta: {
       ...results.meta,
       annualOperatingHours: hours,
+      occupancyFactor,
+      constantIlluminanceFactor,
     },
   };
   const ugrWasRequested =

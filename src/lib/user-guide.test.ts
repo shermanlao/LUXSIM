@@ -873,8 +873,18 @@ describe("official lighting energy guide", () => {
     expect(guide).toMatch(/簡化 LENI/);
     expect(guide).toMatch(/installed lighting power/i);
     expect(guide).toMatch(/裝置照明功率/);
+    expect(guide).toMatch(/occupancy \/ absence factor Fo/i);
+    expect(guide).toMatch(/在室係數 Fo/);
+    expect(guide).toMatch(/constant illuminance factor Fc/i);
+    expect(guide).toMatch(/恆照度係數 Fc/);
+    expect(guide).toMatch(/Fo × Fc/);
+    expect(guide).toMatch(/daylight-linked dimming/i);
+    expect(guide).toMatch(/日光調光係數 Fd/);
     expect(guide).not.toMatch(/DIALux/);
     expect(existsSync(path.join(process.cwd(), "public/docs/guide/lighting-energy.svg"))).toBe(true);
+    const figure = read("public/docs/guide/lighting-energy.svg");
+    expect(figure).toMatch(/Fo × Fc/);
+    expect(figure).toMatch(/no daylight dimming Fd/i);
   });
 });
 

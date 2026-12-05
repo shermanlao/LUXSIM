@@ -72,7 +72,20 @@ export function calculate(options: CalcOptions): CalcResults {
     typeof hoursRaw === "number" && Number.isFinite(hoursRaw)
       ? Math.min(8760, Math.max(0, hoursRaw))
       : 2500;
-  const annualEnergyKwh = totalWatts > 0 ? (totalWatts * annualOperatingHours) / 1000 : null;
+  const foRaw = options.occupancyFactor;
+  const occupancyFactor =
+    typeof foRaw === "number" && Number.isFinite(foRaw)
+      ? Math.min(1, Math.max(0, foRaw))
+      : 1;
+  const fcRaw = options.constantIlluminanceFactor;
+  const constantIlluminanceFactor =
+    typeof fcRaw === "number" && Number.isFinite(fcRaw)
+      ? Math.min(1, Math.max(0, fcRaw))
+      : 1;
+  const annualEnergyKwh =
+    totalWatts > 0
+      ? (totalWatts * annualOperatingHours * occupancyFactor * constantIlluminanceFactor) / 1000
+      : null;
   const leni =
     annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
 
@@ -117,6 +130,8 @@ export function calculate(options: CalcOptions): CalcResults {
       calculatedAt: new Date().toISOString(),
       disclaimer: DISCLAIMER,
       annualOperatingHours,
+      occupancyFactor,
+      constantIlluminanceFactor,
     },
   };
 }

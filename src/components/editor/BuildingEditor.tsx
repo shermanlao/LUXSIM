@@ -36,7 +36,10 @@ import {
   officialDaylightOf,
   officialEnergyOf,
   DEFAULT_ANNUAL_OPERATING_HOURS,
+  DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_OCCUPANCY_FACTOR,
   parseOfficialAnnualOperatingHoursInput,
+  parseOfficialEnergyFactorInput,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
   DEFAULT_GROUND_REFLECTANCE,
   DEFAULT_SITE_LATITUDE_DEG,
@@ -5948,9 +5951,101 @@ export function BuildingEditor({
                   }}
                   data-energy-annual-hours=""
                 />
+                <label className="label" htmlFor="officialOccupancyFactor">
+                  {tx("Occupancy / absence factor Fo / 在室係數 Fo")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialOccupancyFactor"
+                  className="input"
+                  type="number"
+                  step={0.01}
+                  min={0}
+                  max={1}
+                  value={energySettings.occupancyFactor ?? DEFAULT_OCCUPANCY_FACTOR}
+                  onKeyDown={(e) => {
+                    if (e.key === "-" || e.key === "Minus" || e.key === "e" || e.key === "E" || e.key === "+") {
+                      e.preventDefault();
+                    }
+                  }}
+                  onChange={(e) => {
+                    const occupancyFactor = parseOfficialEnergyFactorInput(
+                      e.target.value,
+                      DEFAULT_OCCUPANCY_FACTOR
+                    );
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        occupancyFactor,
+                      },
+                    }));
+                  }}
+                  onBlur={(e) => {
+                    const occupancyFactor = parseOfficialEnergyFactorInput(
+                      e.target.value,
+                      DEFAULT_OCCUPANCY_FACTOR
+                    );
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        occupancyFactor,
+                      },
+                    }));
+                  }}
+                  data-energy-occupancy-factor=""
+                />
+                <label className="label" htmlFor="officialConstantIlluminanceFactor">
+                  {tx("Constant illuminance factor Fc / 恆照度係數 Fc")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialConstantIlluminanceFactor"
+                  className="input"
+                  type="number"
+                  step={0.01}
+                  min={0}
+                  max={1}
+                  value={
+                    energySettings.constantIlluminanceFactor ?? DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "-" || e.key === "Minus" || e.key === "e" || e.key === "E" || e.key === "+") {
+                      e.preventDefault();
+                    }
+                  }}
+                  onChange={(e) => {
+                    const constantIlluminanceFactor = parseOfficialEnergyFactorInput(
+                      e.target.value,
+                      DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+                    );
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        constantIlluminanceFactor,
+                      },
+                    }));
+                  }}
+                  onBlur={(e) => {
+                    const constantIlluminanceFactor = parseOfficialEnergyFactorInput(
+                      e.target.value,
+                      DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+                    );
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        constantIlluminanceFactor,
+                      },
+                    }));
+                  }}
+                  data-energy-constant-illuminance-factor=""
+                />
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
-                    "Official default 2500 h/a (typical commercial / office). Annual energy = installed power × hours ÷ 1000 (kWh/a). Simplified LENI = annual energy ÷ floor area (kWh/m²·a). Installed power and LPD use the same fixture wattage as Calculate. No occupancy, absence, or daylight-dimming factors in this assessment. View-only cannot edit hours. / 官方預設 2500 小時／年（典型商業／辦公室）。年能耗＝裝置功率×時數÷1000（kWh／年）。簡化 LENI＝年能耗÷樓面面積（kWh／m²·年）。裝置功率與 LPD 使用與 Calculate 相同的燈具瓦數。本評估不含人在、缺席或日光調光係數。唯讀不能改時數。"
+                    "Official defaults: 2500 h/a, Fo 1.0, Fc 1.0. Annual energy = installed power × hours × Fo × Fc ÷ 1000 (kWh/a). Simplified LENI = annual energy ÷ floor area (kWh/m²·a). Installed power and LPD are not multiplied by Fo/Fc. Daylight-linked dimming (Fd) is not in this assessment. View-only cannot edit these fields. / 官方預設：2500 小時／年、Fo 1.0、Fc 1.0。年能耗＝裝置功率×時數×Fo×Fc÷1000（kWh／年）。簡化 LENI＝年能耗÷樓面面積（kWh／m²·年）。裝置功率與 LPD 不乘 Fo／Fc。本評估不含日光調光係數 Fd。唯讀不能改這些欄位。"
                   )}
                 </p>
               </div>
@@ -6488,6 +6583,8 @@ export function BuildingEditor({
         combinedResults={stripCombinedForDisplay}
         en12464Check={reviewEn12464Check}
         annualOperatingHours={energySettings.annualOperatingHours}
+        occupancyFactor={energySettings.occupancyFactor}
+        constantIlluminanceFactor={energySettings.constantIlluminanceFactor}
         maintenanceFactor={
           reviewSelectedRow?.mf
             ?? (stripRoomForDisplay
@@ -6520,6 +6617,8 @@ export function BuildingEditor({
         combinedResults={stripCombinedForDisplay}
         en12464Check={activeRoom ? en12464Check : null}
         annualOperatingHours={energySettings.annualOperatingHours}
+        occupancyFactor={energySettings.occupancyFactor}
+        constantIlluminanceFactor={energySettings.constantIlluminanceFactor}
         maintenanceFactor={
           stripRoomForDisplay
             ? resolveMaintenanceFactor({
