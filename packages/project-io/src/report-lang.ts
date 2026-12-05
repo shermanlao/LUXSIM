@@ -159,6 +159,106 @@ export function reportLuminousEfficacyValue(lang: ReportLang | undefined, value:
   return reportText(lang, `Luminous efficacy: ${value}`, `光效：${value}`);
 }
 
+export function reportEnergySettingsLines(
+  lang: ReportLang | undefined,
+  args: {
+    annualOperatingHours: string;
+    occupancyFactor: string;
+    constantIlluminanceFactor: string;
+    daylightDependencyFactor: string;
+  }
+): string[] {
+  return [
+    reportText(
+      lang,
+      `Annual operating hours: ${args.annualOperatingHours}`,
+      `年運行時數：${args.annualOperatingHours}`
+    ),
+    reportText(
+      lang,
+      `Occupancy factor Fo: ${args.occupancyFactor}`,
+      `在室係數 Fo：${args.occupancyFactor}`
+    ),
+    reportText(
+      lang,
+      `Constant-illuminance factor Fc: ${args.constantIlluminanceFactor}`,
+      `恆照度係數 Fc：${args.constantIlluminanceFactor}`
+    ),
+    reportText(
+      lang,
+      `Daylight dependency factor Fd: ${args.daylightDependencyFactor}`,
+      `日光依存係數 Fd：${args.daylightDependencyFactor}`
+    ),
+  ];
+}
+
+export function reportSkyTypeLabel(
+  lang: ReportLang | undefined,
+  skyType: "cie_overcast" | "cie_clear" | "cie_intermediate" | string
+): string {
+  if (skyType === "cie_clear") return reportText(lang, "CIE clear", "CIE 晴天");
+  if (skyType === "cie_intermediate") return reportText(lang, "CIE intermediate", "CIE 中間天空");
+  return reportText(lang, "CIE overcast", "CIE 陰天");
+}
+
+export function reportCombinedSourceLabel(
+  lang: ReportLang | undefined,
+  source: "electric+daylight" | "daylight" | string
+): string {
+  if (source === "daylight") return reportText(lang, "Daylight only", "僅日光");
+  return reportText(lang, "Electric + daylight", "電燈＋日光");
+}
+
+export function reportDaylightResultRows(
+  lang: ReportLang | undefined,
+  args: {
+    daylightEm: string;
+    skyTypeLabel: string;
+    dfAvg: string;
+    eext: string;
+    daylightUo?: string;
+  }
+): string[] {
+  const rows = [
+    reportText(
+      lang,
+      `Daylight Em: ${args.daylightEm} (${args.skyTypeLabel})`,
+      `日光 Em：${args.daylightEm}（${args.skyTypeLabel}）`
+    ),
+    reportText(lang, `Average DF: ${args.dfAvg}`, `平均 DF：${args.dfAvg}`),
+    reportText(
+      lang,
+      `Outdoor horizontal illuminance Eext: ${args.eext}`,
+      `室外水平照度 Eext：${args.eext}`
+    ),
+  ];
+  if (args.daylightUo) {
+    rows.push(reportText(lang, `Daylight Uo: ${args.daylightUo}`, `日光 Uo：${args.daylightUo}`));
+  }
+  return rows;
+}
+
+export function reportCombinedResultRows(
+  lang: ReportLang | undefined,
+  args: {
+    combinedEm: string;
+    sourceLabel: string;
+    combinedUo?: string;
+  }
+): string[] {
+  const rows = [
+    reportText(
+      lang,
+      `Combined Em: ${args.combinedEm} (${args.sourceLabel})`,
+      `合併 Em：${args.combinedEm}（${args.sourceLabel}）`
+    ),
+  ];
+  if (args.combinedUo) {
+    rows.push(reportText(lang, `Combined Uo: ${args.combinedUo}`, `合併 Uo：${args.combinedUo}`));
+  }
+  return rows;
+}
+
 export function reportProjectSummaryLines(
   lang: ReportLang | undefined,
   args: {
@@ -170,6 +270,10 @@ export function reportProjectSummaryLines(
     installedPower: string;
     annualEnergy?: string;
     leni?: string;
+    annualOperatingHours?: string;
+    occupancyFactor?: string;
+    constantIlluminanceFactor?: string;
+    daylightDependencyFactor?: string;
     totalFlux: string | null;
     efficacy: string | null;
   }
@@ -194,6 +298,21 @@ export function reportProjectSummaryLines(
     reportText(lang, `Total floor area (polygon): ${args.floorArea}`, `總樓面面積（多邊形）：${args.floorArea}`),
     reportText(lang, `Installed power: ${args.installedPower}`, `裝置功率：${args.installedPower}`),
   ];
+  if (
+    args.annualOperatingHours != null &&
+    args.occupancyFactor != null &&
+    args.constantIlluminanceFactor != null &&
+    args.daylightDependencyFactor != null
+  ) {
+    lines.push(
+      ...reportEnergySettingsLines(lang, {
+        annualOperatingHours: args.annualOperatingHours,
+        occupancyFactor: args.occupancyFactor,
+        constantIlluminanceFactor: args.constantIlluminanceFactor,
+        daylightDependencyFactor: args.daylightDependencyFactor,
+      })
+    );
+  }
   if (args.annualEnergy) {
     lines.push(
       reportText(lang, `Annual lighting energy: ${args.annualEnergy}`, `年照明能耗：${args.annualEnergy}`)
@@ -284,6 +403,10 @@ export function reportResultsRows(
     installedPower?: string;
     annualEnergy?: string;
     leni?: string;
+    annualOperatingHours?: string;
+    occupancyFactor?: string;
+    constantIlluminanceFactor?: string;
+    daylightDependencyFactor?: string;
   }
 ): string[] {
   const rows = [
@@ -304,6 +427,21 @@ export function reportResultsRows(
   if (args.installedPower) {
     rows.push(
       reportText(lang, `Installed lighting power: ${args.installedPower}`, `裝置照明功率：${args.installedPower}`)
+    );
+  }
+  if (
+    args.annualOperatingHours != null &&
+    args.occupancyFactor != null &&
+    args.constantIlluminanceFactor != null &&
+    args.daylightDependencyFactor != null
+  ) {
+    rows.push(
+      ...reportEnergySettingsLines(lang, {
+        annualOperatingHours: args.annualOperatingHours,
+        occupancyFactor: args.occupancyFactor,
+        constantIlluminanceFactor: args.constantIlluminanceFactor,
+        daylightDependencyFactor: args.daylightDependencyFactor,
+      })
     );
   }
   if (args.annualEnergy) {
@@ -372,6 +510,10 @@ export function reportChromeCjkText(): string {
       installedPower: "1",
       annualEnergy: "1",
       leni: "1",
+      annualOperatingHours: "1",
+      occupancyFactor: "1",
+      constantIlluminanceFactor: "1",
+      daylightDependencyFactor: "1",
       totalFlux: null,
       efficacy: null,
     }),
@@ -384,6 +526,10 @@ export function reportChromeCjkText(): string {
       installedPower: "1",
       annualEnergy: "1",
       leni: "1",
+      annualOperatingHours: "1",
+      occupancyFactor: "1",
+      constantIlluminanceFactor: "1",
+      daylightDependencyFactor: "1",
       totalFlux: "1",
       efficacy: "1",
     }),
@@ -413,7 +559,40 @@ export function reportChromeCjkText(): string {
       installedPower: "1",
       annualEnergy: "1",
       leni: "1",
+      annualOperatingHours: "1",
+      occupancyFactor: "1",
+      constantIlluminanceFactor: "1",
+      daylightDependencyFactor: "1",
       ugr: "1",
+    }),
+    ...reportDaylightResultRows("zh", {
+      daylightEm: "1",
+      skyTypeLabel: reportSkyTypeLabel("zh", "cie_overcast"),
+      dfAvg: "1",
+      eext: "1",
+      daylightUo: "1",
+    }),
+    ...reportDaylightResultRows("zh", {
+      daylightEm: "1",
+      skyTypeLabel: reportSkyTypeLabel("zh", "cie_clear"),
+      dfAvg: "—",
+      eext: "1",
+      daylightUo: "1",
+    }),
+    ...reportDaylightResultRows("zh", {
+      daylightEm: "1",
+      skyTypeLabel: reportSkyTypeLabel("zh", "cie_intermediate"),
+      dfAvg: "—",
+      eext: "1",
+    }),
+    ...reportCombinedResultRows("zh", {
+      combinedEm: "1",
+      sourceLabel: reportCombinedSourceLabel("zh", "electric+daylight"),
+      combinedUo: "1",
+    }),
+    ...reportCombinedResultRows("zh", {
+      combinedEm: "1",
+      sourceLabel: reportCombinedSourceLabel("zh", "daylight"),
     }),
     reportRoomListColumnHead("zh"),
     reportResultsColumnHead("zh")

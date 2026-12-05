@@ -66,6 +66,10 @@ describe("official Full PDF language", () => {
     expect(text).toContain("Project summary");
     expect(text).toContain("Annual lighting energy:");
     expect(text).toContain("Simplified LENI:");
+    expect(text).toContain("Annual operating hours:");
+    expect(text).toContain("Occupancy factor Fo:");
+    expect(text).toContain("Constant-illuminance factor Fc:");
+    expect(text).toContain("Daylight dependency factor Fd:");
     expect(text).toContain("Luminaire list");
     expect(text).toContain("Room list");
     expect(text).toContain("Calculation objects");
@@ -89,6 +93,10 @@ describe("official Full PDF language", () => {
     expect(text).toContain("專案摘要");
     expect(text).toContain("年照明能耗：");
     expect(text).toContain("簡化 LENI：");
+    expect(text).toContain("年運行時數：");
+    expect(text).toContain("在室係數 Fo：");
+    expect(text).toContain("恆照度係數 Fc：");
+    expect(text).toContain("日光依存係數 Fd：");
     expect(text).toContain("燈具列表");
     expect(text).toContain("房間列表");
     expect(text).toContain("計算物件");

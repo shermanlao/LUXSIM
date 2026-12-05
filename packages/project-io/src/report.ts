@@ -63,7 +63,10 @@ import {
 import {
   reportCalcType,
   reportChrome,
+  reportCombinedResultRows,
+  reportCombinedSourceLabel,
   reportDate,
+  reportDaylightResultRows,
   reportDesignAssistDisclaimer,
   reportGeneratedWith,
   reportHeightAndWallZone,
@@ -76,6 +79,7 @@ import {
   reportRoomListStats,
   reportRoomSummaryLeft,
   reportRoomSummaryRight,
+  reportSkyTypeLabel,
   reportStoreyFallback,
   reportWorkingPlaneName,
   resolveReportLang,
@@ -218,6 +222,19 @@ function rasterInfo(dataUrl: string): { format: "PNG" | "JPEG"; width: number; h
   return null;
 }
 
+
+function formatReportOperatingHours(hours: number): string {
+  return `${hours.toFixed(0)} h/a`;
+}
+
+function formatReportEnergyFactor(factor: number): string {
+  return factor.toFixed(2);
+}
+
+function formatReportDfAvg(dfAve: number | null | undefined): string {
+  if (dfAve == null || !Number.isFinite(dfAve)) return "—";
+  return `${(dfAve * 100).toFixed(2)} %`;
+}
 
 type OfficialPdfTableCol = { label: string; w: number; align?: "left" | "right" };
 
@@ -746,6 +763,10 @@ class ReportPdfBuilder {
       installedPower: formatInstalledPowerW(
         energy.installedPowerW > 0 ? energy.installedPowerW : null
       ),
+      annualOperatingHours: formatReportOperatingHours(energy.annualOperatingHours),
+      occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
+      constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
+      daylightDependencyFactor: formatReportEnergyFactor(energy.daylightDependencyFactor),
       annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
       leni: formatLeni(energy.leni),
       totalFlux: totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : null,
@@ -1192,44 +1213,79 @@ class ReportPdfBuilder {
     this.beginSectionPage();
     let y = this.pageHeader(this.chrome("summaryResults"), ctx);
     const res = this.input.results.byRoomId[room.id];
+    const daylight = this.input.results.daylightByRoomId?.[room.id];
+    const combined = this.input.results.combinedByRoomId?.[room.id];
     this.doc.setFontSize(TYPE.body);
-    if (!res) {
+    if (!res && !daylight && !combined) {
       this.doc.text(this.chrome("notCalculated"), MARGIN, y);
       this.finishPage(this.chrome("summaryResults"), ctx);
       return;
     }
-    const summary = enrichSummaryWithPolygonArea(
-      room,
-      res,
-      this.input.scene,
-      this.input.photometry,
-      this.input.wattsById
-    );
-    const lpd = summary.lpd;
-    const mf = roomMaintenanceFactor(room);
-    const energySettings = officialEnergyOf(this.input.scene);
-    const energy = officialLightingEnergyMetrics(
-      summary.totalWatts,
-      summary.areaM2,
-      energySettings.annualOperatingHours,
-      energySettings.occupancyFactor,
-      energySettings.constantIlluminanceFactor,
-      energySettings.daylightDependencyFactor
-    );
-    const rows = reportResultsRows(this.reportLang(), {
-      ePerp: formatLux(summary.eave),
-      maintainedEm: formatLux(maintainedAverageLux(summary.eave, mf)),
-      uo: summary.uo.toFixed(2),
-      lpd: formatLpd(lpd),
-      lpdWp: formatLpdPer100Lx(lpd, summary.eave),
-      lpdRoom: formatLpdPer100Lx(lpd, summary.eave),
-      installedPower: formatInstalledPowerW(
-        energy.installedPowerW > 0 ? energy.installedPowerW : null
-      ),
-      annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
-      leni: formatLeni(energy.leni),
-      ugr: summary.ugr != null ? summary.ugr.toFixed(1) : undefined,
-    });
+    const lang = this.reportLang();
+    const rows: string[] = [];
+    if (res) {
+      const summary = enrichSummaryWithPolygonArea(
+        room,
+        res,
+        this.input.scene,
+        this.input.photometry,
+        this.input.wattsById
+      );
+      const lpd = summary.lpd;
+      const mf = roomMaintenanceFactor(room);
+      const energySettings = officialEnergyOf(this.input.scene);
+      const energy = officialLightingEnergyMetrics(
+        summary.totalWatts,
+        summary.areaM2,
+        energySettings.annualOperatingHours,
+        energySettings.occupancyFactor,
+        energySettings.constantIlluminanceFactor,
+        energySettings.daylightDependencyFactor
+      );
+      rows.push(
+        ...reportResultsRows(lang, {
+          ePerp: formatLux(summary.eave),
+          maintainedEm: formatLux(maintainedAverageLux(summary.eave, mf)),
+          uo: summary.uo.toFixed(2),
+          lpd: formatLpd(lpd),
+          lpdWp: formatLpdPer100Lx(lpd, summary.eave),
+          lpdRoom: formatLpdPer100Lx(lpd, summary.eave),
+          installedPower: formatInstalledPowerW(
+            energy.installedPowerW > 0 ? energy.installedPowerW : null
+          ),
+          annualOperatingHours: formatReportOperatingHours(energy.annualOperatingHours),
+          occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
+          constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
+          daylightDependencyFactor: formatReportEnergyFactor(energy.daylightDependencyFactor),
+          annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
+          leni: formatLeni(energy.leni),
+          ugr: summary.ugr != null ? summary.ugr.toFixed(1) : undefined,
+        })
+      );
+    } else {
+      rows.push(this.chrome("notCalculated"));
+    }
+    if (daylight) {
+      const eextLux = daylight.outdoorHorizontalLux ?? daylight.designOutdoorHorizontalLux;
+      rows.push(
+        ...reportDaylightResultRows(lang, {
+          daylightEm: formatLux(daylight.summary.eave),
+          skyTypeLabel: reportSkyTypeLabel(lang, daylight.skyType),
+          dfAvg: formatReportDfAvg(daylight.summary.dfAve),
+          eext: formatLux(eextLux),
+          daylightUo: daylight.summary.uo.toFixed(2),
+        })
+      );
+    }
+    if (combined) {
+      rows.push(
+        ...reportCombinedResultRows(lang, {
+          combinedEm: formatLux(combined.summary.eave),
+          sourceLabel: reportCombinedSourceLabel(lang, combined.source),
+          combinedUo: combined.summary.uo.toFixed(2),
+        })
+      );
+    }
     this.font("bold");
     this.doc.text(this.chrome("results"), MARGIN, y);
     this.font("normal");

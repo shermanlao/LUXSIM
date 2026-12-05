@@ -132,7 +132,22 @@ describe("report CJK subset", () => {
 
   it("includes every official ZH Energy/LENI chrome character in the needed subset text", () => {
     const chrome = reportChromeCjkText();
-    for (const part of ["年照明能耗", "簡化", "裝置照明功率", "總光通量", "絕對配光", "整體光效"]) {
+    for (const part of [
+      "年照明能耗",
+      "簡化",
+      "裝置照明功率",
+      "總光通量",
+      "絕對配光",
+      "整體光效",
+      "年運行時數",
+      "在室係數",
+      "恆照度係數",
+      "日光依存係數",
+      "日光 Em",
+      "平均 DF",
+      "合併 Em",
+      "電燈＋日光",
+    ]) {
       expect(chrome).toContain(part);
     }
     const zhNeeded = reportNeededCjkText(
