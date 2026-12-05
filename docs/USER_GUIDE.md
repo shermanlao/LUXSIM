@@ -497,6 +497,17 @@ When you export the **Full PDF report**, a contents picker opens first. The defa
 
 The **Full PDF report** includes a **Lighting Plan** page for each storey that has rooms, with a legend, scale bar, and numbered symbols. The legend scales with the floor plate so the legend-to-plan ratio stays sensible: on a large plate it is smaller relative to the drawing than the previous fixed millimetre strip, and when the layout size changes the legend resizes with it rather than staying a fixed paper band. The legend, scale bar, and numbered symbols stay on the plan and remain readable. Official article names in the legend are shown in full and wrap within the legend width instead of being cut short.
 
+
+## 作業區 / Task areas
+
+在 **Calculation** 分頁選取房間後，可用 **Draw task area**（畫作業區）在俯視圖工作面上畫一或多個簡單多邊形作業區（無洞）。點選角點；輸入毫米長度鎖定下一點；Shift 正交；點回起點（或在閉合吸附內按 Enter）閉合；Esc 取消未完成點選且不退出全螢幕。多邊形須落在房間內（邊線視為在內）；自交、退化、空白或面積低於 0.01 m² 會被拒絕。預設名稱為「Task area N / 作業區 N」，可在計算屬性中選取、重新命名或刪除。作業區高度即該房官方工作面高度；本功能不提供其他高度、傾斜、天花網格或自訂垂直計算面。
+
+**Calc room**／**Calc storey**／**Calc all** 會以與工作面相同的網格間距與內縮（首點間距／2）計算各作業區，並裁切到作業區多邊形內，得出 Ēm、Emin、Emax、Uo。房間工作面與牆面結果不變；作業區數值另列於計算結果列。捨棄結果或變更燈具會一併清除該房作業區結果。成功的繪製、重新命名、刪除可用 Undo 還原。完整 PDF 房間結果在有作業區時會列出名稱與 Ēm／Emin／Emax／Uo。
+
+On the **Calculation** tab, with a room selected, use **Draw task area** to draw one or more simple-polygon task areas (no holes) on that room’s workplane in Top view. Click corners; type a millimetre length to lock the next point; Shift constrains ortho; click near the start (or Enter within the close snap) to close; Esc cancels an unfinished pick without exiting fullscreen. The polygon must lie in the room (edge counts as inside); self-crossing, degenerate, empty, or below 0.01 m² areas are refused. Default names are “Task area N / 作業區 N”; select, rename, or delete in Calculation properties. Height is the room’s official workplane height; this feature does not add other heights, tilt, ceiling grids, or custom vertical surfaces.
+
+**Calc room** / **Calc storey** / **Calc all** calculate each task area with the same grid spacing and inset (first-point spacing/2) as the workplane, clipped to the task polygon, reporting Ēm, Emin, Emax, and Uo. Room workplane and wall results are unchanged; task-area figures appear additionally on the Calculation results strip. Discard results or changing fixtures clears that room’s task-area results the same way. Undo covers a successful draw, rename, or delete. The Full PDF room results list the task-area name and Ēm / Emin / Emax / Uo when present.
+
 ## 計算樓層 / Calc storey
 
 功能列的 **Calc room**、**Calc storey**、**Calc all**、**Discard results** 是同一組官方計算按鈕；唯讀專案會隱藏整組，與其他編輯操作一致。

@@ -224,6 +224,17 @@ export interface OfficialSkylight {
   revealDepthM?: number;
 }
 
+/** Official user-drawn task area on a room workplane (simple polygon, no holes). */
+export interface OfficialTaskArea {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  /** Default "Task area N / 作業區 N"; user may rename. */
+  name: string;
+  /** Simple polygon in plan metres; height is the host room workplane. */
+  polygon: Vec2[];
+}
+
 export interface RoomV2 {
   id: string;
   storeyId: string;
@@ -408,6 +419,11 @@ export interface ProjectSceneV2 {
    */
   skylights?: OfficialSkylight[];
   /**
+   * Official user-drawn task areas on room workplanes.
+   * Omitted on older projects (treated as none). Same height as the host room workplane.
+   */
+  taskAreas?: OfficialTaskArea[];
+  /**
    * Official indoor daylight settings (CIE overcast first slice).
    * Omitted on older projects (treated as daylight off).
    */
@@ -425,7 +441,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
@@ -508,11 +524,42 @@ export interface WallSurfaceResult {
   };
 }
 
+/** Horizontal task-area calculation result on the room workplane. */
+export interface TaskAreaResult {
+  id: string;
+  roomId: string;
+  taskAreaId: string;
+  name: string;
+  /** Task-area polygon in world XY (same as the scene object). */
+  polygon: Vec2[];
+  /** Workplane height used (host room workplaneHeightM). */
+  workplaneHeightM: number;
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    /** Row-major lux; samples outside the task polygon are 0 and excluded from summary. */
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+}
+
 export interface ResultsV2 {
   version: 2;
   byRoomId: Record<string, CalcResults>;
   /** Wall calculation surfaces keyed by roomId. Absent on older projects. */
   wallsByRoomId?: Record<string, WallSurfaceResult[]>;
+  /** Task-area calculation results keyed by roomId. Absent on older projects. */
+  taskAreasByRoomId?: Record<string, TaskAreaResult[]>;
   /**
    * Official daylight (CIE overcast) results keyed by roomId.
    * Absent when daylight was never calculated. Electric byRoomId stays electric-only.

@@ -111,6 +111,7 @@ export const REPORT_CHROME = {
   notCalculated: ["Not calculated", "尚未計算"],
   results: ["Results", "結果"],
   wallSurfaces: ["Wall surfaces — vertical illuminance", "牆面 — 垂直照度"],
+  taskAreas: ["Task areas — workplane illuminance", "作業區 — 工作面照度"],
   properties: ["Properties", "屬性"],
   luminousIntensity: ["Luminous intensity distribution", "光強分布"],
   legend: ["Legend", "圖例"],

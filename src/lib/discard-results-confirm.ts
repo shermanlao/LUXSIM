@@ -16,6 +16,7 @@ export type FixtureChangeDecision =
 
 export function roomIdsWithResults(results: ResultsV2, roomIds: string[]): string[] {
   const walls = results.wallsByRoomId ?? {};
+  const taskAreas = results.taskAreasByRoomId ?? {};
   const daylight = results.daylightByRoomId ?? {};
   const combined = results.combinedByRoomId ?? {};
   const seen = new Set<string>();
@@ -26,6 +27,7 @@ export function roomIdsWithResults(results: ResultsV2, roomIds: string[]): strin
     if (
       results.byRoomId[id] != null ||
       walls[id] != null ||
+      taskAreas[id] != null ||
       daylight[id] != null ||
       combined[id] != null
     ) {
@@ -71,6 +73,7 @@ export type DiscardResultsPlan =
 
 export function allRoomIdsWithResults(results: ResultsV2): string[] {
   const walls = results.wallsByRoomId ?? {};
+  const taskAreas = results.taskAreasByRoomId ?? {};
   const daylight = results.daylightByRoomId ?? {};
   const combined = results.combinedByRoomId ?? {};
   const seen = new Set<string>();
@@ -78,6 +81,7 @@ export function allRoomIdsWithResults(results: ResultsV2): string[] {
   for (const id of [
     ...Object.keys(results.byRoomId ?? {}),
     ...Object.keys(walls),
+    ...Object.keys(taskAreas),
     ...Object.keys(daylight),
     ...Object.keys(combined),
   ]) {
@@ -86,6 +90,7 @@ export function allRoomIdsWithResults(results: ResultsV2): string[] {
     if (
       results.byRoomId[id] != null ||
       walls[id] != null ||
+      taskAreas[id] != null ||
       daylight[id] != null ||
       combined[id] != null
     ) {

@@ -24,6 +24,7 @@ export function collectReportUserText(input: {
   photometry?: Record<string, PhotometricData | undefined>;
   results?: {
     wallsByRoomId?: Record<string, Array<{ name?: string }>>;
+    taskAreasByRoomId?: Record<string, Array<{ name?: string }>>;
   };
 }): string {
   const chunks: string[] = [];
@@ -45,6 +46,10 @@ export function collectReportUserText(input: {
   for (const walls of Object.values(input.results?.wallsByRoomId ?? {})) {
     for (const wall of walls ?? []) add(wall.name);
   }
+  for (const tasks of Object.values(input.results?.taskAreasByRoomId ?? {})) {
+    for (const task of tasks ?? []) add(task.name);
+  }
+  for (const task of input.scene?.taskAreas ?? []) add(task.name);
   return chunks.join("\n");
 }
 

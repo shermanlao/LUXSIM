@@ -998,6 +998,43 @@ class ReportPdfBuilder {
       }
       y = this.drawOfficialTable(y, wallCols, wallRows, this.chrome("calculationObjects"));
     }
+
+    const hasTaskAreas = scene.rooms.some(
+      (room) => (results.taskAreasByRoomId?.[room.id] ?? []).length > 0
+    );
+    if (hasTaskAreas) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(this.chrome("taskAreas"), MARGIN, y);
+      this.font("normal");
+      y += 8;
+      const taskW = this.contentWidth();
+      const taskCols: OfficialPdfTableCol[] = [
+        { label: this.chrome("name"), w: 70 },
+        { label: this.chrome("workplane"), w: 22, align: "right" },
+        { label: "Eavg", w: 18, align: "right" },
+        { label: "Emin", w: 18, align: "right" },
+        { label: "Emax", w: 18, align: "right" },
+        { label: "Uo", w: 16, align: "right" },
+      ];
+      taskCols[0]!.w += taskW - taskCols.reduce((s, c) => s + c.w, 0);
+      const taskRows: string[][] = [];
+      for (const room of scene.rooms) {
+        for (const t of results.taskAreasByRoomId?.[room.id] ?? []) {
+          taskRows.push([
+            t.name,
+            `${t.workplaneHeightM.toFixed(2)} m`,
+            formatLux(t.summary.eave),
+            formatLux(t.summary.emin),
+            formatLux(t.summary.emax),
+            t.summary.uo.toFixed(2),
+          ]);
+        }
+      }
+      y = this.drawOfficialTable(y, taskCols, taskRows, this.chrome("calculationObjects"));
+    }
     this.finishPage(this.chrome("calculationObjects"));
   }
 
@@ -1344,6 +1381,32 @@ class ReportPdfBuilder {
         w.summary.uo.toFixed(2),
       ]);
       y = this.drawOfficialTable(y, wallCols, wallRows, this.chrome("summaryResults"), ctx);
+      y += 4;
+    }
+    const taskAreas = this.input.results.taskAreasByRoomId?.[room.id] ?? [];
+    if (taskAreas.length) {
+      y = this.ensureY(y, 16, this.chrome("summaryResults"), ctx);
+      this.font("bold");
+      this.doc.setFontSize(TYPE.body);
+      this.doc.text(this.chrome("taskAreas"), MARGIN, y);
+      y += 6;
+      const taskW = this.contentWidth();
+      const taskCols: OfficialPdfTableCol[] = [
+        { label: this.chrome("name"), w: 70 },
+        { label: "Eavg", w: 25, align: "right" },
+        { label: "Emin", w: 25, align: "right" },
+        { label: "Emax", w: 25, align: "right" },
+        { label: "Uo", w: 25, align: "right" },
+      ];
+      taskCols[0]!.w += taskW - taskCols.reduce((s, c) => s + c.w, 0);
+      const taskRows = taskAreas.map((t) => [
+        t.name,
+        formatLux(t.summary.eave),
+        formatLux(t.summary.emin),
+        formatLux(t.summary.emax),
+        t.summary.uo.toFixed(2),
+      ]);
+      y = this.drawOfficialTable(y, taskCols, taskRows, this.chrome("summaryResults"), ctx);
       y += 4;
     }
     this.font("bold");

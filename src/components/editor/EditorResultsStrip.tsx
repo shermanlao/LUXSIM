@@ -11,6 +11,7 @@ import {
   type En12464Check,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
+import type { TaskAreaResult, WallSurfaceResult } from "@luxsim/project-io";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
 type Props = {
@@ -31,6 +32,12 @@ type Props = {
   daylightDependencyFactor?: number;
   /** When set, replaces the editor "run Calc" hint (used on the phone review path). */
   emptyHint?: string;
+  /** Wall surface summaries for the active room (optional; workplane metrics stay). */
+  wallResults?: WallSurfaceResult[] | null;
+  /** Task-area summaries for the active room (optional; workplane metrics stay). */
+  taskAreaResults?: TaskAreaResult[] | null;
+  /** Selected task area id — that area's figures are emphasised when present. */
+  selectedTaskAreaId?: string | null;
 };
 
 export function EditorResultsStrip({
@@ -46,6 +53,9 @@ export function EditorResultsStrip({
   constantIlluminanceFactor = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
   daylightDependencyFactor = DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   emptyHint,
+  wallResults = null,
+  taskAreaResults = null,
+  selectedTaskAreaId = null,
 }: Props) {
   const { tx } = useLocalizedText();
   const mf = clampMf(maintenanceFactor);
@@ -181,6 +191,25 @@ export function EditorResultsStrip({
             />
           </>
         )}
+        {(wallResults ?? []).map((w) => (
+          <Metric
+            key={w.id}
+            label={`${tx("Wall / 牆面")} · ${w.name}`}
+            value={`${w.summary.eave.toFixed(0)} lx`}
+            sub={`Emin ${w.summary.emin.toFixed(0)} · Emax ${w.summary.emax.toFixed(0)} · Uo ${w.summary.uo.toFixed(2)}`}
+          />
+        ))}
+        {(taskAreaResults ?? []).map((t) => {
+          const selected = selectedTaskAreaId != null && t.taskAreaId === selectedTaskAreaId;
+          return (
+            <Metric
+              key={t.id}
+              label={`${selected ? "★ " : ""}${tx("Task area / 作業區")} · ${t.name}`}
+              value={`${t.summary.eave.toFixed(0)} lx`}
+              sub={`Emin ${t.summary.emin.toFixed(0)} · Emax ${t.summary.emax.toFixed(0)} · Uo ${t.summary.uo.toFixed(2)}`}
+            />
+          );
+        })}
       </div>
     </div>
   );

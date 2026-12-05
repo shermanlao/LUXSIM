@@ -26,10 +26,12 @@ export type {
   OfficialWindow,
   OfficialDoor,
   OfficialSkylight,
+  OfficialTaskArea,
   OfficialWindowHostKind,
   EditorWorkflowMode,
   WallSurfaceResult,
   WallSurfaceGrid,
+  TaskAreaResult,
 } from "./types";
 export { normalizeWorkflowMode, WORKFLOW_MODES } from "./editor-workflow";
 export { buildDialuxPack, getDialuxPackWarnings } from "./dialux-pack";
@@ -116,6 +118,7 @@ export {
 } from "./migrate";
 export {
   pointInPolygon,
+  pointInOrOnPolygon,
   roomBounds,
   rectPolygon,
   findRoomAt,
@@ -1000,3 +1003,41 @@ export {
   signedPolygonArea,
   wallGridAxes,
 } from "./wall-surfaces";
+
+export {
+  TASK_AREA_MIN_AREA_M2,
+  TASK_AREA_ADDED_STATUS,
+  TASK_AREA_RENAMED_STATUS,
+  TASK_AREA_DELETED_STATUS,
+  TASK_AREA_REFUSE_NO_ROOM_STATUS,
+  TASK_AREA_REFUSE_VERTICES_STATUS,
+  TASK_AREA_REFUSE_CROSS_STATUS,
+  TASK_AREA_REFUSE_AREA_STATUS,
+  TASK_AREA_REFUSE_OUTSIDE_STATUS,
+  TASK_AREA_REFUSE_MISSING_STATUS,
+  TASK_AREA_REFUSE_EMPTY_NAME_STATUS,
+  officialTaskAreasOf,
+  officialTaskAreasForRoom,
+  officialDefaultTaskAreaName,
+  officialNextTaskAreaName,
+  officialTaskAreaLiesInRoom,
+  officialValidateTaskArea,
+  officialNormalizeTaskAreas,
+  officialAddTaskArea,
+  officialRenameTaskArea,
+  officialDeleteTaskArea,
+} from "./official-task-areas";
+export type {
+  OfficialTaskAreaRefuseReason,
+  OfficialAddTaskAreaResult,
+  OfficialUpdateTaskAreaResult,
+} from "./official-task-areas";
+
+export {
+  taskAreaAsCalcRoom,
+  clipResultsToTaskPolygon,
+  taskAreaResultFromCalc,
+  calculateRoomTaskAreas,
+  calculateSceneRoomTaskAreas,
+} from "./task-area-calc";
+export type { CalculateTaskAreasInput } from "./task-area-calc";

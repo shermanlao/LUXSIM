@@ -236,7 +236,10 @@ export async function applyPreparedLuxsimImport(opts: {
 
 export function hasStoredResults(results: ResultsV2): boolean {
   if (Object.keys(results.byRoomId).length > 0) return true;
-  return Boolean(results.wallsByRoomId && Object.keys(results.wallsByRoomId).length > 0);
+  return Boolean(
+    (results.wallsByRoomId && Object.keys(results.wallsByRoomId).length > 0) ||
+    (results.taskAreasByRoomId && Object.keys(results.taskAreasByRoomId).length > 0)
+  );
 }
 
 function newLuminaireId(): string {

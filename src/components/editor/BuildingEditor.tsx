@@ -65,6 +65,12 @@ import {
   officialDeleteSkylight,
   officialUpdateSkylight,
   officialSkylightsOf,
+  officialTaskAreasOf,
+  officialTaskAreasForRoom,
+  officialAddTaskArea,
+  officialRenameTaskArea,
+  officialDeleteTaskArea,
+  TASK_AREA_REFUSE_NO_ROOM_STATUS,
   ADD_SKYLIGHT_HINT_STATUS,
   OFFICIAL_DEFAULT_SKYLIGHT_WIDTH_M,
   OFFICIAL_DEFAULT_SKYLIGHT_DEPTH_M,
@@ -419,6 +425,7 @@ import {
   IconAddDoor,
   IconAddWindow,
   IconAddSkylight,
+  IconDrawTaskArea,
   IconCalibrate,
   IconDrawRoom,
   IconRect,
@@ -559,6 +566,7 @@ export function BuildingEditor({
   const [selectedWindowId, setSelectedWindowId] = useState<string | null>(null);
   const [selectedSkylightId, setSelectedSkylightId] = useState<string | null>(null);
   const [selectedDoorId, setSelectedDoorId] = useState<string | null>(null);
+  const [selectedTaskAreaId, setSelectedTaskAreaId] = useState<string | null>(null);
   const [windowWidthMm, setWindowWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_WIDTH_M))));
   const [windowHeightMm, setWindowHeightMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_HEIGHT_M))));
   const [windowSillMm, setWindowSillMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_SILL_M))));
@@ -685,7 +693,12 @@ export function BuildingEditor({
   const selectedWindow = officialWindowsOf(scene).find((w) => w.id === selectedWindowId) ?? null;
   const selectedSkylight = officialSkylightsOf(scene).find((s) => s.id === selectedSkylightId) ?? null;
   const selectedDoor = officialDoorsOf(scene).find((d) => d.id === selectedDoorId) ?? null;
+  const selectedTaskArea =
+    officialTaskAreasOf(scene).find((t) => t.id === selectedTaskAreaId) ?? null;
   const activeRoom = scene.rooms.find((r) => r.id === scene.ui.activeRoomId) ?? null;
+  const activeRoomTaskAreas = activeRoom
+    ? officialTaskAreasForRoom(scene, activeRoom.id)
+    : [];
   const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
   const storeyAggregate = useMemo(
     () =>
@@ -1355,6 +1368,15 @@ export function BuildingEditor({
     if (tool === "addWindow") setStatus(ADD_WINDOW_HINT_STATUS);
     if (tool === "addDoor") setStatus(ADD_DOOR_HINT_STATUS);
     if (tool === "addSkylight") setStatus(ADD_SKYLIGHT_HINT_STATUS);
+    if (tool === "drawTaskArea") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(TASK_AREA_REFUSE_NO_ROOM_STATUS);
+      } else {
+        setStatus(
+          "Click corners on the Top plan to draw a task area. Close on the start. Esc cancels. / 在俯視圖點選角點畫作業區。閉合起點。Esc 取消。"
+        );
+      }
+    }
   }
 
   function windowPlaceDims() {
@@ -1656,6 +1678,55 @@ export function BuildingEditor({
     setStatus(preview.status);
     if (!preview.created) return;
     patchScene((s) => officialAppendDrawnRoom(s, { id, polygon: points, heightM }).scene);
+  }
+
+  function drawTaskAreaPolygon(points: Vec2[]) {
+    if (readOnly) return;
+    const roomId = scene.ui.activeRoomId;
+    if (!roomId) {
+      setStatus(TASK_AREA_REFUSE_NO_ROOM_STATUS);
+      return;
+    }
+    const id = nid("task");
+    const preview = officialAddTaskArea(scene, { id, roomId, polygon: points });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddTaskArea(s, { id, roomId, polygon: points });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedTaskAreaId(id);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedTaskArea(name: string) {
+    if (readOnly || !selectedTaskAreaId) return;
+    const preview = officialRenameTaskArea(scene, selectedTaskAreaId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameTaskArea(s, selectedTaskAreaId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "task-area-name" }
+    );
+  }
+
+  function deleteTaskAreaById(taskAreaId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteTaskArea(scene, taskAreaId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteTaskArea(s, taskAreaId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedTaskAreaId === taskAreaId) setSelectedTaskAreaId(null);
   }
 
   function drawStoreyContour(points: Vec2[]) {
@@ -4324,6 +4395,7 @@ export function BuildingEditor({
   const showConstructionPlan = workflow === "construction";
   const showConstructionEditors = workflow === "construction";
   const showConstructionTools = workflow === "construction" && !readOnly;
+  const showCalculationTools = workflow === "calculation" && !readOnly;
   const showRightConstructionRoom = workflow === "construction" && !selected && !!activeRoom;
   const showRightWindow = workflow === "construction" && !!selectedWindow;
   const showRightDoor = workflow === "construction" && !!selectedDoor;
@@ -4590,6 +4662,7 @@ export function BuildingEditor({
           onDeleteDoor={deleteDoorById}
           onCancelAddDoor={() => selectEditorTool("select")}
           selectedSkylightId={selectedSkylightId}
+          selectedTaskAreaId={selectedTaskAreaId}
           onSelectSkylight={(id) => {
             setSelectedSkylightId(id);
             if (id) {
@@ -4602,11 +4675,22 @@ export function BuildingEditor({
           onMoveSkylightCenter={moveSkylightCenter}
           onDeleteSkylight={deleteSkylightById}
           onCancelAddSkylight={() => selectEditorTool("select")}
+          onSelectTaskArea={(id) => {
+            setSelectedTaskAreaId(id);
+            if (id) {
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+            }
+          }}
+          onDeleteTaskArea={deleteTaskAreaById}
+          onCancelDrawTaskArea={() => selectEditorTool("select")}
           photometry={photoCache}
           onDropLuminaire={(id, x, y) => placeAt(id, x, y)}
           onMoveInstance={(id, x, y) => moveInstance(id, x, y)}
           onBeginMoveInstance={beginMoveInstance}
           onDrawRoomPolygon={drawRoomPolygon}
+          onDrawTaskAreaPolygon={drawTaskAreaPolygon}
           onDrawStoreyContour={drawStoreyContour}
           onMoveRoom={(roomId, dx, dy) => moveRoom(roomId, dx, dy)}
           onSetRoomPolygon={(roomId, polygon, opts) => setRoomPolygon(roomId, polygon, opts)}
@@ -5817,6 +5901,68 @@ export function BuildingEditor({
           {showRightCalculationRoom && (
             <div className="cad-props-card space-y-2" data-calculation-room-props="">
               <p className="text-xs font-semibold">{activeRoom.name}</p>
+              {!readOnly && (
+                <div className="space-y-2 border-b border-[#3d5563] pb-2">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-help-key="tool.drawTaskArea"
+                      className={`btn w-full !text-xs justify-start ${
+                        scene.ui.tool === "drawTaskArea" ? "btn-accent" : "btn-secondary"
+                      }`}
+                      onClick={() => selectEditorTool("drawTaskArea")}
+                    >
+                      <IconDrawTaskArea className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Draw task area / 畫作業區")}
+                    </button>
+                    <HelpTip helpKey="tool.drawTaskArea" />
+                  </div>
+                  <p className="text-[10px] text-[var(--muted)]">
+                    {tx(
+                      "Task areas use this room’s workplane height. / 作業區使用此房工作面高度。"
+                    )}
+                  </p>
+                  {activeRoomTaskAreas.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="label mb-0">{tx("Task areas / 作業區")}</p>
+                      {activeRoomTaskAreas.map((task) => {
+                        const selected = task.id === selectedTaskAreaId;
+                        return (
+                          <button
+                            key={task.id}
+                            type="button"
+                            className={`btn w-full !text-xs justify-start ${
+                              selected ? "btn-accent" : "btn-secondary"
+                            }`}
+                            onClick={() => setSelectedTaskAreaId(task.id)}
+                          >
+                            {task.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {selectedTaskArea && selectedTaskArea.roomId === activeRoom.id && (
+                    <div className="space-y-1">
+                      <label className="label">{tx("Task area name / 作業區名稱")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={selectedTaskArea.name}
+                        onChange={(e) => renameSelectedTaskArea(e.target.value)}
+                        onBlur={endCoalesce}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteTaskAreaById(selectedTaskArea.id)}
+                      >
+                        {tx("Delete task area / 刪除作業區")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
               <p className="label mb-0">{tx("Area / 面積")}</p>
               <p className="text-sm tabular-nums">{formatAreaM2(roomAreaM2(activeRoom))}</p>
               <div className="flex items-center justify-between gap-2">
@@ -6659,6 +6805,17 @@ export function BuildingEditor({
         }
         roomName={stripRoomForDisplay?.name ?? activeStorey?.name ?? null}
         scope={stripRoomForDisplay ? "room" : activeStorey ? "storey" : "room"}
+        wallResults={
+          stripRoomForDisplay
+            ? results.wallsByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
+        taskAreaResults={
+          stripRoomForDisplay
+            ? results.taskAreasByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
+        selectedTaskAreaId={selectedTaskAreaId}
       />
         )}
         <EditorChromeToggle

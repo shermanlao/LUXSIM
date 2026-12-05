@@ -99,6 +99,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "以與畫房相同的方式，點選角點繪製目前樓層的樓板外輪廓：輸入毫米長度鎖定下一點，Shift 限制為 90°，點近第一點（或在閉合吸附範圍內按 Enter）閉合，Esc 取消，Backspace 先清除已輸入長度再刪除上一角點。閉合有效輪廓時，會以一個步驟建立或取代樓層輪廓；它不是房間，不會出現在房間列表、燈具表或計算中。無效輪廓（少於 3 個不重複角點、自交，或面積小於 0.01 m²）會被拒絕。沒有輪廓仍可直接畫房。復原與重做包含輪廓編輯。",
   },
   {
+    helpKey: "tool.drawTaskArea",
+    title: "Draw task area",
+    titleZh: "畫作業區",
+    body: "With a room selected, click corners on the Top plan to draw a task area on that room’s workplane. Type a length in mm to lock the next point; Shift constrains to 90°. Click near the first point (or Enter within the close snap) to close. Esc cancels an unfinished pick without exiting fullscreen. The polygon must stay inside the room (edge counts as inside). Self-crossing, empty, or too-small areas are refused. Rename or delete a selected task area in Calculation properties. Calc room / storey / all calculate each task area with the same grid and inset as the workplane, clipped to the polygon. Results appear on the Calculation results strip beside the room workplane figures.",
+    bodyZh: "先選取房間，再於俯視圖點選角點，在該房工作面上畫作業區。輸入毫米長度可鎖定下一點；Shift 限制為 90°。點近第一點（或在閉合吸附範圍內按 Enter）閉合。Esc 取消未完成的點選，不會退出全螢幕。多邊形須落在房間內（邊線視為在內）。自交、空白或過小的區域會被拒絕。可在計算屬性中重新命名或刪除已選作業區。Calc room／storey／all 會以與工作面相同的網格與內縮計算各作業區，並裁切到多邊形內。結果會顯示在計算結果列，與房間工作面數值並列。",
+  },
+  {
     helpKey: "tool.addWindow",
     title: "Add window",
     titleZh: "加窗",

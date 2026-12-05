@@ -138,3 +138,22 @@ export function IconAddSkylight({ className = "w-4 h-4" }: { className?: string 
     </svg>
   );
 }
+
+export function IconDrawTaskArea({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M5 7h9l5 5v5H5V7z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeDasharray="3 2"
+      />
+      <circle cx="5" cy="7" r="1.2" fill="currentColor" />
+      <circle cx="14" cy="7" r="1.2" fill="currentColor" />
+      <circle cx="19" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="19" cy="17" r="1.2" fill="currentColor" />
+      <circle cx="5" cy="17" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}
+

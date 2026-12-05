@@ -36,6 +36,8 @@ import {
   officialSkylightPlanRect,
   officialDoorsOnStorey,
   officialDoorPlanEnds,
+  officialTaskAreasOf,
+  pointInOrOnPolygon,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
 import { applyRoomDrag, ROOM_TRANSLATE_ENABLED, shouldBeginRoomDrag } from "@/lib/room-drag";
@@ -114,6 +116,7 @@ type Props = {
   onBeginMoveInstance?: (instanceId: string) => boolean;
   onDrawRoomPolygon: (points: Vec2[]) => void;
   onDrawStoreyContour?: (points: Vec2[]) => void;
+  onDrawTaskAreaPolygon?: (points: Vec2[]) => void;
   onMoveRoom?: (roomId: string, dx: number, dy: number) => void;
   onSetRoomPolygon?: (roomId: string, polygon: Vec2[], opts?: { discrete?: boolean }) => void;
   onVertexStretchStatus?: (status: string) => void;
@@ -193,6 +196,10 @@ type Props = {
   ) => void;
   onDeleteSkylight?: (skylightId: string) => void;
   onCancelAddSkylight?: () => void;
+  selectedTaskAreaId?: string | null;
+  onSelectTaskArea?: (id: string | null) => void;
+  onDeleteTaskArea?: (taskAreaId: string) => void;
+  onCancelDrawTaskArea?: () => void;
 };
 
 function isTypingField(el: EventTarget | null) {
@@ -213,6 +220,7 @@ export function TopView2D({
   onBeginMoveInstance,
   onDrawRoomPolygon,
   onDrawStoreyContour,
+  onDrawTaskAreaPolygon,
   onMoveRoom,
   onSetRoomPolygon,
   onVertexStretchStatus,
@@ -274,6 +282,10 @@ export function TopView2D({
   onMoveSkylightCenter,
   onDeleteSkylight,
   onCancelAddSkylight,
+  selectedTaskAreaId = null,
+  onSelectTaskArea,
+  onDeleteTaskArea,
+  onCancelDrawTaskArea,
 }: Props) {
   const anyFilletPickActive = filletPickActive || filletAllPickActive;
   const { tx } = useLocalizedText();
@@ -334,9 +346,11 @@ export function TopView2D({
   );
   const underlay = scene.underlays.find((u) => u.storeyId === storeyId);
   const drawingContour = scene.ui.tool === "drawStoreyContour";
+  const drawingTaskArea = scene.ui.tool === "drawTaskArea";
   const drawing =
-    (scene.ui.tool === "drawRoom" || drawingContour) &&
-    officialDrawRoomAllowed(underlay);
+    ((scene.ui.tool === "drawRoom" || drawingContour) &&
+      officialDrawRoomAllowed(underlay)) ||
+    drawingTaskArea;
   const activeStorey = scene.storeys.find((s) => s.id === storeyId);
   const storeyOutlines = useMemo(
     () => (activeStorey?.outline ? [activeStorey.outline] : []),
@@ -479,6 +493,10 @@ export function TopView2D({
 
   const storeyWindows = officialWindowsOnStorey(scene, storeyId);
   const storeySkylights = officialSkylightsOnStorey(scene, storeyId);
+  const storeyTaskAreas = useMemo(
+    () => officialTaskAreasOf(scene).filter((t) => t.storeyId === storeyId),
+    [scene.taskAreas, storeyId]
+  );
   const storeyDoors = officialDoorsOnStorey(scene, storeyId);
 
   const dxfWorldEntities = useMemo(
@@ -523,6 +541,7 @@ export function TopView2D({
 
   function finishDraft(points: Vec2[]) {
     if (drawingContour && onDrawStoreyContour) onDrawStoreyContour(points);
+    else if (drawingTaskArea && onDrawTaskAreaPolygon) onDrawTaskAreaPolygon(points);
     else onDrawRoomPolygon(points);
     setDraft([]);
     setCursor(null);
@@ -628,6 +647,11 @@ export function TopView2D({
         onCancelAddSkylight?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "drawTaskArea") {
+        e.preventDefault();
+        onCancelDrawTaskArea?.();
+        return;
+      }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
         selectedSkylightId &&
@@ -636,6 +660,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteSkylight(selectedSkylightId);
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedTaskAreaId &&
+        onDeleteTaskArea &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteTaskArea(selectedTaskAreaId);
         return;
       }
       if (
@@ -1730,6 +1764,40 @@ export function TopView2D({
           />
         )}
 
+
+        {storeyTaskAreas.map((task) => {
+          const selected = task.id === selectedTaskAreaId;
+          const pts = task.polygon
+            .map((p) => {
+              const s = toScreen(p.x, p.y);
+              return `${s.x},${s.y}`;
+            })
+            .join(" ");
+          return (
+            <polygon
+              key={`task-${task.id}`}
+              data-task-area=""
+              points={pts}
+              fill={selected ? "rgba(232,194,122,0.22)" : "rgba(90,140,200,0.14)"}
+              stroke={selected ? "#e8c27a" : "#5a8cc8"}
+              strokeWidth={selected ? 2 : 1.25}
+              strokeDasharray="6 3"
+              style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || readOnly) return;
+                if (drawing || scene.ui.tool === "drawTaskArea") return;
+                if (scene.ui.tool !== "select") return;
+                e.stopPropagation();
+                onSelectTaskArea?.(task.id);
+                onSelectRoom?.(task.roomId);
+                onSelect?.(null);
+                onSelectWindow?.(null);
+                onSelectDoor?.(null);
+                onSelectSkylight?.(null);
+              }}
+            />
+          );
+        })}
 
         {storeySkylights.map((skylightItem) => {
           const rect = officialSkylightPlanRect(skylightItem);

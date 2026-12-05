@@ -13,6 +13,7 @@ import type {
 import { officialNormalizeWindows } from "./official-windows";
 import { officialNormalizeDoors } from "./official-doors";
 import { officialNormalizeSkylights } from "./official-skylights";
+import { officialNormalizeTaskAreas } from "./official-task-areas";
 import { officialNormalizeDaylightSettings } from "./official-daylight";
 import { officialNormalizeEnergySettings } from "./official-energy";
 import type { CalcResults } from "../../solver/src/types";
@@ -75,6 +76,7 @@ export function defaultSceneV2(): ProjectSceneV2 {
     energy: officialNormalizeEnergySettings(undefined),
     doors: [],
     skylights: [],
+    taskAreas: [],
     ui: {
       activeStoreyId: storeyId,
       activeRoomId: null,
@@ -130,6 +132,7 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     windows: [],
     doors: [],
     skylights: [],
+    taskAreas: [],
     daylight: officialNormalizeDaylightSettings(undefined),
     energy: officialNormalizeEnergySettings(undefined),
     instances: scene.luminaires.map((l) => ({
@@ -269,6 +272,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     next.windows = officialNormalizeWindows(scene.windows, next);
     next.doors = officialNormalizeDoors(scene.doors, next);
     next.skylights = officialNormalizeSkylights(scene.skylights, next);
+    next.taskAreas = officialNormalizeTaskAreas(scene.taskAreas, next);
     next.daylight = officialNormalizeDaylightSettings(scene.daylight);
     next.energy = officialNormalizeEnergySettings(scene.energy);
     return next;
@@ -292,6 +296,7 @@ export function normalizeResults(
       version: 2,
       byRoomId: r.byRoomId,
       ...(r.wallsByRoomId ? { wallsByRoomId: r.wallsByRoomId } : {}),
+      ...(r.taskAreasByRoomId ? { taskAreasByRoomId: r.taskAreasByRoomId } : {}),
       ...(r.daylightByRoomId ? { daylightByRoomId: r.daylightByRoomId } : {}),
       ...(r.combinedByRoomId ? { combinedByRoomId: r.combinedByRoomId } : {}),
     };

@@ -14,6 +14,31 @@ export function pointInPolygon(point: Vec2, polygon: Vec2[]): boolean {
   return inside;
 }
 
+/** Inclusive containment: interior or on an edge/vertex within epsM (edge counts as inside). */
+export function pointInOrOnPolygon(point: Vec2, polygon: Vec2[], epsM = 1e-6): boolean {
+  if (polygon.length < 3) return false;
+  for (let i = 0; i < polygon.length; i += 1) {
+    const a = polygon[i]!;
+    const b = polygon[(i + 1) % polygon.length]!;
+    const abx = b.x - a.x;
+    const aby = b.y - a.y;
+    const apx = point.x - a.x;
+    const apy = point.y - a.y;
+    const len2 = abx * abx + aby * aby;
+    if (len2 <= epsM * epsM) {
+      if (Math.hypot(apx, apy) <= epsM) return true;
+      continue;
+    }
+    const t = (apx * abx + apy * aby) / len2;
+    if (t >= -1e-9 && t <= 1 + 1e-9) {
+      const dx = point.x - (a.x + t * abx);
+      const dy = point.y - (a.y + t * aby);
+      if (Math.hypot(dx, dy) <= epsM) return true;
+    }
+  }
+  return pointInPolygon(point, polygon);
+}
+
 export function roomBounds(room: RoomV2): {
   minX: number;
   minY: number;
