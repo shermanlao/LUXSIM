@@ -2,6 +2,7 @@ import type { PhotometricData } from "@luxsim/photometry";
 import {
   calculateOfficialRoomDaylight,
   calculateRoomWalls,
+  calculateRoomCeiling,
   calculateSceneRoomTaskAreas,
   clipResultsToPolygon,
   combineElectricAndDaylight,
@@ -69,6 +70,13 @@ export function clearResultsForRooms(
       delete nextTasks[id];
     }
     next.taskAreasByRoomId = nextTasks;
+  }
+  if (results.ceilingsByRoomId) {
+    const nextCeilings = { ...results.ceilingsByRoomId };
+    for (const id of roomIds) {
+      delete nextCeilings[id];
+    }
+    next.ceilingsByRoomId = nextCeilings;
   }
   if (results.daylightByRoomId) {
     const nextDaylight = { ...results.daylightByRoomId };
@@ -145,6 +153,7 @@ export async function runClientCalcForRooms(
   const nextByRoom = { ...results.byRoomId };
   const nextWalls = { ...(results.wallsByRoomId ?? {}) };
   const nextTaskAreas = { ...(results.taskAreasByRoomId ?? {}) };
+  const nextCeilings = { ...(results.ceilingsByRoomId ?? {}) };
   const nextDaylight = { ...(results.daylightByRoomId ?? {}) };
   const nextCombined = { ...(results.combinedByRoomId ?? {}) };
   const includeDaylight = officialDaylightIncluded(scene);
@@ -196,11 +205,24 @@ export async function runClientCalcForRooms(
       } catch {
         delete nextTaskAreas[room.id];
       }
+      try {
+        const ceiling = calculateRoomCeiling({
+          room,
+          instances: inst,
+          photometry,
+          wattsById: watts,
+        });
+        if (ceiling) nextCeilings[room.id] = ceiling;
+        else delete nextCeilings[room.id];
+      } catch {
+        delete nextCeilings[room.id];
+      }
     } else {
       // Daylight-only path: do not invent electric numbers; clear any stale electric.
       delete nextByRoom[room.id];
       delete nextWalls[room.id];
       delete nextTaskAreas[room.id];
+      delete nextCeilings[room.id];
     }
 
     if (includeDaylight) {
@@ -225,6 +247,7 @@ export async function runClientCalcForRooms(
     byRoomId: nextByRoom,
     wallsByRoomId: nextWalls,
     ...(Object.keys(nextTaskAreas).length ? { taskAreasByRoomId: nextTaskAreas } : {}),
+    ...(Object.keys(nextCeilings).length ? { ceilingsByRoomId: nextCeilings } : {}),
     ...(Object.keys(nextDaylight).length ? { daylightByRoomId: nextDaylight } : {}),
     ...(Object.keys(nextCombined).length ? { combinedByRoomId: nextCombined } : {}),
   };

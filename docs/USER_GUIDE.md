@@ -500,13 +500,19 @@ The **Full PDF report** includes a **Lighting Plan** page for each storey that h
 
 ## 作業區 / Task areas
 
-在 **Calculation** 分頁選取房間後，可用 **Draw task area**（畫作業區）在俯視圖工作面上畫一或多個簡單多邊形作業區（無洞）。點選角點；輸入毫米長度鎖定下一點；Shift 正交；點回起點（或在閉合吸附內按 Enter）閉合；Esc 取消未完成點選且不退出全螢幕。多邊形須落在房間內（邊線視為在內）；自交、退化、空白或面積低於 0.01 m² 會被拒絕。預設名稱為「Task area N / 作業區 N」，可在計算屬性中選取、重新命名或刪除。作業區高度即該房官方工作面高度；本功能不提供其他高度、傾斜、天花網格或自訂垂直計算面。
+在 **Calculation** 分頁選取房間後，可用 **Draw task area**（畫作業區）在俯視圖工作面上畫一或多個簡單多邊形作業區（無洞）。點選角點；輸入毫米長度鎖定下一點；Shift 正交；點回起點（或在閉合吸附內按 Enter）閉合；Esc 取消未完成點選且不退出全螢幕。多邊形須落在房間內（邊線視為在內）；自交、退化、空白或面積低於 0.01 m² 會被拒絕。預設名稱為「Task area N / 作業區 N」，可在計算屬性中選取、重新命名或刪除。作業區高度即該房官方工作面高度；本功能不提供其他高度、傾斜或自訂垂直計算面（天花網格為房間自動計算面，見下節）。
 
 **Calc room**／**Calc storey**／**Calc all** 會以與工作面相同的網格間距與內縮（首點間距／2）計算各作業區，並裁切到作業區多邊形內，得出 Ēm、Emin、Emax、Uo。房間工作面與牆面結果不變；作業區數值另列於計算結果列。捨棄結果或變更燈具會一併清除該房作業區結果。成功的繪製、重新命名、刪除可用 Undo 還原。完整 PDF 房間結果在有作業區時會列出名稱與 Ēm／Emin／Emax／Uo。
 
-On the **Calculation** tab, with a room selected, use **Draw task area** to draw one or more simple-polygon task areas (no holes) on that room’s workplane in Top view. Click corners; type a millimetre length to lock the next point; Shift constrains ortho; click near the start (or Enter within the close snap) to close; Esc cancels an unfinished pick without exiting fullscreen. The polygon must lie in the room (edge counts as inside); self-crossing, degenerate, empty, or below 0.01 m² areas are refused. Default names are “Task area N / 作業區 N”; select, rename, or delete in Calculation properties. Height is the room’s official workplane height; this feature does not add other heights, tilt, ceiling grids, or custom vertical surfaces.
+On the **Calculation** tab, with a room selected, use **Draw task area** to draw one or more simple-polygon task areas (no holes) on that room’s workplane in Top view. Click corners; type a millimetre length to lock the next point; Shift constrains ortho; click near the start (or Enter within the close snap) to close; Esc cancels an unfinished pick without exiting fullscreen. The polygon must lie in the room (edge counts as inside); self-crossing, degenerate, empty, or below 0.01 m² areas are refused. Default names are “Task area N / 作業區 N”; select, rename, or delete in Calculation properties. Height is the room’s official workplane height; this feature does not add other heights, tilt, or custom vertical surfaces (ceiling grids are automatic room surfaces — see below).
 
 **Calc room** / **Calc storey** / **Calc all** calculate each task area with the same grid spacing and inset (first-point spacing/2) as the workplane, clipped to the task polygon, reporting Ēm, Emin, Emax, and Uo. Room workplane and wall results are unchanged; task-area figures appear additionally on the Calculation results strip. Discard results or changing fixtures clears that room’s task-area results the same way. Undo covers a successful draw, rename, or delete. The Full PDF room results list the task-area name and Ēm / Emin / Emax / Uo when present.
+
+## 天花計算網格 / Ceiling calculation grids
+
+每個官方房間在 **Calc room**／**Calc storey**／**Calc all** 時會自動加上天花計算網格：水平計算面位於該房官方高度（天花），法線朝向室內（向下），網格間距與內縮（首點間距／2）與工作面相同，並裁切到房間多邊形（邊線視為在內）。結果列會另列天花的 Ēm、Emin、Emax、Uo；工作面、牆面與作業區數字不變。捨棄結果或變更燈具會一併清除該房天花結果。完整 PDF 在有天花結果時會列出 Ēm／Emin／Emax／Uo，沒有則省略。本功能不提供其他高度的使用者繪製面，也不提供自訂垂直計算面。
+
+Every official room gets an automatic ceiling calculation grid when you run **Calc room** / **Calc storey** / **Calc all**: a horizontal surface at the official room height (the ceiling), with normals facing into the room (downward), using the same grid spacing and inset (first-point spacing/2) as the workplane, clipped to the room polygon (edge counts as inside). The Calculation results strip shows ceiling Ēm, Emin, Emax, and Uo in addition to workplane, wall, and task-area figures. Discard results or changing fixtures clears that room’s ceiling results the same way. The Full PDF room results include ceiling Ēm / Emin / Emax / Uo when present and omit them when absent. This feature does not add user-drawn surfaces at other heights or custom vertical surfaces.
 
 ## 計算樓層 / Calc storey
 

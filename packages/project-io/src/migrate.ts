@@ -297,6 +297,7 @@ export function normalizeResults(
       byRoomId: r.byRoomId,
       ...(r.wallsByRoomId ? { wallsByRoomId: r.wallsByRoomId } : {}),
       ...(r.taskAreasByRoomId ? { taskAreasByRoomId: r.taskAreasByRoomId } : {}),
+      ...(r.ceilingsByRoomId ? { ceilingsByRoomId: r.ceilingsByRoomId } : {}),
       ...(r.daylightByRoomId ? { daylightByRoomId: r.daylightByRoomId } : {}),
       ...(r.combinedByRoomId ? { combinedByRoomId: r.combinedByRoomId } : {}),
     };

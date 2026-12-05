@@ -553,6 +553,35 @@ export interface TaskAreaResult {
   };
 }
 
+/** Automatic horizontal ceiling calculation surface — stored beside workplane / walls / task areas. */
+export interface CeilingSurfaceResult {
+  id: string;
+  roomId: string;
+  name: string;
+  /** Official room height (ceiling), metres. */
+  heightM: number;
+  insetM: number;
+  /** Into-room unit normal (downward). */
+  normal: { x: number; y: number; z: number };
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    /** Row-major lux; samples outside the room polygon are 0 and excluded from summary. */
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+}
+
 export interface ResultsV2 {
   version: 2;
   byRoomId: Record<string, CalcResults>;
@@ -560,6 +589,8 @@ export interface ResultsV2 {
   wallsByRoomId?: Record<string, WallSurfaceResult[]>;
   /** Task-area calculation results keyed by roomId. Absent on older projects. */
   taskAreasByRoomId?: Record<string, TaskAreaResult[]>;
+  /** Automatic ceiling calculation surfaces keyed by roomId. Absent on older projects. */
+  ceilingsByRoomId?: Record<string, CeilingSurfaceResult>;
   /**
    * Official daylight (CIE overcast) results keyed by roomId.
    * Absent when daylight was never calculated. Electric byRoomId stays electric-only.

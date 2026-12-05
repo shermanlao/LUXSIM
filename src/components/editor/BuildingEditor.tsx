@@ -6815,6 +6815,11 @@ export function BuildingEditor({
             ? results.taskAreasByRoomId?.[stripRoomForDisplay.id] ?? null
             : null
         }
+        ceilingResult={
+          stripRoomForDisplay
+            ? results.ceilingsByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
         selectedTaskAreaId={selectedTaskAreaId}
       />
         )}

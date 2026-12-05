@@ -82,6 +82,38 @@ export function interreflectedWallBoost(
 }
 
 /**
+ * Indirect component for the underside of the ceiling (downward normal).
+ *
+ * Same area-weighted mean reflectance and bounce decay as the wall model.
+ * Ceiling illuminance from typical downlights is mostly bounce from the floor
+ * and walls, so the form factor emphasises those surfaces.
+ */
+export function interreflectedCeilingBoost(
+  room: RoomSpec,
+  eDirectWorkplaneMean: number,
+  eDirectCeilingMean: number,
+  bounces: number
+): number {
+  const rhoF = clamp01(room.reflectance.floor);
+  const rhoC = clamp01(room.reflectance.ceiling);
+  const rhoW = clamp01(room.reflectance.walls);
+  const Afloor = room.width * room.depth;
+  const Aceil = Afloor;
+  const Aw = 2 * (room.width + room.depth) * room.height;
+  const Atot = Afloor + Aceil + Aw;
+  const rho = (Afloor * rhoF + Aceil * rhoC + Aw * rhoW) / Math.max(Atot, 1e-6);
+  const formToCeiling = 0.2 + 0.28 * rhoF + 0.12 * rhoW;
+  let bounceEnergy = eDirectWorkplaneMean * rho * formToCeiling + eDirectCeilingMean * rho * 0.1;
+  let indirect = 0;
+  const n = Math.max(1, Math.min(5, Math.round(bounces)));
+  for (let i = 0; i < n; i += 1) {
+    indirect += bounceEnergy;
+    bounceEnergy *= rho * 0.55;
+  }
+  return indirect;
+}
+
+/**
  * Default site ground reflectance for simplified ERC (unobstructed ground plane).
  * Typical light ground / pavement; editable in Calculation daylight settings.
  */

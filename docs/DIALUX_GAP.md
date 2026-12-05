@@ -67,7 +67,7 @@ LUXSIM is a **browser design-assist** tool. DIALux evo 14 is a **desktop, standa
 ### Calculation
 
 - **Calc room** / **Calc storey** / **Calc all** — official scopes for the active room, every room on the active storey, or the whole project. Calc storey keeps other storeys’ existing results; missing photometry is skipped like Calc all. No “current view” calc scope yet
-- Automatic vertical calculation surfaces on every room wall (inward normals, same grid/inset as the workplane). One workplane per room; official user-drawn task areas on the room workplane (simple polygons) are available. Ceiling grids and other user-drawn surfaces (extra heights / vertical custom surfaces) are not yet available
+- Automatic vertical calculation surfaces on every room wall (inward normals, same grid/inset as the workplane). Automatic horizontal ceiling calculation grids on every room (downward/into-room normals, same grid/inset as the workplane, at official room height). One workplane per room; official user-drawn task areas on the room workplane (simple polygons) are available. Other user-drawn surfaces (extra heights / vertical custom surfaces) are not yet available
 - Interreflection is a box-room boost, not radiosity
 - UGR observers are simplified (look toward room centre)
 - Maintenance factor + EN 12464 assist targets (pass-fail hints only)

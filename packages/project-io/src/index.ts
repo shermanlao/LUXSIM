@@ -32,6 +32,7 @@ export type {
   WallSurfaceResult,
   WallSurfaceGrid,
   TaskAreaResult,
+  CeilingSurfaceResult,
 } from "./types";
 export { normalizeWorkflowMode, WORKFLOW_MODES } from "./editor-workflow";
 export { buildDialuxPack, getDialuxPackWarnings } from "./dialux-pack";
@@ -1041,3 +1042,10 @@ export {
   calculateSceneRoomTaskAreas,
 } from "./task-area-calc";
 export type { CalculateTaskAreasInput } from "./task-area-calc";
+
+export {
+  CEILING_SURFACE_OFFSET_M,
+  ceilingGridAxes,
+  calculateRoomCeiling,
+} from "./ceiling-surfaces";
+export type { CalculateCeilingInput } from "./ceiling-surfaces";

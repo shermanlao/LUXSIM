@@ -1035,6 +1035,43 @@ class ReportPdfBuilder {
       }
       y = this.drawOfficialTable(y, taskCols, taskRows, this.chrome("calculationObjects"));
     }
+
+    const hasCeilings = scene.rooms.some((room) => results.ceilingsByRoomId?.[room.id] != null);
+    if (hasCeilings) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(this.chrome("ceilingSurfaces"), MARGIN, y);
+      this.font("normal");
+      y += 8;
+      const ceilW = this.contentWidth();
+      const ceilCols: OfficialPdfTableCol[] = [
+        { label: this.chrome("surface"), w: 70 },
+        { label: this.chrome("height"), w: 22, align: "right" },
+        { label: this.chrome("inset"), w: 18, align: "right" },
+        { label: "Eavg", w: 18, align: "right" },
+        { label: "Emin", w: 18, align: "right" },
+        { label: "Emax", w: 18, align: "right" },
+        { label: "Uo", w: 16, align: "right" },
+      ];
+      ceilCols[0]!.w += ceilW - ceilCols.reduce((s, c) => s + c.w, 0);
+      const ceilRows: string[][] = [];
+      for (const room of scene.rooms) {
+        const c = results.ceilingsByRoomId?.[room.id];
+        if (!c) continue;
+        ceilRows.push([
+          c.name,
+          `${c.heightM.toFixed(2)} m`,
+          `${c.insetM.toFixed(2)} m`,
+          formatLux(c.summary.eave),
+          formatLux(c.summary.emin),
+          formatLux(c.summary.emax),
+          c.summary.uo.toFixed(2),
+        ]);
+      }
+      y = this.drawOfficialTable(y, ceilCols, ceilRows, this.chrome("calculationObjects"));
+    }
     this.finishPage(this.chrome("calculationObjects"));
   }
 
@@ -1407,6 +1444,32 @@ class ReportPdfBuilder {
         t.summary.uo.toFixed(2),
       ]);
       y = this.drawOfficialTable(y, taskCols, taskRows, this.chrome("summaryResults"), ctx);
+      y += 4;
+    }
+    const ceiling = this.input.results.ceilingsByRoomId?.[room.id];
+    if (ceiling) {
+      y = this.ensureY(y, 16, this.chrome("summaryResults"), ctx);
+      this.font("bold");
+      this.doc.setFontSize(TYPE.body);
+      this.doc.text(this.chrome("ceilingSurfaces"), MARGIN, y);
+      y += 6;
+      const ceilW = this.contentWidth();
+      const ceilCols: OfficialPdfTableCol[] = [
+        { label: this.chrome("surface"), w: 70 },
+        { label: "Eavg", w: 25, align: "right" },
+        { label: "Emin", w: 25, align: "right" },
+        { label: "Emax", w: 25, align: "right" },
+        { label: "Uo", w: 25, align: "right" },
+      ];
+      ceilCols[0]!.w += ceilW - ceilCols.reduce((s, c) => s + c.w, 0);
+      const ceilRows = [[
+        ceiling.name.replace(` (${room.name})`, ""),
+        formatLux(ceiling.summary.eave),
+        formatLux(ceiling.summary.emin),
+        formatLux(ceiling.summary.emax),
+        ceiling.summary.uo.toFixed(2),
+      ]];
+      y = this.drawOfficialTable(y, ceilCols, ceilRows, this.chrome("summaryResults"), ctx);
       y += 4;
     }
     this.font("bold");

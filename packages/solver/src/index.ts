@@ -57,6 +57,7 @@ export { estimateFlux } from "./direct";
 export {
   interreflectedWorkplaneBoost,
   interreflectedWallBoost,
+  interreflectedCeilingBoost,
   externallyReflectedWorkplaneBoost,
   DEFAULT_GROUND_REFLECTANCE,
   ERC_FORM_TO_WORKPLANE,

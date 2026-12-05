@@ -11,7 +11,7 @@ import {
   type En12464Check,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
-import type { TaskAreaResult, WallSurfaceResult } from "@luxsim/project-io";
+import type { CeilingSurfaceResult, TaskAreaResult, WallSurfaceResult } from "@luxsim/project-io";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
 type Props = {
@@ -36,6 +36,8 @@ type Props = {
   wallResults?: WallSurfaceResult[] | null;
   /** Task-area summaries for the active room (optional; workplane metrics stay). */
   taskAreaResults?: TaskAreaResult[] | null;
+  /** Automatic ceiling summary for the active room (optional; workplane metrics stay). */
+  ceilingResult?: CeilingSurfaceResult | null;
   /** Selected task area id — that area's figures are emphasised when present. */
   selectedTaskAreaId?: string | null;
 };
@@ -55,6 +57,7 @@ export function EditorResultsStrip({
   emptyHint,
   wallResults = null,
   taskAreaResults = null,
+  ceilingResult = null,
   selectedTaskAreaId = null,
 }: Props) {
   const { tx } = useLocalizedText();
@@ -199,6 +202,14 @@ export function EditorResultsStrip({
             sub={`Emin ${w.summary.emin.toFixed(0)} · Emax ${w.summary.emax.toFixed(0)} · Uo ${w.summary.uo.toFixed(2)}`}
           />
         ))}
+        {ceilingResult && (
+          <Metric
+            key={ceilingResult.id}
+            label={tx("Ceiling / 天花")}
+            value={`${ceilingResult.summary.eave.toFixed(0)} lx`}
+            sub={`Emin ${ceilingResult.summary.emin.toFixed(0)} · Emax ${ceilingResult.summary.emax.toFixed(0)} · Uo ${ceilingResult.summary.uo.toFixed(2)}`}
+          />
+        )}
         {(taskAreaResults ?? []).map((t) => {
           const selected = selectedTaskAreaId != null && t.taskAreaId === selectedTaskAreaId;
           return (

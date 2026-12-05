@@ -25,6 +25,7 @@ export function collectReportUserText(input: {
   results?: {
     wallsByRoomId?: Record<string, Array<{ name?: string }>>;
     taskAreasByRoomId?: Record<string, Array<{ name?: string }>>;
+    ceilingsByRoomId?: Record<string, { name?: string }>;
   };
 }): string {
   const chunks: string[] = [];
@@ -48,6 +49,9 @@ export function collectReportUserText(input: {
   }
   for (const tasks of Object.values(input.results?.taskAreasByRoomId ?? {})) {
     for (const task of tasks ?? []) add(task.name);
+  }
+  for (const ceiling of Object.values(input.results?.ceilingsByRoomId ?? {})) {
+    add(ceiling?.name);
   }
   for (const task of input.scene?.taskAreas ?? []) add(task.name);
   return chunks.join("\n");
