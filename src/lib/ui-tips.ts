@@ -77,8 +77,8 @@ export const UI_TIPS: UiTipSeed[] = [
     helpKey: "tool.drawRoom",
     title: "Draw room (CAD)",
     titleZh: "畫房（CAD）",
-    body: "Left-click each corner. Type a length in mm to lock the next point onto a circle around the last corner. Shift constrains to 90°. Click near the first point (or press Enter when the pointer is within the close snap) to close the room. Closing uses the exact start point. Esc cancels; Backspace clears the typed length in one press, then removes the last corner. With a DXF underlay, or a converted DWG underlay, official Top picks snap to endpoints, midpoints, and the nearest point on a segment within 8 CSS pixels, except when the pointer is within the close snap of the first vertex.",
-    bodyZh: "逐點左鍵點選房間角點。輸入毫米長度，可把下一點鎖在上一角點的圓周上。按住 Shift 可限制為 90°。點近第一點（或指標在閉合吸附範圍內時按 Enter）即可閉合房間。閉合會使用精確起點。Esc 取消；Backspace 第一次清除已輸入的長度，再按則刪除上一角點。有 DXF 底圖，或已轉換的 DWG 底圖時，官方俯視點選會吸附端點、中點，以及 8 個 CSS 像素內線段上的最近点；但指標已在第一頂點閉合吸附範圍內時除外。",
+    body: "Left-click each corner. Type a length in mm to lock the next point onto a circle around the last corner. Shift constrains to 90°. Click near the first point (or press Enter when the pointer is within the close snap) to close the room. Closing uses the exact start point. Esc cancels; Backspace clears the typed length in one press, then removes the last corner. With a DXF underlay, or a converted DWG underlay, official Top picks snap to endpoints, midpoints, intersections of displayed segments, and the nearest point on a segment within 8 CSS pixels, except when the pointer is within the close snap of the first vertex.",
+    bodyZh: "逐點左鍵點選房間角點。輸入毫米長度，可把下一點鎖在上一角點的圓周上。按住 Shift 可限制為 90°。點近第一點（或指標在閉合吸附範圍內時按 Enter）即可閉合房間。閉合會使用精確起點。Esc 取消；Backspace 第一次清除已輸入的長度，再按則刪除上一角點。有 DXF 底圖，或已轉換的 DWG 底圖時，官方俯視點選會吸附端點、中點、顯示描線的交點，以及 8 個 CSS 像素內線段上的最近点；但指標已在第一頂點閉合吸附範圍內時除外。",
   },
   {
     helpKey: "tool.drawStoreyContour",

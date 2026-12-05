@@ -9,13 +9,16 @@ import {
   DXF_CURVE_SEGMENTS_PER_TURN,
 } from "@luxsim/project-io";
 import {
+  collectDxfIntersectionCandidates,
   collectDxfSnapCandidates,
   DXF_OBJECT_SNAP_CSS_PX,
+  DXF_SNAP_KIND_PRIORITY,
   DXF_SNAP_TIE_EPS_M,
   dxfObjectSnapRadiusM,
   officialDxfSnapEntities,
   pickDxfObjectSnap,
   pickDxfSnapCandidate,
+  segmentIntersectionPoint,
 } from "./official-dxf-object-snap";
 
 const L_POLY: DxfEntity = {
@@ -148,7 +151,8 @@ describe("pickDxfObjectSnap priority and empty input", () => {
     expect(hit!.distanceM).toBeCloseTo(0.05);
   });
 
-  it("tie-breaks endpoint, then midpoint, then nearest at the same distance", () => {
+  it("tie-breaks endpoint, then midpoint, then intersection, then nearest at the same distance", () => {
+    expect(DXF_SNAP_KIND_PRIORITY).toEqual(["endpoint", "midpoint", "intersection", "nearest"]);
     const atEnd = pickDxfObjectSnap({ x: 0, y: 0 }, [LINE], 1);
     expect(atEnd?.kind).toBe("endpoint");
     expect(atEnd?.point).toEqual({ x: 0, y: 0 });
@@ -163,12 +167,33 @@ describe("pickDxfObjectSnap priority and empty input", () => {
       samePoint,
       [
         { kind: "nearest", point: { x: 0, y: 0 } },
+        { kind: "intersection", point: { x: 0, y: 0 } },
         { kind: "midpoint", point: { x: 0, y: 0 } },
         { kind: "endpoint", point: { x: 0, y: 0 } },
       ],
       1
     );
     expect(tied?.kind).toBe("endpoint");
+
+    const midOverInt = pickDxfSnapCandidate(
+      samePoint,
+      [
+        { kind: "intersection", point: { x: 0, y: 0 } },
+        { kind: "midpoint", point: { x: 0, y: 0 } },
+      ],
+      1
+    );
+    expect(midOverInt?.kind).toBe("midpoint");
+
+    const intOverNearest = pickDxfSnapCandidate(
+      samePoint,
+      [
+        { kind: "nearest", point: { x: 0, y: 0 } },
+        { kind: "intersection", point: { x: 0, y: 0 } },
+      ],
+      1
+    );
+    expect(intOverNearest?.kind).toBe("intersection");
   });
 
   it("does not snap outside the radius even when a farther endpoint exists", () => {
@@ -273,7 +298,8 @@ describe("official DXF object-snap wiring", () => {
     expect(top).toContain("usePlanPointerNav");
     expect(top).not.toContain("click-drag pan");
     expect(top).not.toMatch(/auto-?room/i);
-    expect(top).not.toMatch(/intersection snap/i);
+    expect(snapMarker).toContain('hit.kind === "intersection"');
+    expect(DXF_SNAP_KIND_PRIORITY).toContain("intersection");
   });
 });
 
@@ -548,6 +574,220 @@ describe("object snap and bounds skip paperspace and keep 3D POLYLINE in plan", 
     const end = pickDxfObjectSnap({ x: 0, y: -0.02 }, entities, 0.1);
     expect(end?.kind).toBe("endpoint");
     expect(end?.point).toEqual({ x: 0, y: 0 });
+  });
+});
+
+
+describe("official DXF intersection snap", () => {
+  const CROSS_H: DxfEntity = {
+    type: "line",
+    points: [
+      { x: 0, y: 1 },
+      { x: 4, y: 1 },
+    ],
+  };
+  const CROSS_V: DxfEntity = {
+    type: "line",
+    points: [
+      { x: 2, y: 0 },
+      { x: 2, y: 3 },
+    ],
+  };
+
+  it("computes a proper crossing and rejects parallel or non-crossing pairs", () => {
+    const hit = segmentIntersectionPoint(
+      { x: 0, y: 1 },
+      { x: 4, y: 1 },
+      { x: 2, y: 0 },
+      { x: 2, y: 3 }
+    );
+    expect(hit?.x).toBeCloseTo(2);
+    expect(hit?.y).toBeCloseTo(1);
+
+    expect(
+      segmentIntersectionPoint({ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 0, y: 1 }, { x: 4, y: 1 })
+    ).toBeNull();
+    expect(
+      segmentIntersectionPoint({ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 1 })
+    ).toBeNull();
+    // Collinear overlapping: do not invent a single point.
+    expect(
+      segmentIntersectionPoint({ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 1, y: 0 }, { x: 3, y: 0 })
+    ).toBeNull();
+  });
+
+  it("emits an intersection candidate at the crossing of two displayed segments", () => {
+    const pointer: Vec2 = { x: 2.02, y: 1.01 };
+    const candidates = collectDxfIntersectionCandidates([CROSS_H, CROSS_V], pointer, 0.2);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]?.kind).toBe("intersection");
+    expect(candidates[0]?.point.x).toBeCloseTo(2);
+    expect(candidates[0]?.point.y).toBeCloseTo(1);
+
+    const withRadius = collectDxfSnapCandidates([CROSS_H, CROSS_V], pointer, 0.2);
+    expect(withRadius.some((c) => c.kind === "intersection")).toBe(true);
+  });
+
+  it("snaps a pointer within the aperture to the crossing", () => {
+    // Midpoints of CROSS_H / CROSS_V sit on the crossing; use long arms so
+    // midpoint candidates fall outside the aperture.
+    const farH: DxfEntity = {
+      type: "line",
+      points: [
+        { x: -10, y: 1 },
+        { x: 10, y: 1 },
+      ],
+    };
+    const farV: DxfEntity = {
+      type: "line",
+      points: [
+        { x: 2, y: -10 },
+        { x: 2, y: 10 },
+      ],
+    };
+    const pointer: Vec2 = { x: 2.04, y: 1.03 };
+    const hit = pickDxfObjectSnap(pointer, [farH, farV], 0.1);
+    expect(hit?.kind).toBe("intersection");
+    expect(hit?.point.x).toBeCloseTo(2);
+    expect(hit?.point.y).toBeCloseTo(1);
+    expect(hit!.distanceM).toBeLessThanOrEqual(0.1);
+  });
+
+  it("prefers endpoint or midpoint at the same location over intersection", () => {
+    // Crossing coincides with the vertical segment midpoint (and H midpoint).
+    const atCross: Vec2 = { x: 2, y: 1 };
+    const hit = pickDxfObjectSnap(atCross, [CROSS_H, CROSS_V], 0.2);
+    expect(hit?.kind).toBe("midpoint");
+    expect(hit?.point).toEqual({ x: 2, y: 1 });
+
+    // Shared corner of an L: endpoint wins over any intersection-at-joint.
+    const L: DxfEntity = {
+      type: "polyline",
+      points: [
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+        { x: 4, y: 3 },
+      ],
+    };
+    const corner = pickDxfObjectSnap({ x: 4, y: 0 }, [L], 0.2);
+    expect(corner?.kind).toBe("endpoint");
+    expect(corner?.point).toEqual({ x: 4, y: 0 });
+  });
+
+  it("prefers intersection over nearest-on-segment when both are in range", () => {
+    // Even when nearest is slightly closer, intersection wins if both are in range.
+    const closerNearest = pickDxfSnapCandidate(
+      { x: 2.05, y: 1.05 },
+      [
+        { kind: "nearest", point: { x: 2.05, y: 1 } },
+        { kind: "intersection", point: { x: 2, y: 1 } },
+      ],
+      0.2
+    );
+    expect(closerNearest?.kind).toBe("intersection");
+    expect(closerNearest?.point).toEqual({ x: 2, y: 1 });
+
+    const sameDist = pickDxfSnapCandidate(
+      { x: 2.05, y: 1.05 },
+      [
+        { kind: "nearest", point: { x: 2, y: 1 } },
+        { kind: "intersection", point: { x: 2, y: 1 } },
+      ],
+      0.2
+    );
+    expect(sameDist?.kind).toBe("intersection");
+
+    const farMidH: DxfEntity = {
+      type: "line",
+      points: [
+        { x: -10, y: 1 },
+        { x: 10, y: 1 },
+      ],
+    };
+    const farMidV: DxfEntity = {
+      type: "line",
+      points: [
+        { x: 2, y: -10 },
+        { x: 2, y: 10 },
+      ],
+    };
+    const hit = pickDxfObjectSnap({ x: 2.04, y: 1.03 }, [farMidH, farMidV], 0.1);
+    expect(hit?.kind).toBe("intersection");
+    expect(hit?.point.x).toBeCloseTo(2);
+    expect(hit?.point.y).toBeCloseTo(1);
+  });
+
+  it("does not invent a point for non-crossing or parallel segments", () => {
+    const parallelA: DxfEntity = {
+      type: "line",
+      points: [
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+      ],
+    };
+    const parallelB: DxfEntity = {
+      type: "line",
+      points: [
+        { x: 0, y: 1 },
+        { x: 4, y: 1 },
+      ],
+    };
+    expect(collectDxfIntersectionCandidates([parallelA, parallelB], { x: 2, y: 0.5 }, 1)).toEqual([]);
+    expect(pickDxfObjectSnap({ x: 2, y: 0.5 }, [parallelA, parallelB], 0.4)?.kind).not.toBe(
+      "intersection"
+    );
+
+    const missA: DxfEntity = {
+      type: "line",
+      points: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+      ],
+    };
+    const missB: DxfEntity = {
+      type: "line",
+      points: [
+        { x: 0, y: 1 },
+        { x: 0, y: 2 },
+      ],
+    };
+    expect(collectDxfIntersectionCandidates([missA, missB], { x: 0, y: 0 }, 0.5)).toEqual([]);
+  });
+
+  it("stays inactive for empty underlay entities and does not invent geometry", () => {
+    expect(pickDxfObjectSnap({ x: 0, y: 0 }, [], 1)).toBeNull();
+    expect(collectDxfIntersectionCandidates([], { x: 0, y: 0 }, 1)).toEqual([]);
+    expect(officialDxfSnapEntities(null, [CROSS_H, CROSS_V])).toEqual([]);
+    expect(officialDxfSnapEntities({ kind: "image", dxfEntities: [CROSS_H, CROSS_V] })).toEqual([]);
+  });
+
+  it("snaps to an intersection of tessellated curve segments", () => {
+    // Cut the circle with a chord that crosses tessellated segment interiors
+    // (not only at tessellation vertices on the axes).
+    const circle = parseDxfEntities(
+      "  0\nSECTION\n  2\nENTITIES\n  0\nCIRCLE\n  10\n0\n  20\n0\n  40\n2\n  0\nENDSEC\n  0\nEOF\n"
+    );
+    const cutter: DxfEntity = {
+      type: "line",
+      points: [
+        { x: -3, y: 0.75 },
+        { x: 3, y: 0.75 },
+      ],
+    };
+    // y=0.75 is not a 48-seg tessellation vertex (those hit y=1 at 30°).
+    const expectedX = Math.sqrt(4 - 0.75 * 0.75);
+    const pointer: Vec2 = { x: expectedX + 0.02, y: 0.77 };
+    const ints = collectDxfIntersectionCandidates([...circle, cutter], pointer, 0.15);
+    expect(ints.length).toBeGreaterThan(0);
+    expect(
+      ints.some(
+        (c) => Math.abs(c.point.x - expectedX) < 0.08 && Math.abs(c.point.y - 0.75) < 1e-6
+      )
+    ).toBe(true);
+    const hit = pickDxfObjectSnap(pointer, [...circle, cutter], 0.15);
+    expect(hit?.kind).toBe("intersection");
+    expect(hit!.point.x).toBeCloseTo(expectedX, 1);
+    expect(hit!.point.y).toBeCloseTo(0.75, 5);
   });
 });
 

@@ -39,6 +39,9 @@ export function DxfSnapMarkerLayer({
       {hit.kind === "midpoint" && (
         <polygon points={`0,${-r} ${r},${r} ${-r},${r}`} fill="none" stroke={stroke} strokeWidth={1.5} />
       )}
+      {hit.kind === "intersection" && (
+        <circle cx={0} cy={0} r={r} fill="none" stroke={stroke} strokeWidth={1.5} />
+      )}
       {hit.kind === "nearest" && (
         <>
           <line x1={-r} y1={-r} x2={r} y2={r} stroke={stroke} strokeWidth={1.5} />

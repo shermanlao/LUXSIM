@@ -384,8 +384,8 @@ describe("user guide", () => {
   });
 
   it("documents official DXF object snap on Top picks", () => {
-    expect(guide).toMatch(/snap to endpoints, midpoints, and the nearest point on a segment within 8 CSS pixels/i);
-    expect(guide).toMatch(/吸附到線段端點、中點，或線段上最近的一點/);
+    expect(guide).toMatch(/snap to endpoints, midpoints, intersections of displayed segments, and the nearest point on a segment within 8 CSS pixels/i);
+    expect(guide).toMatch(/吸附到線段端點、中點、顯示描線的交點，或線段上最近的一點/);
     expect(guide).toMatch(/8 個 CSS 像素/);
     expect(guide).toMatch(/Create rooms from DXF\*\* first builds the storey contour from the outer boundary of the main visible linework cluster/);
     expect(guide).toMatch(/creates rooms of at least 1 m² from closed polylines, simple closed loops, or wall-network faces on layout layers/);
