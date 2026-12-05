@@ -122,7 +122,30 @@ describe("report CJK subset", () => {
     const zhNeeded = reportNeededCjkText(namedInput, "zh");
     expect(zhNeeded).toContain("鱲");
     expect(zhNeeded).toContain("照");
+    expect(zhNeeded).toContain("能耗");
+    expect(zhNeeded).toContain("簡化");
     expect(reportChromeCjkText()).toContain("照");
+    expect(reportChromeCjkText()).toContain("年照明能耗");
+    expect(reportChromeCjkText()).toContain("簡化 LENI");
+    expect(reportChromeCjkText()).toContain("裝置照明功率");
+  });
+
+  it("includes every official ZH Energy/LENI chrome character in the needed subset text", () => {
+    const chrome = reportChromeCjkText();
+    for (const part of ["年照明能耗", "簡化", "裝置照明功率", "總光通量", "絕對配光", "整體光效"]) {
+      expect(chrome).toContain(part);
+    }
+    const zhNeeded = reportNeededCjkText(
+      { projectName: "Studio 5", scene, results, photometry: {} },
+      "zh"
+    );
+    for (const ch of "年照明能耗簡化裝置") {
+      expect(zhNeeded).toContain(ch);
+    }
+    const source = sourceFont();
+    const cjkOnly = [...chrome].filter((ch) => /[\u2e80-\u9fff\uf900-\ufaff]/.test(ch)).join("");
+    expect(ttfMissingChars(source, cjkOnly)).toEqual([]);
+    expect(ttfCoversText(source, "年照明能耗簡化")).toBe(true);
   });
 });
 
@@ -135,7 +158,11 @@ describe("official Full PDF name glyph coverage", () => {
     const cjk = embeddedCjk(doc);
     expect(ttfCoversText(cjk, "灣仔鱲魚辦公室鑫囍燈飾一樓會議室吊燈")).toBe(true);
     expect(ttfCoversText(cjk, "照明報告")).toBe(true);
+    expect(ttfCoversText(cjk, "年照明能耗")).toBe(true);
+    expect(ttfCoversText(cjk, "簡化")).toBe(true);
+    expect(ttfCoversText(cjk, "裝置照明功率")).toBe(true);
     expect(cjk.byteLength).toBeLessThan(200_000);
+    expect(cjk.byteLength).toBeLessThan(sourceFont().byteLength / 10);
   });
 
   it("embeds user-entered Chinese names in an English report without dropping those glyphs", () => {
