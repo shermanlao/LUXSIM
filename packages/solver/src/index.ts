@@ -24,6 +24,11 @@ export {
   directSkyIlluminanceOverLzFromSkylight,
   sunRayHitsWindow,
   sunRayHitsSkylight,
+  clampShadeDepthM,
+  OFFICIAL_MAX_SHADE_DEPTH_M,
+  windowShadingBlocksOutgoing,
+  windowOverhangBlocksOutgoing,
+  skylightRevealBlocksOutgoing,
 } from "./daylight";
 export {
   solarPosition,

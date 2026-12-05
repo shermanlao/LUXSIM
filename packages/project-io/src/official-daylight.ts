@@ -19,6 +19,7 @@ import type {
   OfficialSkyType,
 } from "../../solver/src/types";
 import { pointInPolygon, roomBounds } from "./geometry";
+import { clampOfficialShadeDepthM } from "./official-shade-depth";
 import {
   officialSkylightPlanRect,
   officialSkylightTau,
@@ -197,6 +198,7 @@ export function officialDaylightSkylightSpec(
     maxY: rect.maxY - origin.minY,
     zM: ceilingZM,
     visibleLightTransmittance: officialSkylightTau(skylight),
+    revealDepthM: clampOfficialShadeDepthM(skylight.revealDepthM),
   };
 }
 
@@ -228,6 +230,8 @@ export function officialDaylightWindowSpec(
     heightM: window.heightM,
     inward,
     visibleLightTransmittance: officialWindowTau(window),
+    overhangDepthM: clampOfficialShadeDepthM(window.overhangDepthM),
+    finDepthM: clampOfficialShadeDepthM(window.finDepthM),
   };
 }
 

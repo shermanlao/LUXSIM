@@ -6,6 +6,7 @@ import type {
   Vec2,
 } from "./types";
 import { officialOpeningsOverlap } from "./official-opening-overlap";
+import { clampOfficialShadeDepthM } from "./official-shade-depth";
 import {
   officialClosestPointOnSegment,
   officialRoomEdges,
@@ -270,6 +271,8 @@ export function officialNormalizeWindows(raw: unknown, scene: ProjectSceneV2): O
         tauRaw != null
           ? Math.min(1, Math.max(0.05, tauRaw))
           : OFFICIAL_DEFAULT_WINDOW_TAU,
+      overhangDepthM: clampOfficialShadeDepthM(rec.overhangDepthM),
+      finDepthM: clampOfficialShadeDepthM(rec.finDepthM),
     };
     if (officialValidateWindow(scene, window, out)) continue;
     used.add(id);
@@ -380,6 +383,8 @@ export function officialAddWindowAt(
     sillHeightM: input.sillHeightM ?? OFFICIAL_DEFAULT_WINDOW_SILL_M,
     visibleLightTransmittance:
       input.visibleLightTransmittance ?? OFFICIAL_DEFAULT_WINDOW_TAU,
+    overhangDepthM: 0,
+    finDepthM: 0,
   };
   const reason = officialValidateWindow(scene, window, existing);
   if (reason) {
@@ -399,7 +404,14 @@ export function officialUpdateWindow(
   patch: Partial<
     Pick<
       OfficialWindow,
-      "offsetM" | "widthM" | "heightM" | "sillHeightM" | "wallIndex" | "visibleLightTransmittance"
+      | "offsetM"
+      | "widthM"
+      | "heightM"
+      | "sillHeightM"
+      | "wallIndex"
+      | "visibleLightTransmittance"
+      | "overhangDepthM"
+      | "finDepthM"
     >
   >
 ): OfficialAddWindowResult {
@@ -414,6 +426,12 @@ export function officialUpdateWindow(
       1,
       Math.max(0.05, patch.visibleLightTransmittance)
     );
+  }
+  if (patch.overhangDepthM != null) {
+    next.overhangDepthM = clampOfficialShadeDepthM(patch.overhangDepthM);
+  }
+  if (patch.finDepthM != null) {
+    next.finDepthM = clampOfficialShadeDepthM(patch.finDepthM);
   }
   const reason = officialValidateWindow(scene, next, existing);
   if (reason) {
@@ -518,6 +536,8 @@ export function officialWindowOpeningSpec(window: OfficialWindow): {
   widthM: number;
   sillHeightM: number;
   heightM: number;
+  overhangDepthM: number;
+  finDepthM: number;
 } {
   return {
     wallIndex: window.wallIndex,
@@ -525,6 +545,8 @@ export function officialWindowOpeningSpec(window: OfficialWindow): {
     widthM: window.widthM,
     sillHeightM: window.sillHeightM,
     heightM: window.heightM,
+    overhangDepthM: clampOfficialShadeDepthM(window.overhangDepthM),
+    finDepthM: clampOfficialShadeDepthM(window.finDepthM),
   };
 }
 

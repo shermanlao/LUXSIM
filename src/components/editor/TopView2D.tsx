@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useViewElementSize } from "@/lib/use-view-element-size";
 import { usePlanPointerNav } from "./usePlanPointerNav";
 import type { DxfEntity, FalseColorScale, ProjectSceneV2, ResultsV2, RoomV2, RcpDetectionProposal, Vec2 } from "@luxsim/project-io";
@@ -1789,6 +1789,17 @@ export function TopView2D({
               <polygon points={pts} fill="none" stroke={stroke} strokeWidth={selected ? 2.5 : 2} />
               <line x1={a.x} y1={a.y} x2={c.x} y2={c.y} stroke={stroke} strokeWidth={1} opacity={0.7} />
               <line x1={b.x} y1={b.y} x2={d.x} y2={d.y} stroke={stroke} strokeWidth={1} opacity={0.7} />
+              {(skylightItem.revealDepthM ?? 0) > 1e-6 ? (
+                <polygon
+                  points={pts}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={1}
+                  strokeDasharray="4 3"
+                  opacity={0.85}
+                  data-official-skylight-reveal={skylightItem.id}
+                />
+              ) : null}
             </g>
           );
         })}
@@ -1867,6 +1878,60 @@ export function TopView2D({
               />
               <line x1={gax2.x} y1={gax2.y} x2={ga.x} y2={ga.y} stroke={stroke} strokeWidth={1.6} />
               <line x1={gbx2.x} y1={gbx2.y} x2={gb.x} y2={gb.y} stroke={stroke} strokeWidth={1.6} />
+              {(() => {
+                const oh = windowItem.overhangDepthM ?? 0;
+                const fin = windowItem.finDepthM ?? 0;
+                if (!(oh > 1e-6) && !(fin > 1e-6)) return null;
+                const nlen2 = Math.hypot(ends.inward.x, ends.inward.y) || 1;
+                const ox = -(ends.inward.x / nlen2);
+                const oy = -(ends.inward.y / nlen2);
+                const nodes: ReactNode[] = [];
+                if (oh > 1e-6) {
+                  const o0 = toScreen(ends.a.x + ox * oh, ends.a.y + oy * oh);
+                  const o1 = toScreen(ends.b.x + ox * oh, ends.b.y + oy * oh);
+                  nodes.push(
+                    <polygon
+                      key="oh"
+                      data-official-window-overhang={windowItem.id}
+                      points={`${sa.x},${sa.y} ${sb.x},${sb.y} ${o1.x},${o1.y} ${o0.x},${o0.y}`}
+                      fill={selected ? "rgba(232,194,122,0.12)" : "rgba(92,184,230,0.10)"}
+                      stroke={stroke}
+                      strokeWidth={1}
+                      strokeDasharray="4 3"
+                      opacity={0.9}
+                    />
+                  );
+                }
+                if (fin > 1e-6) {
+                  const fa0 = toScreen(ends.a.x + ox * fin, ends.a.y + oy * fin);
+                  const fb0 = toScreen(ends.b.x + ox * fin, ends.b.y + oy * fin);
+                  nodes.push(
+                    <line
+                      key="fin-a"
+                      data-official-window-fin="a"
+                      x1={sa.x}
+                      y1={sa.y}
+                      x2={fa0.x}
+                      y2={fa0.y}
+                      stroke={stroke}
+                      strokeWidth={1.25}
+                      strokeDasharray="3 2"
+                    />,
+                    <line
+                      key="fin-b"
+                      data-official-window-fin="b"
+                      x1={sb.x}
+                      y1={sb.y}
+                      x2={fb0.x}
+                      y2={fb0.y}
+                      stroke={stroke}
+                      strokeWidth={1.25}
+                      strokeDasharray="3 2"
+                    />
+                  );
+                }
+                return nodes;
+              })()}
             </g>
           );
         })}

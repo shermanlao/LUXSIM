@@ -826,7 +826,9 @@ describe("official daylight guide figures", () => {
     expect(guide).toContain("![日光採光操作 / Daylight operation](/docs/guide/daylight-overcast.svg)");
     expect(guide).toContain("![天空、太陽與場地 / Sky, sun and site](/docs/guide/daylight-skies-sun.svg)");
     expect(guide).toContain("![在天花加天窗 / Add a skylight on a ceiling](/docs/guide/add-skylight.svg)");
+    expect(guide).toContain("![室外遮陽 / Exterior shading](/docs/guide/daylight-shading.svg)");
     expect(guide).toMatch(/skylights/i);
+    expect(guide).toMatch(/overhang|遮陽板/i);
     expect(guide).toMatch(/天窗/);
   });
 });

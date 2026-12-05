@@ -1378,6 +1378,8 @@ export function BuildingEditor({
       sillHeightM: number;
       offsetM: number;
       visibleLightTransmittance: number;
+      overhangDepthM: number;
+      finDepthM: number;
     }>
   ) {
     if (readOnly || !selectedWindowId) return;
@@ -1561,6 +1563,7 @@ export function BuildingEditor({
       depthM: number;
       center: { x: number; y: number };
       visibleLightTransmittance: number;
+      revealDepthM: number;
     }>
   ) {
     if (readOnly || !selectedSkylightId) return;

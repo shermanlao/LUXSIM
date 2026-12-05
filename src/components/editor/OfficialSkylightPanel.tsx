@@ -31,7 +31,10 @@ export function OfficialSkylightPanel({
   readOnly?: boolean;
   onChange: (
     patch: Partial<
-      Pick<OfficialSkylight, "widthM" | "depthM" | "center" | "visibleLightTransmittance">
+      Pick<
+        OfficialSkylight,
+        "widthM" | "depthM" | "center" | "visibleLightTransmittance" | "revealDepthM"
+      >
     >
   ) => void;
   onDelete: () => void;
@@ -61,6 +64,12 @@ export function OfficialSkylightPanel({
     const v = Number(raw);
     if (!Number.isFinite(v)) return;
     onChange({ visibleLightTransmittance: v });
+  }
+
+  function commitReveal(raw: string) {
+    const metres = parseLengthToM(raw);
+    if (metres == null) return;
+    onChange({ revealDepthM: metres });
   }
 
   return (
@@ -144,6 +153,25 @@ export function OfficialSkylightPanel({
       <p className="text-[10px] text-[var(--muted)]">
         {tx(
           "Clear glass default 0.75. The ceiling opening is treated as the glazed area. / 清玻璃預設 0.75。天花開孔視為玻璃面積。"
+        )}
+      </p>
+      <label className="label" htmlFor="officialSkylightRevealMm">
+        {tx("Shade / reveal depth (mm) / 遮陽／井深（毫米）")}
+      </label>
+      <OfficialMaybeInput
+        readOnly={readOnly}
+        id="officialSkylightRevealMm"
+        className="input"
+        defaultValue={mmField(skylight.revealDepthM ?? 0)}
+        key={`rv-${skylight.id}-${skylight.revealDepthM ?? 0}`}
+        onBlur={(e) => commitReveal(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commitReveal(e.currentTarget.value);
+        }}
+      />
+      <p className="text-[10px] text-[var(--muted)]">
+        {tx(
+          "0 = no shade. A vertical reveal above the glass restricts the sky view. / 0 = 無遮陽。玻璃上方垂直井口會限制天空視野。"
         )}
       </p>
       {!readOnly && (

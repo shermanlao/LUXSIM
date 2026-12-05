@@ -85,6 +85,10 @@ export interface DaylightWindowSpec {
   inward: { x: number; y: number };
   /** Visible light transmittance τ (0.05–1). */
   visibleLightTransmittance: number;
+  /** Exterior overhang depth at the head (metres). 0 / omitted = none. */
+  overhangDepthM?: number;
+  /** Exterior side-fin depth at both jambs (metres). 0 / omitted = none. */
+  finDepthM?: number;
 }
 
 /** Horizontal skylight rectangle for daylight (axis-aligned plan box + ceiling z). Metres. */
@@ -97,6 +101,8 @@ export interface DaylightSkylightSpec {
   zM: number;
   /** Visible light transmittance τ (0.05–1). */
   visibleLightTransmittance: number;
+  /** Exterior shade / reveal depth above the glass (metres). 0 / omitted = none. */
+  revealDepthM?: number;
 }
 
 export interface DaylightCalcOptions {

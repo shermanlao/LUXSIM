@@ -31,7 +31,16 @@ export function OfficialWindowPanel({
   readOnly?: boolean;
   onChange: (
     patch: Partial<
-      Pick<OfficialWindow, "widthM" | "heightM" | "sillHeightM" | "offsetM" | "visibleLightTransmittance">
+      Pick<
+        OfficialWindow,
+        | "widthM"
+        | "heightM"
+        | "sillHeightM"
+        | "offsetM"
+        | "visibleLightTransmittance"
+        | "overhangDepthM"
+        | "finDepthM"
+      >
     >
   ) => void;
   onDelete: () => void;
@@ -43,7 +52,10 @@ export function OfficialWindowPanel({
       ? tx("Storey contour wall / 樓層輪廓牆")
       : tx("Room wall / 房間牆") + (room ? ` — ${room.name}` : "");
 
-  function commit(field: "widthM" | "heightM" | "sillHeightM" | "offsetM", raw: string) {
+  function commit(
+    field: "widthM" | "heightM" | "sillHeightM" | "offsetM" | "overhangDepthM" | "finDepthM",
+    raw: string
+  ) {
     const metres = parseLengthToM(raw);
     if (metres == null) return;
     onChange({ [field]: metres });
@@ -136,6 +148,39 @@ export function OfficialWindowPanel({
       <p className="text-[10px] text-[var(--muted)]">
         {tx(
           "Clear glass default 0.75. The opening is treated as the glazed area. / 清玻璃預設 0.75。此開孔視為玻璃面積。"
+        )}
+      </p>
+      <label className="label" htmlFor="officialWindowOverhangMm">
+        {tx("Overhang depth (mm) / 遮陽板深度（毫米）")}
+      </label>
+      <OfficialMaybeInput
+        readOnly={readOnly}
+        id="officialWindowOverhangMm"
+        className="input"
+        defaultValue={mmField(window.overhangDepthM ?? 0)}
+        key={`oh-${window.id}-${window.overhangDepthM ?? 0}`}
+        onBlur={(e) => commit("overhangDepthM", e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit("overhangDepthM", e.currentTarget.value);
+        }}
+      />
+      <label className="label" htmlFor="officialWindowFinMm">
+        {tx("Side fin depth (mm) / 側翼深度（毫米）")}
+      </label>
+      <OfficialMaybeInput
+        readOnly={readOnly}
+        id="officialWindowFinMm"
+        className="input"
+        defaultValue={mmField(window.finDepthM ?? 0)}
+        key={`fin-${window.id}-${window.finDepthM ?? 0}`}
+        onBlur={(e) => commit("finDepthM", e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit("finDepthM", e.currentTarget.value);
+        }}
+      />
+      <p className="text-[10px] text-[var(--muted)]">
+        {tx(
+          "0 = no exterior shading. Overhang sits at the head; fins at both jambs. / 0 = 無室外遮陽。遮陽板在窗頂；側翼在兩側窗框。"
         )}
       </p>
       {!readOnly && (

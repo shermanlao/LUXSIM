@@ -205,6 +205,11 @@ export {
   officialUpdateSkylight,
   officialValidateSkylight,
 } from "./official-skylights";
+
+export {
+  OFFICIAL_MAX_SHADE_DEPTH_M,
+  clampOfficialShadeDepthM,
+} from "./official-shade-depth";
 export type {
   OfficialAddSkylightInput,
   OfficialAddSkylightResult,

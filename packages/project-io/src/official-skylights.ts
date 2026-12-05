@@ -1,4 +1,5 @@
 import { pointInPolygon } from "./geometry";
+import { clampOfficialShadeDepthM } from "./official-shade-depth";
 import type { OfficialSkylight, ProjectSceneV2, RoomV2, Storey, Vec2 } from "./types";
 
 export const OFFICIAL_DEFAULT_SKYLIGHT_WIDTH_M = 1.2;
@@ -223,6 +224,7 @@ export function officialNormalizeSkylights(
       visibleLightTransmittance: clampSkylightVisibleLightTransmittance(
         rec.visibleLightTransmittance ?? OFFICIAL_DEFAULT_SKYLIGHT_TAU
       ),
+      revealDepthM: clampOfficialShadeDepthM(rec.revealDepthM),
     };
     if (officialValidateSkylight(scene, skylight, out) != null) continue;
     used.add(id);
@@ -256,6 +258,7 @@ export function officialAddSkylightAt(
     visibleLightTransmittance: clampSkylightVisibleLightTransmittance(
       input.visibleLightTransmittance ?? OFFICIAL_DEFAULT_SKYLIGHT_TAU
     ),
+    revealDepthM: 0,
   };
   const reason = officialValidateSkylight(scene, skylight);
   if (reason) {
@@ -273,7 +276,10 @@ export function officialUpdateSkylight(
   scene: ProjectSceneV2,
   skylightId: string,
   patch: Partial<
-    Pick<OfficialSkylight, "center" | "widthM" | "depthM" | "visibleLightTransmittance">
+    Pick<
+      OfficialSkylight,
+      "center" | "widthM" | "depthM" | "visibleLightTransmittance" | "revealDepthM"
+    >
   >
 ): OfficialAddSkylightResult {
   const existing = officialSkylightsOf(scene);
@@ -295,6 +301,9 @@ export function officialUpdateSkylight(
       : { ...prev.center },
     visibleLightTransmittance: clampSkylightVisibleLightTransmittance(
       patch.visibleLightTransmittance ?? prev.visibleLightTransmittance ?? OFFICIAL_DEFAULT_SKYLIGHT_TAU
+    ),
+    revealDepthM: clampOfficialShadeDepthM(
+      patch.revealDepthM ?? prev.revealDepthM
     ),
   };
   const reason = officialValidateSkylight(scene, nextSkylight);

@@ -722,6 +722,10 @@ export type OfficialWallOpening = {
   widthM: number;
   sillHeightM: number;
   heightM: number;
+  /** Exterior overhang depth at head (metres). */
+  overhangDepthM?: number;
+  /** Exterior side-fin depth (metres). */
+  finDepthM?: number;
 };
 
 function lerpPlan(
@@ -872,6 +876,97 @@ export function createPolygonWallGeometry(
   return geo;
 }
 
+
+/** Modest exterior overhang slab + side fins for official window shading (same 3D engine). */
+export function createWindowShadeGeometries(
+  polygon: Vec2[] | { x: number; y: number }[],
+  elevationM: number,
+  heightM: number,
+  openings?: OfficialWallOpening[]
+): THREE.BufferGeometry[] {
+  const ring = closedRing(polygon);
+  if (ring.length < 3 || !openings?.length) return [];
+  const h = Math.max(0.1, heightM);
+  const y0 = elevationM;
+  const y1 = elevationM + h;
+  const ccw = signedPolygonArea(ring) >= 0;
+  const outer = offsetRing(ring, WALL_SHELL_OUTER_INSET_M, ccw);
+  const geos: THREE.BufferGeometry[] = [];
+  const n = ring.length;
+  for (let i = 0; i < n; i += 1) {
+    const a = ring[i]!;
+    const b = ring[(i + 1) % n]!;
+    const lengthM = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!(lengthM > 1e-9)) continue;
+    const edgeOpenings = openingsOnEdge(openings, i, lengthM, y0, y1);
+    if (!edgeOpenings.length) continue;
+    const oa = outer[i]!;
+    const ob = outer[(i + 1) % n]!;
+    const ux = (b.x - a.x) / lengthM;
+    const uy = (b.y - a.y) / lengthM;
+    // Outward ≈ away from polygon interior: edge outward from outer ring direction
+    const inward = inwardEdgeNormal(a, b, ccw);
+    if (!inward) continue;
+    const outx = -inward.x;
+    const outz = -inward.z;
+    for (let oi = 0; oi < edgeOpenings.length; oi += 1) {
+      const opening = edgeOpenings[oi]!;
+      // Recover matching source opening for shade depths (same wallIndex + similar t)
+      const source = (openings ?? []).find((o) => {
+        if (o.wallIndex !== i) return false;
+        const half = o.widthM / 2;
+        const t0 = Math.max(0, (o.offsetM - half) / lengthM);
+        return Math.abs(t0 - opening.t0) < 1e-4;
+      });
+      const oh = Math.max(0, source?.overhangDepthM ?? 0);
+      const fin = Math.max(0, source?.finDepthM ?? 0);
+      const o0 = lerpPlan(oa, ob, opening.t0);
+      const o1 = lerpPlan(oa, ob, opening.t1);
+      if (oh > 1e-6) {
+        const p0 = { x: o0.x, y: o0.y };
+        const p1 = { x: o1.x, y: o1.y };
+        const p2 = { x: o1.x + outx * oh, y: o1.y + outz * oh };
+        const p3 = { x: o0.x + outx * oh, y: o0.y + outz * oh };
+        const yHead = opening.yHead;
+        const positions = [
+          p0.x, yHead, p0.y,
+          p1.x, yHead, p1.y,
+          p2.x, yHead, p2.y,
+          p0.x, yHead, p0.y,
+          p2.x, yHead, p2.y,
+          p3.x, yHead, p3.y,
+        ];
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geo.computeVertexNormals();
+        geos.push(geo);
+      }
+      if (fin > 1e-6) {
+        for (const [base, sign] of [
+          [o0, 1],
+          [o1, -1],
+        ] as const) {
+          const tip = { x: base.x + outx * fin, y: base.y + outz * fin };
+          const positions = [
+            base.x, opening.ySill, base.y,
+            tip.x, opening.ySill, tip.y,
+            tip.x, opening.yHead, tip.y,
+            base.x, opening.ySill, base.y,
+            tip.x, opening.yHead, tip.y,
+            base.x, opening.yHead, base.y,
+          ];
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+          geo.computeVertexNormals();
+          geos.push(geo);
+          void sign;
+        }
+      }
+    }
+  }
+  return geos;
+}
+
 export function createWindowGlassGeometries(
   polygon: Vec2[] | { x: number; y: number }[],
   elevationM: number,
@@ -948,6 +1043,46 @@ export function createSkylightGlassGeometries(
     geo.translate(0, y, 0);
     geo.computeVertexNormals();
     out.push(geo);
+  }
+  return out;
+}
+
+
+/** Modest vertical reveal curb above a skylight opening (same 3D engine). */
+export function createSkylightRevealGeometries(
+  skylights: { minX: number; minY: number; maxX: number; maxY: number; revealDepthM?: number }[],
+  elevationM: number,
+  roomHeightM: number
+): THREE.BufferGeometry[] {
+  const y0 = elevationM + Math.max(0.1, roomHeightM);
+  const out: THREE.BufferGeometry[] = [];
+  for (const s of skylights) {
+    const reveal = Math.max(0, s.revealDepthM ?? 0);
+    if (!(reveal > 1e-6)) continue;
+    if (!(s.maxX > s.minX + 1e-6) || !(s.maxY > s.minY + 1e-6)) continue;
+    const y1 = y0 + reveal;
+    const corners = [
+      [s.minX, s.minY],
+      [s.maxX, s.minY],
+      [s.maxX, s.maxY],
+      [s.minX, s.maxY],
+    ] as const;
+    for (let i = 0; i < 4; i += 1) {
+      const a = corners[i]!;
+      const b = corners[(i + 1) % 4]!;
+      const positions = [
+        a[0], y0, a[1],
+        b[0], y0, b[1],
+        b[0], y1, b[1],
+        a[0], y0, a[1],
+        b[0], y1, b[1],
+        a[0], y1, a[1],
+      ];
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.computeVertexNormals();
+      out.push(geo);
+    }
   }
   return out;
 }
@@ -1417,6 +1552,23 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
         track(glass);
         content.add(new THREE.Mesh(glass, contourGlassMat));
       }
+      const contourShadeMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0x6a7a86,
+          roughness: 0.7,
+          metalness: 0.05,
+          side: THREE.DoubleSide,
+        })
+      );
+      for (const shade of createWindowShadeGeometries(
+        outlineRing,
+        elev,
+        Math.max(0.1, storey?.heightM ?? 3),
+        contourWindowOpenings
+      )) {
+        track(shade);
+        content.add(new THREE.Mesh(shade, contourShadeMat));
+      }
       const contourDoorMat = track(
         new THREE.MeshStandardMaterial({
           color: 0xc48a4a,
@@ -1470,6 +1622,18 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
         track(glass);
         content.add(new THREE.Mesh(glass, roomGlassMat));
       }
+      const roomShadeMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0x6a7a86,
+          roughness: 0.7,
+          metalness: 0.05,
+          side: THREE.DoubleSide,
+        })
+      );
+      for (const shade of createWindowShadeGeometries(room.polygon, elev, room.heightM, roomWindowOpenings)) {
+        track(shade);
+        content.add(new THREE.Mesh(shade, roomShadeMat));
+      }
       const roomDoorMat = track(
         new THREE.MeshStandardMaterial({
           color: 0xc48a4a,
@@ -1483,7 +1647,12 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
         content.add(new THREE.Mesh(leaf, roomDoorMat));
       }
     }
-    const roomSkylights = officialSkylightsForRoom(opts.scene, room.id).map(officialSkylightPlanRect);
+    const roomSkylightRows = officialSkylightsForRoom(opts.scene, room.id);
+    const roomSkylights = roomSkylightRows.map(officialSkylightPlanRect);
+    const roomSkylightsWithReveal = roomSkylightRows.map((s) => ({
+      ...officialSkylightPlanRect(s),
+      revealDepthM: s.revealDepthM ?? 0,
+    }));
     const ceiling = createCeilingGeometry(room, elev, roomSkylights);
     if (ceiling) {
       track(ceiling);
@@ -1505,6 +1674,18 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
       for (const glass of createSkylightGlassGeometries(roomSkylights, elev, room.heightM)) {
         track(glass);
         content.add(new THREE.Mesh(glass, skylightGlassMat));
+      }
+      const skylightRevealMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0x6a7a86,
+          roughness: 0.7,
+          metalness: 0.05,
+          side: THREE.DoubleSide,
+        })
+      );
+      for (const curb of createSkylightRevealGeometries(roomSkylightsWithReveal, elev, room.heightM)) {
+        track(curb);
+        content.add(new THREE.Mesh(curb, skylightRevealMat));
       }
     }
 

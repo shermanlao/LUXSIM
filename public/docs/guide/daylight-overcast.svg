@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 280" role="img" aria-labelledby="t d">
   <title id="t">Official CIE overcast daylight through a room window</title>
-  <desc id="d">On Calculation, turn on Include daylight, keep Sky type as CIE overcast, set ground reflectance and window transmittance, then Calculate. Results show electric, daylight with DF including ERC and IRC, and combined illuminance on the room workplane. Official skylights on the ceiling are also daylight sources with windows.</desc>
+  <desc id="d">On Calculation, turn on Include daylight, keep Sky type as CIE overcast, set ground reflectance and window transmittance, then Calculate. Results show electric, daylight with DF including ERC and IRC, and combined illuminance on the room workplane. Official skylights on the ceiling are also daylight sources with windows. Simple exterior shading on openings reduces daylight when set.</desc>
   <rect width="840" height="280" fill="#0f1c24"/>
   <g font-family="Inter, Segoe UI, sans-serif">
     <rect x="20" y="16" width="420" height="190" rx="6" fill="#0a1218" stroke="#2a3842"/>

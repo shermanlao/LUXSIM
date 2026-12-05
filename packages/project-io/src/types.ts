@@ -105,6 +105,16 @@ export interface OfficialWindow {
    * Omitted on older projects; treated as the clear-glass default 0.75.
    */
   visibleLightTransmittance?: number;
+  /**
+   * Exterior horizontal overhang depth at the window head (metres).
+   * 0 / omitted = no overhang. Projects outward from the wall.
+   */
+  overhangDepthM?: number;
+  /**
+   * Exterior side-fin depth at both jambs (metres).
+   * 0 / omitted = no fins. Same depth on both sides.
+   */
+  finDepthM?: number;
 }
 
 /** Project-level official daylight settings (CIE overcast / clear / intermediate). */
@@ -181,6 +191,11 @@ export interface OfficialSkylight {
    * Omitted on older projects; treated as the clear-glass default 0.75.
    */
   visibleLightTransmittance?: number;
+  /**
+   * Exterior shade / vertical reveal depth above the skylight glass (metres).
+   * 0 / omitted = no shade. Restricts the sky view through the opening.
+   */
+  revealDepthM?: number;
 }
 
 export interface RoomV2 {

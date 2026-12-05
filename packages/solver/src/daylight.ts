@@ -14,6 +14,10 @@ import {
   interreflectedWorkplaneBoost,
 } from "./interreflect";
 import { sunDirectionScene, type SolarPosition } from "./solar";
+import {
+  skylightRevealBlocksOutgoing,
+  windowShadingBlocksOutgoing,
+} from "./daylight-shading";
 import type {
   DaylightCalcOptions,
   DaylightResults,
@@ -21,6 +25,14 @@ import type {
   DaylightWindowSpec,
   OfficialSkyType,
 } from "./types";
+
+export {
+  clampShadeDepthM,
+  OFFICIAL_MAX_SHADE_DEPTH_M,
+  skylightRevealBlocksOutgoing,
+  windowOverhangBlocksOutgoing,
+  windowShadingBlocksOutgoing,
+} from "./daylight-shading";
 
 /** Design outdoor horizontal illuminance (lux) used to report indoor lux from DF under overcast. */
 export const DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX = 10_000;
@@ -32,11 +44,11 @@ export const DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX = 10_000;
 export const CIE_OVERCAST_EH_OVER_LZ = (7 / 9) * Math.PI;
 
 const DISCLAIMER_OVERCAST =
-  "LUXSIM design-assist daylight (CIE overcast, direct sky through windows and skylights + simplified IRC + simplified ERC from ground). Not certified. Verify critical projects with a certified daylight tool.";
+  "LUXSIM design-assist daylight (CIE overcast, direct sky through windows and skylights with simple exterior shading + simplified IRC + simplified ERC from ground). Not certified. Verify critical projects with a certified daylight tool.";
 const DISCLAIMER_CLEAR =
-  "LUXSIM design-assist daylight (CIE clear sky + direct sun through windows and skylights + simplified IRC + simplified ERC from ground). Not certified.";
+  "LUXSIM design-assist daylight (CIE clear sky + direct sun through windows and skylights with simple exterior shading + simplified IRC + simplified ERC from ground). Not certified.";
 const DISCLAIMER_INTERMEDIATE =
-  "LUXSIM design-assist daylight (CIE intermediate sky + direct sun through windows and skylights + simplified IRC + simplified ERC from ground). Not certified.";
+  "LUXSIM design-assist daylight (CIE intermediate sky + direct sun through windows and skylights with simple exterior shading + simplified IRC + simplified ERC from ground). Not certified.";
 
 /** Relative CIE overcast luminance L(γ)/Lz = (1 + 2 sin γ) / 3. γ = elevation above horizon (rad). */
 export function cieOvercastRelativeLuminance(elevationRad: number): number {
@@ -116,6 +128,16 @@ function integrateWindowSky(
       const cosAlpha = -(inx * dirx + iny * diry);
       if (!(cosAlpha > 0)) continue;
 
+      if (
+        windowShadingBlocksOutgoing(
+          { x: wx, y: wy, z: wz },
+          { x: dirx, y: diry, z: dirz },
+          window
+        )
+      ) {
+        continue;
+      }
+
       const elev = Math.asin(Math.min(1, Math.max(-1, dirz)));
       const az = Math.atan2(dirx, diry); // from +Y
       const relL = relativeL(elev, az);
@@ -174,6 +196,15 @@ export function sunRayHitsWindow(
   const py = window.a.y + wy * u;
   const dPlan = Math.hypot(hx - px, hy - py);
   if (dPlan > 0.05) return false;
+  if (
+    windowShadingBlocksOutgoing(
+      { x: hx, y: hy, z: hz },
+      dir,
+      window
+    )
+  ) {
+    return false;
+  }
   void den;
   void t;
   return true;
@@ -229,6 +260,15 @@ function integrateSkylightSky(
       const dirz = dz * inv;
       // Workplane horizontal: cosΘ = dir·up
       if (!(dirz > 0)) continue;
+      if (
+        skylightRevealBlocksOutgoing(
+          { x: wx, y: wy, z: zOpen },
+          { x: dirx, y: diry, z: dirz },
+          skylight
+        )
+      ) {
+        continue;
+      }
       // Opening faces into room (downward normal). From patch to point: -dir.
       // cosα = (-dir)·(0,0,-1) = dirz
       const cosAlpha = dirz;
@@ -261,6 +301,15 @@ export function sunRayHitsSkylight(
   const hy = point.y + dir.y * t;
   if (hx < skylight.minX - 1e-6 || hx > skylight.maxX + 1e-6) return false;
   if (hy < skylight.minY - 1e-6 || hy > skylight.maxY + 1e-6) return false;
+  if (
+    skylightRevealBlocksOutgoing(
+      { x: hx, y: hy, z: skylight.zM },
+      dir,
+      skylight
+    )
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -716,7 +765,7 @@ function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
 /**
  * Official daylight through vertical windows onto a rectangular workplane grid.
  * Overcast: DF + design 10000 lx (DF includes ERC + IRC). Clear/intermediate: sky vault +
- * direct sun + ERC + IRC; no DF. Direct through glazing unchanged; ERC is simplified
+ * direct sun + ERC + IRC; no DF. Direct through glazing applies simple exterior overhang/fin/reveal shading; ERC is simplified
  * unobstructed-ground reflection into windows; IRC is the existing indoor bounce boost.
  */
 export function calculateDaylight(options: DaylightCalcOptions): DaylightResults {
