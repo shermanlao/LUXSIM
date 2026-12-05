@@ -7,7 +7,12 @@ import {
   CIRCLE_ARRAY_UNUSED_FIELDS_REASON,
 } from "@/lib/circle-array-pick";
 import {
+  POLYGON_ARRAY_ALIGNMENT_INWARD,
+  POLYGON_ARRAY_ALIGNMENT_LABEL,
+  POLYGON_ARRAY_ALIGNMENT_OFF,
+  POLYGON_ARRAY_ALIGNMENT_TANGENT,
   POLYGON_ARRAY_HINT,
+  POLYGON_ARRAY_INWARD_OPEN_STATUS,
   POLYGON_ARRAY_ROTATION_REASON,
   POLYGON_ARRAY_UNUSED_FIELDS_REASON,
 } from "@/lib/polygon-array";
@@ -224,8 +229,8 @@ export const UI_TIPS: UiTipSeed[] = [
     helpKey: "tool.polygonArray",
     title: "Polygon array",
     titleZh: "多邊形排列",
-    body: `${localizeBilingualText("en", POLYGON_ARRAY_HINT)} ${localizeBilingualText("en", POLYGON_ARRAY_ROTATION_REASON)} ${localizeBilingualText("en", POLYGON_ARRAY_UNUSED_FIELDS_REASON)}`,
-    bodyZh: `${localizeBilingualText("zh", POLYGON_ARRAY_HINT)} ${localizeBilingualText("zh", POLYGON_ARRAY_ROTATION_REASON)} ${localizeBilingualText("zh", POLYGON_ARRAY_UNUSED_FIELDS_REASON)}`,
+    body: `${localizeBilingualText("en", POLYGON_ARRAY_HINT)} ${localizeBilingualText("en", POLYGON_ARRAY_ROTATION_REASON)} ${localizeBilingualText("en", POLYGON_ARRAY_ALIGNMENT_LABEL)}: ${localizeBilingualText("en", POLYGON_ARRAY_ALIGNMENT_OFF)}; ${localizeBilingualText("en", POLYGON_ARRAY_ALIGNMENT_TANGENT)}; ${localizeBilingualText("en", POLYGON_ARRAY_ALIGNMENT_INWARD)}. ${localizeBilingualText("en", POLYGON_ARRAY_INWARD_OPEN_STATUS)} ${localizeBilingualText("en", POLYGON_ARRAY_UNUSED_FIELDS_REASON)}`,
+    bodyZh: `${localizeBilingualText("zh", POLYGON_ARRAY_HINT)} ${localizeBilingualText("zh", POLYGON_ARRAY_ROTATION_REASON)} ${localizeBilingualText("zh", POLYGON_ARRAY_ALIGNMENT_LABEL)}：${localizeBilingualText("zh", POLYGON_ARRAY_ALIGNMENT_OFF)}；${localizeBilingualText("zh", POLYGON_ARRAY_ALIGNMENT_TANGENT)}；${localizeBilingualText("zh", POLYGON_ARRAY_ALIGNMENT_INWARD)}。${localizeBilingualText("zh", POLYGON_ARRAY_INWARD_OPEN_STATUS)} ${localizeBilingualText("zh", POLYGON_ARRAY_UNUSED_FIELDS_REASON)}`,
   },
   {
     helpKey: "tool.automaticPlacement",

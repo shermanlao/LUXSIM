@@ -406,7 +406,7 @@ describe("planFixtureArray polygon", () => {
     expect(plan.inside[0]!.rotationDeg).toBe(90);
   });
 
-  it("uses rotationDeg as fixture orientation, not a tangent or inward aim", () => {
+  it("uses absolute rotationDeg by default (alignment off), not a tangent or inward aim", () => {
     const plan = planFixtureArray(lShapedRoom(), {
       mode: "polygon",
       rows: 1,

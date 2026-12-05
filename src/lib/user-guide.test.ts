@@ -340,10 +340,14 @@ describe("user guide", () => {
     expect(guide).toMatch(/不會重疊在閉合頂點上/);
     expect(guide).toMatch(/sits at the first corner/);
     expect(guide).toMatch(/放在第一個角點/);
-    expect(guide).toMatch(/fixture orientation/);
-    expect(guide).toMatch(/燈具朝向/);
-    expect(guide).toMatch(/not aimed along the tangent or inward/);
-    expect(guide).toMatch(/不會自動沿切線或指向室內/);
+    expect(guide).toMatch(/Absolute rotation/);
+    expect(guide).toMatch(/絕對朝向|絕對旋轉/);
+    expect(guide).toMatch(/Align to path/);
+    expect(guide).toMatch(/沿路徑切線/);
+    expect(guide).toMatch(/Aim inward/);
+    expect(guide).toMatch(/朝內/);
+    expect(guide).toMatch(/added offset/);
+    expect(guide).toMatch(/角度偏移/);
     expect(guide).toMatch(/Spacing X, Spacing Y and wall offset stay disabled/);
     expect(guide).toMatch(/Spacing X、Spacing Y 與離牆在多邊形模式維持停用/);
     expect(guide).toMatch(/If you do not pick a custom path/);
@@ -356,7 +360,8 @@ describe("user guide", () => {
     expect(tips).toContain("POLYGON_ARRAY_ROTATION_REASON");
     expect(POLYGON_ARRAY_HINT).toMatch(/closed outline/);
     expect(POLYGON_ARRAY_UNUSED_FIELDS_REASON).toMatch(/stay disabled/);
-    expect(POLYGON_ARRAY_ROTATION_REASON).toMatch(/not aimed along the tangent or inward/);
+    expect(POLYGON_ARRAY_ROTATION_REASON).toMatch(/absolute fixture heading/);
+    expect(POLYGON_ARRAY_ROTATION_REASON).toMatch(/added offset/);
   });
 
   it("documents Automatic placement in Light mode Arrange", () => {

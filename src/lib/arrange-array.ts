@@ -2,6 +2,9 @@ import { pointInPolygon, roomBounds, type RoomV2, type Vec2 } from "@luxsim/proj
 
 export type ArrayMode = "rect" | "line" | "circle" | "polygon";
 
+/** Official Polygon-array fixture heading relative to the path. Default / omitted is off. */
+export type PolygonArrayAlignment = "off" | "tangent" | "inward";
+
 export type ArrayParams = {
   mode: ArrayMode;
   rows: number;
@@ -48,6 +51,15 @@ export type ArrayParams = {
    */
   polygonPath?: Vec2[] | null;
   polygonPathClosed?: boolean;
+  /**
+   * Official Polygon-array alignment. Default / omitted is `"off"`: every
+   * fixture uses absolute `rotationDeg`. `"tangent"` aims along the path
+   * direction at that point; `"inward"` aims into a closed path / room
+   * outline. When alignment is on, `rotationDeg` is an added offset.
+   * Open custom paths have no defined interior: `"inward"` falls back to
+   * the path tangent (same heading as `"tangent"`).
+   */
+  polygonAlignment?: PolygonArrayAlignment;
 };
 
 export type ArrayPoint = { x: number; y: number; rotationDeg: number };
@@ -326,22 +338,67 @@ export function pointAlongOpenPolyline(path: Vec2[], distanceM: number): Vec2 | 
  * Count ≥ 2: equally spaced from start to end, including the endpoints.
  * Count = 1 sits at the first vertex.
  * A degenerate (sub-millimetre) path yields a single point at the start.
+ * Alignment `"off"` (default) keeps absolute `rotationDeg`. `"tangent"` and
+ * `"inward"` both use the path tangent here (an open path has no interior);
+ * `rotationDeg` is then an added offset.
  */
-export function planOpenPathArray(path: Vec2[], count: number, rotationDeg: number): ArrayPoint[] {
+export function planOpenPathArray(
+  path: Vec2[],
+  count: number,
+  rotationDeg: number,
+  alignment: PolygonArrayAlignment = "off"
+): ArrayPoint[] {
   if (path.length === 0) return [];
   const n = Math.max(1, Math.floor(count));
   const first = path[0]!;
   if (n === 1) {
-    return [{ x: first.x, y: first.y, rotationDeg }];
+    const sample = sampleOpenPolyline(path, 0) ?? {
+      point: { x: first.x, y: first.y },
+      tangentDx: 0,
+      tangentDy: 0,
+    };
+    return [
+      {
+        x: sample.point.x,
+        y: sample.point.y,
+        rotationDeg: fixtureRotationForPolygonSample(alignment, rotationDeg, sample, {
+          closed: false,
+          ccw: true,
+        }),
+      },
+    ];
   }
   const length = openPolylineLengthM(path);
   if (length < DEGENERATE_SEGMENT_M) {
-    return [{ x: first.x, y: first.y, rotationDeg }];
+    return [
+      {
+        x: first.x,
+        y: first.y,
+        rotationDeg: fixtureRotationForPolygonSample(
+          alignment,
+          rotationDeg,
+          { point: { x: first.x, y: first.y }, tangentDx: 0, tangentDy: 0 },
+          { closed: false, ccw: true }
+        ),
+      },
+    ];
   }
   const points: ArrayPoint[] = [];
   for (let i = 0; i < n; i += 1) {
-    const at = pointAlongOpenPolyline(path, (i / (n - 1)) * length) ?? first;
-    points.push({ x: at.x, y: at.y, rotationDeg });
+    const sample =
+      sampleOpenPolyline(path, (i / (n - 1)) * length) ?? {
+        point: { x: first.x, y: first.y },
+        tangentDx: 0,
+        tangentDy: 0,
+      };
+    points.push({
+      x: sample.point.x,
+      y: sample.point.y,
+      rotationDeg: fixtureRotationForPolygonSample(alignment, rotationDeg, sample, {
+        closed: false,
+        ccw: true,
+      }),
+    });
   }
   return points;
 }
@@ -351,25 +408,209 @@ export function planOpenPathArray(path: Vec2[], count: number, rotationDeg: numb
  * Starts at the first vertex. Spacing is perimeter / Count, so the first
  * and last points do not coincide on the closing vertex.
  * Count = 1 sits at the first vertex.
+ * Alignment `"off"` (default) keeps absolute `rotationDeg`. `"tangent"` aims
+ * along the path; `"inward"` aims into the closed path (plus `rotationDeg`
+ * as an offset when alignment is on).
  */
-export function planClosedPathArray(path: Vec2[], count: number, rotationDeg: number): ArrayPoint[] {
+export function planClosedPathArray(
+  path: Vec2[],
+  count: number,
+  rotationDeg: number,
+  alignment: PolygonArrayAlignment = "off"
+): ArrayPoint[] {
   const n = Math.max(1, Math.floor(count));
   if (path.length === 0) return [];
   const first = path[0]!;
+  const ccw = signedAreaForAlignment(path) > 0;
   if (n === 1) {
-    return [{ x: first.x, y: first.y, rotationDeg }];
+    const sample = sampleClosedPolygon(path, 0) ?? {
+      point: { x: first.x, y: first.y },
+      tangentDx: 0,
+      tangentDy: 0,
+    };
+    return [
+      {
+        x: sample.point.x,
+        y: sample.point.y,
+        rotationDeg: fixtureRotationForPolygonSample(alignment, rotationDeg, sample, {
+          closed: true,
+          ccw,
+        }),
+      },
+    ];
   }
   const perimeter = closedPolygonPerimeterM(path);
   if (perimeter < DEGENERATE_SEGMENT_M) {
-    return [{ x: first.x, y: first.y, rotationDeg }];
+    return [
+      {
+        x: first.x,
+        y: first.y,
+        rotationDeg: fixtureRotationForPolygonSample(
+          alignment,
+          rotationDeg,
+          { point: { x: first.x, y: first.y }, tangentDx: 0, tangentDy: 0 },
+          { closed: true, ccw }
+        ),
+      },
+    ];
   }
   const spacing = perimeter / n;
   const points: ArrayPoint[] = [];
   for (let i = 0; i < n; i += 1) {
-    const at = pointAlongClosedPolygon(path, i * spacing) ?? first;
-    points.push({ x: at.x, y: at.y, rotationDeg });
+    const sample =
+      sampleClosedPolygon(path, i * spacing) ?? {
+        point: { x: first.x, y: first.y },
+        tangentDx: 0,
+        tangentDy: 0,
+      };
+    points.push({
+      x: sample.point.x,
+      y: sample.point.y,
+      rotationDeg: fixtureRotationForPolygonSample(alignment, rotationDeg, sample, {
+        closed: true,
+        ccw,
+      }),
+    });
   }
   return points;
+}
+
+type PolygonPathSample = { point: Vec2; tangentDx: number; tangentDy: number };
+
+function headingDegFromDir(dx: number, dy: number): number | null {
+  if (Math.hypot(dx, dy) < OUTLINE_EPS_M) return null;
+  return (Math.atan2(dy, dx) * 180) / Math.PI;
+}
+
+/** Signed area of a closed ring (duplicate closing vertex optional). */
+function signedAreaForAlignment(polygon: Vec2[]): number {
+  if (polygon.length < 3) return 0;
+  const ring = closedPolygonRing(polygon);
+  let sum = 0;
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    const a = ring[i]!;
+    const b = ring[i + 1]!;
+    sum += a.x * b.y - b.x * a.y;
+  }
+  return sum / 2;
+}
+
+function inwardHeadingDeg(tangentDx: number, tangentDy: number, ccw: boolean): number | null {
+  const len = Math.hypot(tangentDx, tangentDy);
+  if (len < OUTLINE_EPS_M) return null;
+  // Left normal; CCW polygons have the interior on the left.
+  const leftX = -tangentDy / len;
+  const leftY = tangentDx / len;
+  const nx = ccw ? leftX : -leftX;
+  const ny = ccw ? leftY : -leftY;
+  return headingDegFromDir(nx, ny);
+}
+
+/**
+ * Absolute fixture heading for a Polygon sample. Alignment `"off"` returns
+ * `rotationDeg` unchanged. Otherwise `rotationDeg` is an offset on tangent
+ * or inward. Open paths never invent an inward heading: they use tangent.
+ * A degenerate sample with no direction keeps absolute `rotationDeg`.
+ */
+export function fixtureRotationForPolygonSample(
+  alignment: PolygonArrayAlignment,
+  rotationDeg: number,
+  sample: PolygonPathSample,
+  opts: { closed: boolean; ccw: boolean }
+): number {
+  if (alignment === "off") return rotationDeg;
+  const tangentHeading = headingDegFromDir(sample.tangentDx, sample.tangentDy);
+  if (tangentHeading == null) return rotationDeg;
+  if (alignment === "tangent" || !opts.closed) {
+    return tangentHeading + rotationDeg;
+  }
+  const inwardHeading = inwardHeadingDeg(sample.tangentDx, sample.tangentDy, opts.ccw);
+  if (inwardHeading == null) return tangentHeading + rotationDeg;
+  return inwardHeading + rotationDeg;
+}
+
+/** Walk an open polyline and keep the active segment's tangent. */
+export function sampleOpenPolyline(path: Vec2[], distanceM: number): PolygonPathSample | null {
+  if (path.length === 0) return null;
+  const first = path[0]!;
+  if (path.length === 1) {
+    return { point: { x: first.x, y: first.y }, tangentDx: 0, tangentDy: 0 };
+  }
+  const length = openPolylineLengthM(path);
+  let target = distanceM;
+  if (length < DEGENERATE_SEGMENT_M) {
+    const a = path[0]!;
+    const b = path[1]!;
+    return { point: { x: first.x, y: first.y }, tangentDx: b.x - a.x, tangentDy: b.y - a.y };
+  }
+  if (target <= OUTLINE_EPS_M) {
+    const a = path[0]!;
+    const b = path[1]!;
+    return { point: { x: first.x, y: first.y }, tangentDx: b.x - a.x, tangentDy: b.y - a.y };
+  }
+  if (target >= length - OUTLINE_EPS_M) {
+    const a = path[path.length - 2]!;
+    const b = path[path.length - 1]!;
+    return { point: { x: b.x, y: b.y }, tangentDx: b.x - a.x, tangentDy: b.y - a.y };
+  }
+  let remaining = target;
+  for (let i = 0; i < path.length - 1; i += 1) {
+    const a = path[i]!;
+    const b = path[i + 1]!;
+    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+    if (remaining <= segLen + OUTLINE_EPS_M) {
+      const t = segLen < OUTLINE_EPS_M ? 0 : Math.min(1, remaining / segLen);
+      return {
+        point: { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) },
+        tangentDx: b.x - a.x,
+        tangentDy: b.y - a.y,
+      };
+    }
+    remaining -= segLen;
+  }
+  const a = path[path.length - 2]!;
+  const b = path[path.length - 1]!;
+  return { point: { x: b.x, y: b.y }, tangentDx: b.x - a.x, tangentDy: b.y - a.y };
+}
+
+/** Walk a closed outline and keep the active segment's tangent. */
+export function sampleClosedPolygon(polygon: Vec2[], distanceM: number): PolygonPathSample | null {
+  if (polygon.length === 0) return null;
+  const first = polygon[0]!;
+  const ring = closedPolygonRing(polygon);
+  if (ring.length < 2) {
+    return { point: { x: first.x, y: first.y }, tangentDx: 0, tangentDy: 0 };
+  }
+  const perimeter = closedPolygonPerimeterM(polygon);
+  if (perimeter < DEGENERATE_SEGMENT_M) {
+    const a = ring[0]!;
+    const b = ring[1]!;
+    return { point: { x: first.x, y: first.y }, tangentDx: b.x - a.x, tangentDy: b.y - a.y };
+  }
+  let remaining = distanceM % perimeter;
+  if (remaining < 0) remaining += perimeter;
+  if (remaining <= OUTLINE_EPS_M || perimeter - remaining <= OUTLINE_EPS_M) {
+    const a = ring[0]!;
+    const b = ring[1]!;
+    return { point: { x: first.x, y: first.y }, tangentDx: b.x - a.x, tangentDy: b.y - a.y };
+  }
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    const a = ring[i]!;
+    const b = ring[i + 1]!;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (remaining <= length + OUTLINE_EPS_M) {
+      const t = length < OUTLINE_EPS_M ? 0 : Math.min(1, remaining / length);
+      return {
+        point: { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) },
+        tangentDx: b.x - a.x,
+        tangentDy: b.y - a.y,
+      };
+    }
+    remaining -= length;
+  }
+  const a = ring[0]!;
+  const b = ring[1]!;
+  return { point: { x: first.x, y: first.y }, tangentDx: b.x - a.x, tangentDy: b.y - a.y };
 }
 
 /**
@@ -380,20 +621,25 @@ export function planClosedPathArray(path: Vec2[], count: number, rotationDeg: nu
  * do not coincide on the closing vertex. Count = 1 sits at the first vertex.
  * An open custom path uses start-to-end spacing, including the endpoints
  * when Count ≥ 2; Count = 1 sits at the first picked vertex.
- * `rotationDeg` is fixture orientation only — fixtures are not aimed along the tangent or inward.
+ * Default alignment is absolute `rotationDeg`. Optional tangent / inward
+ * alignment orients each fixture to the path; `rotationDeg` is then an offset.
  * Spacing X, Spacing Y, and wall offset are intentionally unused.
  */
 export function planPolygonArray(
   room: RoomV2,
-  params: Pick<ArrayParams, "count" | "rotationDeg" | "polygonPath" | "polygonPathClosed">
+  params: Pick<
+    ArrayParams,
+    "count" | "rotationDeg" | "polygonPath" | "polygonPathClosed" | "polygonAlignment"
+  >
 ): ArrayPoint[] {
+  const alignment = params.polygonAlignment ?? "off";
   const path = params.polygonPath;
   if (path && path.length > 0) {
     return params.polygonPathClosed
-      ? planClosedPathArray(path, params.count, params.rotationDeg)
-      : planOpenPathArray(path, params.count, params.rotationDeg);
+      ? planClosedPathArray(path, params.count, params.rotationDeg, alignment)
+      : planOpenPathArray(path, params.count, params.rotationDeg, alignment);
   }
-  return planClosedPathArray(room.polygon, params.count, params.rotationDeg);
+  return planClosedPathArray(room.polygon, params.count, params.rotationDeg, alignment);
 }
 
 export function clipArrayPointsToRoom(room: RoomV2, proposed: ArrayPoint[]): ArrayPlanResult {

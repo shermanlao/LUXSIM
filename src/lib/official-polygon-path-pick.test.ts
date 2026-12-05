@@ -261,7 +261,8 @@ describe("official Polygon custom-path pick wiring", () => {
     expect(POLYGON_ARRAY_PICK_HINT).toMatch(/Click near the first vertex/);
     expect(POLYGON_ARRAY_HINT).toBe(POLYGON_ARRAY_PICK_HINT);
     expect(POLYGON_ARRAY_UNUSED_FIELDS_REASON).toMatch(/custom path/);
-    expect(POLYGON_ARRAY_ROTATION_REASON).toMatch(/not aimed along the tangent or inward/);
+    expect(POLYGON_ARRAY_ROTATION_REASON).toMatch(/absolute fixture heading/);
+    expect(POLYGON_ARRAY_ROTATION_REASON).toMatch(/added offset/);
     expect(gap).toMatch(/optional custom path/);
   });
 });

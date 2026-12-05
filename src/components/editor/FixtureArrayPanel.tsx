@@ -15,7 +15,7 @@ import {
   type AutomaticPlacementRefusal,
 } from "@/lib/automatic-placement";
 import { OFFICIAL_WAIT_COPY, type OfficialWaitCopy } from "@/lib/official-wait-dialog";
-import { defaultCircleRadiusM, planFixtureArray, type ArrayMode, type ArrayParams, type ArrayPoint } from "@/lib/arrange-array";
+import { defaultCircleRadiusM, planFixtureArray, type ArrayMode, type ArrayParams, type ArrayPoint, type PolygonArrayAlignment } from "@/lib/arrange-array";
 import {
   filterPointsOccupiedInRoom,
   type OccupiedFixtureRef,
@@ -38,7 +38,12 @@ import {
   type CirclePickState,
 } from "@/lib/circle-array-pick";
 import {
+  POLYGON_ARRAY_ALIGNMENT_INWARD,
+  POLYGON_ARRAY_ALIGNMENT_LABEL,
+  POLYGON_ARRAY_ALIGNMENT_OFF,
+  POLYGON_ARRAY_ALIGNMENT_TANGENT,
   POLYGON_ARRAY_HINT,
+  POLYGON_ARRAY_INWARD_OPEN_STATUS,
   POLYGON_ARRAY_ROTATION_REASON,
   POLYGON_ARRAY_UNUSED_FIELDS_REASON,
 } from "@/lib/polygon-array";
@@ -113,6 +118,7 @@ export function FixtureArrayPanel({
   const [spacingY, setSpacingY] = useState("1.5");
   const [wallOffset, setWallOffset] = useState("0.5");
   const [rotationDeg, setRotationDeg] = useState("0");
+  const [polygonAlignment, setPolygonAlignment] = useState<PolygonArrayAlignment>("off");
   const [radius, setRadius] = useState("1");
 
   const [targetEm, setTargetEm] = useState(String(DEFAULT_TARGET_EM_MAINTAINED_LX));
@@ -209,6 +215,7 @@ export function FixtureArrayPanel({
       circleCentre: circlePicked ? circlePick.centre : null,
       polygonPath: pathComplete ? polygonPick.vertices : null,
       polygonPathClosed: pathComplete ? polygonPick.closed : false,
+      polygonAlignment: mode === "polygon" ? polygonAlignment : "off",
     };
   }
 
@@ -374,7 +381,7 @@ export function FixtureArrayPanel({
     }
     // Room-outline fallback is previewed only when the user presses Preview.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, room, polygonPick.vertices, polygonPick.finished, polygonPick.closed, count, rotationDeg, existingInstances, luminaireId]);
+  }, [mode, room, polygonPick.vertices, polygonPick.finished, polygonPick.closed, count, rotationDeg, polygonAlignment, existingInstances, luminaireId]);
 
   const lineComplete = mode === "line" && isLinePickComplete(linePick);
   const derivedLineSpacing =
@@ -591,6 +598,23 @@ export function FixtureArrayPanel({
           </div>
           <p className="text-[10px] text-[#8fa3ad]">{tx(POLYGON_ARRAY_HINT)}</p>
           <p className="text-[10px] text-[#8fa3ad]">{tx(POLYGON_ARRAY_ROTATION_REASON)}</p>
+          <div>
+            <label className="label">{tx(POLYGON_ARRAY_ALIGNMENT_LABEL)}</label>
+            <select
+              className="input"
+              value={polygonAlignment}
+              onChange={(e) => setPolygonAlignment(e.target.value as PolygonArrayAlignment)}
+            >
+              <option value="off">{tx(POLYGON_ARRAY_ALIGNMENT_OFF)}</option>
+              <option value="tangent">{tx(POLYGON_ARRAY_ALIGNMENT_TANGENT)}</option>
+              <option value="inward">{tx(POLYGON_ARRAY_ALIGNMENT_INWARD)}</option>
+            </select>
+          </div>
+          {polygonAlignment === "inward" &&
+            isPolygonPathComplete(polygonPick) &&
+            !polygonPick.closed && (
+              <p className="text-[10px] text-[#ffb088]">{tx(POLYGON_ARRAY_INWARD_OPEN_STATUS)}</p>
+            )}
           {!room ? null : polygonPick.vertices.length === 0 ? (
             <p className="text-[10px] text-[#c5d4dc]">
               {tx("Optional: click on the Top plan to set a custom path / 可在平面圖點選自訂路徑")}
