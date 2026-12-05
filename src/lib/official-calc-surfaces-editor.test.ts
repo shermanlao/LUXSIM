@@ -60,7 +60,8 @@ describe("editor and guide mention calculation surfaces", () => {
     expect(guide).toMatch(/Draw calculation surface/);
     expect(guide).toMatch(/計算面/);
     expect(gap).toMatch(/Official user-drawn horizontal calculation surfaces/);
-    expect(gap).toMatch(/Custom vertical surfaces are not yet available/);
+    expect(gap).toMatch(/Official user-drawn vertical calculation surfaces/);
+    expect(gap).not.toMatch(/Custom vertical surfaces are not yet available/);
   });
 
   it("EditorResultsStrip accepts calcSurfaceResults", () => {
@@ -70,6 +71,8 @@ describe("editor and guide mention calculation surfaces", () => {
     );
     expect(strip).toContain("calcSurfaceResults");
     expect(strip).toContain("Calculation surface / 計算面");
+    expect(strip).toContain("verticalCalcSurfaceResults");
+    expect(strip).toContain("Vertical calculation surface / 垂直計算面");
     expect(strip).toContain("taskAreaResults");
     expect(strip).toContain("ceilingResult");
   });

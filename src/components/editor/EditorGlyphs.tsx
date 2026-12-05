@@ -172,3 +172,23 @@ export function IconDrawCalcSurface({ className = "w-4 h-4" }: { className?: str
   );
 }
 
+
+export function IconDrawVerticalCalcSurface({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M7 4v16M17 4v16"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M7 6h10v12H7z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeDasharray="2 2"
+      />
+      <path d="M4 20h16" stroke="currentColor" strokeWidth="1.3" opacity="0.7" />
+    </svg>
+  );
+}

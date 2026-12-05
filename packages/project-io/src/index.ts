@@ -28,12 +28,14 @@ export type {
   OfficialSkylight,
   OfficialTaskArea,
   OfficialCalcSurface,
+  OfficialVerticalCalcSurface,
   OfficialWindowHostKind,
   EditorWorkflowMode,
   WallSurfaceResult,
   WallSurfaceGrid,
   TaskAreaResult,
   CalcSurfaceResult,
+  VerticalCalcSurfaceResult,
   CeilingSurfaceResult,
 } from "./types";
 export { normalizeWorkflowMode, WORKFLOW_MODES } from "./editor-workflow";
@@ -1092,3 +1094,49 @@ export {
   calculateSceneRoomCalcSurfaces,
 } from "./calc-surface-calc";
 export type { CalculateCalcSurfacesInput } from "./calc-surface-calc";
+
+export {
+  VERTICAL_CALC_SURFACE_MIN_EDGE_M,
+  VERTICAL_CALC_SURFACE_ADDED_STATUS,
+  VERTICAL_CALC_SURFACE_RENAMED_STATUS,
+  VERTICAL_CALC_SURFACE_HEIGHT_STATUS,
+  VERTICAL_CALC_SURFACE_DELETED_STATUS,
+  VERTICAL_CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
+  VERTICAL_CALC_SURFACE_REFUSE_VERTICES_STATUS,
+  VERTICAL_CALC_SURFACE_REFUSE_CROSS_STATUS,
+  VERTICAL_CALC_SURFACE_REFUSE_LENGTH_STATUS,
+  VERTICAL_CALC_SURFACE_REFUSE_OUTSIDE_STATUS,
+  VERTICAL_CALC_SURFACE_REFUSE_MISSING_STATUS,
+  VERTICAL_CALC_SURFACE_REFUSE_EMPTY_NAME_STATUS,
+  VERTICAL_CALC_SURFACE_REFUSE_HEIGHT_STATUS,
+  officialVerticalCalcSurfacesOf,
+  officialVerticalCalcSurfacesForRoom,
+  officialDefaultVerticalCalcSurfaceName,
+  officialNextVerticalCalcSurfaceName,
+  officialClampVerticalCalcSurfaceHeightM,
+  officialClampVerticalCalcSurfaceBand,
+  officialNormalizeOpenPolyline,
+  officialOpenPolylineLengthM,
+  officialOpenPolylineSelfIntersects,
+  officialVerticalCalcSurfaceLiesInRoom,
+  officialValidateVerticalCalcSurface,
+  officialNormalizeVerticalCalcSurfaces,
+  officialAddVerticalCalcSurface,
+  officialRenameVerticalCalcSurface,
+  officialSetVerticalCalcSurfaceHeights,
+  officialDeleteVerticalCalcSurface,
+} from "./official-vertical-calc-surfaces";
+export type {
+  OfficialVerticalCalcSurfaceRefuseReason,
+  OfficialAddVerticalCalcSurfaceResult,
+  OfficialUpdateVerticalCalcSurfaceResult,
+} from "./official-vertical-calc-surfaces";
+
+export {
+  verticalCalcSurfaceIntoRoomNormal,
+  verticalCalcSurfaceAsWallChain,
+  sampleVerticalCalcSurfaceGrid,
+  calculateRoomVerticalCalcSurfaces,
+  calculateSceneRoomVerticalCalcSurfaces,
+} from "./vertical-calc-surface-calc";
+export type { CalculateVerticalCalcSurfacesInput } from "./vertical-calc-surface-calc";

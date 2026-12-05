@@ -113,6 +113,7 @@ export const REPORT_CHROME = {
   wallSurfaces: ["Wall surfaces — vertical illuminance", "牆面 — 垂直照度"],
   taskAreas: ["Task areas — workplane illuminance", "作業區 — 工作面照度"],
   calcSurfaces: ["Calculation surfaces — horizontal illuminance", "計算面 — 水平照度"],
+  verticalCalcSurfaces: ["Vertical calculation surfaces — vertical illuminance", "垂直計算面 — 垂直照度"],
   ceilingSurfaces: ["Ceiling — horizontal illuminance", "天花 — 水平照度"],
   properties: ["Properties", "屬性"],
   luminousIntensity: ["Luminous intensity distribution", "光強分布"],

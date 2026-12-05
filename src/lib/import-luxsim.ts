@@ -240,6 +240,7 @@ export function hasStoredResults(results: ResultsV2): boolean {
     (results.wallsByRoomId && Object.keys(results.wallsByRoomId).length > 0) ||
     (results.taskAreasByRoomId && Object.keys(results.taskAreasByRoomId).length > 0) ||
     (results.calcSurfacesByRoomId && Object.keys(results.calcSurfacesByRoomId).length > 0) ||
+    (results.verticalCalcSurfacesByRoomId && Object.keys(results.verticalCalcSurfacesByRoomId).length > 0) ||
     (results.ceilingsByRoomId && Object.keys(results.ceilingsByRoomId).length > 0)
   );
 }

@@ -26,6 +26,7 @@ export function collectReportUserText(input: {
     wallsByRoomId?: Record<string, Array<{ name?: string }>>;
     taskAreasByRoomId?: Record<string, Array<{ name?: string }>>;
     calcSurfacesByRoomId?: Record<string, Array<{ name?: string }>>;
+    verticalCalcSurfacesByRoomId?: Record<string, Array<{ name?: string }>>;
     ceilingsByRoomId?: Record<string, { name?: string }>;
   };
 }): string {
@@ -54,11 +55,15 @@ export function collectReportUserText(input: {
   for (const surfaces of Object.values(input.results?.calcSurfacesByRoomId ?? {})) {
     for (const surface of surfaces ?? []) add(surface.name);
   }
+  for (const surfaces of Object.values(input.results?.verticalCalcSurfacesByRoomId ?? {})) {
+    for (const surface of surfaces ?? []) add(surface.name);
+  }
   for (const ceiling of Object.values(input.results?.ceilingsByRoomId ?? {})) {
     add(ceiling?.name);
   }
   for (const task of input.scene?.taskAreas ?? []) add(task.name);
   for (const surface of input.scene?.calcSurfaces ?? []) add(surface.name);
+  for (const surface of input.scene?.verticalCalcSurfaces ?? []) add(surface.name);
   return chunks.join("\n");
 }
 

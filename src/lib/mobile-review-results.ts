@@ -39,6 +39,7 @@ export function projectHasCalcResults(results: ResultsV2): boolean {
   if (Object.keys(results.wallsByRoomId ?? {}).length > 0) return true;
   if (Object.keys(results.taskAreasByRoomId ?? {}).length > 0) return true;
   if (Object.keys(results.calcSurfacesByRoomId ?? {}).length > 0) return true;
+  if (Object.keys(results.verticalCalcSurfacesByRoomId ?? {}).length > 0) return true;
   if (Object.keys(results.ceilingsByRoomId ?? {}).length > 0) return true;
   if (Object.keys(results.daylightByRoomId ?? {}).length > 0) return true;
   return Object.keys(results.combinedByRoomId ?? {}).length > 0;

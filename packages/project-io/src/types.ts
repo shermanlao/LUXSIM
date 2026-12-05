@@ -253,6 +253,27 @@ export interface OfficialCalcSurface {
   heightM: number;
 }
 
+/**
+ * Official user-drawn vertical calculation surface (open plan polyline).
+ * One named surface may have several vertical rectangular panels (one per
+ * segment). Bottom/top heights are metres; editor types mm. Normals are
+ * horizontal and point into the lit room volume. Distinct from automatic
+ * wall surfaces — additional even when it coincides with a wall.
+ */
+export interface OfficialVerticalCalcSurface {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  /** Default "Vertical calculation surface N / 垂直計算面 N"; user may rename. */
+  name: string;
+  /** Open plan polyline in metres; at least two distinct points. */
+  polyline: Vec2[];
+  /** Lower edge height in metres, clamped to [0, room.heightM], ≤ topM. */
+  bottomM: number;
+  /** Upper edge height in metres, clamped to [0, room.heightM], ≥ bottomM. */
+  topM: number;
+}
+
 export interface RoomV2 {
   id: string;
   storeyId: string;
@@ -447,6 +468,12 @@ export interface ProjectSceneV2 {
    */
   calcSurfaces?: OfficialCalcSurface[];
   /**
+   * Official user-drawn vertical calculation surfaces (open plan polylines).
+   * Omitted on older projects (treated as none). Distinct from automatic walls
+   * and from horizontal calculation surfaces.
+   */
+  verticalCalcSurfaces?: OfficialVerticalCalcSurface[];
+  /**
    * Official indoor daylight settings (CIE overcast first slice).
    * Omitted on older projects (treated as daylight off).
    */
@@ -464,7 +491,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawCalcSurface";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawCalcSurface" | "drawVerticalCalcSurface";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
@@ -607,6 +634,33 @@ export interface CalcSurfaceResult {
   };
 }
 
+/** User-drawn vertical calculation surface result (one named open polyline). */
+export interface VerticalCalcSurfaceResult {
+  id: string;
+  roomId: string;
+  verticalCalcSurfaceId: string;
+  name: string;
+  /** Plan polyline in world XY (same as the scene object). */
+  polyline: Vec2[];
+  /** Inward / into-room unit normals, one per segment. */
+  normals: Vec2[];
+  bottomM: number;
+  topM: number;
+  insetM: number;
+  /** Representative horizontal into-room normal. */
+  normal: Vec2;
+  /** Unrolled length of the polyline (m). */
+  widthM: number;
+  grid: WallSurfaceGrid;
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+}
+
 /** Automatic horizontal ceiling calculation surface — stored beside workplane / walls / task areas. */
 export interface CeilingSurfaceResult {
   id: string;
@@ -645,6 +699,8 @@ export interface ResultsV2 {
   taskAreasByRoomId?: Record<string, TaskAreaResult[]>;
   /** User-drawn calculation-surface results keyed by roomId. Absent on older projects. */
   calcSurfacesByRoomId?: Record<string, CalcSurfaceResult[]>;
+  /** User-drawn vertical calculation-surface results keyed by roomId. Absent on older projects. */
+  verticalCalcSurfacesByRoomId?: Record<string, VerticalCalcSurfaceResult[]>;
   /** Automatic ceiling calculation surfaces keyed by roomId. Absent on older projects. */
   ceilingsByRoomId?: Record<string, CeilingSurfaceResult>;
   /**

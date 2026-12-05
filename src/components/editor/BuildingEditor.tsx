@@ -77,6 +77,14 @@ import {
   officialRenameCalcSurface,
   officialSetCalcSurfaceHeight,
   officialDeleteCalcSurface,
+  officialVerticalCalcSurfacesOf,
+  officialVerticalCalcSurfacesForRoom,
+  officialAddVerticalCalcSurface,
+  officialRenameVerticalCalcSurface,
+  officialSetVerticalCalcSurfaceHeights,
+  officialDeleteVerticalCalcSurface,
+  VERTICAL_CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
+  VERTICAL_CALC_SURFACE_REFUSE_HEIGHT_STATUS,
   CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
   CALC_SURFACE_REFUSE_HEIGHT_STATUS,
   ADD_SKYLIGHT_HINT_STATUS,
@@ -435,6 +443,7 @@ import {
   IconAddSkylight,
   IconDrawTaskArea,
   IconDrawCalcSurface,
+  IconDrawVerticalCalcSurface,
   IconCalibrate,
   IconDrawRoom,
   IconRect,
@@ -578,6 +587,9 @@ export function BuildingEditor({
   const [selectedTaskAreaId, setSelectedTaskAreaId] = useState<string | null>(null);
   const [selectedCalcSurfaceId, setSelectedCalcSurfaceId] = useState<string | null>(null);
   const [calcSurfaceHeightMm, setCalcSurfaceHeightMm] = useState("750");
+  const [selectedVerticalCalcSurfaceId, setSelectedVerticalCalcSurfaceId] = useState<string | null>(null);
+  const [verticalCalcBottomMm, setVerticalCalcBottomMm] = useState("0");
+  const [verticalCalcTopMm, setVerticalCalcTopMm] = useState("2800");
   const [windowWidthMm, setWindowWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_WIDTH_M))));
   const [windowHeightMm, setWindowHeightMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_HEIGHT_M))));
   const [windowSillMm, setWindowSillMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_SILL_M))));
@@ -708,12 +720,17 @@ export function BuildingEditor({
     officialTaskAreasOf(scene).find((t) => t.id === selectedTaskAreaId) ?? null;
   const selectedCalcSurface =
     officialCalcSurfacesOf(scene).find((s) => s.id === selectedCalcSurfaceId) ?? null;
+  const selectedVerticalCalcSurface =
+    officialVerticalCalcSurfacesOf(scene).find((s) => s.id === selectedVerticalCalcSurfaceId) ?? null;
   const activeRoom = scene.rooms.find((r) => r.id === scene.ui.activeRoomId) ?? null;
   const activeRoomTaskAreas = activeRoom
     ? officialTaskAreasForRoom(scene, activeRoom.id)
     : [];
   const activeRoomCalcSurfaces = activeRoom
     ? officialCalcSurfacesForRoom(scene, activeRoom.id)
+    : [];
+  const activeRoomVerticalCalcSurfaces = activeRoom
+    ? officialVerticalCalcSurfacesForRoom(scene, activeRoom.id)
     : [];
   const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
   const storeyAggregate = useMemo(
@@ -1406,6 +1423,20 @@ export function BuildingEditor({
         );
       }
     }
+    if (tool === "drawVerticalCalcSurface") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(VERTICAL_CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      } else {
+        const room = scene.rooms.find((r) => r.id === scene.ui.activeRoomId);
+        if (room) {
+          setVerticalCalcBottomMm("0");
+          setVerticalCalcTopMm(String(Math.round(mToMm(room.heightM))));
+        }
+        setStatus(
+          "Click an open plan line or polyline for a vertical calculation surface. Enter or double-click finishes. Esc cancels. / 點選開放平面線或折線畫垂直計算面。Enter 或雙擊完成。Esc 取消。"
+        );
+      }
+    }
   }
 
   function windowPlaceDims() {
@@ -1843,6 +1874,110 @@ export function BuildingEditor({
       return result.ok ? result.scene : s;
     });
     if (selectedCalcSurfaceId === surfaceId) setSelectedCalcSurfaceId(null);
+  }
+
+
+  function drawVerticalCalcSurfacePolyline(points: Vec2[]) {
+    if (readOnly) return;
+    const roomId = scene.ui.activeRoomId;
+    if (!roomId) {
+      setStatus(VERTICAL_CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      return;
+    }
+    const bottomM = parseLengthToM(verticalCalcBottomMm);
+    const topM = parseLengthToM(verticalCalcTopMm);
+    if (bottomM == null || topM == null) {
+      setStatus(VERTICAL_CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const id = nid("vcsurf");
+    const preview = officialAddVerticalCalcSurface(scene, {
+      id,
+      roomId,
+      polyline: points,
+      bottomM,
+      topM,
+    });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddVerticalCalcSurface(s, {
+        id,
+        roomId,
+        polyline: points,
+        bottomM,
+        topM,
+      });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedVerticalCalcSurfaceId(id);
+    setSelectedCalcSurfaceId(null);
+    setSelectedTaskAreaId(null);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedVerticalCalcSurface(name: string) {
+    if (readOnly || !selectedVerticalCalcSurfaceId) return;
+    const preview = officialRenameVerticalCalcSurface(scene, selectedVerticalCalcSurfaceId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameVerticalCalcSurface(s, selectedVerticalCalcSurfaceId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "vertical-calc-surface-name" }
+    );
+  }
+
+  function setSelectedVerticalCalcHeightsFromMm(bottomRaw: string, topRaw: string) {
+    if (readOnly || !selectedVerticalCalcSurfaceId) return;
+    setVerticalCalcBottomMm(bottomRaw);
+    setVerticalCalcTopMm(topRaw);
+    const bottomM = parseLengthToM(bottomRaw);
+    const topM = parseLengthToM(topRaw);
+    if (bottomM == null || topM == null) {
+      setStatus(VERTICAL_CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const preview = officialSetVerticalCalcSurfaceHeights(
+      scene,
+      selectedVerticalCalcSurfaceId,
+      bottomM,
+      topM
+    );
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialSetVerticalCalcSurfaceHeights(
+          s,
+          selectedVerticalCalcSurfaceId,
+          bottomM,
+          topM
+        );
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "vertical-calc-surface-height" }
+    );
+  }
+
+  function deleteVerticalCalcSurfaceById(surfaceId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteVerticalCalcSurface(scene, surfaceId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteVerticalCalcSurface(s, surfaceId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedVerticalCalcSurfaceId === surfaceId) setSelectedVerticalCalcSurfaceId(null);
   }
 
   function drawStoreyContour(points: Vec2[]) {
@@ -4788,6 +4923,7 @@ export function BuildingEditor({
               setSelectedDoorId(null);
               setSelectedTaskAreaId(null);
               setSelectedCalcSurfaceId(null);
+              setSelectedVerticalCalcSurfaceId(null);
             }
           }}
           onAddSkylightAt={addSkylightAtPoint}
@@ -4801,12 +4937,14 @@ export function BuildingEditor({
               setSelectedDoorId(null);
               setSelectedSkylightId(null);
               setSelectedCalcSurfaceId(null);
+              setSelectedVerticalCalcSurfaceId(null);
             }
           }}
           onDeleteTaskArea={deleteTaskAreaById}
           onCancelDrawTaskArea={() => selectEditorTool("select")}
           onSelectCalcSurface={(id) => {
             setSelectedCalcSurfaceId(id);
+            setSelectedVerticalCalcSurfaceId(null);
             if (id) {
               setSelectedWindowId(null);
               setSelectedDoorId(null);
@@ -4818,6 +4956,26 @@ export function BuildingEditor({
           }}
           onDeleteCalcSurface={deleteCalcSurfaceById}
           onCancelDrawCalcSurface={() => selectEditorTool("select")}
+
+          selectedVerticalCalcSurfaceId={selectedVerticalCalcSurfaceId}
+          onSelectVerticalCalcSurface={(id) => {
+            setSelectedVerticalCalcSurfaceId(id);
+            setSelectedCalcSurfaceId(null);
+            setSelectedTaskAreaId(null);
+            setSelectedWindowId(null);
+            setSelectedDoorId(null);
+            setSelectedSkylightId(null);
+            if (id) {
+              const surf = officialVerticalCalcSurfacesOf(scene).find((s) => s.id === id);
+              if (surf) {
+                setVerticalCalcBottomMm(String(Math.round(mToMm(surf.bottomM))));
+                setVerticalCalcTopMm(String(Math.round(mToMm(surf.topM))));
+              }
+            }
+          }}
+          onDeleteVerticalCalcSurface={deleteVerticalCalcSurfaceById}
+          onCancelDrawVerticalCalcSurface={() => selectEditorTool("select")}
+          onDrawVerticalCalcSurfacePolyline={drawVerticalCalcSurfacePolyline}
           photometry={photoCache}
           onDropLuminaire={(id, x, y) => placeAt(id, x, y)}
           onMoveInstance={(id, x, y) => moveInstance(id, x, y)}
@@ -6177,6 +6335,132 @@ export function BuildingEditor({
                       </button>
                     </div>
                   )}
+
+                  <div className="flex items-center gap-1 pt-1">
+                    <button
+                      type="button"
+                      data-help-key="tool.drawVerticalCalcSurface"
+                      className={`btn w-full !text-xs justify-start ${
+                        scene.ui.tool === "drawVerticalCalcSurface" ? "btn-accent" : "btn-secondary"
+                      }`}
+                      onClick={() => selectEditorTool("drawVerticalCalcSurface")}
+                    >
+                      <IconDrawVerticalCalcSurface className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Draw vertical calculation surface / 繪製垂直計算面")}
+                    </button>
+                    <HelpTip helpKey="tool.drawVerticalCalcSurface" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="label mb-0">{tx("Bottom (mm) / 底（毫米）")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={
+                          selectedVerticalCalcSurface &&
+                          selectedVerticalCalcSurface.roomId === activeRoom.id
+                            ? String(Math.round(mToMm(selectedVerticalCalcSurface.bottomM)))
+                            : verticalCalcBottomMm
+                        }
+                        onChange={(e) => {
+                          const top =
+                            selectedVerticalCalcSurface &&
+                            selectedVerticalCalcSurface.roomId === activeRoom.id
+                              ? String(Math.round(mToMm(selectedVerticalCalcSurface.topM)))
+                              : verticalCalcTopMm;
+                          if (
+                            selectedVerticalCalcSurface &&
+                            selectedVerticalCalcSurface.roomId === activeRoom.id
+                          ) {
+                            setSelectedVerticalCalcHeightsFromMm(e.target.value, top);
+                          } else {
+                            setVerticalCalcBottomMm(e.target.value);
+                          }
+                        }}
+                        onBlur={endCoalesce}
+                      />
+                    </div>
+                    <div>
+                      <label className="label mb-0">{tx("Top (mm) / 頂（毫米）")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={
+                          selectedVerticalCalcSurface &&
+                          selectedVerticalCalcSurface.roomId === activeRoom.id
+                            ? String(Math.round(mToMm(selectedVerticalCalcSurface.topM)))
+                            : verticalCalcTopMm
+                        }
+                        onChange={(e) => {
+                          const bottom =
+                            selectedVerticalCalcSurface &&
+                            selectedVerticalCalcSurface.roomId === activeRoom.id
+                              ? String(Math.round(mToMm(selectedVerticalCalcSurface.bottomM)))
+                              : verticalCalcBottomMm;
+                          if (
+                            selectedVerticalCalcSurface &&
+                            selectedVerticalCalcSurface.roomId === activeRoom.id
+                          ) {
+                            setSelectedVerticalCalcHeightsFromMm(bottom, e.target.value);
+                          } else {
+                            setVerticalCalcTopMm(e.target.value);
+                          }
+                        }}
+                        onBlur={endCoalesce}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-[var(--muted)]">
+                    {tx(
+                      "Open plan line; bottom–top 0–room height. Normal into room. / 開放平面線；底–頂 0–房間高度。法線朝室內。"
+                    )}
+                  </p>
+                  {activeRoomVerticalCalcSurfaces.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="label mb-0">{tx("Vertical calculation surfaces / 垂直計算面")}</p>
+                      {activeRoomVerticalCalcSurfaces.map((surface) => {
+                        const selected = surface.id === selectedVerticalCalcSurfaceId;
+                        return (
+                          <button
+                            key={surface.id}
+                            type="button"
+                            className={`btn w-full !text-xs justify-start ${
+                              selected ? "btn-accent" : "btn-secondary"
+                            }`}
+                            onClick={() => {
+                              setSelectedVerticalCalcSurfaceId(surface.id);
+                              setSelectedCalcSurfaceId(null);
+                              setSelectedTaskAreaId(null);
+                              setVerticalCalcBottomMm(String(Math.round(mToMm(surface.bottomM))));
+                              setVerticalCalcTopMm(String(Math.round(mToMm(surface.topM))));
+                            }}
+                          >
+                            {surface.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {selectedVerticalCalcSurface &&
+                    selectedVerticalCalcSurface.roomId === activeRoom.id && (
+                    <div className="space-y-1">
+                      <label className="label">{tx("Vertical calculation surface name / 垂直計算面名稱")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={selectedVerticalCalcSurface.name}
+                        onChange={(e) => renameSelectedVerticalCalcSurface(e.target.value)}
+                        onBlur={endCoalesce}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteVerticalCalcSurfaceById(selectedVerticalCalcSurface.id)}
+                      >
+                        {tx("Delete vertical calculation surface / 刪除垂直計算面")}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
               <p className="label mb-0">{tx("Area / 面積")}</p>
@@ -7031,6 +7315,12 @@ export function BuildingEditor({
             ? results.taskAreasByRoomId?.[stripRoomForDisplay.id] ?? null
             : null
         }
+        verticalCalcSurfaceResults={
+          stripRoomForDisplay
+            ? results.verticalCalcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
+        selectedVerticalCalcSurfaceId={selectedVerticalCalcSurfaceId}
         calcSurfaceResults={
           stripRoomForDisplay
             ? results.calcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null

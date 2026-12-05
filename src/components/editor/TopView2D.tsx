@@ -38,6 +38,7 @@ import {
   officialDoorPlanEnds,
   officialTaskAreasOf,
   officialCalcSurfacesOf,
+  officialVerticalCalcSurfacesOf,
   pointInOrOnPolygon,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
@@ -119,6 +120,7 @@ type Props = {
   onDrawStoreyContour?: (points: Vec2[]) => void;
   onDrawTaskAreaPolygon?: (points: Vec2[]) => void;
   onDrawCalcSurfacePolygon?: (points: Vec2[]) => void;
+  onDrawVerticalCalcSurfacePolyline?: (points: Vec2[]) => void;
   onMoveRoom?: (roomId: string, dx: number, dy: number) => void;
   onSetRoomPolygon?: (roomId: string, polygon: Vec2[], opts?: { discrete?: boolean }) => void;
   onVertexStretchStatus?: (status: string) => void;
@@ -206,6 +208,10 @@ type Props = {
   onSelectCalcSurface?: (id: string | null) => void;
   onDeleteCalcSurface?: (surfaceId: string) => void;
   onCancelDrawCalcSurface?: () => void;
+  selectedVerticalCalcSurfaceId?: string | null;
+  onSelectVerticalCalcSurface?: (id: string | null) => void;
+  onDeleteVerticalCalcSurface?: (surfaceId: string) => void;
+  onCancelDrawVerticalCalcSurface?: () => void;
 };
 
 function isTypingField(el: EventTarget | null) {
@@ -228,6 +234,7 @@ export function TopView2D({
   onDrawStoreyContour,
   onDrawTaskAreaPolygon,
   onDrawCalcSurfacePolygon,
+  onDrawVerticalCalcSurfacePolyline,
   onMoveRoom,
   onSetRoomPolygon,
   onVertexStretchStatus,
@@ -297,6 +304,10 @@ export function TopView2D({
   onSelectCalcSurface,
   onDeleteCalcSurface,
   onCancelDrawCalcSurface,
+  selectedVerticalCalcSurfaceId = null,
+  onSelectVerticalCalcSurface,
+  onDeleteVerticalCalcSurface,
+  onCancelDrawVerticalCalcSurface,
 }: Props) {
   const anyFilletPickActive = filletPickActive || filletAllPickActive;
   const { tx } = useLocalizedText();
@@ -359,11 +370,13 @@ export function TopView2D({
   const drawingContour = scene.ui.tool === "drawStoreyContour";
   const drawingTaskArea = scene.ui.tool === "drawTaskArea";
   const drawingCalcSurface = scene.ui.tool === "drawCalcSurface";
+  const drawingVerticalCalcSurface = scene.ui.tool === "drawVerticalCalcSurface";
   const drawing =
     ((scene.ui.tool === "drawRoom" || drawingContour) &&
       officialDrawRoomAllowed(underlay)) ||
     drawingTaskArea ||
-    drawingCalcSurface;
+    drawingCalcSurface ||
+    drawingVerticalCalcSurface;
   const activeStorey = scene.storeys.find((s) => s.id === storeyId);
   const storeyOutlines = useMemo(
     () => (activeStorey?.outline ? [activeStorey.outline] : []),
@@ -514,6 +527,10 @@ export function TopView2D({
     () => officialCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
     [scene.calcSurfaces, storeyId]
   );
+  const storeyVerticalCalcSurfaces = useMemo(
+    () => officialVerticalCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
+    [scene.verticalCalcSurfaces, storeyId]
+  );
   const storeyDoors = officialDoorsOnStorey(scene, storeyId);
 
   const dxfWorldEntities = useMemo(
@@ -554,13 +571,22 @@ export function TopView2D({
       ? resolveDraftPoint(last, cursor, radiusM, ortho)
       : cursor;
 
-  const willClose = Boolean(drawing && prefersClose && draft[0] && last && preview);
+  const willClose = Boolean(
+    drawing &&
+      !drawingVerticalCalcSurface &&
+      prefersClose &&
+      draft[0] &&
+      last &&
+      preview
+  );
 
   function finishDraft(points: Vec2[]) {
     if (drawingContour && onDrawStoreyContour) onDrawStoreyContour(points);
     else if (drawingTaskArea && onDrawTaskAreaPolygon) onDrawTaskAreaPolygon(points);
     else if (drawingCalcSurface && onDrawCalcSurfacePolygon) onDrawCalcSurfacePolygon(points);
-    else onDrawRoomPolygon(points);
+    else if (drawingVerticalCalcSurface && onDrawVerticalCalcSurfacePolyline) {
+      onDrawVerticalCalcSurfacePolyline(points);
+    } else onDrawRoomPolygon(points);
     setDraft([]);
     setCursor(null);
     setLengthBuf("");
@@ -570,6 +596,7 @@ export function TopView2D({
     const start = draft[0];
     const pointer = rawPointer ?? raw;
     if (
+      !drawingVerticalCalcSurface &&
       start &&
       pointerPrefersDraftClose(pointer, start, draft.length, closeSnapM)
     ) {
@@ -606,6 +633,10 @@ export function TopView2D({
       }
       if (e.key === "Enter") {
         e.preventDefault();
+        if (drawingVerticalCalcSurface && draft.length >= 2) {
+          finishDraft(draft);
+          return;
+        }
         if (willClose && draft.length >= 3) {
           finishDraft(draft);
           return;
@@ -633,7 +664,7 @@ export function TopView2D({
       window.removeEventListener("keyup", onUp);
     };
     // commitPoint uses latest draft/preview via closure; lengthBuf + draft keep it current
-  }, [active, drawing, drawingContour, lengthBuf, last, preview, draft, willClose]);
+  }, [active, drawing, drawingContour, drawingVerticalCalcSurface, lengthBuf, last, preview, draft, willClose]);
 
   useEffect(() => {
     setActiveVertex((current) => {
@@ -675,6 +706,11 @@ export function TopView2D({
         onCancelDrawCalcSurface?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "drawVerticalCalcSurface") {
+        e.preventDefault();
+        onCancelDrawVerticalCalcSurface?.();
+        return;
+      }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
         selectedSkylightId &&
@@ -703,6 +739,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteCalcSurface(selectedCalcSurfaceId);
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedVerticalCalcSurfaceId &&
+        onDeleteVerticalCalcSurface &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteVerticalCalcSurface(selectedVerticalCalcSurfaceId);
         return;
       }
       if (
@@ -1245,6 +1291,11 @@ export function TopView2D({
         lastPointerRef.current = null;
       }}
       onDoubleClick={(e) => {
+        if (drawingVerticalCalcSurface && draft.length >= 2) {
+          e.preventDefault();
+          finishDraft(draft);
+          return;
+        }
         if (drawing || linePickActive || circlePickActive) return;
         if (polygonPickActive && polygonPathEnterAction(polygonPickRef.current) === "finish-open") {
           e.preventDefault();
@@ -1304,7 +1355,10 @@ export function TopView2D({
           if (drawing) {
             const raw = toWorld(e.clientX, e.clientY);
             const snapM = draftCloseSnapM(worldMetresPerCssPixel(toWorld, e.clientX, e.clientY));
-            if (pointerPrefersDraftClose(raw, draft[0], draft.length, snapM)) {
+            if (
+              !drawingVerticalCalcSurface &&
+              pointerPrefersDraftClose(raw, draft[0], draft.length, snapM)
+            ) {
               finishDraft(draft);
               return;
             }
@@ -1823,6 +1877,7 @@ export function TopView2D({
                 e.stopPropagation();
                 onSelectTaskArea?.(task.id);
                 onSelectCalcSurface?.(null);
+                onSelectVerticalCalcSurface?.(null);
                 onSelectRoom?.(task.roomId);
                 onSelect?.(null);
                 onSelectWindow?.(null);
@@ -1853,11 +1908,60 @@ export function TopView2D({
               style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
               onMouseDown={(e) => {
                 if (e.button !== 0 || readOnly) return;
-                if (drawing || scene.ui.tool === "drawCalcSurface" || scene.ui.tool === "drawTaskArea")
+                if (
+                  drawing ||
+                  scene.ui.tool === "drawCalcSurface" ||
+                  scene.ui.tool === "drawVerticalCalcSurface" ||
+                  scene.ui.tool === "drawTaskArea"
+                )
                   return;
                 if (scene.ui.tool !== "select") return;
                 e.stopPropagation();
                 onSelectCalcSurface?.(surface.id);
+                onSelectVerticalCalcSurface?.(null);
+                onSelectTaskArea?.(null);
+                onSelectRoom?.(surface.roomId);
+                onSelect?.(null);
+                onSelectWindow?.(null);
+                onSelectDoor?.(null);
+                onSelectSkylight?.(null);
+              }}
+            />
+          );
+        })}
+
+
+        {storeyVerticalCalcSurfaces.map((surface) => {
+          const selected = surface.id === selectedVerticalCalcSurfaceId;
+          const pts = surface.polyline
+            .map((p) => {
+              const s = toScreen(p.x, p.y);
+              return `${s.x},${s.y}`;
+            })
+            .join(" ");
+          return (
+            <polyline
+              key={`vcsurf-${surface.id}`}
+              data-vertical-calc-surface=""
+              points={pts}
+              fill="none"
+              stroke={selected ? "#e8a060" : "#c07840"}
+              strokeWidth={selected ? 2.5 : 1.75}
+              strokeDasharray="5 3"
+              style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || readOnly) return;
+                if (
+                  drawing ||
+                  scene.ui.tool === "drawCalcSurface" ||
+                  scene.ui.tool === "drawVerticalCalcSurface" ||
+                  scene.ui.tool === "drawTaskArea"
+                )
+                  return;
+                if (scene.ui.tool !== "select") return;
+                e.stopPropagation();
+                onSelectVerticalCalcSurface?.(surface.id);
+                onSelectCalcSurface?.(null);
                 onSelectTaskArea?.(null);
                 onSelectRoom?.(surface.roomId);
                 onSelect?.(null);

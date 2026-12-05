@@ -18,6 +18,7 @@ export function roomIdsWithResults(results: ResultsV2, roomIds: string[]): strin
   const walls = results.wallsByRoomId ?? {};
   const taskAreas = results.taskAreasByRoomId ?? {};
   const calcSurfaces = results.calcSurfacesByRoomId ?? {};
+  const verticalCalcSurfaces = results.verticalCalcSurfacesByRoomId ?? {};
   const ceilings = results.ceilingsByRoomId ?? {};
   const daylight = results.daylightByRoomId ?? {};
   const combined = results.combinedByRoomId ?? {};
@@ -31,6 +32,7 @@ export function roomIdsWithResults(results: ResultsV2, roomIds: string[]): strin
       walls[id] != null ||
       taskAreas[id] != null ||
       calcSurfaces[id] != null ||
+      verticalCalcSurfaces[id] != null ||
       ceilings[id] != null ||
       daylight[id] != null ||
       combined[id] != null
@@ -79,6 +81,7 @@ export function allRoomIdsWithResults(results: ResultsV2): string[] {
   const walls = results.wallsByRoomId ?? {};
   const taskAreas = results.taskAreasByRoomId ?? {};
   const calcSurfaces = results.calcSurfacesByRoomId ?? {};
+  const verticalCalcSurfaces = results.verticalCalcSurfacesByRoomId ?? {};
   const ceilings = results.ceilingsByRoomId ?? {};
   const daylight = results.daylightByRoomId ?? {};
   const combined = results.combinedByRoomId ?? {};
@@ -89,6 +92,7 @@ export function allRoomIdsWithResults(results: ResultsV2): string[] {
     ...Object.keys(walls),
     ...Object.keys(taskAreas),
     ...Object.keys(calcSurfaces),
+    ...Object.keys(verticalCalcSurfaces),
     ...Object.keys(ceilings),
     ...Object.keys(daylight),
     ...Object.keys(combined),
@@ -100,6 +104,7 @@ export function allRoomIdsWithResults(results: ResultsV2): string[] {
       walls[id] != null ||
       taskAreas[id] != null ||
       calcSurfaces[id] != null ||
+      verticalCalcSurfaces[id] != null ||
       ceilings[id] != null ||
       daylight[id] != null ||
       combined[id] != null

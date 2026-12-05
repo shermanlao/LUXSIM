@@ -113,6 +113,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "先選取房間，再於俯視圖點選角點，以毫米輸入高度（內部以米儲存）畫水平計算面。輸入毫米長度可鎖定下一點；Shift 限制為 90°。點近第一點閉合。Esc 取消未完成點選且不退出全螢幕。高度限制在 0 至房間高度。與作業區（僅工作面）及自動天花網格不同。法線向上，朝向有用受光空間。",
   },
   {
+    helpKey: "tool.drawVerticalCalcSurface",
+    title: "Draw vertical calculation surface",
+    titleZh: "繪製垂直計算面",
+    body: "With a room selected, draw an open plan line or polyline on the Top plan. Click points; type a millimetre length to lock the next point; Shift constrains to 90°. Enter or double-click finishes (minimum two points). Esc cancels an unfinished pick without exiting fullscreen. Bottom and top heights (mm; stored in metres) default from 0 to the room height and clamp to that range with bottom ≤ top. Normals are horizontal and face into the lit room. Additional to automatic wall surfaces.",
+    bodyZh: "先選取房間，再於俯視圖畫開放平面線或折線。點選頂點；輸入毫米長度鎖定下一點；Shift 正交。Enter 或雙擊完成（至少兩點）。Esc 取消未完成點選且不退出全螢幕。底／頂高度（毫米；內部以米儲存）預設為 0 至房間高度，並限制在該範圍且底 ≤ 頂。法線水平，朝向室內受光空間。與自動牆面計算面分開，即使重合也會另計。",
+  },
+  {
     helpKey: "tool.addWindow",
     title: "Add window",
     titleZh: "加窗",
