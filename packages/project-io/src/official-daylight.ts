@@ -12,8 +12,18 @@ import {
   DEFAULT_SITE_LONGITUDE_DEG,
   solarPosition,
 } from "../../solver/src/solar";
-import type { DaylightResults, DaylightWindowSpec, OfficialSkyType } from "../../solver/src/types";
+import type {
+  DaylightResults,
+  DaylightSkylightSpec,
+  DaylightWindowSpec,
+  OfficialSkyType,
+} from "../../solver/src/types";
 import { pointInPolygon, roomBounds } from "./geometry";
+import {
+  officialSkylightPlanRect,
+  officialSkylightTau,
+  officialSkylightsForRoom,
+} from "./official-skylights";
 import {
   officialWindowHostPolygon,
   officialWindowPlanEnds,
@@ -21,6 +31,7 @@ import {
 } from "./official-windows";
 import type {
   OfficialDaylightSettings,
+  OfficialSkylight,
   OfficialWindow,
   ProjectSceneV2,
   RoomV2,
@@ -41,7 +52,7 @@ export const OFFICIAL_MIN_WINDOW_TAU = 0.05;
 export const OFFICIAL_MAX_WINDOW_TAU = 1;
 
 export const DAYLIGHT_NO_WINDOWS_STATUS =
-  "Daylight skipped — no official room windows. / 採光已略過 — 沒有官方房間窗戶。";
+  "Daylight skipped — no official room windows or skylights. / 採光已略過 — 沒有官方房間窗戶或天窗。";
 
 export function clampWindowVisibleLightTransmittance(raw: unknown): number {
   const n = typeof raw === "number" ? raw : Number(raw);
@@ -144,8 +155,49 @@ export function roomHasOfficialDaylightWindows(scene: ProjectSceneV2, roomId: st
   return officialRoomDaylightWindows(scene, roomId).length > 0;
 }
 
+export function officialRoomDaylightSkylights(
+  scene: ProjectSceneV2,
+  roomId: string
+): OfficialSkylight[] {
+  return officialSkylightsForRoom(scene, roomId);
+}
+
+export function roomHasOfficialDaylightSkylights(scene: ProjectSceneV2, roomId: string): boolean {
+  return officialRoomDaylightSkylights(scene, roomId).length > 0;
+}
+
+/** Room has at least one official daylight opening (room window and/or skylight). */
+export function roomHasOfficialDaylightSources(scene: ProjectSceneV2, roomId: string): boolean {
+  return (
+    roomHasOfficialDaylightWindows(scene, roomId) || roomHasOfficialDaylightSkylights(scene, roomId)
+  );
+}
+
 export function projectHasOfficialDaylightWindows(scene: ProjectSceneV2): boolean {
   return scene.rooms.some((r) => roomHasOfficialDaylightWindows(scene, r.id));
+}
+
+export function projectHasOfficialDaylightSources(scene: ProjectSceneV2): boolean {
+  return scene.rooms.some((r) => roomHasOfficialDaylightSources(scene, r.id));
+}
+
+export function officialDaylightSkylightSpec(
+  scene: ProjectSceneV2,
+  skylight: OfficialSkylight,
+  origin: { minX: number; minY: number },
+  ceilingZM: number
+): DaylightSkylightSpec | null {
+  if (!(ceilingZM > 0)) return null;
+  const rect = officialSkylightPlanRect(skylight);
+  if (!(rect.maxX > rect.minX + 1e-9 && rect.maxY > rect.minY + 1e-9)) return null;
+  return {
+    minX: rect.minX - origin.minX,
+    minY: rect.minY - origin.minY,
+    maxX: rect.maxX - origin.minX,
+    maxY: rect.maxY - origin.minY,
+    zM: ceilingZM,
+    visibleLightTransmittance: officialSkylightTau(skylight),
+  };
 }
 
 export function officialDaylightWindowSpec(
@@ -190,14 +242,20 @@ export function calculateOfficialRoomDaylight(
 ): DaylightResults | null {
   const settings = officialDaylightOf(scene);
   const windows = officialRoomDaylightWindows(scene, room.id);
-  if (!windows.length) return null;
+  const skylights = officialRoomDaylightSkylights(scene, room.id);
+  if (!windows.length && !skylights.length) return null;
   const b = roomBounds(room);
   const specs: DaylightWindowSpec[] = [];
   for (const w of windows) {
     const spec = officialDaylightWindowSpec(scene, w, b);
     if (spec) specs.push(spec);
   }
-  if (!specs.length) return null;
+  const skySpecs: DaylightSkylightSpec[] = [];
+  for (const s of skylights) {
+    const spec = officialDaylightSkylightSpec(scene, s, b, room.heightM);
+    if (spec) skySpecs.push(spec);
+  }
+  if (!specs.length && !skySpecs.length) return null;
 
   const solar =
     settings.skyType === "cie_overcast"
@@ -219,6 +277,7 @@ export function calculateOfficialRoomDaylight(
       workplaneHeight: room.workplaneHeightM,
     },
     windows: specs,
+    skylights: skySpecs,
     grid: { spacing: room.calc.gridSpacing },
     designOutdoorHorizontalLux:
       settings.designOutdoorHorizontalLux ?? DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
@@ -229,6 +288,7 @@ export function calculateOfficialRoomDaylight(
     includeInternallyReflected: true,
     bounces: room.calc?.bounces ?? 2,
     // Official daylight always includes simplified ERC from site ground reflectance.
+    // ERC remains vertical-window-only (ground into walls); skylights add direct sky/sun only.
     includeExternallyReflected: true,
     groundReflectance: settings.groundReflectance ?? DEFAULT_GROUND_REFLECTANCE,
     pointInside: (lx, ly) => pointInPolygon({ x: b.minX + lx, y: b.minY + ly }, room.polygon),

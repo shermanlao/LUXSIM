@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 260" role="img" aria-labelledby="t d">
+  <title id="t">Add a skylight on a room ceiling</title>
+  <desc id="d">Choose Add skylight in Construction, set width X and depth Y in millimetres, then click inside a room in Top view. The opening is in the ceiling, not a hole in the room polygon.</desc>
+  <rect width="840" height="260" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="20" y="16" width="500" height="180" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <polyline points="80,150 80,50 360,50 360,150 80,150" fill="none" stroke="#c45c26" stroke-width="2"/>
+    <rect x="160" y="70" width="120" height="60" fill="rgba(126,200,163,0.18)" stroke="#7ec8a3" stroke-width="2.5"/>
+    <line x1="160" y1="70" x2="280" y2="130" stroke="#7ec8a3" stroke-width="1"/>
+    <line x1="280" y1="70" x2="160" y2="130" stroke="#7ec8a3" stroke-width="1"/>
+    <text x="220" y="105" text-anchor="middle" fill="#e8eef2" font-size="12">Skylight / 天窗</text>
+    <text x="220" y="176" text-anchor="middle" fill="#c5d0d6" font-size="11">Click inside the room / 在房間內點一下</text>
+    <g fill="#f4d35e" stroke="#1a1510">
+      <circle cx="80" cy="150" r="4"/>
+      <circle cx="80" cy="50" r="4"/>
+      <circle cx="360" cy="50" r="4"/>
+      <circle cx="360" cy="150" r="4"/>
+    </g>
+    <rect x="540" y="16" width="280" height="180" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="556" y="44" fill="#e8eef2" font-size="13">Add skylight / 加天窗</text>
+    <text x="556" y="70" fill="#c5d0d6" font-size="12">1. Choose Add skylight</text>
+    <text x="556" y="92" fill="#c5d0d6" font-size="12">2. Set width X, depth Y (mm)</text>
+    <text x="556" y="114" fill="#c5d0d6" font-size="12">3. Click inside a room in Top</text>
+    <text x="556" y="136" fill="#c5d0d6" font-size="12">4. Drag in plan to move</text>
+    <text x="556" y="158" fill="#c5d0d6" font-size="12">5. Delete to remove</text>
+    <text x="20" y="220" fill="#e8eef2" font-size="13">The opening sits in the ceiling. Official rooms stay simple polygons without holes.</text>
+    <text x="20" y="240" fill="#8aa0ad" font-size="12">開孔在天花，不會在房間多邊形上挖洞。官方房間仍是無洞的簡單多邊形。</text>
+  </g>
+</svg>

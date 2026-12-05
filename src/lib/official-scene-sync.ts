@@ -4,6 +4,7 @@ import type {
   FixtureCodeMapRule,
   FixtureInstance,
   OfficialDoor,
+  OfficialSkylight,
   OfficialWindow,
   ProjectSceneV2,
   RcpDetectionProposal,
@@ -25,6 +26,7 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "instances",
   "windows",
   "doors",
+  "skylights",
   "underlays",
   "fixtureCodeMap",
   "rcpProposals",
@@ -58,6 +60,7 @@ export type OfficialSyncDocument = {
   instances: FixtureInstance[];
   windows: OfficialWindow[];
   doors: OfficialDoor[];
+  skylights: OfficialSkylight[];
   underlays: OfficialSyncUnderlay[];
   fixtureLibraryIds: string[];
   fixtureCodeMap: FixtureCodeMapRule[];
@@ -141,6 +144,7 @@ export function officialSyncDocumentFrom(input: {
     instances: scene.instances,
     windows: scene.windows ?? [],
     doors: scene.doors ?? [],
+    skylights: scene.skylights ?? [],
     underlays: scene.underlays.map(officialStripUnderlayEntities),
     fixtureLibraryIds: scene.fixtureLibraryIds,
     fixtureCodeMap: scene.fixtureCodeMap ?? [],
@@ -167,6 +171,7 @@ export function officialApplySyncDocumentToScene(
     instances: doc.instances,
     windows: doc.windows,
     doors: doc.doors,
+    skylights: doc.skylights,
     underlays: doc.underlays.map((underlay) => {
       const dxfEntities = dxfById.get(underlay.id);
       return dxfEntities !== undefined ? { ...underlay, dxfEntities } : underlay;
@@ -426,6 +431,7 @@ export function officialMergeSyncDocuments(args: {
     instances: mergeList("instances", (row: FixtureInstance) => row.instanceId, "instances"),
     windows: mergeList("windows", (row: OfficialWindow) => row.id, "windows"),
     doors: mergeList("doors", (row: OfficialDoor) => row.id, "doors"),
+    skylights: mergeList("skylights", (row: OfficialSkylight) => row.id, "skylights"),
     underlays: mergeList("underlays", (row: OfficialSyncUnderlay) => row.id, "underlays"),
     fixtureCodeMap: mergeList("fixtureCodeMap", (row: FixtureCodeMapRule) => row.id, "fixtureCodeMap"),
     rcpProposals: mergeList("rcpProposals", (row: RcpDetectionProposal) => row.id, "rcpProposals"),
@@ -495,6 +501,8 @@ export function officialSyncValueAt(
       return doc.windows.find((row) => row.id === id) ?? { __deleted: true };
     case "doors":
       return doc.doors.find((row) => row.id === id) ?? { __deleted: true };
+    case "skylights":
+      return doc.skylights.find((row) => row.id === id) ?? { __deleted: true };
     case "underlays":
       return doc.underlays.find((row) => row.id === id) ?? { __deleted: true };
     case "fixtureCodeMap":
@@ -612,6 +620,7 @@ export function officialPutSyncValue(
     instances: doc.instances.slice(),
     windows: doc.windows.slice(),
     doors: doc.doors.slice(),
+    skylights: doc.skylights.slice(),
     underlays: doc.underlays.slice(),
     fixtureLibraryIds: doc.fixtureLibraryIds.slice(),
     fixtureCodeMap: doc.fixtureCodeMap.slice(),
@@ -676,6 +685,9 @@ export function officialPutSyncValue(
     case "doors":
       next.doors = replace(next.doors, (row) => row.id);
       return next;
+    case "skylights":
+      next.skylights = replace(next.skylights, (row) => row.id);
+      return next;
     case "underlays":
       next.underlays = replace(next.underlays, (row) => row.id);
       return next;
@@ -714,6 +726,7 @@ export function officialSyncCollectionLabel(collection: OfficialSyncCollection):
     instances: "Fixture / 燈具",
     windows: "Window / 窗",
     doors: "Door / 門",
+    skylights: "Skylight / 天窗",
     underlays: "Plan / 圖則",
     fixtureCodeMap: "Fixture code map / 燈具代碼對照",
     rcpProposals: "Plan detection / 圖則偵測",

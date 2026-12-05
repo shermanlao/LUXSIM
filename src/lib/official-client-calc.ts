@@ -2,7 +2,7 @@ import type { ProjectSceneV2, ResultsV2 } from "@luxsim/project-io";
 import {
   DAYLIGHT_NO_WINDOWS_STATUS,
   officialDaylightIncluded,
-  projectHasOfficialDaylightWindows,
+  projectHasOfficialDaylightSources,
 } from "@luxsim/project-io";
 import {
   formatCalcCompleteStatus,
@@ -85,7 +85,7 @@ export async function partitionRoomsByPhotometry(
  * skip rooms that lack photometry the same way they skip empty rooms: explain
  * in the status and still write results for rooms that can be calculated. A
  * direct Calc room request still fails clearly when that room itself lacks
- * photometry (unless it is daylight-only with official windows). The scene
+ * photometry (unless it is daylight-only with official windows or skylights). The scene
  * (fixtures) is never mutated. Calc storey only plans rooms on
  * `scene.ui.activeStoreyId`; other storeys’ existing results are kept.
  */
@@ -158,7 +158,7 @@ export async function runOfficialClientCalc(
   }
 
   const daylightNote =
-    officialDaylightIncluded(scene) && !projectHasOfficialDaylightWindows(scene)
+    officialDaylightIncluded(scene) && !projectHasOfficialDaylightSources(scene)
       ? DAYLIGHT_NO_WINDOWS_STATUS
       : null;
 

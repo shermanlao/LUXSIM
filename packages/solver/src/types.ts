@@ -87,9 +87,23 @@ export interface DaylightWindowSpec {
   visibleLightTransmittance: number;
 }
 
+/** Horizontal skylight rectangle for daylight (axis-aligned plan box + ceiling z). Metres. */
+export interface DaylightSkylightSpec {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  /** Ceiling height of the opening (metres above finished floor). */
+  zM: number;
+  /** Visible light transmittance τ (0.05–1). */
+  visibleLightTransmittance: number;
+}
+
 export interface DaylightCalcOptions {
   room: RoomSpec;
   windows: DaylightWindowSpec[];
+  /** Optional official ceiling skylights (same workplane as windows). */
+  skylights?: DaylightSkylightSpec[];
   grid: GridSettings;
   /** Design outdoor horizontal illuminance (lux) for reporting indoor lux from DF (overcast). */
   designOutdoorHorizontalLux: number;

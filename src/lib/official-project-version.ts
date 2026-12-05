@@ -199,6 +199,7 @@ export function officialApplyVersionSceneToEditor(
     instances: restored.instances,
     windows: restored.windows ?? [],
     doors: restored.doors ?? [],
+    skylights: restored.skylights ?? [],
     underlays: (restored.underlays ?? []).map((underlay) => {
       const dxfEntities = dxfById.get(underlay.id);
       return dxfEntities !== undefined ? { ...underlay, dxfEntities } : underlay;

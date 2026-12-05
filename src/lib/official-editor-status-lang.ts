@@ -207,8 +207,8 @@ function pairCalcSuffix(suffix: string): { en: string; zh: string } {
 }
 
 function repairPartialOfficialStatus(status: string): string | null {
-  const daylightSkipEn = "Daylight skipped — no official room windows.";
-  const daylightSkipZh = "採光已略過 — 沒有官方房間窗戶。";
+  const daylightSkipEn = "Daylight skipped — no official room windows or skylights.";
+  const daylightSkipZh = "採光已略過 — 沒有官方房間窗戶或天窗。";
   const daylightSkipPair = `${daylightSkipEn} / ${daylightSkipZh}`;
   let core = status;
   let hasDaylightSkip = false;

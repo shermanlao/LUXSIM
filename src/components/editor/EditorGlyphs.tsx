@@ -129,3 +129,12 @@ export function IconAddDoor({ className = "w-4 h-4" }: { className?: string }) {
   );
 }
 
+export function IconAddSkylight({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="4" y="4" width="16" height="16" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="8" y="8" width="8" height="8" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M8 12h8M12 8v8" stroke="currentColor" strokeWidth="1.2" />
+    </svg>
+  );
+}

@@ -95,6 +95,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "在俯視圖的牆上點一下以放置窗戶。開孔會落在你點選的房間牆上；若較接近的是官方樓層輪廓，則落在該輪廓牆上。這是牆上的開孔，不是在房間多邊形上挖洞。放置前可先設定寬度、高度與窗台高度（毫米；純數字即為毫米），也可在放置後於屬性中修改。沿牆拖曳可移動窗戶。Delete 或 Backspace 會刪除已選窗戶。兩房共用牆時，只會在你點選的那一面牆上開孔。窗戶不可與同一面牆上的另一個窗戶或門重疊。",
   },
   {
+    helpKey: "tool.addSkylight",
+    title: "Add skylight",
+    titleZh: "加天窗",
+    body: "Click inside a room in Top view to place a skylight on that room’s ceiling. It is a glazed ceiling opening, not a hole in the room polygon. Set width (X) and depth (Y) in millimetres before placing, or edit them in Properties afterwards (bare numbers are millimetres). Visible light transmittance τ defaults to 0.75. Drag the skylight in plan to move it. Delete or Backspace removes the selected skylight. A skylight cannot overlap another skylight in the same room. Official doors and storey-contour openings are not daylight sources; skylights and room-wall windows are.",
+    bodyZh: "在俯視圖的房間內點一下，即可在該房間天花放置天窗。這是天花上的玻璃開孔，不是在房間多邊形上挖洞。放置前可先設定寬度（X）與進深（Y）（毫米；純數字即為毫米），也可在放置後於屬性中修改。可見光穿透率 τ 預設 0.75。在平面上拖曳可移動天窗。Delete 或 Backspace 會刪除已選天窗。天窗不可與同一房間內的另一個天窗重疊。官方門與樓層輪廓開孔不是採光口；天窗與房間牆上的窗戶才是。",
+  },
+  {
     helpKey: "tool.addDoor",
     title: "Add door",
     titleZh: "加門",

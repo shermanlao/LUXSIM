@@ -131,23 +131,23 @@ describe("official editor status and Array-panel labels follow the app language"
       [],
       true,
       [],
-      "Daylight skipped — no official room windows. / 採光已略過 — 沒有官方房間窗戶。"
+      "Daylight skipped — no official room windows or skylights. / 採光已略過 — 沒有官方房間窗戶或天窗。"
     );
     both(
       raw,
-      "Calculation complete (client-side) · Daylight skipped — no official room windows.",
-      "客戶端計算完成 · 採光已略過 — 沒有官方房間窗戶。"
+      "Calculation complete (client-side) · Daylight skipped — no official room windows or skylights.",
+      "客戶端計算完成 · 採光已略過 — 沒有官方房間窗戶或天窗。"
     );
     const withSkip = formatCalcCompleteStatus(
       [{ id: "r2", name: "Empty" }],
       true,
       [],
-      "Daylight skipped — no official room windows. / 採光已略過 — 沒有官方房間窗戶。"
+      "Daylight skipped — no official room windows or skylights. / 採光已略過 — 沒有官方房間窗戶或天窗。"
     );
     both(
       withSkip,
-      "Calculation complete (client-side) · skipped Empty (no fixtures) · Daylight skipped — no official room windows.",
-      "客戶端計算完成 · 已跳過 Empty（沒有燈具） · 採光已略過 — 沒有官方房間窗戶。"
+      "Calculation complete (client-side) · skipped Empty (no fixtures) · Daylight skipped — no official room windows or skylights.",
+      "客戶端計算完成 · 已跳過 Empty（沒有燈具） · 採光已略過 — 沒有官方房間窗戶或天窗。"
     );
   });
 

@@ -1,6 +1,6 @@
 import {
   officialDaylightIncluded,
-  roomHasOfficialDaylightWindows,
+  roomHasOfficialDaylightSources,
   type ProjectSceneV2,
 } from "@luxsim/project-io";
 
@@ -27,7 +27,7 @@ export type CalcRoomsPlan =
 /**
  * Choose rooms for Calc room / Calc storey / Calc all.
  * Empty rooms (no fixtures) are skipped unless official daylight is included and
- * the room has room-hosted official windows. Skipping is not fatal unless none remain.
+ * the room has official daylight sources (room windows and/or skylights). Skipping is not fatal unless none remain.
  */
 export function planCalcRooms(scene: ProjectSceneV2, scope: CalcScope): CalcRoomsPlan {
   const rooms =
@@ -47,7 +47,7 @@ export function planCalcRooms(scene: ProjectSceneV2, scope: CalcScope): CalcRoom
   for (const room of rooms) {
     const hasFixtures = scene.instances.some((i) => i.roomId === room.id);
     const hasDaylight =
-      daylightOn && roomHasOfficialDaylightWindows(scene, room.id);
+      daylightOn && roomHasOfficialDaylightSources(scene, room.id);
     if (hasFixtures || hasDaylight) roomIds.push(room.id);
     else skippedEmpty.push({ id: room.id, name: room.name });
   }

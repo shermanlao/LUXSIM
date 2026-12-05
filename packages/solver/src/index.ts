@@ -6,6 +6,7 @@ export type {
   CalcResults,
   OfficialSkyType,
   DaylightWindowSpec,
+  DaylightSkylightSpec,
   DaylightCalcOptions,
   DaylightResults,
   CombinedIlluminanceSource,
@@ -20,7 +21,9 @@ export {
   CIE_OVERCAST_EH_OVER_LZ,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
   directSkyIlluminanceOverLz,
+  directSkyIlluminanceOverLzFromSkylight,
   sunRayHitsWindow,
+  sunRayHitsSkylight,
 } from "./daylight";
 export {
   solarPosition,

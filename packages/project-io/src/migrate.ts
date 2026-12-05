@@ -12,6 +12,7 @@ import type {
 } from "./types";
 import { officialNormalizeWindows } from "./official-windows";
 import { officialNormalizeDoors } from "./official-doors";
+import { officialNormalizeSkylights } from "./official-skylights";
 import { officialNormalizeDaylightSettings } from "./official-daylight";
 import type { CalcResults } from "../../solver/src/types";
 import { rectPolygon } from "./geometry";
@@ -71,6 +72,7 @@ export function defaultSceneV2(): ProjectSceneV2 {
     windows: [],
     daylight: officialNormalizeDaylightSettings(undefined),
     doors: [],
+    skylights: [],
     ui: {
       activeStoreyId: storeyId,
       activeRoomId: null,
@@ -125,6 +127,7 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     fixtureLibraryIds: libraryIds,
     windows: [],
     doors: [],
+    skylights: [],
     daylight: officialNormalizeDaylightSettings(undefined),
     instances: scene.luminaires.map((l) => ({
       instanceId: l.instanceId,
@@ -220,7 +223,7 @@ function normalizeRoom(room: RoomV2): RoomV2 {
   };
 }
 
-const EDITOR_TOOLS = new Set(["select", "drawRoom", "drawStoreyContour", "calibrate", "addWindow", "addDoor"]);
+const EDITOR_TOOLS = new Set(["select", "drawRoom", "drawStoreyContour", "calibrate", "addWindow", "addDoor", "addSkylight"]);
 
 function normalizeEditorTool(raw: unknown): ProjectSceneV2["ui"]["tool"] {
   if (typeof raw === "string" && EDITOR_TOOLS.has(raw)) {
@@ -262,6 +265,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     };
     next.windows = officialNormalizeWindows(scene.windows, next);
     next.doors = officialNormalizeDoors(scene.doors, next);
+    next.skylights = officialNormalizeSkylights(scene.skylights, next);
     next.daylight = officialNormalizeDaylightSettings(scene.daylight);
     return next;
   }

@@ -109,7 +109,7 @@ export interface OfficialWindow {
 
 /** Project-level official daylight settings (CIE overcast / clear / intermediate). */
 export interface OfficialDaylightSettings {
-  /** When true, Calculate also computes daylight for rooms with official room windows. */
+  /** When true, Calculate also computes daylight for rooms with official room windows and/or skylights. */
   include: boolean;
   /** Sky model: CIE overcast, clear, or intermediate. */
   skyType: OfficialSkyType;
@@ -158,6 +158,29 @@ export interface OfficialDoor {
   heightM: number;
   /** Threshold height above the finished floor, in metres (same model as a window sill). */
   sillHeightM: number;
+}
+
+/**
+ * Official skylight: a glazed rectangle in a room ceiling, not a hole in the room polygon.
+ * Lengths are stored in metres; the editor types them in millimetres.
+ * Axis-aligned in plan (scene XY). Daylight source together with official room-wall windows.
+ */
+export interface OfficialSkylight {
+  id: string;
+  storeyId: string;
+  /** Host room id — skylights are always room-ceiling openings. */
+  roomId: string;
+  /** Centre of the glazed rectangle in plan (metres, scene XY). */
+  center: Vec2;
+  /** Opening size along scene +X (metres). */
+  widthM: number;
+  /** Opening size along scene +Y (metres). */
+  depthM: number;
+  /**
+   * Visible light transmittance τ of the glazing (fraction 0.05–1).
+   * Omitted on older projects; treated as the clear-glass default 0.75.
+   */
+  visibleLightTransmittance?: number;
 }
 
 export interface RoomV2 {
@@ -339,6 +362,11 @@ export interface ProjectSceneV2 {
    */
   doors?: OfficialDoor[];
   /**
+   * Official skylights on room ceilings.
+   * Omitted on older projects (treated as none). Ceiling openings, not room-polygon holes.
+   */
+  skylights?: OfficialSkylight[];
+  /**
    * Official indoor daylight settings (CIE overcast first slice).
    * Omitted on older projects (treated as daylight off).
    */
@@ -351,7 +379,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */

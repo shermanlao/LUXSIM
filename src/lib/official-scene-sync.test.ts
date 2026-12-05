@@ -54,6 +54,7 @@ function emptyScene(): ProjectSceneV2 {
     fixtureLibraryIds: ["lum-a"],
     instances: [],
     windows: [],
+    skylights: [],
     doors: [],
     ui: {
       activeStoreyId: "s1",

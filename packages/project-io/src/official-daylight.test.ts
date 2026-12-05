@@ -6,8 +6,11 @@ import {
   officialDaylightIncluded,
   officialNormalizeDaylightSettings,
   officialWindowTau,
+  projectHasOfficialDaylightSources,
   projectHasOfficialDaylightWindows,
+  roomHasOfficialDaylightSources,
 } from "./official-daylight";
+import { officialAddSkylightAt } from "./official-skylights";
 import { officialAddWindowAt, officialWindowsOf } from "./official-windows";
 import type { ProjectSceneV2 } from "./types";
 
@@ -155,5 +158,32 @@ describe("official daylight settings and room calc", () => {
       groundReflectance: 2,
     });
     expect(clamped.groundReflectance).toBe(1);
+  });
+
+  it("calculates daylight from a skylight-only room (no windows)", () => {
+    let scene = roomScene();
+    const added = officialAddSkylightAt(scene, {
+      id: "sky_1",
+      storeyId: scene.ui.activeStoreyId,
+      point: { x: 2.5, y: 2 },
+      preferRoomId: "room_a",
+      widthM: 1.5,
+      depthM: 1.2,
+    });
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    scene = {
+      ...added.scene,
+      daylight: { include: true, skyType: "cie_overcast", designOutdoorHorizontalLux: 10000 },
+    };
+    expect(roomHasOfficialDaylightSources(scene, "room_a")).toBe(true);
+    expect(projectHasOfficialDaylightSources(scene)).toBe(true);
+    expect(projectHasOfficialDaylightWindows(scene)).toBe(false);
+    const dl = calculateOfficialRoomDaylight(scene, scene.rooms[0]!);
+    expect(dl).not.toBeNull();
+    if (!dl) return;
+    expect(dl.summary.dfAve).toBeGreaterThan(0.01);
+    expect(dl.summary.eave).toBeCloseTo(dl.summary.dfAve * 10000, 2);
+    expect(dl.meta.includesIrc).toBe(true);
   });
 });

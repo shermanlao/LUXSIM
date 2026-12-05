@@ -28,6 +28,8 @@ import {
   officialStoreyOutlineRing,
   officialWindowOpeningSpec,
   officialWindowsForHost,
+  officialSkylightsForRoom,
+  officialSkylightPlanRect,
   officialDoorOpeningSpec,
   officialDoorsForHost,
 } from "@luxsim/project-io";
@@ -562,9 +564,23 @@ export function createStoreyContourFloorGeometry(
   return createPolygonFloorGeometry(polygon, elevationM + 0.001);
 }
 
-export function createCeilingGeometry(room: RoomV2, elevationM: number): THREE.BufferGeometry | null {
+export function createCeilingGeometry(
+  room: RoomV2,
+  elevationM: number,
+  skylightHoles?: { minX: number; minY: number; maxX: number; maxY: number }[]
+): THREE.BufferGeometry | null {
   const shape = shapeFromPolygon(room.polygon);
   if (!shape) return null;
+  for (const hole of skylightHoles ?? []) {
+    if (!(hole.maxX > hole.minX + 1e-6) || !(hole.maxY > hole.minY + 1e-6)) continue;
+    const path = new THREE.Path();
+    path.moveTo(hole.minX, -hole.minY);
+    path.lineTo(hole.maxX, -hole.minY);
+    path.lineTo(hole.maxX, -hole.maxY);
+    path.lineTo(hole.minX, -hole.maxY);
+    path.closePath();
+    shape.holes.push(path);
+  }
   const geo = new THREE.ShapeGeometry(shape);
   geo.rotateX(-Math.PI / 2);
   const y = elevationM + Math.max(0.1, room.heightM) - 0.002;
@@ -911,6 +927,31 @@ const DOOR_LEAF_ANGLE_RAD = (36 * Math.PI) / 180;
 const DOOR_LEAF_THICKNESS_M = 0.04;
 
 /** Simple slightly-open inward door leaf in the same official 3D engine (no second engine). */
+
+export function createSkylightGlassGeometries(
+  skylights: { minX: number; minY: number; maxX: number; maxY: number }[],
+  elevationM: number,
+  roomHeightM: number
+): THREE.BufferGeometry[] {
+  const y = elevationM + Math.max(0.1, roomHeightM) - 0.004;
+  const out: THREE.BufferGeometry[] = [];
+  for (const s of skylights) {
+    if (!(s.maxX > s.minX + 1e-6) || !(s.maxY > s.minY + 1e-6)) continue;
+    const shape = new THREE.Shape();
+    shape.moveTo(s.minX, -s.minY);
+    shape.lineTo(s.maxX, -s.minY);
+    shape.lineTo(s.maxX, -s.maxY);
+    shape.lineTo(s.minX, -s.maxY);
+    shape.closePath();
+    const geo = new THREE.ShapeGeometry(shape);
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(0, y, 0);
+    geo.computeVertexNormals();
+    out.push(geo);
+  }
+  return out;
+}
+
 export function createDoorLeafGeometries(
   polygon: Vec2[] | { x: number; y: number }[],
   elevationM: number,
@@ -1442,11 +1483,29 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
         content.add(new THREE.Mesh(leaf, roomDoorMat));
       }
     }
-    const ceiling = createCeilingGeometry(room, elev);
+    const roomSkylights = officialSkylightsForRoom(opts.scene, room.id).map(officialSkylightPlanRect);
+    const ceiling = createCeilingGeometry(room, elev, roomSkylights);
     if (ceiling) {
       track(ceiling);
       content.add(new THREE.Mesh(ceiling, ceilMeshMat));
       content.add(new THREE.LineSegments(track(new THREE.EdgesGeometry(ceiling)), active ? edgeMatActive : edgeMat));
+    }
+    if (roomSkylights.length) {
+      const skylightGlassMat = track(
+        new THREE.MeshStandardMaterial({
+          color: 0x9fd4ee,
+          roughness: 0.08,
+          metalness: 0.02,
+          transparent: true,
+          opacity: 0.35,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      for (const glass of createSkylightGlassGeometries(roomSkylights, elev, room.heightM)) {
+        track(glass);
+        content.add(new THREE.Mesh(glass, skylightGlassMat));
+      }
     }
 
     if (opts.mode === "falsecolor") {

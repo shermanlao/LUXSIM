@@ -2,9 +2,10 @@ import {
   DEFAULT_STOREY_HEIGHT_M,
   MIN_STOREY_HEIGHT_M,
 } from "./official-storey-metrics";
-import type { FixtureInstance, OfficialDoor, OfficialWindow, ProjectSceneV2, RoomV2, Storey } from "./types";
+import type { FixtureInstance, OfficialDoor, OfficialSkylight, OfficialWindow, ProjectSceneV2, RoomV2, Storey } from "./types";
 import { officialCopyWindowsForStorey, officialWindowsOf } from "./official-windows";
 import { officialCopyDoorsForStorey, officialDoorsOf } from "./official-doors";
+import { officialCopySkylightsForStorey, officialSkylightsOf } from "./official-skylights";
 
 /** Elevation match used to treat a storey level as already taken. */
 export const COPY_STOREY_ELEVATION_EPS_M = 1e-6;
@@ -59,6 +60,7 @@ export type OfficialCopyStoreyInput = {
   nextInstanceId: () => string;
   nextWindowId?: () => string;
   nextDoorId?: () => string;
+  nextSkylightId?: () => string;
 };
 
 function refuse(
@@ -254,6 +256,15 @@ export function officialCopyStorey(
     roomIdMap,
     nextDoorId
   );
+  const nextSkylightId =
+    input.nextSkylightId ?? (() => `skylight_${Math.random().toString(36).slice(2, 10)}`);
+  const copiedSkylights: OfficialSkylight[] = officialCopySkylightsForStorey(
+    scene,
+    source.id,
+    storey,
+    roomIdMap,
+    nextSkylightId
+  );
 
   return {
     ok: true,
@@ -264,6 +275,7 @@ export function officialCopyStorey(
       instances: [...scene.instances, ...copiedInstances],
       windows: [...officialWindowsOf(scene), ...copiedWindows],
       doors: [...officialDoorsOf(scene), ...copiedDoors],
+      skylights: [...officialSkylightsOf(scene), ...copiedSkylights],
       ui: { ...scene.ui, activeStoreyId: storey.id, activeRoomId: null },
     },
     status: formatCopyStoreySuccessStatus(source.name, name, elevationM),

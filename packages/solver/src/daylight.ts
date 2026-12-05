@@ -17,6 +17,7 @@ import { sunDirectionScene, type SolarPosition } from "./solar";
 import type {
   DaylightCalcOptions,
   DaylightResults,
+  DaylightSkylightSpec,
   DaylightWindowSpec,
   OfficialSkyType,
 } from "./types";
@@ -31,11 +32,11 @@ export const DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX = 10_000;
 export const CIE_OVERCAST_EH_OVER_LZ = (7 / 9) * Math.PI;
 
 const DISCLAIMER_OVERCAST =
-  "LUXSIM design-assist daylight (CIE overcast, direct sky through windows + simplified IRC + simplified ERC from ground). Not certified. Verify critical projects with a certified daylight tool.";
+  "LUXSIM design-assist daylight (CIE overcast, direct sky through windows and skylights + simplified IRC + simplified ERC from ground). Not certified. Verify critical projects with a certified daylight tool.";
 const DISCLAIMER_CLEAR =
-  "LUXSIM design-assist daylight (CIE clear sky + direct sun through windows + simplified IRC + simplified ERC from ground). Not certified.";
+  "LUXSIM design-assist daylight (CIE clear sky + direct sun through windows and skylights + simplified IRC + simplified ERC from ground). Not certified.";
 const DISCLAIMER_INTERMEDIATE =
-  "LUXSIM design-assist daylight (CIE intermediate sky + direct sun through windows + simplified IRC + simplified ERC from ground). Not certified.";
+  "LUXSIM design-assist daylight (CIE intermediate sky + direct sun through windows and skylights + simplified IRC + simplified ERC from ground). Not certified.";
 
 /** Relative CIE overcast luminance L(γ)/Lz = (1 + 2 sin γ) / 3. γ = elevation above horizon (rad). */
 export function cieOvercastRelativeLuminance(elevationRad: number): number {
@@ -178,16 +179,107 @@ export function sunRayHitsWindow(
   return true;
 }
 
+
+/**
+ * Direct-sky illuminance / Lz at one workplane point from one horizontal skylight.
+ * Opening normal faces into the room (downward); receiving plane is horizontal.
+ */
+export function directSkyIlluminanceOverLzFromSkylight(
+  point: { x: number; y: number; z: number },
+  skylight: DaylightSkylightSpec,
+  opts?: { widthDivs?: number; depthDivs?: number }
+): number {
+  return integrateSkylightSky(point, skylight, (elev) => cieOvercastRelativeLuminance(elev), opts);
+}
+
+function integrateSkylightSky(
+  point: { x: number; y: number; z: number },
+  skylight: DaylightSkylightSpec,
+  relativeL: (elev: number, azFromSun: number) => number,
+  opts?: { widthDivs?: number; depthDivs?: number }
+): number {
+  const widthDivs = Math.max(2, Math.min(24, opts?.widthDivs ?? 8));
+  const depthDivs = Math.max(2, Math.min(24, opts?.depthDivs ?? 8));
+  const tau = clampTau(skylight.visibleLightTransmittance);
+  const zOpen = skylight.zM;
+  if (!(zOpen > point.z + 1e-6)) return 0;
+  const w = skylight.maxX - skylight.minX;
+  const d = skylight.maxY - skylight.minY;
+  if (!(w > 1e-6) || !(d > 1e-6)) return 0;
+  const areaFull = w * d;
+  const areaPatch = areaFull / (widthDivs * depthDivs);
+  const patchU = 1 / widthDivs;
+  const patchV = 1 / depthDivs;
+  let sum = 0;
+  for (let j = 0; j < depthDivs; j += 1) {
+    const v = (j + 0.5) * patchV;
+    const wy = skylight.minY + d * v;
+    for (let i = 0; i < widthDivs; i += 1) {
+      const u = (i + 0.5) * patchU;
+      const wx = skylight.minX + w * u;
+      const dx = wx - point.x;
+      const dy = wy - point.y;
+      const dz = zOpen - point.z;
+      const distSq = dx * dx + dy * dy + dz * dz;
+      if (distSq < 1e-8) continue;
+      const dist = Math.sqrt(distSq);
+      const inv = 1 / dist;
+      const dirx = dx * inv;
+      const diry = dy * inv;
+      const dirz = dz * inv;
+      // Workplane horizontal: cosΘ = dir·up
+      if (!(dirz > 0)) continue;
+      // Opening faces into room (downward normal). From patch to point: -dir.
+      // cosα = (-dir)·(0,0,-1) = dirz
+      const cosAlpha = dirz;
+      const elev = Math.asin(Math.min(1, Math.max(-1, dirz)));
+      const az = Math.atan2(dirx, diry);
+      const relL = relativeL(elev, az);
+      if (!(relL > 0)) continue;
+      const dOmega = (areaPatch * cosAlpha) / distSq;
+      sum += relL * tau * dirz * dOmega;
+    }
+  }
+  return sum;
+}
+
+/**
+ * True when the ray from `point` along unit direction `dir` (toward the sun)
+ * intersects the horizontal skylight rectangle (room/roof self-occlusion only).
+ */
+export function sunRayHitsSkylight(
+  point: { x: number; y: number; z: number },
+  dir: { x: number; y: number; z: number },
+  skylight: DaylightSkylightSpec
+): boolean {
+  if (!(dir.z > 1e-8)) return false;
+  const dz = skylight.zM - point.z;
+  if (!(dz > 1e-6)) return false;
+  const t = dz / dir.z;
+  if (!(t > 1e-6)) return false;
+  const hx = point.x + dir.x * t;
+  const hy = point.y + dir.y * t;
+  if (hx < skylight.minX - 1e-6 || hx > skylight.maxX + 1e-6) return false;
+  if (hy < skylight.minY - 1e-6 || hy > skylight.maxY + 1e-6) return false;
+  return true;
+}
+
 function directSunIlluminance(
   point: { x: number; y: number; z: number },
   windows: DaylightWindowSpec[],
   sunDir: { x: number; y: number; z: number },
-  Ebn: number
+  Ebn: number,
+  skylights: DaylightSkylightSpec[] = []
 ): number {
   if (!(Ebn > 0) || !(sunDir.z > 0)) return 0;
   for (const w of windows) {
     if (!sunRayHitsWindow(point, sunDir, w)) continue;
     const tau = clampTau(w.visibleLightTransmittance);
+    return Ebn * tau * sunDir.z;
+  }
+  for (const s of skylights) {
+    if (!sunRayHitsSkylight(point, sunDir, s)) continue;
+    const tau = clampTau(s.visibleLightTransmittance);
     return Ebn * tau * sunDir.z;
   }
   return 0;
@@ -395,6 +487,9 @@ function calculateOvercast(options: DaylightCalcOptions): DaylightResults {
       for (const w of windows) {
         sum += directSkyIlluminanceOverLz(p, w);
       }
+      for (const s of options.skylights ?? []) {
+        sum += directSkyIlluminanceOverLzFromSkylight(p, s);
+      }
       eOverLz[idx] = sum;
     }
   }
@@ -524,26 +619,25 @@ function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
       if (g.mask) g.mask[idx] = true;
       const p = { x: lx, y: ly, z: g.z };
       let eSky = 0;
+      const relClear = (elev: number, azFromPosY: number) => {
+        const viewAzGeo = azFromPosY + (north * Math.PI) / 180;
+        let dAz = viewAzGeo - sunAz;
+        while (dAz > Math.PI) dAz -= 2 * Math.PI;
+        while (dAz < -Math.PI) dAz += 2 * Math.PI;
+        return cieClearFamilyRelativeLuminance(elev, sunElev, dAz, cfg.params);
+      };
       if (Lz > 0 && sunElev > 0) {
         for (const w of options.windows) {
-          eSky +=
-            Lz *
-            integrateWindowSky(
-              p,
-              w,
-              (elev, azFromPosY) => {
-                // azFromPosY is atan2(x,y) of view dir; convert to az from sun (geographic sense via north)
-                const viewAzGeo = azFromPosY + (north * Math.PI) / 180;
-                let dAz = viewAzGeo - sunAz;
-                while (dAz > Math.PI) dAz -= 2 * Math.PI;
-                while (dAz < -Math.PI) dAz += 2 * Math.PI;
-                return cieClearFamilyRelativeLuminance(elev, sunElev, dAz, cfg.params);
-              }
-            );
+          eSky += Lz * integrateWindowSky(p, w, relClear);
+        }
+        for (const s of options.skylights ?? []) {
+          eSky += Lz * integrateSkylightSky(p, s, relClear);
         }
       }
       const eSun =
-        sunDir && Ebn > 0 ? directSunIlluminance(p, options.windows, sunDir, Ebn) : 0;
+        sunDir && Ebn > 0
+          ? directSunIlluminance(p, options.windows, sunDir, Ebn, options.skylights ?? [])
+          : 0;
       lux[idx] = eSky + eSun;
     }
   }

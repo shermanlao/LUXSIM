@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" role="img" aria-labelledby="t d">
   <title id="t">Site, sky type, date/time and sun for official daylight</title>
-  <desc id="d">Set latitude, longitude, north from +Y, ground reflectance, civil local date and time in Asia/Hong_Kong, choose CIE overcast, clear or intermediate, then Calculate. DF is overcast only (includes ERC + IRC); clear and intermediate include direct sun through room windows plus ERC and IRC.</desc>
+  <desc id="d">Set latitude, longitude, north from +Y, ground reflectance, civil local date and time in Asia/Hong_Kong, choose CIE overcast, clear or intermediate, then Calculate. DF is overcast only (includes ERC + IRC); clear and intermediate include direct sun through room windows plus ERC and IRC. Skylights add ceiling daylight with windows.</desc>
   <rect width="840" height="300" fill="#0f1c24"/>
   <g font-family="Inter, Segoe UI, sans-serif">
     <rect x="20" y="16" width="400" height="200" rx="6" fill="#0a1218" stroke="#2a3842"/>

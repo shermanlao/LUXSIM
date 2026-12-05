@@ -30,6 +30,8 @@ import {
   officialWindowHostPolygon,
   officialWindowPlanEnds,
   officialWindowEdge,
+  officialSkylightsOnStorey,
+  officialSkylightPlanRect,
   officialDoorsOnStorey,
   officialDoorPlanEnds,
 } from "@luxsim/project-io";
@@ -179,6 +181,16 @@ type Props = {
   onMoveDoorOffset?: (doorId: string, offsetM: number, opts?: { discrete?: boolean }) => void;
   onDeleteDoor?: (doorId: string) => void;
   onCancelAddDoor?: () => void;
+  selectedSkylightId?: string | null;
+  onSelectSkylight?: (id: string | null) => void;
+  onAddSkylightAt?: (point: Vec2) => void;
+  onMoveSkylightCenter?: (
+    skylightId: string,
+    center: { x: number; y: number },
+    opts?: { discrete?: boolean }
+  ) => void;
+  onDeleteSkylight?: (skylightId: string) => void;
+  onCancelAddSkylight?: () => void;
 };
 
 function isTypingField(el: EventTarget | null) {
@@ -254,6 +266,12 @@ export function TopView2D({
   onMoveDoorOffset,
   onDeleteDoor,
   onCancelAddDoor,
+  selectedSkylightId = null,
+  onSelectSkylight,
+  onAddSkylightAt,
+  onMoveSkylightCenter,
+  onDeleteSkylight,
+  onCancelAddSkylight,
 }: Props) {
   const anyFilletPickActive = filletPickActive || filletAllPickActive;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -457,6 +475,7 @@ export function TopView2D({
   }
 
   const storeyWindows = officialWindowsOnStorey(scene, storeyId);
+  const storeySkylights = officialSkylightsOnStorey(scene, storeyId);
   const storeyDoors = officialDoorsOnStorey(scene, storeyId);
 
   const dxfWorldEntities = useMemo(
@@ -599,6 +618,21 @@ export function TopView2D({
       if (e.key === "Escape" && scene.ui.tool === "addDoor") {
         e.preventDefault();
         onCancelAddDoor?.();
+        return;
+      }
+      if (e.key === "Escape" && scene.ui.tool === "addSkylight") {
+        e.preventDefault();
+        onCancelAddSkylight?.();
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedSkylightId &&
+        onDeleteSkylight &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteSkylight(selectedSkylightId);
         return;
       }
       if (
@@ -1233,6 +1267,10 @@ export function TopView2D({
             onAddDoorAt(w, addWindowPickDistanceM(e.clientX, e.clientY));
             return;
           }
+          if (scene.ui.tool === "addSkylight" && onAddSkylightAt && !readOnly) {
+            onAddSkylightAt(w);
+            return;
+          }
           setActiveVertex(null);
           onSelect(null);
           onSelectWindow?.(null);
@@ -1323,6 +1361,12 @@ export function TopView2D({
                   e.stopPropagation();
                   const snapped = snappedWorldAt(e.clientX, e.clientY);
                   onAddDoorAt({ x: snapped.x, y: snapped.y }, addWindowPickDistanceM(e.clientX, e.clientY));
+                  return;
+                }
+                if (scene.ui.tool === "addSkylight" && onAddSkylightAt && !readOnly) {
+                  e.stopPropagation();
+                  const snapped = snappedWorldAt(e.clientX, e.clientY);
+                  onAddSkylightAt({ x: snapped.x, y: snapped.y });
                   return;
                 }
                 if (drawing || scene.ui.tool === "calibrate") return;
@@ -1683,6 +1727,72 @@ export function TopView2D({
           />
         )}
 
+
+        {storeySkylights.map((skylightItem) => {
+          const rect = officialSkylightPlanRect(skylightItem);
+          const selected = skylightItem.id === selectedSkylightId;
+          const stroke = selected ? "#e8c27a" : "#7ec8a3";
+          const a = toScreen(rect.minX, rect.minY);
+          const b = toScreen(rect.maxX, rect.minY);
+          const c = toScreen(rect.maxX, rect.maxY);
+          const d = toScreen(rect.minX, rect.maxY);
+          const pts = `${a.x},${a.y} ${b.x},${b.y} ${c.x},${c.y} ${d.x},${d.y}`;
+          return (
+            <g
+              key={skylightItem.id}
+              data-official-skylight={skylightItem.id}
+              data-official-skylight-selected={selected ? "true" : undefined}
+              style={{ cursor: "pointer" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || panningRef.current) return;
+                e.stopPropagation();
+                onSelectSkylight?.(skylightItem.id);
+                onSelect(null);
+                onSelectWindow?.(null);
+                onSelectDoor?.(null);
+                if (
+                  readOnly ||
+                  scene.ui.tool === "addWindow" ||
+                  scene.ui.tool === "addDoor" ||
+                  scene.ui.tool === "addSkylight"
+                ) {
+                  return;
+                }
+                if (!onMoveSkylightCenter) return;
+                const startWorld = toWorld(e.clientX, e.clientY);
+                const origin = { ...skylightItem.center };
+                const onMove = (ev: MouseEvent) => {
+                  const now = toWorld(ev.clientX, ev.clientY);
+                  onMoveSkylightCenter(skylightItem.id, {
+                    x: origin.x + (now.x - startWorld.x),
+                    y: origin.y + (now.y - startWorld.y),
+                  });
+                };
+                const finish = (ev: MouseEvent) => {
+                  window.removeEventListener("mousemove", onMove);
+                  window.removeEventListener("mouseup", finish);
+                  const now = toWorld(ev.clientX, ev.clientY);
+                  onMoveSkylightCenter(
+                    skylightItem.id,
+                    {
+                      x: origin.x + (now.x - startWorld.x),
+                      y: origin.y + (now.y - startWorld.y),
+                    },
+                    { discrete: true }
+                  );
+                };
+                window.addEventListener("mousemove", onMove);
+                window.addEventListener("mouseup", finish);
+              }}
+            >
+              <polygon points={pts} fill={selected ? "rgba(232,194,122,0.18)" : "rgba(126,200,163,0.14)"} stroke="transparent" strokeWidth={10} />
+              <polygon points={pts} fill="none" stroke={stroke} strokeWidth={selected ? 2.5 : 2} />
+              <line x1={a.x} y1={a.y} x2={c.x} y2={c.y} stroke={stroke} strokeWidth={1} opacity={0.7} />
+              <line x1={b.x} y1={b.y} x2={d.x} y2={d.y} stroke={stroke} strokeWidth={1} opacity={0.7} />
+            </g>
+          );
+        })}
+
         {storeyWindows.map((windowItem) => {
           const polygon = officialWindowHostPolygon(scene, windowItem);
           if (!polygon) return null;
@@ -1712,7 +1822,8 @@ export function TopView2D({
                 e.stopPropagation();
                 onSelectWindow?.(windowItem.id);
                 onSelect(null);
-                if (readOnly || scene.ui.tool === "addWindow" || scene.ui.tool === "addDoor") return;
+                onSelectSkylight?.(null);
+                if (readOnly || scene.ui.tool === "addWindow" || scene.ui.tool === "addDoor" || scene.ui.tool === "addSkylight") return;
                 if (!edge || !onMoveWindowOffset) return;
                 windowDragRef.current = { id: windowItem.id, a: edge.a, b: edge.b };
                 const finish = (ev: MouseEvent) => {
@@ -1802,7 +1913,8 @@ export function TopView2D({
                 onSelectDoor?.(doorItem.id);
                 onSelect(null);
                 onSelectWindow?.(null);
-                if (readOnly || scene.ui.tool === "addWindow" || scene.ui.tool === "addDoor") return;
+                onSelectSkylight?.(null);
+                if (readOnly || scene.ui.tool === "addWindow" || scene.ui.tool === "addDoor" || scene.ui.tool === "addSkylight") return;
                 if (!edge || !onMoveDoorOffset) return;
                 doorDragRef.current = { id: doorItem.id, a: edge.a, b: edge.b };
                 const finish = (ev: MouseEvent) => {
