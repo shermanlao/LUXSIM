@@ -94,6 +94,7 @@ export function HelpTip({ helpKey }: { helpKey: string }) {
             style={{
               top: placement?.top ?? 0,
               left: placement?.left ?? 0,
+              maxHeight: placement?.maxHeight,
               visibility: placement ? "visible" : "hidden",
             }}
           >

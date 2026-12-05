@@ -52,9 +52,14 @@ export function useOfficialFloatingPlacement(
         return;
       }
       const boxEl = boxRef.current;
+      // Prefer scrollHeight so a max-height clamp does not hide the true content
+      // size when deciding below vs above and the remaining-space maxHeight.
+      const measuredHeight = boxEl
+        ? Math.max(boxEl.offsetHeight, boxEl.scrollHeight)
+        : 0;
       const size = {
         width: boxEl?.offsetWidth || fallbackWidth,
-        height: boxEl?.offsetHeight || fallbackHeight,
+        height: measuredHeight || fallbackHeight,
       };
       setPlacement(officialPlaceFloatingBox(rect, size, viewport, { gap, margin }));
     };

@@ -152,11 +152,15 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
     expect(zIndexValue(popover, vars)).toBe(cssNumber(vars["--official-stack-popover"]));
     expect(zIndexValue(popover, vars)).toBeGreaterThan(cssNumber(vars["--official-stack-header"]));
     expect(zIndexValue(popover, vars)).toBeLessThan(200);
+    expect((popover["overflow-y"] ?? "").toLowerCase()).toBe("auto");
+    expect(popover["max-height"]).toBeTruthy();
 
     const navAuth = read("src/components/NavAuth.tsx");
     expect(navAuth).toContain('className="account-popover"');
     expect(navAuth).toContain("OfficialFloating");
     expect(navAuth).toContain("useOfficialFloatingPlacement");
+    expect(navAuth).toContain("maxHeight: placement?.maxHeight");
+    expect(navAuth).not.toMatch(/absolute[^\n]*account-popover|account-popover[^\n]*absolute/);
     const shell = read("src/components/AppShell.tsx");
     expect(shell).toContain("<NavAuth");
     expect(shell).toMatch(/<header[\s\S]*<NavAuth/);
@@ -245,10 +249,12 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
     expect(help).toContain("resolveOfficialTip");
     expect(help).not.toMatch(/absolute z-20 right-0 top-full/);
 
+    expect(help).toContain("maxHeight: placement?.maxHeight");
     const tip = mergedDecls(rules, ".official-help-tip");
     expect(tip.position).toBe("fixed");
     expect(zIndexValue(tip, vars)).toBe(cssNumber(vars["--official-stack-popover"]));
     expect(zIndexValue(tip, vars)).toBeLessThan(200);
+    expect((tip["overflow-y"] ?? "").toLowerCase()).toBe("auto");
 
     const overlay = read("src/components/OfficialOverlay.tsx");
     expect(overlay).toContain("export function OfficialFloating");

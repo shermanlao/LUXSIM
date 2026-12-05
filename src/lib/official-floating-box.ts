@@ -26,6 +26,12 @@ export type OfficialFloatingPlacement = {
   top: number;
   left: number;
   placed: "below" | "above";
+  /**
+   * Remaining viewport space in the chosen direction after the official gap
+   * and edge margin. Consumers set this as CSS max-height so a tall panel
+   * scrolls inside itself instead of running off-screen.
+   */
+  maxHeight: number;
 };
 
 export function officialRectFromDom(
@@ -63,8 +69,9 @@ export function officialAnchorIntersectsViewport(
 /**
  * Place a floating box relative to an anchor. Prefers below and right-aligned
  * (the previous HelpTip / Account menu). Flips above when it would overflow
- * the viewport bottom and there is more room above. Clamps into the viewport
- * without shrinking or scrolling the box.
+ * the viewport bottom and there is more room above. Returns maxHeight equal to
+ * the remaining space in the chosen direction so tall panels can scroll inside
+ * the viewport instead of being clipped.
  */
 export function officialPlaceFloatingBox(
   anchor: OfficialAnchorRect,
@@ -80,26 +87,28 @@ export function officialPlaceFloatingBox(
   const vh = Math.max(0, viewport.height);
 
   const belowTop = anchor.bottom + gap;
-  const aboveTop = anchor.top - gap - height;
-  const spaceBelow = vh - margin - belowTop;
-  const spaceAbove = anchor.top - gap - margin;
-  const fitsBelow = belowTop + height <= vh - margin;
-  const fitsAbove = aboveTop >= margin;
+  const spaceBelow = Math.max(0, vh - margin - belowTop);
+  const spaceAbove = Math.max(0, anchor.top - gap - margin);
+  const fitsBelow = height <= spaceBelow;
+  const fitsAbove = height <= spaceAbove;
 
   let placed: "below" | "above" = "below";
+  let maxHeight = spaceBelow;
   let top = belowTop;
   if (!fitsBelow && (fitsAbove || spaceAbove > spaceBelow)) {
     placed = "above";
-    top = aboveTop;
+    maxHeight = spaceAbove;
+    const usedHeight = Math.min(height, maxHeight);
+    top = anchor.top - gap - usedHeight;
+  } else {
+    maxHeight = spaceBelow;
+    top = belowTop;
   }
 
-  if (vh - 2 * margin >= height) {
-    const maxTop = Math.max(margin, vh - margin - height);
-    top = Math.min(Math.max(top, margin), maxTop);
-  } else {
-    // Taller than the viewport: pin to the top margin; do not invent a scroller.
-    top = margin;
-  }
+  // Keep the box inside the official edge margin even if space math rounds oddly.
+  if (top < margin) top = margin;
+  const maxTop = Math.max(margin, vh - margin - Math.min(height, maxHeight));
+  if (top > maxTop) top = maxTop;
 
   let left = anchor.right - width;
   if (vw - 2 * margin >= width) {
@@ -109,5 +118,5 @@ export function officialPlaceFloatingBox(
     left = margin;
   }
 
-  return { top, left, placed };
+  return { top, left, placed, maxHeight };
 }

@@ -49,6 +49,7 @@ describe("account and project lighting standard wiring", () => {
     expect(provider).toContain('body: JSON.stringify({ defaultLightingStandard: parsed })');
     expect(css).toMatch(/\.account-popover\s*\{[^}]*overflow-y:\s*auto;/);
     expect(css).toMatch(/\.account-popover\s*\{[^}]*max-height:/);
+    expect(nav).toContain("maxHeight: placement?.maxHeight");
   });
 
   it("makes Calculation assist follow the project's standard", () => {
