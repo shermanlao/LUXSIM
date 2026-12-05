@@ -192,6 +192,13 @@ export {
   roomHasOfficialDaylightWindows,
 } from "./official-daylight";
 export type { OfficialDaylightSettings } from "./types";
+export {
+  combineElectricAndDaylight,
+  officialDisplayIlluminanceResults,
+  roomHasDisplayIlluminance,
+} from "./official-combined-illuminance";
+export type { CombinedIlluminanceResults, CombinedIlluminanceSource } from "./types";
+
 
 export {
   ADD_DOOR_HINT_STATUS,

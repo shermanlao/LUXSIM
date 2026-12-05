@@ -3,6 +3,7 @@ import {
   calculateOfficialRoomDaylight,
   calculateRoomWalls,
   clipResultsToPolygon,
+  combineElectricAndDaylight,
   officialDaylightIncluded,
   roomToCalcOptions,
   type FixtureInstance,
@@ -67,6 +68,13 @@ export function clearResultsForRooms(
     }
     next.daylightByRoomId = nextDaylight;
   }
+  if (results.combinedByRoomId) {
+    const nextCombined = { ...results.combinedByRoomId };
+    for (const id of roomIds) {
+      delete nextCombined[id];
+    }
+    next.combinedByRoomId = nextCombined;
+  }
   return next;
 }
 
@@ -128,10 +136,12 @@ export async function runClientCalcForRooms(
   const nextByRoom = { ...results.byRoomId };
   const nextWalls = { ...(results.wallsByRoomId ?? {}) };
   const nextDaylight = { ...(results.daylightByRoomId ?? {}) };
+  const nextCombined = { ...(results.combinedByRoomId ?? {}) };
   const includeDaylight = officialDaylightIncluded(scene);
 
   for (const room of targetRooms) {
     const inst = scene.instances.filter((i) => i.roomId === room.id);
+    let electric: CalcResults | null = null;
     if (inst.length) {
       const photometry: Record<string, PhotometricData> = {};
       const watts: Record<string, number | null | undefined> = {};
@@ -144,6 +154,7 @@ export async function runClientCalcForRooms(
       let calc: CalcResults = await runSolver(opts);
       calc = clipResultsToPolygon(room, calc, opts.luminaires);
       nextByRoom[room.id] = calc;
+      electric = calc;
       try {
         nextWalls[room.id] = calculateRoomWalls({
           room,
@@ -155,14 +166,26 @@ export async function runClientCalcForRooms(
         // Wall surfaces are additive; incomplete IES should not drop workplane results.
         delete nextWalls[room.id];
       }
+    } else {
+      // Daylight-only path: do not invent electric numbers; clear any stale electric.
+      delete nextByRoom[room.id];
+      delete nextWalls[room.id];
     }
 
     if (includeDaylight) {
       const daylight = calculateOfficialRoomDaylight(scene, room);
-      if (daylight) nextDaylight[room.id] = daylight;
-      else delete nextDaylight[room.id];
+      if (daylight) {
+        nextDaylight[room.id] = daylight;
+        const combined = combineElectricAndDaylight(electric, daylight);
+        if (combined) nextCombined[room.id] = combined;
+        else delete nextCombined[room.id];
+      } else {
+        delete nextDaylight[room.id];
+        delete nextCombined[room.id];
+      }
     } else {
       delete nextDaylight[room.id];
+      delete nextCombined[room.id];
     }
   }
 
@@ -171,6 +194,7 @@ export async function runClientCalcForRooms(
     byRoomId: nextByRoom,
     wallsByRoomId: nextWalls,
     ...(Object.keys(nextDaylight).length ? { daylightByRoomId: nextDaylight } : {}),
+    ...(Object.keys(nextCombined).length ? { combinedByRoomId: nextCombined } : {}),
   };
 }
 

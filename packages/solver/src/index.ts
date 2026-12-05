@@ -8,6 +8,8 @@ export type {
   DaylightWindowSpec,
   DaylightCalcOptions,
   DaylightResults,
+  CombinedIlluminanceSource,
+  CombinedIlluminanceResults,
 } from "./types";
 export { calculate } from "./calculate";
 export {

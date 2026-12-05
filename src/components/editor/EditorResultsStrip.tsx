@@ -1,12 +1,13 @@
 "use client";
 
 import { clampMf, resultsStripLpdMetric, type En12464Check } from "@luxsim/project-io";
-import type { CalcResults, DaylightResults } from "@luxsim/solver";
+import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
 type Props = {
   results: CalcResults | null;
   daylightResults?: DaylightResults | null;
+  combinedResults?: CombinedIlluminanceResults | null;
   en12464Check: En12464Check | null;
   maintenanceFactor: number;
   roomName: string | null;
@@ -18,6 +19,7 @@ type Props = {
 export function EditorResultsStrip({
   results,
   daylightResults = null,
+  combinedResults = null,
   en12464Check,
   maintenanceFactor,
   roomName,
@@ -28,6 +30,7 @@ export function EditorResultsStrip({
   const mf = clampMf(maintenanceFactor);
   const s = results?.summary;
   const d = daylightResults?.summary;
+  const c = combinedResults?.summary;
   const lpdMetric = resultsStripLpdMetric(s?.lpd, s?.eave);
 
   return (
@@ -47,14 +50,17 @@ export function EditorResultsStrip({
         )}
       </div>
       <div className="cad-results-metrics">
-        <Metric label="Ēm" value={s ? `${s.eave.toFixed(0)} lx` : "—"} />
+        <Metric
+          label={d || c ? tx("Electric Ēm / 電燈 Ēm") : "Ēm"}
+          value={s ? `${s.eave.toFixed(0)} lx` : "—"}
+        />
         <Metric
           label={tx("Maint. Ēm / 維持 Ēm")}
           value={s ? `${(s.eave * mf).toFixed(0)} lx` : "—"}
           sub={`MF ${mf.toFixed(2)}`}
         />
         <Metric
-          label="Uo"
+          label={d || c ? tx("Electric Uo / 電燈 Uo") : "Uo"}
           value={s ? s.uo.toFixed(2) : "—"}
           sub={s ? `Emin ${s.emin.toFixed(0)} lx` : undefined}
         />
@@ -96,6 +102,24 @@ export function EditorResultsStrip({
               label={tx("Daylight Uo / 日光 Uo")}
               value={d.uo.toFixed(2)}
               sub={`Emin ${d.emin.toFixed(0)} · Emax ${d.emax.toFixed(0)} lx`}
+            />
+          </>
+        )}
+        {c && (
+          <>
+            <Metric
+              label={tx("Combined Ēm / 合併 Ēm")}
+              value={`${c.eave.toFixed(0)} lx`}
+              sub={
+                combinedResults?.source === "daylight"
+                  ? tx("Daylight only / 僅日光")
+                  : tx("Electric + daylight / 電燈＋日光")
+              }
+            />
+            <Metric
+              label={tx("Combined Uo / 合併 Uo")}
+              value={c.uo.toFixed(2)}
+              sub={`Emin ${c.emin.toFixed(0)} · Emax ${c.emax.toFixed(0)} lx`}
             />
           </>
         )}

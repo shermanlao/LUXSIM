@@ -6,7 +6,7 @@ import type {
   ResultsV2,
   RoomV2,
 } from "@luxsim/project-io";
-import { officialIsoluxModelForRoom } from "@luxsim/project-io";
+import { officialDisplayIlluminanceResults, officialIsoluxModelForRoom } from "@luxsim/project-io";
 
 export type OfficialPlanIsoluxEntry = { room: RoomV2; model: IsoluxModel };
 
@@ -39,7 +39,7 @@ export function officialPlanIsoluxModels(input: {
   if (!showFalseColor && !showIsolines && !showValueLabels) return [];
   const out: OfficialPlanIsoluxEntry[] = [];
   for (const room of rooms) {
-    const model = officialIsoluxModelForRoom(room, results.byRoomId[room.id], {
+    const model = officialIsoluxModelForRoom(room, officialDisplayIlluminanceResults(results, room.id), {
       mode: showFalseColor ? "falsecolor" : "isolines",
       fixtures: fixtures.filter((i) => i.roomId === room.id),
       targetLongSide,
@@ -73,7 +73,12 @@ export function officialPlanIsoluxModelKey(input: {
       : "auto";
   const rooms = input.roomIds.join(",");
   const instances = (input.instanceIds ?? []).join(",");
-  const resultRooms = Object.keys(input.results.byRoomId).sort().join(",");
+  const resultRooms = [
+    ...Object.keys(input.results.byRoomId),
+    ...Object.keys(input.results.combinedByRoomId ?? {}),
+  ]
+    .sort()
+    .join(",");
   return [
     rooms,
     resultRooms,

@@ -670,6 +670,9 @@ export function BuildingEditor({
   const activeDaylightResults = activeRoom
     ? results.daylightByRoomId?.[activeRoom.id] ?? null
     : null;
+  const activeCombinedResults = activeRoom
+    ? results.combinedByRoomId?.[activeRoom.id] ?? null
+    : null;
   const stripResults = activeResults ?? storeyAggregate?.results ?? null;
   const daylightSettings = officialDaylightOf(scene);
   const en12464Check = useMemo(() => {
@@ -4219,6 +4222,9 @@ export function BuildingEditor({
   const stripDaylightForDisplay = mobileReview
     ? (reviewStripRoom ? results.daylightByRoomId?.[reviewStripRoom.id] ?? null : null)
     : activeDaylightResults;
+  const stripCombinedForDisplay = mobileReview
+    ? (reviewStripRoom ? results.combinedByRoomId?.[reviewStripRoom.id] ?? null : null)
+    : activeCombinedResults;
   const reviewEn12464Check =
     mobileReview && reviewStripRoom && reviewStripResults
       ? evaluateEn12464({
@@ -6147,6 +6153,7 @@ export function BuildingEditor({
         selection={reviewSelection}
         results={stripResultsForDisplay}
         daylightResults={stripDaylightForDisplay}
+        combinedResults={stripCombinedForDisplay}
         en12464Check={reviewEn12464Check}
         maintenanceFactor={
           reviewSelectedRow?.mf
@@ -6177,6 +6184,7 @@ export function BuildingEditor({
       <EditorResultsStrip
         results={stripResultsForDisplay}
         daylightResults={stripDaylightForDisplay}
+        combinedResults={stripCombinedForDisplay}
         en12464Check={activeRoom ? en12464Check : null}
         maintenanceFactor={
           stripRoomForDisplay

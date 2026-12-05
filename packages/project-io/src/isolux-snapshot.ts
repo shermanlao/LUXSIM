@@ -7,6 +7,7 @@
 
 import type { CalcResults } from "../../solver/src/types";
 import type { FixtureInstance, ProjectSceneV2, ResultsV2, RoomV2 } from "./types";
+import { officialDisplayIlluminanceResults } from "./official-combined-illuminance";
 import {
   buildIsoluxModel,
   type FalseColorScale,
@@ -83,12 +84,16 @@ export function officialIsoluxModelsByRoom(
   const isolineSettings = opts?.isolineSettings ?? isolineSettingsFromUi(scene.ui);
   const out: Record<string, IsoluxModel> = {};
   for (const room of scene.rooms) {
-    const model = officialIsoluxModelForRoom(room, results.byRoomId[room.id], {
-      mode: opts?.mode,
-      fixtures: scene.instances.filter((i) => i.roomId === room.id),
-      targetLongSide: opts?.targetLongSide,
-      isolineSettings,
-    });
+    const model = officialIsoluxModelForRoom(
+      room,
+      officialDisplayIlluminanceResults(results, room.id),
+      {
+        mode: opts?.mode,
+        fixtures: scene.instances.filter((i) => i.roomId === room.id),
+        targetLongSide: opts?.targetLongSide,
+        isolineSettings,
+      }
+    );
     if (model) out[room.id] = model;
   }
   return out;
@@ -310,7 +315,7 @@ export async function collectOfficialIsoluxSnapshotsAsync(
 ): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const room of scene.rooms) {
-    const model = officialIsoluxModelForRoom(room, results.byRoomId[room.id], {
+    const model = officialIsoluxModelForRoom(room, officialDisplayIlluminanceResults(results, room.id), {
       mode: "isolines",
       fixtures: scene.instances.filter((i) => i.roomId === room.id),
       isolineSettings: isolineSettingsFromUi(scene.ui),

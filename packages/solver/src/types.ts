@@ -131,3 +131,32 @@ export interface DaylightResults {
     disclaimer: string;
   };
 }
+
+
+/** Workplane illuminance from electric + daylight (or daylight alone). */
+export type CombinedIlluminanceSource = "electric+daylight" | "daylight";
+
+export interface CombinedIlluminanceResults {
+  version: 1;
+  source: CombinedIlluminanceSource;
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    /** Row-major combined lux, length nx*ny */
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+  };
+  meta: {
+    calculatedAt: string;
+    disclaimer: string;
+  };
+}

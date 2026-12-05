@@ -7,7 +7,11 @@ import type {
   ResultsV2,
   RoomV2,
 } from "@luxsim/project-io";
-import { isoluxPxToWorld, officialIsoluxModelForRoom } from "@luxsim/project-io";
+import {
+  isoluxPxToWorld,
+  officialDisplayIlluminanceResults,
+  officialIsoluxModelForRoom,
+} from "@luxsim/project-io";
 import {
   OFFICIAL_ILLUMINANCE_DISPLAY_LIFT_M,
   officialIlluminanceFieldHeightM,
@@ -260,11 +264,16 @@ export function official3dIsoluxOverlaysForRooms(
   if (!results) return [];
   const out: Official3dIsoluxOverlay[] = [];
   for (const room of rooms) {
-    const overlay = official3dIsoluxOverlayForRoom(room, results.byRoomId[room.id], elevationM, {
-      fixtures: fixtures.filter((i) => i.roomId === room.id),
-      showWorkplane: opts?.showWorkplane,
-      isolineSettings: opts?.isolineSettings,
-    });
+    const overlay = official3dIsoluxOverlayForRoom(
+      room,
+      officialDisplayIlluminanceResults(results, room.id),
+      elevationM,
+      {
+        fixtures: fixtures.filter((i) => i.roomId === room.id),
+        showWorkplane: opts?.showWorkplane,
+        isolineSettings: opts?.isolineSettings,
+      }
+    );
     if (overlay) out.push(overlay);
   }
   return out;

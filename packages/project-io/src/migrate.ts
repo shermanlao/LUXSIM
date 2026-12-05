@@ -285,6 +285,7 @@ export function normalizeResults(
       byRoomId: r.byRoomId,
       ...(r.wallsByRoomId ? { wallsByRoomId: r.wallsByRoomId } : {}),
       ...(r.daylightByRoomId ? { daylightByRoomId: r.daylightByRoomId } : {}),
+      ...(r.combinedByRoomId ? { combinedByRoomId: r.combinedByRoomId } : {}),
     };
   }
   // v1 single CalcResults → attach to first room if present

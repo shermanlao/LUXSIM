@@ -10,6 +10,7 @@ import {
   fitRoomCamera,
   isolineSettingsFromUi,
   OFFICIAL_FALSE_COLOR_SCALE,
+  officialDisplayIlluminanceResults,
   type Camera3dView,
   type Display3dMode,
   type FalseColorScale,
@@ -194,7 +195,7 @@ export function renderOfficialReport3dIsolines(
   try {
     const isolineSettings = isolineSettingsFromUi(opts.scene.ui);
     for (const room of built.rooms) {
-      const res = opts.results?.byRoomId[room.id];
+      const res = officialDisplayIlluminanceResults(opts.results, room.id);
       if (!res) continue;
       const official = createOfficialFalseColorWorkplane(
         room,

@@ -17,12 +17,20 @@ export type FixtureChangeDecision =
 export function roomIdsWithResults(results: ResultsV2, roomIds: string[]): string[] {
   const walls = results.wallsByRoomId ?? {};
   const daylight = results.daylightByRoomId ?? {};
+  const combined = results.combinedByRoomId ?? {};
   const seen = new Set<string>();
   const out: string[] = [];
   for (const id of roomIds) {
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    if (results.byRoomId[id] != null || walls[id] != null || daylight[id] != null) out.push(id);
+    if (
+      results.byRoomId[id] != null ||
+      walls[id] != null ||
+      daylight[id] != null ||
+      combined[id] != null
+    ) {
+      out.push(id);
+    }
   }
   return out;
 }
@@ -64,16 +72,25 @@ export type DiscardResultsPlan =
 export function allRoomIdsWithResults(results: ResultsV2): string[] {
   const walls = results.wallsByRoomId ?? {};
   const daylight = results.daylightByRoomId ?? {};
+  const combined = results.combinedByRoomId ?? {};
   const seen = new Set<string>();
   const out: string[] = [];
   for (const id of [
     ...Object.keys(results.byRoomId ?? {}),
     ...Object.keys(walls),
     ...Object.keys(daylight),
+    ...Object.keys(combined),
   ]) {
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    if (results.byRoomId[id] != null || walls[id] != null || daylight[id] != null) out.push(id);
+    if (
+      results.byRoomId[id] != null ||
+      walls[id] != null ||
+      daylight[id] != null ||
+      combined[id] != null
+    ) {
+      out.push(id);
+    }
   }
   return out;
 }

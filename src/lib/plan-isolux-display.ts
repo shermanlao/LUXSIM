@@ -1,5 +1,5 @@
 import type { IsoluxMode, ResultsV2 } from "@luxsim/project-io";
-import { hasCalcGrid } from "@luxsim/project-io";
+import { roomHasDisplayIlluminance } from "@luxsim/project-io";
 
 export const DEFAULT_PLAN_ISOLUX_MODE: IsoluxMode = "falsecolor";
 
@@ -41,7 +41,7 @@ export function planIsoluxHasResults(
   roomId: string | null | undefined
 ): boolean {
   if (!roomId || !results) return false;
-  return hasCalcGrid(results.byRoomId[roomId]);
+  return roomHasDisplayIlluminance(results, roomId);
 }
 
 export function planIsoluxRoomIds(

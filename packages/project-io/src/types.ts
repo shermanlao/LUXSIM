@@ -1,11 +1,13 @@
 import type { PhotometricData } from "../../photometry/src/types";
 import type {
   CalcResults,
+  CombinedIlluminanceResults,
+  CombinedIlluminanceSource,
   DaylightResults,
   OfficialSkyType,
   RoomSpec,
 } from "../../solver/src/types";
-export type { CalcResults, DaylightResults, OfficialSkyType };
+export type { CalcResults, CombinedIlluminanceResults, CombinedIlluminanceSource, DaylightResults, OfficialSkyType };
 import type { EditorWorkflowMode } from "./editor-workflow";
 import type { MfBreakdown } from "./maintenance-factor";
 
@@ -421,6 +423,12 @@ export interface ResultsV2 {
    * Absent when daylight was never calculated. Electric byRoomId stays electric-only.
    */
   daylightByRoomId?: Record<string, DaylightResults>;
+  /**
+   * Official combined workplane illuminance (electric + daylight, or daylight alone).
+   * Absent when daylight was not included or was skipped. Never invents numbers when
+   * daylight is off.
+   */
+  combinedByRoomId?: Record<string, CombinedIlluminanceResults>;
 }
 
 export type AnyScene = SceneJson | ProjectSceneV2;

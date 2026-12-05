@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialStoreyOutlineRing, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialStoreyOutlineRing, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { OrbitViewBridge } from "./OrbitViewBridge";
@@ -410,7 +410,7 @@ export function BuildingScene3D({
               active={room.id === scene.ui.activeRoomId}
               display3d={display3d}
             />
-            {showWorkplane && !(results && results.byRoomId[room.id]) && (
+            {showWorkplane && !(results && officialDisplayIlluminanceResults(results, room.id)) && (
               <WorkplanePlate room={room} elev={elev} />
             )}
           </group>
@@ -420,7 +420,7 @@ export function BuildingScene3D({
           (display3d === "falsecolor" || display3d === "greyscale") &&
           results &&
           rooms.map((room) => {
-            const res = results.byRoomId[room.id];
+            const res = officialDisplayIlluminanceResults(results, room.id);
             const walls = results.wallsByRoomId?.[room.id] ?? [];
             if (!res && !walls.length) return null;
             const palette = display3d === "greyscale" ? "greyscale" : "falsecolor";
