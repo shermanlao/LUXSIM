@@ -168,6 +168,8 @@ export function reportProjectSummaryLines(
     products: number;
     floorArea: string;
     installedPower: string;
+    annualEnergy?: string;
+    leni?: string;
     totalFlux: string | null;
     efficacy: string | null;
   }
@@ -184,16 +186,26 @@ export function reportProjectSummaryLines(
     args.efficacy != null
       ? reportText(lang, `Overall luminous efficacy: ${args.efficacy}`, `整體光效：${args.efficacy}`)
       : reportText(lang, "Overall luminous efficacy: —", "整體光效：—");
-  return [
+  const lines = [
     reportText(lang, `Storeys: ${args.storeys}`, `樓層數：${args.storeys}`),
     reportText(lang, `Rooms: ${args.rooms}`, `房間數：${args.rooms}`),
     reportText(lang, `Fixture instances: ${args.instances}`, `燈具實例：${args.instances}`),
     reportText(lang, `Distinct products in library: ${args.products}`, `燈具庫內不同產品：${args.products}`),
     reportText(lang, `Total floor area (polygon): ${args.floorArea}`, `總樓面面積（多邊形）：${args.floorArea}`),
     reportText(lang, `Installed power: ${args.installedPower}`, `裝置功率：${args.installedPower}`),
-    flux,
-    efficacy,
   ];
+  if (args.annualEnergy) {
+    lines.push(
+      reportText(lang, `Annual lighting energy: ${args.annualEnergy}`, `年照明能耗：${args.annualEnergy}`)
+    );
+  }
+  if (args.leni) {
+    lines.push(
+      reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`)
+    );
+  }
+  lines.push(flux, efficacy);
+  return lines;
 }
 
 export function reportRoomListStats(

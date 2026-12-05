@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CalcResults } from "../../solver/src/types";
 import { rectPolygon } from "./geometry";
+import { resultsStripEnergyMetrics } from "./official-energy";
 import { aggregateStoreyResults } from "./storey-results";
 import type { ResultsV2, RoomV2 } from "./types";
 
@@ -94,6 +95,17 @@ describe("aggregateStoreyResults", () => {
     // Default 2500 h/a → 480 W × 2500 / 1000 = 1200 kWh/a; LENI = 12
     expect(agg.results.summary.annualEnergyKwh).toBeCloseTo(1200);
     expect(agg.results.summary.leni).toBeCloseTo(12);
+    const strip = resultsStripEnergyMetrics(
+      agg.results.summary.totalWatts,
+      agg.results.summary.areaM2,
+      agg.results.meta.annualOperatingHours ?? 2500,
+      agg.results.meta.occupancyFactor ?? 1,
+      agg.results.meta.constantIlluminanceFactor ?? 1,
+      agg.results.meta.daylightDependencyFactor ?? 1
+    );
+    expect(strip.energy).toBe("1200.0 kWh/a");
+    expect(strip.leni).toBe("12.00 kWh/m²·a");
+    expect(strip.power).toBe("480.0 W");
   });
 
   it("uses an illuminance-weighted maintenance factor across rooms", () => {

@@ -884,6 +884,11 @@ describe("official lighting energy guide", () => {
     expect(guide).toMatch(/automatic daylight-linked dimming/i);
     expect(guide).toMatch(/自動日光聯動調光/);
     expect(guide).toMatch(/user-settable only/i);
+    expect(guide).toMatch(/project-summary chapter/i);
+    expect(guide).toMatch(/專案摘要章節/);
+    expect(guide).toMatch(/when no room is selected/i);
+    expect(guide).toMatch(/未選房間時/);
+    expect(guide).toMatch(/storey totals/i);
     expect(guide).not.toMatch(/DIALux/);
     expect(existsSync(path.join(process.cwd(), "public/docs/guide/lighting-energy.svg"))).toBe(true);
     const figure = read("public/docs/guide/lighting-energy.svg");

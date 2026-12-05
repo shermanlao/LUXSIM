@@ -2,6 +2,8 @@ import { readFileSync } from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import { formatLpd, formatLpdPer100Lx, resultsStripLpdMetric } from "./report-model";
+import { resultsStripEnergyMetrics } from "./official-energy";
+import { reportProjectSummaryLines } from "./report-lang";
 
 const RECIPE_B_LPD = 3.0;
 const RECIPE_B_EAVE = 186.1138;
@@ -119,5 +121,109 @@ describe("EditorResultsStrip wiring", () => {
     expect(lpdBlock).toContain("energyMetric.leni");
     expect(lpdBlock).not.toMatch(/maintainedAverageLux|eave\s*\*\s*mf|eave\s*\*\s*maintenanceFactor/);
     expect(src).not.toMatch(/lpd\s*\/\s*\(\s*(s\.)?eave/);
+  });
+});
+
+
+describe("storey / project Energy and LENI display helpers", () => {
+  it("maps the official 480 W / 100 m² / 2500 h storey aggregate to 1200 kWh/a and LENI 12", () => {
+    const strip = resultsStripEnergyMetrics(480, 100, 2500, 1, 1, 1);
+    expect(strip.power).toBe("480.0 W");
+    expect(strip.energy).toBe("1200.0 kWh/a");
+    expect(strip.leni).toBe("12.00 kWh/m²·a");
+    expect(strip.hoursSub).toBe("2500 h/a");
+  });
+
+  it("shows em dashes for zero official fixtures instead of invented energy numbers", () => {
+    const strip = resultsStripEnergyMetrics(0, 100, 2500, 1, 1, 1);
+    expect(strip.power).toBe("—");
+    expect(strip.energy).toBe("—");
+    expect(strip.leni).toBe("—");
+  });
+
+  it("wires BuildingEditor storey aggregate into the results strip energy path", () => {
+    const src = readFileSync(
+      path.resolve(__dirname, "../../../src/components/editor/BuildingEditor.tsx"),
+      "utf8"
+    );
+    expect(src).toContain("aggregateStoreyResults(scene.rooms, results, scene.ui.activeStoreyId)");
+    expect(src).toContain("const stripResults = activeResults ?? storeyAggregate?.results ?? null");
+    expect(src).toContain("annualOperatingHours={energySettings.annualOperatingHours}");
+    expect(src).toContain("occupancyFactor={energySettings.occupancyFactor}");
+    expect(src).toContain("daylightDependencyFactor={energySettings.daylightDependencyFactor}");
+    expect(src).toContain('scope={stripRoomForDisplay ? "room" : activeStorey ? "storey" : "room"}');
+  });
+
+  it("keeps Full PDF projectSummary on the same official energy formula as the room summary", () => {
+    const src = readFileSync(path.resolve(__dirname, "./report.ts"), "utf8");
+    expect(src).toContain("private projectSummary()");
+    expect(src).toContain("officialLightingEnergyMetrics(");
+    expect(src).toContain("annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh)");
+    expect(src).toContain("leni: formatLeni(energy.leni)");
+    const block = src.slice(src.indexOf("private projectSummary()"), src.indexOf("private luminaireList()"));
+    expect(block).toContain("officialEnergyOf(scene)");
+    expect(block).toContain("totals.totalWatts");
+    expect(block).toContain("formatInstalledPowerW(");
+  });
+});
+
+
+describe("reportProjectSummaryLines energy rows", () => {
+  it("includes annual energy and simplified LENI after installed power (EN/ZH)", () => {
+    const en = reportProjectSummaryLines("en", {
+      storeys: 1,
+      rooms: 2,
+      instances: 4,
+      products: 1,
+      floorArea: "100.00 m²",
+      installedPower: "480.0 W",
+      annualEnergy: "1200.0 kWh/a",
+      leni: "12.00 kWh/m²·a",
+      totalFlux: "40000 lm",
+      efficacy: "83.3 lm/W",
+    });
+    expect(en).toContain("Installed power: 480.0 W");
+    expect(en).toContain("Annual lighting energy: 1200.0 kWh/a");
+    expect(en).toContain("Simplified LENI: 12.00 kWh/m²·a");
+    const installedIdx = en.findIndex((l) => l.includes("Installed power:"));
+    const energyIdx = en.findIndex((l) => l.includes("Annual lighting energy:"));
+    const leniIdx = en.findIndex((l) => l.includes("Simplified LENI:"));
+    expect(installedIdx).toBeGreaterThanOrEqual(0);
+    expect(energyIdx).toBeGreaterThan(installedIdx);
+    expect(leniIdx).toBeGreaterThan(energyIdx);
+
+    const zh = reportProjectSummaryLines("zh", {
+      storeys: 1,
+      rooms: 2,
+      instances: 4,
+      products: 1,
+      floorArea: "100.00 m²",
+      installedPower: "480.0 W",
+      annualEnergy: "1200.0 kWh/a",
+      leni: "12.00 kWh/m²·a",
+      totalFlux: null,
+      efficacy: null,
+    });
+    expect(zh).toContain("裝置功率：480.0 W");
+    expect(zh).toContain("年照明能耗：1200.0 kWh/a");
+    expect(zh).toContain("簡化 LENI：12.00 kWh/m²·a");
+  });
+
+  it("still prints — energy rows when there are no official fixtures", () => {
+    const lines = reportProjectSummaryLines("en", {
+      storeys: 1,
+      rooms: 1,
+      instances: 0,
+      products: 0,
+      floorArea: "20.00 m²",
+      installedPower: "—",
+      annualEnergy: "—",
+      leni: "—",
+      totalFlux: null,
+      efficacy: null,
+    });
+    expect(lines).toContain("Installed power: —");
+    expect(lines).toContain("Annual lighting energy: —");
+    expect(lines).toContain("Simplified LENI: —");
   });
 });

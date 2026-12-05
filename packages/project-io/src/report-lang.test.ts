@@ -64,6 +64,8 @@ describe("official Full PDF language", () => {
     expect(text).toContain("Lighting Report");
     expect(text).toContain("Contents");
     expect(text).toContain("Project summary");
+    expect(text).toContain("Annual lighting energy:");
+    expect(text).toContain("Simplified LENI:");
     expect(text).toContain("Luminaire list");
     expect(text).toContain("Room list");
     expect(text).toContain("Calculation objects");
@@ -85,6 +87,8 @@ describe("official Full PDF language", () => {
     expect(text).toContain("照明報告");
     expect(text).toContain("目錄");
     expect(text).toContain("專案摘要");
+    expect(text).toContain("年照明能耗：");
+    expect(text).toContain("簡化 LENI：");
     expect(text).toContain("燈具列表");
     expect(text).toContain("房間列表");
     expect(text).toContain("計算物件");

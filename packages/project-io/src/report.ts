@@ -728,13 +728,26 @@ class ReportPdfBuilder {
     const totalArea = scene.rooms.reduce((s, r) => s + roomAreaM2(r), 0);
     const agg = aggregateProjectLuminaires(scene, photometry, wattsById);
     const totals = projectTotals(agg);
+    const energySettings = officialEnergyOf(scene);
+    const energy = officialLightingEnergyMetrics(
+      totals.totalWatts,
+      totalArea,
+      energySettings.annualOperatingHours,
+      energySettings.occupancyFactor,
+      energySettings.constantIlluminanceFactor,
+      energySettings.daylightDependencyFactor
+    );
     const lines = reportProjectSummaryLines(this.reportLang(), {
       storeys: scene.storeys.length,
       rooms: scene.rooms.length,
       instances: scene.instances.length,
       products: scene.fixtureLibraryIds.length,
       floorArea: `${totalArea.toFixed(2)} m²`,
-      installedPower: `${totals.totalWatts.toFixed(1)} W`,
+      installedPower: formatInstalledPowerW(
+        energy.installedPowerW > 0 ? energy.installedPowerW : null
+      ),
+      annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
+      leni: formatLeni(energy.leni),
       totalFlux: totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : null,
       efficacy: totals.efficacy != null ? `${totals.efficacy.toFixed(1)} lm/W` : null,
     });
