@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useViewElementSize } from "@/lib/use-view-element-size";
+import { useLocalizedText } from "@/components/AppLangProvider";
+import { officialPlanToolPair } from "@/lib/official-plan-chrome-lang";
 import { usePlanPointerNav } from "./usePlanPointerNav";
 import type { DxfEntity, FalseColorScale, ProjectSceneV2, ResultsV2, RoomV2, RcpDetectionProposal, Vec2 } from "@luxsim/project-io";
 import { DxfSnapMarkerLayer, type DxfSnapMarkerApi } from "./DxfSnapMarkerLayer";
@@ -274,6 +276,7 @@ export function TopView2D({
   onCancelAddSkylight,
 }: Props) {
   const anyFilletPickActive = filletPickActive || filletAllPickActive;
+  const { tx } = useLocalizedText();
   const hostRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const panningRef = useRef(false);
@@ -2340,78 +2343,87 @@ export function TopView2D({
         </g>
       </svg>
       <div className="absolute bottom-2 left-2 text-[10px] text-white/60">
-        {variant === "bottom" ? "Bottom" : "Top"} view · scroll to zoom
-        {planView.zoom !== 1 ? " · double-click empty area to reset" : ""}
+        {variant === "bottom"
+          ? tx("Bottom view · scroll to zoom / 底視圖 · 滾輪縮放")
+          : tx("Top view · scroll to zoom / 俯視圖 · 滾輪縮放")}
+        {planView.zoom !== 1
+          ? tx(" · double-click empty area to reset / · 雙擊空白處重設")
+          : ""}
         {" "}
-        · drop fixtures into rooms · tool: {scene.ui.tool}
+        {tx("· drop fixtures into rooms / · 把燈具放入房間")} · {tx("tool / 工具")}:{" "}
+        {tx(officialPlanToolPair(scene.ui.tool))}
         {filletAllPickActive && (
           <>
             {" "}
-            · click a room to fillet all corners · Esc cancels
+            {tx("· click a room to fillet all corners · Esc cancels / · 點選房間以全部圓角 · Esc 取消")}
           </>
         )}
         {filletPickActive && !filletAllPickActive && (
           <>
             {" "}
-            · click a corner handle to fillet · Esc cancels
+            {tx("· click a corner handle to fillet · Esc cancels / · 點選角點控制點以圓角 · Esc 取消")}
           </>
         )}
         {unionPickActive && (
           <>
             {" "}
             {unionPickMode === "subtract"
-              ? "· click a room to subtract · Esc cancels"
+              ? tx("· click a room to subtract · Esc cancels / · 點選房間以減法 · Esc 取消")
               : unionPickMode === "intersect"
-                ? "· click a room to intersect · Esc cancels"
+                ? tx("· click a room to intersect · Esc cancels / · 點選房間以交集 · Esc 取消")
                 : unionPickMode === "xor"
-                  ? "· click a room to XOR · Esc cancels"
+                  ? tx("· click a room to XOR · Esc cancels / · 點選房間以互斥 · Esc 取消")
                   : unionPickMode === "align"
-                    ? "· click a room to align · Esc cancels"
+                    ? tx("· click a room to align · Esc cancels / · 點選房間以對齊 · Esc 取消")
                     : unionPickMode === "distribute"
-                      ? "· click rooms to distribute · Enter applies when three or more are selected · Esc cancels"
-                      : "· click a room to union · Esc cancels"}
+                      ? tx(
+                          "· click rooms to distribute · Enter applies when three or more are selected · Esc cancels / · 點選房間以均分 · 選滿三個或以上時按 Enter 套用 · Esc 取消",
+                        )
+                      : tx("· click a room to union · Esc cancels / · 點選房間以聯集 · Esc 取消")}
           </>
         )}
         {linePickActive && (
           <>
             {" "}
-            · click two points to set the line
+            {tx("· click two points to set the line / · 點兩點設定線段")}
             {isLinePickInProgress(linePick ?? { start: null, end: null })
-              ? " · click the end point · Esc cancels the start"
+              ? tx(" · click the end point · Esc cancels the start / · 再點終點 · Esc 取消起點")
               : linePick?.end
-                ? " · click again to start a new line"
+                ? tx(" · click again to start a new line / · 再點開始新線段")
                 : ""}
           </>
         )}
         {circlePickActive && (
           <>
             {" "}
-            · click to set the circle centre
+            {tx("· click to set the circle centre / · 點選以設定圓心")}
             {isCircleCentrePicked(circlePick ?? EMPTY_CIRCLE_PICK)
-              ? " · click again to move it · Esc clears the centre"
+              ? tx(" · click again to move it · Esc clears the centre / · 再點可移動 · Esc 清除圓心")
               : ""}
           </>
         )}
         {polygonPickActive && (
           <>
             {" "}
-            · click to add polygon path vertices
+            {tx("· click to add polygon path vertices / · 點選以加入多邊形路徑頂點")}
             {isPolygonPathInProgress(polygonPick ?? EMPTY_POLYGON_PATH_PICK)
-              ? " · Enter or double-click finishes an open path · click near the first vertex to close · Esc cancels the path"
+              ? tx(
+                  " · Enter or double-click finishes an open path · click near the first vertex to close · Esc cancels the path / · Enter 或雙擊完成開放路徑 · 點近第一個頂點可閉合 · Esc 取消路徑",
+                )
               : isPolygonPathComplete(polygonPick ?? EMPTY_POLYGON_PATH_PICK)
-                ? " · click again to start a new path"
+                ? tx(" · click again to start a new path / · 再點開始新路徑")
                 : ""}
           </>
         )}
         {drawing && (
           <>
             {" "}
-            · click corners · type mm to lock length
-            {drawingContour ? " · storey contour" : ""}
+            {tx("· click corners · type mm to lock length / · 點選角點 · 輸入毫米鎖定長度")}
+            {drawingContour ? tx(" · storey contour / · 樓層輪廓") : ""}
             {lengthBuf ? ` · ${lengthBuf} mm` : ""}
             {liveMm != null ? ` · ${liveMm} mm` : ""}
-            {ortho ? " · ortho" : ""}
-            {willClose ? " · click to close" : ""}
+            {ortho ? tx(" · ortho / · 正交") : ""}
+            {willClose ? tx(" · click to close / · 點選以閉合") : ""}
           </>
         )}
       </div>

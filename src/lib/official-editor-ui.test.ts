@@ -17,6 +17,8 @@ describe("official editor view chrome", () => {
     expect(editor).toContain("editor-view-cluster");
     expect(editor).toContain('aria-label={tx("View and fullscreen / 視圖與全螢幕")}');
     expect(editor).toContain("editor-viewbar__fullscreen");
+    expect(editor).toContain("editor-fullscreen-viewport");
+    expect(editor).toContain("official-editor-fullscreen");
     expect(editor).toMatch(/tx\("Exit fullscreen \/ 退出全螢幕"\)/);
     expect(editor).toMatch(/tx\("Fullscreen \/ 全螢幕"\)/);
     expect(editor).toContain("<Display3dToggle");
@@ -53,7 +55,7 @@ describe("app UI does not show DIALux wording", () => {
 
     expect(editor).toContain("Verification pack (zip)");
     expect(editor).toContain("Verification pack downloaded");
-    expect(editor).toContain("Design assist · not tender-certified");
+    expect(editor).toContain('tx("Design assist · not tender-certified / 設計輔助 · 非標書認證")');
     expect(editor).not.toContain("DIALux verification (zip)");
     expect(editor).not.toContain("verify in DIALux");
     expect(editor).not.toContain("DIALux verification zip downloaded");

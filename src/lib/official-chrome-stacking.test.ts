@@ -116,7 +116,7 @@ function zIndexValue(decls: Record<string, string>, vars: Record<string, string>
   const raw = decls["z-index"];
   expect(raw, `missing z-index in ${JSON.stringify(decls)}`).toBeDefined();
   const trimmed = raw.trim();
-  const varMatch = trimmed.match(/^var\((--official-stack-(?:editor|chrome|header|popover))\)$/);
+  const varMatch = trimmed.match(/^var\((--official-stack-(?:editor|chrome|header|popover|fullscreen))\)$/);
   if (varMatch) return cssNumber(vars[varMatch[1]]);
   return cssNumber(trimmed);
 }
@@ -130,10 +130,16 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
     const editor = cssNumber(vars["--official-stack-editor"]);
     const chrome = cssNumber(vars["--official-stack-chrome"]);
     const header = cssNumber(vars["--official-stack-header"]);
+    const popover = cssNumber(vars["--official-stack-popover"]);
+    const fullscreen = cssNumber(vars["--official-stack-fullscreen"]);
     expect(editor).toBeLessThan(chrome);
     expect(chrome).toBeLessThan(header);
+    expect(header).toBeLessThan(popover);
+    expect(popover).toBeLessThan(fullscreen);
+    expect(fullscreen).toBe(100);
     expect(header).toBeLessThan(100);
     expect(header).toBeLessThan(200);
+    expect(fullscreen).toBeLessThan(200);
   });
 
   it("gives the app header a stacking context above the editor and visible overflow for the Account menu", () => {
@@ -181,6 +187,7 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
 
   it("keeps official wait and modal backdrops above the header and fullscreen", () => {
     const headerZ = cssNumber(vars["--official-stack-header"]);
+    const fullscreenZ = cssNumber(vars["--official-stack-fullscreen"]);
     const wait = mergedDecls(rules, ".official-wait-backdrop");
     const pdf = mergedDecls(rules, ".official-pdf-export-backdrop");
     const discard = mergedDecls(rules, ".discard-results-backdrop");
@@ -203,13 +210,29 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
       expect(decls.position, name).toBe("fixed");
       const z = zIndexValue(decls, vars);
       expect(z, name).toBeGreaterThan(headerZ);
+      expect(z, name).toBeGreaterThan(fullscreenZ);
       expect(z, name).toBeGreaterThanOrEqual(200);
     }
     expect(zIndexValue(wait, vars)).toBe(210);
     expect(zIndexValue(wait, vars)).toBeGreaterThan(zIndexValue(pdf, vars));
 
     const editor = read("src/components/editor/BuildingEditor.tsx");
-    expect(editor).toMatch(/fixed inset-0 z-\[100\]/);
+    expect(editor).toContain("editor-fullscreen-viewport");
+    expect(editor).toContain("official-editor-fullscreen");
+    expect(editor).not.toMatch(/fixed inset-0 z-\[100\]/);
+
+    const fullscreenViewport = mergedDecls(rules, ".editor-fullscreen-viewport");
+    expect(fullscreenViewport.position).toBe("fixed");
+    expect(zIndexValue(fullscreenViewport, vars)).toBe(fullscreenZ);
+
+    const liftedBody = mergedDecls(rules, "body.official-editor-fullscreen .cad-body");
+    expect(zIndexValue(liftedBody, vars)).toBe(fullscreenZ);
+    expect(zIndexValue(liftedBody, vars)).toBeGreaterThan(headerZ);
+    expect(zIndexValue(liftedBody, vars)).toBeGreaterThan(cssNumber(vars["--official-stack-popover"]));
+    expect(zIndexValue(liftedBody, vars)).toBeLessThan(200);
+
+    const viewbarFs = mergedDecls(rules, ".editor-view-cluster .editor-viewbar__fullscreen");
+    expect(viewbarFs.color).toBe("#eef3f6");
   });
 
   it("portals official wait and modal dialogs to document.body", () => {

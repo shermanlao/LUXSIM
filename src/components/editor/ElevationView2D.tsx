@@ -18,6 +18,7 @@ import {
   OFFICIAL_PLAN_VIEW_H,
   OFFICIAL_PLAN_VIEW_W,
 } from "@/lib/official-plan-world-bounds";
+import { useLocalizedText } from "@/components/AppLangProvider";
 
 type Props = {
   scene: ProjectSceneV2;
@@ -46,6 +47,7 @@ export function ElevationView2D({
   readOnly = false,
   showFixtures = true,
 }: Props) {
+  const { tx } = useLocalizedText();
   const hostRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const panningRef = useRef(false);
@@ -236,9 +238,12 @@ export function ElevationView2D({
         </g>
       </svg>
       <div className="absolute bottom-2 left-2 text-[10px] text-white/60">
-        {(mode === "front" ? "Front (X-Z)" : "Side (Y-Z)") +
-          " · drag fixtures vertically" +
-          (planView.zoom !== 1 ? " · scroll to zoom · hold middle button to pan" : "")}
+        {mode === "front"
+          ? tx("Front (X-Z) · drag fixtures vertically / 前視 (X-Z) · 垂直拖移燈具")
+          : tx("Side (Y-Z) · drag fixtures vertically / 側視 (Y-Z) · 垂直拖移燈具")}
+        {planView.zoom !== 1
+          ? tx(" · scroll to zoom · hold middle button to pan / · 滾輪縮放 · 按住中鍵平移")
+          : ""}
       </div>
     </div>
   );

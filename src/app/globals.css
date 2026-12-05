@@ -16,11 +16,14 @@
   /* Official chrome stacking (not a z-index arms race with modal layers).
      Header and editor chrome sit above the plan/canvas; floating HelpTips
      and the Account menu sit above the header; fullscreen (100) and
-     official modal/wait backdrops (200–210) stay above those popovers. */
+     official modal/wait backdrops (200–210) stay above those popovers.
+     Fullscreen lifts .cad-body via body.official-editor-fullscreen so the
+     fixed Exit fullscreen control is not trapped under the site header. */
   --official-stack-editor: 0;
   --official-stack-chrome: 20;
   --official-stack-header: 40;
   --official-stack-popover: 80;
+  --official-stack-fullscreen: 100;
 }
 
 @theme inline {
@@ -270,6 +273,32 @@ a {
 
 .editor-view-cluster .editor-viewbar__fullscreen {
   margin-left: 0.15rem;
+  /* Light treatment on the dark floating viewbar; do not darken btn-secondary. */
+  color: #eef3f6;
+  border-color: rgba(238, 243, 246, 0.55);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.editor-view-cluster .editor-viewbar__fullscreen:hover {
+  color: #fff;
+  border-color: rgba(238, 243, 246, 0.75);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Lift the editor body stacking context above the site header while the
+   official fullscreen viewport is open, so Exit fullscreen receives clicks.
+   Popovers (80) stay below; official modal/wait backdrops (200–210) stay above. */
+body.official-editor-fullscreen .cad-body {
+  z-index: var(--official-stack-fullscreen);
+}
+
+.editor-fullscreen-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: var(--official-stack-fullscreen);
+  background: #0f1c24;
+  display: flex;
+  flex-direction: column;
 }
 
 

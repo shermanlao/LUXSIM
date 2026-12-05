@@ -4103,9 +4103,12 @@ export function BuildingEditor({
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // Lift .cad-body above the site header so Exit fullscreen is clickable.
+    document.body.classList.add("official-editor-fullscreen");
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      document.body.classList.remove("official-editor-fullscreen");
     };
   }, [fullscreen]);
 
@@ -4401,7 +4404,7 @@ export function BuildingEditor({
     <div
       className={
         fullscreen
-          ? "fixed inset-0 z-[100] bg-[#0f1c24] flex flex-col"
+          ? "editor-fullscreen-viewport"
           : "panel relative overflow-hidden flex-1 min-h-0 bg-[#0a1218] border-[#2a3842] flex flex-col"
       }
     >
@@ -4825,7 +4828,7 @@ export function BuildingEditor({
         {!readOnly && <ProjectPresenceBar projectId={projectId} />}
         {!mobileReview && (
         <p className="cad-disclaimer hidden lg:block">
-          Design assist · not tender-certified
+          {tx("Design assist · not tender-certified / 設計輔助 · 非標書認證")}
         </p>
         )}
       </header>

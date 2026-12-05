@@ -73,4 +73,27 @@ describe("leftover official chrome language", () => {
     expect(legend).not.toMatch(/DIALux/i);
     expect(editor).toContain('tx("View and fullscreen / 視圖與全螢幕")');
   });
+
+  it("localizes leftover official design-assist and plan/elevation chrome hints", () => {
+    const editor = read("src/components/editor/BuildingEditor.tsx");
+    const top = read("src/components/editor/TopView2D.tsx");
+    const elev = read("src/components/editor/ElevationView2D.tsx");
+    const toolPair = read("src/lib/official-plan-chrome-lang.ts");
+    expect(editor).toContain('tx("Design assist · not tender-certified / 設計輔助 · 非標書認證")');
+    expect(editor).not.toMatch(/^\s*Design assist · not tender-certified\s*$/m);
+    expect(top).toContain("useLocalizedText");
+    expect(top).toContain('tx("Top view · scroll to zoom / 俯視圖 · 滾輪縮放")');
+    expect(top).toContain('tx("Bottom view · scroll to zoom / 底視圖 · 滾輪縮放")');
+    expect(top).toContain('tx("· drop fixtures into rooms / · 把燈具放入房間")');
+    expect(top).toContain("officialPlanToolPair");
+    expect(top).not.toMatch(/tool: \{scene\.ui\.tool\}/);
+    expect(elev).toContain("useLocalizedText");
+    expect(elev).toContain('tx("Front (X-Z) · drag fixtures vertically / 前視 (X-Z) · 垂直拖移燈具")');
+    expect(elev).toContain('tx(" · scroll to zoom · hold middle button to pan / · 滾輪縮放 · 按住中鍵平移")');
+    expect(toolPair).toContain('case "select":');
+    expect(toolPair).toContain("select / 選取");
+    expect(top).not.toMatch(/DIALux/i);
+    expect(elev).not.toMatch(/DIALux/i);
+    expect(toolPair).not.toMatch(/DIALux/i);
+  });
 });

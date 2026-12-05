@@ -291,7 +291,8 @@ describe("CAD editor shell keeps the canvas in view", () => {
 
   it("keeps the existing fullscreen path and idle Esc exit", () => {
     expect(buildingEditorSrc).toMatch(/const \[fullscreen, setFullscreen\] = useState\(false\)/);
-    expect(buildingEditorSrc).toMatch(/fixed inset-0 z-\[100\]/);
+    expect(buildingEditorSrc).toContain("editor-fullscreen-viewport");
+    expect(buildingEditorSrc).toContain("official-editor-fullscreen");
     expect(buildingEditorSrc).toMatch(/Exit fullscreen \/ 退出全螢幕/);
     expect(buildingEditorSrc).toMatch(/tx\("Fullscreen \/ 全螢幕"\)/);
     expect(buildingEditorSrc).toMatch(/if \(e\.key === "Escape"\) setFullscreen\(false\)/);
