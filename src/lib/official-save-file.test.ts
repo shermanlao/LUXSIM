@@ -4,9 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   canUseOfficialSavePicker,
   isOfficialSavePickerBlockedError,
+  officialAbortMeansUserCancel,
   officialPickSaveDestination,
   officialSaveBlob,
   officialUserActivationActive,
+  OFFICIAL_SAVE_PICKER_INSTANT_ABORT_MS,
   OFFICIAL_SAVE_TYPES,
   type OfficialSavePicker,
 } from "./official-save-file";
@@ -33,7 +35,7 @@ describe("official save-path dialog", () => {
     expect(download).not.toHaveBeenCalled();
   });
 
-  it("does not write a file when the user cancels the path dialog", async () => {
+  it("treats a visible-picker AbortError as cancelled with no download", async () => {
     const picker: OfficialSavePicker = vi.fn(async () => {
       const error = new Error("The user aborted a request.");
       error.name = "AbortError";
@@ -43,10 +45,28 @@ describe("official save-path dialog", () => {
     const result = await officialSaveBlob(new Blob(["x"]), {
       suggestedName: "Office.lxm",
       types: [OFFICIAL_SAVE_TYPES.lxm],
-      host: { showSaveFilePicker: picker, download },
+      host: { showSaveFilePicker: picker, download, pickerWasVisible: true },
     });
     expect(result).toBe("cancelled");
     expect(download).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a download when AbortError has no evidence the picker appeared", async () => {
+    const picker: OfficialSavePicker = vi.fn(async () => {
+      const error = new Error("The user aborted a request.");
+      error.name = "AbortError";
+      throw error;
+    });
+    const download = vi.fn();
+    const blob = new Blob(["x"]);
+    // Immediate AbortError (no pickerWasVisible / no blur) is the blocked box case.
+    const result = await officialSaveBlob(blob, {
+      suggestedName: "Office.lxm",
+      types: [OFFICIAL_SAVE_TYPES.lxm],
+      host: { showSaveFilePicker: picker, download, pickerWasVisible: false },
+    });
+    expect(result).toBe("downloaded");
+    expect(download).toHaveBeenCalledWith(blob, "Office.lxm");
   });
 
   it("falls back to a download when a save picker is not available", async () => {
@@ -127,7 +147,24 @@ describe("official save-path dialog", () => {
     expect(download).not.toHaveBeenCalled();
   });
 
-  it("treats an early user cancel as cancelled with no download fallback", async () => {
+  it("plans a download when early AbortError has no evidence the picker appeared", async () => {
+    const picker: OfficialSavePicker = vi.fn(async () => {
+      const error = new Error("The user aborted a request.");
+      error.name = "AbortError";
+      throw error;
+    });
+    const download = vi.fn();
+    // Immediate reject without pickerWasVisible → blocked / non-appearing (Tester FAIL case).
+    const picked = await officialPickSaveDestination({
+      suggestedName: "Office-report.pdf",
+      types: [OFFICIAL_SAVE_TYPES.pdf],
+      host: { showSaveFilePicker: picker, download, userActivationActive: true },
+    });
+    expect(picked).toEqual({ kind: "destination", destination: { mode: "download" } });
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("treats an early AbortError as cancelled when the picker was visibly shown", async () => {
     const picker: OfficialSavePicker = vi.fn(async () => {
       const error = new Error("The user aborted a request.");
       error.name = "AbortError";
@@ -137,10 +174,45 @@ describe("official save-path dialog", () => {
     const picked = await officialPickSaveDestination({
       suggestedName: "Office-report.pdf",
       types: [OFFICIAL_SAVE_TYPES.pdf],
-      host: { showSaveFilePicker: picker, download, userActivationActive: true },
+      host: {
+        showSaveFilePicker: picker,
+        download,
+        userActivationActive: true,
+        pickerWasVisible: true,
+      },
     });
     expect(picked).toEqual({ kind: "cancelled" });
     expect(download).not.toHaveBeenCalled();
+  });
+
+  it("treats a slow AbortError without blur as cancel (human cancel may omit blur)", async () => {
+    let t = 0;
+    const picker: OfficialSavePicker = vi.fn(async () => {
+      t = OFFICIAL_SAVE_PICKER_INSTANT_ABORT_MS + 50;
+      const error = new Error("The user aborted a request.");
+      error.name = "AbortError";
+      throw error;
+    });
+    const download = vi.fn();
+    const picked = await officialPickSaveDestination({
+      suggestedName: "Office-report.pdf",
+      types: [OFFICIAL_SAVE_TYPES.pdf],
+      host: {
+        showSaveFilePicker: picker,
+        download,
+        userActivationActive: true,
+        nowMs: () => t,
+      },
+    });
+    expect(picked).toEqual({ kind: "cancelled" });
+    expect(download).not.toHaveBeenCalled();
+    expect(
+      officialAbortMeansUserCancel(undefined, { sawAppearance: false }, OFFICIAL_SAVE_PICKER_INSTANT_ABORT_MS + 1)
+    ).toBe(true);
+    expect(officialAbortMeansUserCancel(undefined, { sawAppearance: false }, 0)).toBe(false);
+    expect(
+      officialAbortMeansUserCancel({ pickerWasVisible: true }, { sawAppearance: false }, 0)
+    ).toBe(true);
   });
 
   it("plans a download destination when the early picker is missing or blocked", async () => {

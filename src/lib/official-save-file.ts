@@ -3,8 +3,9 @@
  * Prefer obtaining the file handle while a user gesture is still valid (for example
  * on Export click, before a long async build). If the user cancels a picker that
  * appeared, nothing is written and no silent download starts. If the picker is
- * unavailable, blocked, or cannot be shown because the user-gesture was lost,
- * fall back to a regular download so a finished export still reaches the user.
+ * unavailable, blocked, never appears, or rejects with AbortError without having
+ * shown a dialog, fall back to a regular download so a finished export still
+ * reaches the user.
  */
 
 export type OfficialSaveResult = "saved" | "cancelled" | "downloaded";
@@ -47,7 +48,17 @@ export type OfficialSaveHost = {
   download?: (blob: Blob, filename: string) => void;
   /** Test seam for navigator.userActivation.isActive. */
   userActivationActive?: boolean;
+  /**
+   * Test seam: whether the system Save As dialog was visibly shown.
+   * When set, overrides window blur / visibility listeners.
+   */
+  pickerWasVisible?: boolean;
+  /** Test seam for elapsed-time checks (Date.now by default). */
+  nowMs?: () => number;
 };
+
+/** AbortError that returns this fast with no visibility evidence is treated as blocked. */
+export const OFFICIAL_SAVE_PICKER_INSTANT_ABORT_MS = 120;
 
 export function officialDownloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -96,6 +107,73 @@ export function officialUserActivationActive(host?: OfficialSaveHost): boolean |
   return ua.isActive;
 }
 
+function hostNowMs(host?: OfficialSaveHost): number {
+  if (typeof host?.nowMs === "function") return host.nowMs();
+  return Date.now();
+}
+
+type PickerVisibilityWatch = {
+  /** True when blur / visibilitychange / pagehide fired while the picker was open. */
+  sawAppearance: boolean;
+  stop: () => void;
+};
+
+/**
+ * Watch for evidence that a system Save As dialog took focus away from the page.
+ * Some Chromium hosts reject with AbortError without ever showing a dialog; those
+ * cases never fire these events.
+ */
+export function watchOfficialSavePickerAppearance(host?: OfficialSaveHost): PickerVisibilityWatch {
+  if (typeof host?.pickerWasVisible === "boolean") {
+    return { sawAppearance: host.pickerWasVisible, stop: () => {} };
+  }
+  let sawAppearance = false;
+  const mark = () => {
+    sawAppearance = true;
+  };
+  const onVisibility = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") mark();
+  };
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("blur", mark);
+    window.addEventListener("pagehide", mark);
+  }
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", onVisibility);
+  }
+  return {
+    get sawAppearance() {
+      return sawAppearance;
+    },
+    stop() {
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("blur", mark);
+        window.removeEventListener("pagehide", mark);
+      }
+      if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
+    },
+  };
+}
+
+/**
+ * Decide whether an AbortError means the user cancelled a visible dialog, or the
+ * picker never appeared / auto-aborted (treat as download fallback).
+ */
+export function officialAbortMeansUserCancel(
+  host: OfficialSaveHost | undefined,
+  watch: { sawAppearance: boolean },
+  elapsedMs: number
+): boolean {
+  if (typeof host?.pickerWasVisible === "boolean") return host.pickerWasVisible;
+  if (watch.sawAppearance) return true;
+  // Instant AbortError with no visibility evidence: blocked / non-appearing picker.
+  if (elapsedMs < OFFICIAL_SAVE_PICKER_INSTANT_ABORT_MS) return false;
+  // Long enough that a dialog could have been shown (some hosts omit blur) → cancel.
+  return true;
+}
+
 async function writeOfficialSaveHandle(handle: OfficialSaveHandle, blob: Blob): Promise<"saved"> {
   const writable = await handle.createWritable();
   await writable.write(blob);
@@ -121,6 +199,8 @@ export async function officialPickSaveDestination(options: {
   if (officialUserActivationActive(options.host) === false) {
     return { kind: "destination", destination: { mode: "download" } };
   }
+  const watch = watchOfficialSavePickerAppearance(options.host);
+  const startedAt = hostNowMs(options.host);
   try {
     const handle = await picker({
       suggestedName: options.suggestedName,
@@ -129,9 +209,18 @@ export async function officialPickSaveDestination(options: {
     });
     return { kind: "destination", destination: { mode: "handle", handle } };
   } catch (error) {
-    if (isAbortError(error)) return { kind: "cancelled" };
+    if (isAbortError(error)) {
+      const elapsedMs = hostNowMs(options.host) - startedAt;
+      if (officialAbortMeansUserCancel(options.host, watch, elapsedMs)) {
+        return { kind: "cancelled" };
+      }
+      // Non-appearing / auto-aborted picker → plan a download, do not silent-cancel.
+      return { kind: "destination", destination: { mode: "download" } };
+    }
     // SecurityError / NotAllowedError / other blocked cases → download later.
     return { kind: "destination", destination: { mode: "download" } };
+  } finally {
+    watch.stop();
   }
 }
 
@@ -169,6 +258,8 @@ export async function officialSaveBlob(
     return "downloaded";
   }
 
+  const watch = watchOfficialSavePickerAppearance(options.host);
+  const startedAt = hostNowMs(options.host);
   try {
     const handle = await picker({
       suggestedName: options.suggestedName,
@@ -177,12 +268,21 @@ export async function officialSaveBlob(
     });
     return writeOfficialSaveHandle(handle, blob);
   } catch (error) {
-    if (isAbortError(error)) return "cancelled";
+    if (isAbortError(error)) {
+      const elapsedMs = hostNowMs(options.host) - startedAt;
+      if (officialAbortMeansUserCancel(options.host, watch, elapsedMs)) {
+        return "cancelled";
+      }
+      download(blob, options.suggestedName);
+      return "downloaded";
+    }
     if (isOfficialSavePickerBlockedError(error)) {
       download(blob, options.suggestedName);
       return "downloaded";
     }
     download(blob, options.suggestedName);
     return "downloaded";
+  } finally {
+    watch.stop();
   }
 }
