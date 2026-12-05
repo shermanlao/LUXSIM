@@ -4,6 +4,7 @@ import { resolveMaintenanceFactor } from "./maintenance-factor";
 import {
   DEFAULT_ANNUAL_OPERATING_HOURS,
   DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   DEFAULT_OCCUPANCY_FACTOR,
   clampAnnualOperatingHours,
   clampOfficialEnergyFactor,
@@ -71,9 +72,16 @@ export function aggregateStoreyResults(
     fcList.length ? fcList[fcList.length - 1]! : DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
     DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
   );
+  const fdList = parts
+    .map((p) => p.meta.daylightDependencyFactor)
+    .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
+  const daylightDependencyFactor = clampOfficialEnergyFactor(
+    fdList.length ? fdList[fdList.length - 1]! : DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
+    DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+  );
   const annualEnergyKwh =
     totalWatts > 0
-      ? (totalWatts * annualOperatingHours * occupancyFactor * constantIlluminanceFactor) / 1000
+      ? (totalWatts * annualOperatingHours * occupancyFactor * constantIlluminanceFactor * daylightDependencyFactor) / 1000
       : null;
   const leni =
     annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
@@ -117,6 +125,7 @@ export function aggregateStoreyResults(
         annualOperatingHours,
         occupancyFactor,
         constantIlluminanceFactor,
+        daylightDependencyFactor,
       },
     },
   };

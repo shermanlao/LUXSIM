@@ -107,14 +107,16 @@ describe("calculate", () => {
       annualOperatingHours: 2000,
       occupancyFactor: 0.5,
       constantIlluminanceFactor: 0.8,
+      daylightDependencyFactor: 0.5,
     });
-    // 40 W × 2000 h × 0.5 × 0.8 / 1000 = 32 kWh/a
+    // 40 W × 2000 h × 0.5 × 0.8 × 0.5 / 1000 = 16 kWh/a
     expect(results.summary.totalWatts).toBe(40);
     expect(results.summary.lpd).toBeCloseTo(40 / 16);
-    expect(results.summary.annualEnergyKwh).toBeCloseTo(32);
-    expect(results.summary.leni).toBeCloseTo(32 / 16);
+    expect(results.summary.annualEnergyKwh).toBeCloseTo(16);
+    expect(results.summary.leni).toBeCloseTo(16 / 16);
     expect(results.meta.occupancyFactor).toBe(0.5);
     expect(results.meta.constantIlluminanceFactor).toBe(0.8);
+    expect(results.meta.daylightDependencyFactor).toBe(0.5);
   });
 
   it("leaves energy empty when there are no fixtures", () => {

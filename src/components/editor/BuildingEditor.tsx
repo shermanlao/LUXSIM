@@ -37,6 +37,7 @@ import {
   officialEnergyOf,
   DEFAULT_ANNUAL_OPERATING_HOURS,
   DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   DEFAULT_OCCUPANCY_FACTOR,
   parseOfficialAnnualOperatingHoursInput,
   parseOfficialEnergyFactorInput,
@@ -6043,9 +6044,56 @@ export function BuildingEditor({
                   }}
                   data-energy-constant-illuminance-factor=""
                 />
+                <label className="label" htmlFor="officialDaylightDependencyFactor">
+                  {tx("Daylight dependency factor Fd / 日光依存係數 Fd")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightDependencyFactor"
+                  className="input"
+                  type="number"
+                  step={0.01}
+                  min={0}
+                  max={1}
+                  value={
+                    energySettings.daylightDependencyFactor ?? DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "-" || e.key === "Minus" || e.key === "e" || e.key === "E" || e.key === "+") {
+                      e.preventDefault();
+                    }
+                  }}
+                  onChange={(e) => {
+                    const daylightDependencyFactor = parseOfficialEnergyFactorInput(
+                      e.target.value,
+                      DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+                    );
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        daylightDependencyFactor,
+                      },
+                    }));
+                  }}
+                  onBlur={(e) => {
+                    const daylightDependencyFactor = parseOfficialEnergyFactorInput(
+                      e.target.value,
+                      DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+                    );
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        daylightDependencyFactor,
+                      },
+                    }));
+                  }}
+                  data-energy-daylight-dependency-factor=""
+                />
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
-                    "Official defaults: 2500 h/a, Fo 1.0, Fc 1.0. Annual energy = installed power × hours × Fo × Fc ÷ 1000 (kWh/a). Simplified LENI = annual energy ÷ floor area (kWh/m²·a). Installed power and LPD are not multiplied by Fo/Fc. Daylight-linked dimming (Fd) is not in this assessment. View-only cannot edit these fields. / 官方預設：2500 小時／年、Fo 1.0、Fc 1.0。年能耗＝裝置功率×時數×Fo×Fc÷1000（kWh／年）。簡化 LENI＝年能耗÷樓面面積（kWh／m²·年）。裝置功率與 LPD 不乘 Fo／Fc。本評估不含日光調光係數 Fd。唯讀不能改這些欄位。"
+                    "Official defaults: 2500 h/a, Fo 1.0, Fc 1.0, Fd 1.0. Annual energy = installed power × hours × Fo × Fc × Fd ÷ 1000 (kWh/a). Simplified LENI = annual energy ÷ floor area (kWh/m²·a). Installed power and LPD are not multiplied by Fo/Fc/Fd. Fd is user-settable only; automatic daylight-linked dimming is not computed in this assessment. View-only cannot edit these fields. / 官方預設：2500 小時／年、Fo 1.0、Fc 1.0、Fd 1.0。年能耗＝裝置功率×時數×Fo×Fc×Fd÷1000（kWh／年）。簡化 LENI＝年能耗÷樓面面積（kWh／m²·年）。裝置功率與 LPD 不乘 Fo／Fc／Fd。Fd 只可由使用者設定；本評估不會自動計算日光聯動調光。唯讀不能改這些欄位。"
                   )}
                 </p>
               </div>
@@ -6585,6 +6633,7 @@ export function BuildingEditor({
         annualOperatingHours={energySettings.annualOperatingHours}
         occupancyFactor={energySettings.occupancyFactor}
         constantIlluminanceFactor={energySettings.constantIlluminanceFactor}
+        daylightDependencyFactor={energySettings.daylightDependencyFactor}
         maintenanceFactor={
           reviewSelectedRow?.mf
             ?? (stripRoomForDisplay
@@ -6619,6 +6668,7 @@ export function BuildingEditor({
         annualOperatingHours={energySettings.annualOperatingHours}
         occupancyFactor={energySettings.occupancyFactor}
         constantIlluminanceFactor={energySettings.constantIlluminanceFactor}
+        daylightDependencyFactor={energySettings.daylightDependencyFactor}
         maintenanceFactor={
           stripRoomForDisplay
             ? resolveMaintenanceFactor({

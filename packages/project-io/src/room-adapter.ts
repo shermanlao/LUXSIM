@@ -6,6 +6,7 @@ import { pointInPolygon, roomAreaM2, roomBounds } from "./geometry";
 import {
   DEFAULT_ANNUAL_OPERATING_HOURS,
   DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   DEFAULT_OCCUPANCY_FACTOR,
   clampAnnualOperatingHours,
   clampOfficialEnergyFactor,
@@ -36,7 +37,7 @@ export function roomToCalcOptions(
   wattsById: Record<string, number | null | undefined>,
   /**
    * Official energy settings, or a bare annual-hours number for older callers.
-   * Fo / Fc default to 1.0 when omitted so parent energy numbers stay unchanged.
+   * Fo / Fc / Fd default to 1.0 when omitted so parent energy numbers stay unchanged.
    */
   energy?: number | Partial<OfficialEnergySettings>
 ): CalcOptions {
@@ -73,6 +74,7 @@ export function roomToCalcOptions(
     annualOperatingHours: energySettings.annualOperatingHours,
     occupancyFactor: energySettings.occupancyFactor,
     constantIlluminanceFactor: energySettings.constantIlluminanceFactor,
+    daylightDependencyFactor: energySettings.daylightDependencyFactor,
   };
 }
 
@@ -146,9 +148,16 @@ export function clipResultsToPolygon(
       : DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
     DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
   );
+  const daylightDependencyFactor = clampOfficialEnergyFactor(
+    typeof results.meta.daylightDependencyFactor === "number" &&
+      Number.isFinite(results.meta.daylightDependencyFactor)
+      ? results.meta.daylightDependencyFactor
+      : DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
+    DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+  );
   const annualEnergyKwh =
     totalWatts > 0
-      ? (totalWatts * hours * occupancyFactor * constantIlluminanceFactor) / 1000
+      ? (totalWatts * hours * occupancyFactor * constantIlluminanceFactor * daylightDependencyFactor) / 1000
       : null;
   const leni =
     annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
@@ -171,6 +180,7 @@ export function clipResultsToPolygon(
       annualOperatingHours: hours,
       occupancyFactor,
       constantIlluminanceFactor,
+      daylightDependencyFactor,
     },
   };
   const ugrWasRequested =

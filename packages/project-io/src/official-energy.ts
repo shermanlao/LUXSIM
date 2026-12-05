@@ -1,8 +1,9 @@
 /**
- * Official lighting energy assessment (installed power × annual hours × Fo × Fc).
+ * Official lighting energy assessment (installed power × annual hours × Fo × Fc × Fd).
  * Simplified LENI = annual energy / floor area. Not a full EN 15193 / DIN V 18599
- * control model — occupancy / absence (Fo) and constant-illuminance (Fc) factors
- * are included; daylight-linked dimming (Fd) is not in this increment.
+ * control model — occupancy / absence (Fo), constant-illuminance (Fc), and a
+ * user-settable daylight dependency factor (Fd) are included. Automatic
+ * daylight-linked dimming / control simulation is not in this increment.
  */
 
 import type { OfficialEnergySettings, ProjectSceneV2 } from "./types";
@@ -20,6 +21,9 @@ export const DEFAULT_OCCUPANCY_FACTOR = 1;
 
 /** Official default constant-illuminance factor Fc (1.0 = no reduction). */
 export const DEFAULT_CONSTANT_ILLUMINANCE_FACTOR = 1;
+
+/** Official default daylight dependency factor Fd (1.0 = no reduction). */
+export const DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR = 1;
 
 export const MIN_ENERGY_FACTOR = 0;
 export const MAX_ENERGY_FACTOR = 1;
@@ -42,6 +46,8 @@ export type OfficialLightingEnergyMetrics = {
   occupancyFactor: number;
   /** Constant-illuminance factor Fc used for the assessment. */
   constantIlluminanceFactor: number;
+  /** Daylight dependency factor Fd used for the assessment. */
+  daylightDependencyFactor: number;
 };
 
 export function clampAnnualOperatingHours(raw: unknown): number {
@@ -100,6 +106,7 @@ export function defaultOfficialEnergySettings(): OfficialEnergySettings {
     annualOperatingHours: DEFAULT_ANNUAL_OPERATING_HOURS,
     occupancyFactor: DEFAULT_OCCUPANCY_FACTOR,
     constantIlluminanceFactor: DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+    daylightDependencyFactor: DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   };
 }
 
@@ -116,6 +123,10 @@ export function officialNormalizeEnergySettings(raw: unknown): OfficialEnergySet
     constantIlluminanceFactor: clampOfficialEnergyFactor(
       rec.constantIlluminanceFactor,
       DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+    ),
+    daylightDependencyFactor: clampOfficialEnergyFactor(
+      rec.daylightDependencyFactor,
+      DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
     ),
   };
 }
@@ -136,24 +147,33 @@ export function officialConstantIlluminanceFactor(scene: ProjectSceneV2): number
   return officialEnergyOf(scene).constantIlluminanceFactor;
 }
 
+export function officialDaylightDependencyFactor(scene: ProjectSceneV2): number {
+  return officialEnergyOf(scene).daylightDependencyFactor;
+}
+
 /**
- * Deterministic energy metrics from official installed watts, room area, hours, Fo, and Fc.
+ * Deterministic energy metrics from official installed watts, room area, hours, Fo, Fc, and Fd.
  * Zero fixtures (0 W) → null LPD / energy / LENI (official empty — not invented numbers).
- * Fo or Fc of 0 → energy and LENI are 0 (not invented positive numbers) when power > 0.
- * Installed power and LPD are never multiplied by Fo / Fc.
+ * Fo, Fc, or Fd of 0 → energy and LENI are 0 (not invented positive numbers) when power > 0.
+ * Installed power and LPD are never multiplied by Fo / Fc / Fd.
  */
 export function officialLightingEnergyMetrics(
   totalWatts: number,
   areaM2: number,
   annualOperatingHours: number = DEFAULT_ANNUAL_OPERATING_HOURS,
   occupancyFactor: number = DEFAULT_OCCUPANCY_FACTOR,
-  constantIlluminanceFactor: number = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+  constantIlluminanceFactor: number = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  daylightDependencyFactor: number = DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
 ): OfficialLightingEnergyMetrics {
   const hours = clampAnnualOperatingHours(annualOperatingHours);
   const fo = clampOfficialEnergyFactor(occupancyFactor, DEFAULT_OCCUPANCY_FACTOR);
   const fc = clampOfficialEnergyFactor(
     constantIlluminanceFactor,
     DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+  );
+  const fd = clampOfficialEnergyFactor(
+    daylightDependencyFactor,
+    DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
   );
   const watts =
     typeof totalWatts === "number" && Number.isFinite(totalWatts) && totalWatts > 0
@@ -169,10 +189,11 @@ export function officialLightingEnergyMetrics(
       annualOperatingHours: hours,
       occupancyFactor: fo,
       constantIlluminanceFactor: fc,
+      daylightDependencyFactor: fd,
     };
   }
   const lpd = area > 0 ? watts / area : null;
-  const annualEnergyKwh = (watts * hours * fo * fc) / 1000;
+  const annualEnergyKwh = (watts * hours * fo * fc * fd) / 1000;
   const leni = area > 0 ? annualEnergyKwh / area : null;
   return {
     installedPowerW: watts,
@@ -182,6 +203,7 @@ export function officialLightingEnergyMetrics(
     annualOperatingHours: hours,
     occupancyFactor: fo,
     constantIlluminanceFactor: fc,
+    daylightDependencyFactor: fd,
   };
 }
 
@@ -205,7 +227,8 @@ export function resultsStripEnergyMetrics(
   areaM2: number | null | undefined,
   annualOperatingHours: number,
   occupancyFactor: number = DEFAULT_OCCUPANCY_FACTOR,
-  constantIlluminanceFactor: number = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+  constantIlluminanceFactor: number = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  daylightDependencyFactor: number = DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
 ): {
   power: string;
   energy: string;
@@ -217,7 +240,8 @@ export function resultsStripEnergyMetrics(
     areaM2 ?? 0,
     annualOperatingHours,
     occupancyFactor,
-    constantIlluminanceFactor
+    constantIlluminanceFactor,
+    daylightDependencyFactor
   );
   return {
     power: formatInstalledPowerW(m.installedPowerW > 0 ? m.installedPowerW : null),

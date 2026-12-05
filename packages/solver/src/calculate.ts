@@ -82,9 +82,14 @@ export function calculate(options: CalcOptions): CalcResults {
     typeof fcRaw === "number" && Number.isFinite(fcRaw)
       ? Math.min(1, Math.max(0, fcRaw))
       : 1;
+  const fdRaw = options.daylightDependencyFactor;
+  const daylightDependencyFactor =
+    typeof fdRaw === "number" && Number.isFinite(fdRaw)
+      ? Math.min(1, Math.max(0, fdRaw))
+      : 1;
   const annualEnergyKwh =
     totalWatts > 0
-      ? (totalWatts * annualOperatingHours * occupancyFactor * constantIlluminanceFactor) / 1000
+      ? (totalWatts * annualOperatingHours * occupancyFactor * constantIlluminanceFactor * daylightDependencyFactor) / 1000
       : null;
   const leni =
     annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
@@ -132,6 +137,7 @@ export function calculate(options: CalcOptions): CalcResults {
       annualOperatingHours,
       occupancyFactor,
       constantIlluminanceFactor,
+      daylightDependencyFactor,
     },
   };
 }

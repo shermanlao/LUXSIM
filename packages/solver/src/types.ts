@@ -49,9 +49,14 @@ export interface CalcOptions {
   occupancyFactor?: number;
   /**
    * Constant-illuminance factor Fc (0–1). When omitted, default 1.0.
-   * Multiplies annual energy / LENI only. Daylight dimming Fd is not applied here.
+   * Multiplies annual energy / LENI only.
    */
   constantIlluminanceFactor?: number;
+  /**
+   * Daylight dependency factor Fd (0–1). When omitted, default 1.0.
+   * Multiplies annual energy / LENI only. User-settable; not computed from daylight.
+   */
+  daylightDependencyFactor?: number;
 }
 
 export interface CalcResults {
@@ -92,6 +97,8 @@ export interface CalcResults {
     occupancyFactor?: number;
     /** Constant-illuminance factor Fc used for annual energy / LENI. */
     constantIlluminanceFactor?: number;
+    /** Daylight dependency factor Fd used for annual energy / LENI. */
+    daylightDependencyFactor?: number;
   };
 }
 

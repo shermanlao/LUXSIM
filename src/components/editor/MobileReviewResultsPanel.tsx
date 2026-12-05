@@ -28,6 +28,7 @@ type Props = {
   annualOperatingHours?: number;
   occupancyFactor?: number;
   constantIlluminanceFactor?: number;
+  daylightDependencyFactor?: number;
   hasAnyResults: boolean;
   emptyHint: string;
   onSelect: (scope: MobileReviewScope, id: string) => void;
@@ -46,6 +47,7 @@ export function MobileReviewResultsPanel({
   annualOperatingHours,
   occupancyFactor,
   constantIlluminanceFactor,
+  daylightDependencyFactor,
   hasAnyResults,
   emptyHint,
   onSelect,
@@ -84,6 +86,7 @@ export function MobileReviewResultsPanel({
         annualOperatingHours={annualOperatingHours}
         occupancyFactor={occupancyFactor}
         constantIlluminanceFactor={constantIlluminanceFactor}
+        daylightDependencyFactor={daylightDependencyFactor}
         emptyHint={emptyHint}
       />
       {listOpen && hasRows && (

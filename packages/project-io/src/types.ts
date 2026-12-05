@@ -151,7 +151,7 @@ export interface OfficialDaylightSettings {
   groundReflectance?: number;
 }
 
-/** Project-level official lighting energy settings (installed power × hours × Fo × Fc). */
+/** Project-level official lighting energy settings (installed power × hours × Fo × Fc × Fd). */
 export interface OfficialEnergySettings {
   /**
    * Annual lighting operating hours (h/a). Official default 2500.
@@ -166,9 +166,15 @@ export interface OfficialEnergySettings {
   /**
    * Constant-illuminance factor Fc (0–1). Official default 1.0.
    * Multiplies annual energy and simplified LENI; not installed power or LPD.
-   * Daylight-linked dimming Fd is not in this increment.
    */
   constantIlluminanceFactor: number;
+  /**
+   * Daylight dependency factor Fd (0–1). Official default 1.0.
+   * Multiplies annual energy and simplified LENI; not installed power or LPD.
+   * User-settable only — not computed from daylight results. Automatic
+   * daylight-linked dimming / control simulation is not in this increment.
+   */
+  daylightDependencyFactor: number;
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   clampMf,
   DEFAULT_ANNUAL_OPERATING_HOURS,
   DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   DEFAULT_OCCUPANCY_FACTOR,
   resultsStripEnergyMetrics,
   resultsStripLpdMetric,
@@ -26,6 +27,8 @@ type Props = {
   occupancyFactor?: number;
   /** Official constant-illuminance factor Fc (0–1). */
   constantIlluminanceFactor?: number;
+  /** Official daylight dependency factor Fd (0–1). */
+  daylightDependencyFactor?: number;
   /** When set, replaces the editor "run Calc" hint (used on the phone review path). */
   emptyHint?: string;
 };
@@ -41,6 +44,7 @@ export function EditorResultsStrip({
   annualOperatingHours = DEFAULT_ANNUAL_OPERATING_HOURS,
   occupancyFactor = DEFAULT_OCCUPANCY_FACTOR,
   constantIlluminanceFactor = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  daylightDependencyFactor = DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   emptyHint,
 }: Props) {
   const { tx } = useLocalizedText();
@@ -54,7 +58,8 @@ export function EditorResultsStrip({
     s?.areaM2,
     annualOperatingHours,
     occupancyFactor,
-    constantIlluminanceFactor
+    constantIlluminanceFactor,
+    daylightDependencyFactor
   );
 
   return (

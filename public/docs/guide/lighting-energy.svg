@@ -3,18 +3,19 @@
   <text x="24" y="36" fill="#e8eef2" font-size="18" font-family="system-ui,sans-serif">Lighting energy assessment</text>
   <text x="24" y="58" fill="#8aa0ad" font-size="14" font-family="system-ui,sans-serif">照明能源評估</text>
   <rect x="24" y="80" width="360" height="190" rx="8" fill="#12202a" stroke="#2a3842"/>
-  <text x="44" y="112" fill="#e8eef2" font-size="14" font-family="system-ui,sans-serif">Calculation → Energy</text>
-  <text x="44" y="138" fill="#c5d0d6" font-size="13" font-family="system-ui,sans-serif">1. Hours (default 2500 h/a)</text>
-  <text x="44" y="160" fill="#c5d0d6" font-size="13" font-family="system-ui,sans-serif">2. Fo occupancy / absence (default 1.0)</text>
-  <text x="44" y="182" fill="#c5d0d6" font-size="13" font-family="system-ui,sans-serif">3. Fc constant illuminance (default 1.0)</text>
-  <text x="44" y="204" fill="#c5d0d6" font-size="13" font-family="system-ui,sans-serif">4. Calc → Power · LPD · Energy · LENI</text>
-  <text x="44" y="230" fill="#8aa0ad" font-size="12" font-family="system-ui,sans-serif">1. 年時數　2. 在室係數 Fo　3. 恆照度 Fc</text>
-  <text x="44" y="248" fill="#8aa0ad" font-size="12" font-family="system-ui,sans-serif">4. 結果列：功率 · LPD · 年能耗 · LENI</text>
+  <text x="44" y="108" fill="#e8eef2" font-size="14" font-family="system-ui,sans-serif">Calculation → Energy</text>
+  <text x="44" y="130" fill="#c5d0d6" font-size="12" font-family="system-ui,sans-serif">1. Hours (default 2500 h/a)</text>
+  <text x="44" y="148" fill="#c5d0d6" font-size="12" font-family="system-ui,sans-serif">2. Fo occupancy / absence (default 1.0)</text>
+  <text x="44" y="166" fill="#c5d0d6" font-size="12" font-family="system-ui,sans-serif">3. Fc constant illuminance (default 1.0)</text>
+  <text x="44" y="184" fill="#c5d0d6" font-size="12" font-family="system-ui,sans-serif">4. Fd daylight dependency (default 1.0)</text>
+  <text x="44" y="202" fill="#c5d0d6" font-size="12" font-family="system-ui,sans-serif">5. Calc → Power · LPD · Energy · LENI</text>
+  <text x="44" y="228" fill="#8aa0ad" font-size="11" font-family="system-ui,sans-serif">1. 年時數　2. Fo　3. Fc　4. Fd 日光依存</text>
+  <text x="44" y="246" fill="#8aa0ad" font-size="11" font-family="system-ui,sans-serif">5. 結果列：功率 · LPD · 年能耗 · LENI</text>
   <rect x="420" y="80" width="396" height="190" rx="8" fill="#12202a" stroke="#2a3842"/>
-  <text x="440" y="112" fill="#e8eef2" font-size="14" font-family="system-ui,sans-serif">E = P × t × Fo × Fc ÷ 1000</text>
-  <text x="440" y="138" fill="#7ec8a3" font-size="13" font-family="system-ui,sans-serif">Energy (kWh/a) = watts × hours × Fo × Fc / 1000</text>
-  <text x="440" y="160" fill="#7ec8a3" font-size="13" font-family="system-ui,sans-serif">LENI (kWh/m²·a) = Energy / area</text>
-  <text x="440" y="182" fill="#c5d0d6" font-size="13" font-family="system-ui,sans-serif">LPD stays watts / area (not × Fo/Fc)</text>
-  <text x="440" y="210" fill="#8aa0ad" font-size="12" font-family="system-ui,sans-serif">含 Fo／Fc — 不含日光調光 Fd</text>
-  <text x="440" y="228" fill="#8aa0ad" font-size="12" font-family="system-ui,sans-serif">Includes Fo / Fc — no daylight dimming Fd</text>
+  <text x="440" y="112" fill="#e8eef2" font-size="14" font-family="system-ui,sans-serif">E = P × t × Fo × Fc × Fd ÷ 1000</text>
+  <text x="440" y="138" fill="#7ec8a3" font-size="12" font-family="system-ui,sans-serif">Energy (kWh/a) = watts × hours × Fo × Fc × Fd / 1000</text>
+  <text x="440" y="160" fill="#7ec8a3" font-size="12" font-family="system-ui,sans-serif">LENI (kWh/m²·a) = Energy / area</text>
+  <text x="440" y="182" fill="#c5d0d6" font-size="12" font-family="system-ui,sans-serif">LPD stays watts / area (not × Fo/Fc/Fd)</text>
+  <text x="440" y="210" fill="#8aa0ad" font-size="12" font-family="system-ui,sans-serif">Fd 使用者設定 — 無自動日光調光</text>
+  <text x="440" y="228" fill="#8aa0ad" font-size="12" font-family="system-ui,sans-serif">Fd user-set — no automatic daylight dimming</text>
 </svg>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ANNUAL_OPERATING_HOURS,
   DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   DEFAULT_OCCUPANCY_FACTOR,
   clampAnnualOperatingHours,
   clampOfficialEnergyFactor,
@@ -16,28 +17,33 @@ import {
 } from "./official-energy";
 
 describe("official lighting energy", () => {
-  it("defaults annual operating hours to 2500 h/a and Fo/Fc to 1.0", () => {
+  it("defaults annual operating hours to 2500 h/a and Fo/Fc/Fd to 1.0", () => {
     expect(DEFAULT_ANNUAL_OPERATING_HOURS).toBe(2500);
     expect(DEFAULT_OCCUPANCY_FACTOR).toBe(1);
     expect(DEFAULT_CONSTANT_ILLUMINANCE_FACTOR).toBe(1);
+    expect(DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR).toBe(1);
     const normalized = officialNormalizeEnergySettings(undefined);
     expect(normalized.annualOperatingHours).toBe(2500);
     expect(normalized.occupancyFactor).toBe(1);
     expect(normalized.constantIlluminanceFactor).toBe(1);
+    expect(normalized.daylightDependencyFactor).toBe(1);
     expect(officialNormalizeEnergySettings({}).occupancyFactor).toBe(1);
     expect(officialNormalizeEnergySettings({}).constantIlluminanceFactor).toBe(1);
+    expect(officialNormalizeEnergySettings({}).daylightDependencyFactor).toBe(1);
   });
 
-  it("persists occupancy and constant-illuminance factors in the energy shape", () => {
+  it("persists occupancy, constant-illuminance, and daylight-dependency factors", () => {
     const normalized = officialNormalizeEnergySettings({
       annualOperatingHours: 2000,
       occupancyFactor: 0.8,
       constantIlluminanceFactor: 0.9,
+      daylightDependencyFactor: 0.7,
     });
     expect(normalized).toEqual({
       annualOperatingHours: 2000,
       occupancyFactor: 0.8,
       constantIlluminanceFactor: 0.9,
+      daylightDependencyFactor: 0.7,
     });
   });
 
@@ -48,7 +54,7 @@ describe("official lighting energy", () => {
     expect(clampAnnualOperatingHours("nope")).toBe(2500);
   });
 
-  it("clamps Fo/Fc to 0–1", () => {
+  it("clamps Fo/Fc/Fd to 0–1", () => {
     expect(clampOfficialEnergyFactor(-0.2)).toBe(0);
     expect(clampOfficialEnergyFactor(1.5)).toBe(1);
     expect(clampOfficialEnergyFactor("0.75")).toBe(0.75);
@@ -66,7 +72,7 @@ describe("official lighting energy", () => {
     expect(parseOfficialAnnualOperatingHoursInput("010")).toBe(10);
   });
 
-  it("computes energy = watts × hours / 1000 and LENI = energy / area at Fo=Fc=1", () => {
+  it("computes energy = watts × hours / 1000 and LENI = energy / area at Fo=Fc=Fd=1", () => {
     // 480 W × 2500 h / 1000 = 1200 kWh/a; area 100 m² → LENI 12; LPD 4.8
     const m = officialLightingEnergyMetrics(480, 100, 2500);
     expect(m.installedPowerW).toBe(480);
@@ -76,41 +82,58 @@ describe("official lighting energy", () => {
     expect(m.annualOperatingHours).toBe(2500);
     expect(m.occupancyFactor).toBe(1);
     expect(m.constantIlluminanceFactor).toBe(1);
+    expect(m.daylightDependencyFactor).toBe(1);
   });
 
   it("keeps parent 60 W / 20 m² / 2500 h numbers at default factors", () => {
-    const m = officialLightingEnergyMetrics(60, 20, 2500, 1, 1);
+    const m = officialLightingEnergyMetrics(60, 20, 2500, 1, 1, 1);
     expect(m.installedPowerW).toBe(60);
     expect(m.lpd).toBeCloseTo(3);
     expect(m.annualEnergyKwh).toBeCloseTo(150);
     expect(m.leni).toBeCloseTo(7.5);
   });
 
-  it("scales energy with Fo and Fc without changing power or LPD", () => {
-    const base = officialLightingEnergyMetrics(60, 20, 2500, 1, 1);
+  it("scales energy with Fo, Fc, and Fd without changing power or LPD", () => {
+    const base = officialLightingEnergyMetrics(60, 20, 2500, 1, 1, 1);
     expect(base.annualEnergyKwh).toBeCloseTo(150);
     expect(base.leni).toBeCloseTo(7.5);
     expect(base.lpd).toBeCloseTo(3);
-    const foOnly = officialLightingEnergyMetrics(60, 20, 2500, 0.5, 1);
+    const foOnly = officialLightingEnergyMetrics(60, 20, 2500, 0.5, 1, 1);
     expect(foOnly.annualEnergyKwh).toBeCloseTo(75);
     expect(foOnly.leni).toBeCloseTo(3.75);
     expect(foOnly.installedPowerW).toBe(60);
     expect(foOnly.lpd).toBeCloseTo(3);
-    const both = officialLightingEnergyMetrics(60, 20, 2500, 0.5, 0.8);
+    const both = officialLightingEnergyMetrics(60, 20, 2500, 0.5, 0.8, 1);
     expect(both.annualEnergyKwh).toBeCloseTo(60);
     expect(both.leni).toBeCloseTo(3);
     expect(both.lpd).toBeCloseTo(3);
+    const withFd = officialLightingEnergyMetrics(60, 20, 2500, 1, 1, 0.5);
+    expect(withFd.annualEnergyKwh).toBeCloseTo(75);
+    expect(withFd.leni).toBeCloseTo(3.75);
+    expect(withFd.installedPowerW).toBe(60);
+    expect(withFd.lpd).toBeCloseTo(3);
+    expect(withFd.daylightDependencyFactor).toBe(0.5);
+    const all = officialLightingEnergyMetrics(60, 20, 2500, 0.5, 0.8, 0.5);
+    expect(all.annualEnergyKwh).toBeCloseTo(30);
+    expect(all.leni).toBeCloseTo(1.5);
+    expect(all.lpd).toBeCloseTo(3);
   });
 
-  it("zero Fo or Fc yields zero energy and LENI, not invented positives", () => {
-    const fo0 = officialLightingEnergyMetrics(60, 20, 2500, 0, 1);
+  it("zero Fo, Fc, or Fd yields zero energy and LENI, not invented positives", () => {
+    const fo0 = officialLightingEnergyMetrics(60, 20, 2500, 0, 1, 1);
     expect(fo0.annualEnergyKwh).toBe(0);
     expect(fo0.leni).toBe(0);
     expect(fo0.installedPowerW).toBe(60);
     expect(fo0.lpd).toBeCloseTo(3);
-    const fc0 = officialLightingEnergyMetrics(60, 20, 2500, 1, 0);
+    const fc0 = officialLightingEnergyMetrics(60, 20, 2500, 1, 0, 1);
     expect(fc0.annualEnergyKwh).toBe(0);
     expect(fc0.leni).toBe(0);
+    const fd0 = officialLightingEnergyMetrics(60, 20, 2500, 1, 1, 0);
+    expect(fd0.annualEnergyKwh).toBe(0);
+    expect(fd0.leni).toBe(0);
+    expect(fd0.installedPowerW).toBe(60);
+    expect(fd0.lpd).toBeCloseTo(3);
+    expect(fd0.daylightDependencyFactor).toBe(0);
   });
 
   it("scales energy with hours and keeps LPD from watts/area", () => {
@@ -125,7 +148,7 @@ describe("official lighting energy", () => {
   });
 
   it("zero fixtures → empty energy (not invented numbers)", () => {
-    const m = officialLightingEnergyMetrics(0, 80, 2500, 0.5, 0.5);
+    const m = officialLightingEnergyMetrics(0, 80, 2500, 0.5, 0.5, 0.5);
     expect(m.installedPowerW).toBe(0);
     expect(m.lpd).toBeNull();
     expect(m.annualEnergyKwh).toBeNull();
@@ -133,16 +156,16 @@ describe("official lighting energy", () => {
     expect(formatInstalledPowerW(0)).toBe("—");
     expect(formatAnnualEnergyKwh(null)).toBe("—");
     expect(formatLeni(null)).toBe("—");
-    const strip = resultsStripEnergyMetrics(0, 80, 2500, 0.5, 0.5);
+    const strip = resultsStripEnergyMetrics(0, 80, 2500, 0.5, 0.5, 0.5);
     expect(strip.power).toBe("—");
     expect(strip.energy).toBe("—");
     expect(strip.leni).toBe("—");
     expect(strip.hoursSub).toBe("2500 h/a");
   });
 
-  it("unusable area keeps energy from watts×hours×Fo×Fc but null LPD/LENI", () => {
-    const m = officialLightingEnergyMetrics(100, 0, 2500, 0.5, 1);
-    expect(m.annualEnergyKwh).toBeCloseTo(125);
+  it("unusable area keeps energy from watts×hours×Fo×Fc×Fd but null LPD/LENI", () => {
+    const m = officialLightingEnergyMetrics(100, 0, 2500, 0.5, 1, 0.8);
+    expect(m.annualEnergyKwh).toBeCloseTo(100);
     expect(m.lpd).toBeNull();
     expect(m.leni).toBeNull();
   });

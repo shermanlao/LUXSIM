@@ -1200,7 +1200,8 @@ class ReportPdfBuilder {
       summary.areaM2,
       energySettings.annualOperatingHours,
       energySettings.occupancyFactor,
-      energySettings.constantIlluminanceFactor
+      energySettings.constantIlluminanceFactor,
+      energySettings.daylightDependencyFactor
     );
     const rows = reportResultsRows(this.reportLang(), {
       ePerp: formatLux(summary.eave),

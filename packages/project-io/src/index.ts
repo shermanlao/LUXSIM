@@ -249,6 +249,7 @@ export type { OfficialDaylightSettings } from "./types";
 export {
   DEFAULT_ANNUAL_OPERATING_HOURS,
   DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   DEFAULT_OCCUPANCY_FACTOR,
   MAX_ANNUAL_OPERATING_HOURS,
   MAX_ENERGY_FACTOR,
@@ -264,6 +265,7 @@ export {
   formatLeni,
   officialAnnualOperatingHours,
   officialConstantIlluminanceFactor,
+  officialDaylightDependencyFactor,
   officialEnergyOf,
   officialLightingEnergyMetrics,
   officialNormalizeEnergySettings,
