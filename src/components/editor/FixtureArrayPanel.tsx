@@ -498,14 +498,18 @@ export function FixtureArrayPanel({
             </div>
           </div>
           <p className="text-[10px] text-[#8fa3ad]">
-            {tx("n ≈ ceil((Ēm×A)/(Φ×η×MF)) · MF {maintenanceFactor.toFixed(2)} from room settings / 房間設定")}
+            {tx(
+              `n ≈ ceil((Ēm×A)/(Φ×η×MF)) · MF ${maintenanceFactor.toFixed(2)} from room settings / n ≈ ceil((Ēm×A)/(Φ×η×MF)) · MF ${maintenanceFactor.toFixed(2)} 來自房間設定`
+            )}
             {placementDefaults?.templateEm
               ? tx(` · EN assist ${placementDefaults.templateLabel ?? ""} Ēm ${placementDefaults.templateEm} lx, Uo ${placementDefaults.templateUo ?? "—"} (reference only, not certification) / EN 輔助目標（僅供參考，並非認證）`)
               : ""}
           </p>
           {!utilanceTouched && (
             <p className="text-[10px] text-[#ffb088]">
-              {tx("Default η={DEFAULT_UTILANCE} — adjust for room finishes / 預設利用系數，請按實際修正。")}
+              {tx(
+                `Default η=${DEFAULT_UTILANCE} — adjust for room finishes / 預設利用系數 η=${DEFAULT_UTILANCE}，請按實際修正。`
+              )}
             </p>
           )}
           {placementRefusal && (
@@ -514,26 +518,36 @@ export function FixtureArrayPanel({
           {emEstimate && (
             <div className="text-[10px] text-[#c5d4dc] border border-[#3d5563] rounded p-2 space-y-0.5">
               <p>
-                n={emEstimate.fixtureCount}
-                {emEstimate.fixtureCount !== emEstimate.lumenMethodCount
-                  ? ` (lumen method ${emEstimate.lumenMethodCount})`
-                  : ""}{" "}
-                · rows {emEstimate.rows} · spacing {emEstimate.spacingX.toFixed(2)}×
-                {emEstimate.spacingY.toFixed(2)} m · S/Hm{" "}
-                {emEstimate.mountingHeightAboveWorkplaneM > 0
-                  ? (emEstimate.maxSpacingM / emEstimate.mountingHeightAboveWorkplaneM).toFixed(2)
-                  : "—"}{" "}
-                (max {emEstimate.maxSpacingToHm.toFixed(2)})
+                {(() => {
+                  const shm =
+                    emEstimate.mountingHeightAboveWorkplaneM > 0
+                      ? (emEstimate.maxSpacingM / emEstimate.mountingHeightAboveWorkplaneM).toFixed(2)
+                      : "—";
+                  const sx = emEstimate.spacingX.toFixed(2);
+                  const sy = emEstimate.spacingY.toFixed(2);
+                  const maxS = emEstimate.maxSpacingToHm.toFixed(2);
+                  const lumenEn =
+                    emEstimate.fixtureCount !== emEstimate.lumenMethodCount
+                      ? ` (lumen method ${emEstimate.lumenMethodCount})`
+                      : "";
+                  const lumenZh =
+                    emEstimate.fixtureCount !== emEstimate.lumenMethodCount
+                      ? `（光通量法 ${emEstimate.lumenMethodCount}）`
+                      : "";
+                  return tx(
+                    `n=${emEstimate.fixtureCount}${lumenEn} · rows ${emEstimate.rows} · spacing ${sx}×${sy} m · S/Hm ${shm} (max ${maxS}) / n=${emEstimate.fixtureCount}${lumenZh} · 列 ${emEstimate.rows} · 間距 ${sx}×${sy} m · S/Hm ${shm}（最大 ${maxS}）`
+                  );
+                })()}
               </p>
               <p>
                 {tx(
-                  `Est. avg maint. Ēm ≈ ${emEstimate.estimatedMaintainedEmLx.toFixed(0)} lx (not calc) / 估算平均維持照度（非計算結果）`
+                  `Est. avg maint. Ēm ≈ ${emEstimate.estimatedMaintainedEmLx.toFixed(0)} lx (not calc) / 估算平均維持照度 ≈ ${emEstimate.estimatedMaintainedEmLx.toFixed(0)} lx（非計算結果）`
                 )}
               </p>
               {emEstimate.templateEm != null && (
                 <p>
                   {tx(
-                    `EN assist target ${emEstimate.templateEm} lx, Uo ${emEstimate.templateUo ?? "—"} (reference only) / EN 輔助目標（僅供參考）`
+                    `EN assist target ${emEstimate.templateEm} lx, Uo ${emEstimate.templateUo ?? "—"} (reference only) / EN 輔助目標 ${emEstimate.templateEm} lx，Uo ${emEstimate.templateUo ?? "—"}（僅供參考）`
                   )}
                 </p>
               )}
@@ -594,7 +608,9 @@ export function FixtureArrayPanel({
             </p>
           ) : (
             <p className="text-[10px] text-[#c5d4dc]">
-              {tx("Centre at ({circlePick.centre.x.toFixed(2)}, {circlePick.centre.y.toFixed(2)}) m / 已設定圓心")}
+              {tx(
+                `Centre at (${circlePick.centre.x.toFixed(2)}, ${circlePick.centre.y.toFixed(2)}) m / 圓心 (${circlePick.centre.x.toFixed(2)}, ${circlePick.centre.y.toFixed(2)}) m · 已設定`
+              )}
             </p>
           )}
           {circlePick.centre && (
@@ -646,11 +662,15 @@ export function FixtureArrayPanel({
             </p>
           ) : polygonPick.closed ? (
             <p className="text-[10px] text-[#c5d4dc]">
-              {tx("Closed path with {polygonPick.vertices.length} vertices / 已設定封閉路徑")}
+              {tx(
+                `Closed path with ${polygonPick.vertices.length} vertices / 已設定封閉路徑（${polygonPick.vertices.length} 個頂點）`
+              )}
             </p>
           ) : (
             <p className="text-[10px] text-[#c5d4dc]">
-              {tx("Open path with {polygonPick.vertices.length} vertices / 已設定開放路徑")}
+              {tx(
+                `Open path with ${polygonPick.vertices.length} vertices / 已設定開放路徑（${polygonPick.vertices.length} 個頂點）`
+              )}
             </p>
           )}
           {(polygonPick.vertices.length > 0 || polygonPick.finished) && (
@@ -696,8 +716,9 @@ export function FixtureArrayPanel({
             </p>
           ) : (
             <p className="text-[10px] text-[#c5d4dc]">
-              Line from ({linePick.start.x.toFixed(2)}, {linePick.start.y.toFixed(2)}) to (
-             {tx(" {linePick.end.x.toFixed(2)}, {linePick.end.y.toFixed(2)}) m / 已設定線段")}
+              {tx(
+                `Line from (${linePick.start.x.toFixed(2)}, ${linePick.start.y.toFixed(2)}) to (${linePick.end.x.toFixed(2)}, ${linePick.end.y.toFixed(2)}) m / 線段 (${linePick.start.x.toFixed(2)}, ${linePick.start.y.toFixed(2)}) → (${linePick.end.x.toFixed(2)}, ${linePick.end.y.toFixed(2)}) m · 已設定`
+              )}
             </p>
           )}
           {(linePick.start || linePick.end) && (
@@ -820,7 +841,7 @@ export function FixtureArrayPanel({
           {applying ? tx("Applying… / 套用中…") : tx("Apply / 套用")}
         </button>
         <button type="button" className="btn btn-secondary !text-xs" onClick={onCancel}>
-          Cancel
+          {tx("Cancel / 取消")}
         </button>
       </div>
     </div>

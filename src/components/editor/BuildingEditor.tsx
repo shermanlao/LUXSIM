@@ -5879,7 +5879,7 @@ export function BuildingEditor({
                               removeInstance(inst.instanceId);
                             }}
                           >
-                            Remove
+                            {tx("Remove / 移除")}
                           </button>
                         )}
                       </td>
@@ -5889,7 +5889,9 @@ export function BuildingEditor({
                 {!scene.instances.length && (
                   <tr>
                     <td colSpan={5} className="text-[#8fa3ad] py-2">
-                      {readOnly ? "No fixtures in this project." : "Drag fixtures from the library onto a room."}
+                      {readOnly
+                        ? tx("No fixtures in this project. / 此專案沒有燈具。")
+                        : tx("Drag fixtures from the library onto a room. / 請從圖庫把燈具拖入房間。")}
                     </td>
                   </tr>
                 )}
