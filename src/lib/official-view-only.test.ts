@@ -40,3 +40,15 @@ describe("view-only projects cannot be edited", () => {
     expect(scene3d).toContain("if (readOnly) return;");
   });
 });
+
+describe("OfficialMaybeSelect view-only labels", () => {
+  it("resolves option labels instead of raw values when read-only", () => {
+    const fields = read("src/components/editor/OfficialViewField.tsx");
+    expect(fields).toContain("officialSelectDisplayValue");
+    expect(fields).toContain("Children.forEach");
+    const editor = read("src/components/editor/BuildingEditor.tsx");
+    expect(editor).toContain('option value="cie_overcast"');
+    expect(editor).toContain('tx("CIE overcast / CIE 陰天")');
+  });
+});
+

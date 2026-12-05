@@ -422,6 +422,15 @@ describe("official editor and export path wiring", () => {
     expect(editor).toContain("OFFICIAL_WAIT_COPY.updatingIsolines");
   });
 
+  it("translates official plan False colour / Isolines / Value labels chrome", () => {
+    const toggle = readSrc("src/components/editor/PlanIsoluxToggle.tsx");
+    expect(toggle).toContain('tx("False colour / 偽彩")');
+    expect(toggle).toContain('tx("Isolines / 等照度線")');
+    expect(toggle).toContain('tx("Value labels / 數值標籤")');
+    expect(toggle).toContain("{tx(reason)}");
+    expect(readSrc("src/lib/plan-isolux-display.ts")).toContain(" / 請執行計算以顯示等照度線與數值標籤");
+  });
+
   it("documents isolines and value labels on the official path", () => {
     const guide = readSrc("docs/USER_GUIDE.md");
     const gap = readSrc("docs/DIALUX_GAP.md");

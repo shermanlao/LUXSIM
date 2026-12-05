@@ -86,9 +86,6 @@ export function formatCalcCompleteStatus(
   skippedMissing: CalcRoomSkip[] = [],
   daylightNote?: string | null
 ): string {
-  const base = bilingual
-    ? "Calculation complete (client-side) / 客戶端計算完成"
-    : "Calculation complete (client-side)";
   const parts: string[] = [];
   if (skippedEmpty.length) {
     parts.push(`${skippedEmpty.map((s) => s.name).join(", ")} (no fixtures)`);
@@ -96,9 +93,50 @@ export function formatCalcCompleteStatus(
   if (skippedMissing.length) {
     parts.push(`${skippedMissing.map((s) => s.name).join(", ")} (missing photometry)`);
   }
-  let status = parts.length ? `${base} · skipped ${parts.join(", ")}` : base;
-  if (daylightNote) status = `${status} · ${daylightNote}`;
-  return status;
+
+  let daylightEn = "";
+  let daylightZh = "";
+  if (daylightNote) {
+    const sep = daylightNote.indexOf(" / ");
+    if (sep >= 0) {
+      daylightEn = daylightNote.slice(0, sep).trim();
+      daylightZh = daylightNote.slice(sep + 3).trim();
+    } else {
+      daylightEn = daylightNote.trim();
+      daylightZh = daylightNote.trim();
+    }
+  }
+
+  if (!bilingual) {
+    let status = "Calculation complete (client-side)";
+    if (parts.length) status += ` · skipped ${parts.join(", ")}`;
+    if (daylightEn) status += ` · ${daylightEn}`;
+    return status;
+  }
+
+  // Keep the historical "base / zh · skipped …" shape when there is no daylight
+  // note so existing repairPartialOfficialStatus coverage stays stable. When a
+  // daylight note is present, emit a complete EN/ZH pair so both languages keep
+  // the official skip wording.
+  if (!daylightEn && !daylightZh) {
+    const base = "Calculation complete (client-side) / 客戶端計算完成";
+    return parts.length ? `${base} · skipped ${parts.join(", ")}` : base;
+  }
+
+  let en = "Calculation complete (client-side)";
+  let zh = "客戶端計算完成";
+  if (parts.length) {
+    const skipped = parts.join(", ");
+    en += ` · skipped ${skipped}`;
+    zh += ` · 已跳過 ${skipped
+      .replaceAll(" (no fixtures)", "（沒有燈具）")
+      .replaceAll("(no fixtures)", "（沒有燈具）")
+      .replaceAll(" (missing photometry)", "（缺少配光檔）")
+      .replaceAll("(missing photometry)", "（缺少配光檔）")}`;
+  }
+  if (daylightEn) en += ` · ${daylightEn}`;
+  if (daylightZh) zh += ` · ${daylightZh}`;
+  return `${en} / ${zh}`;
 }
 
 export function calcStatusTone(

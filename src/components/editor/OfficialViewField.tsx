@@ -1,6 +1,14 @@
 "use client";
 
-import type { CSSProperties, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import {
+  Children,
+  isValidElement,
+  type CSSProperties,
+  type InputHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from "react";
 
 type OfficialViewValueProps = {
   value: ReactNode;
@@ -41,6 +49,26 @@ export function OfficialMaybeInput({
   return <input className={className} style={style} value={value} {...rest} />;
 }
 
+
+function officialSelectDisplayValue(
+  value: SelectHTMLAttributes<HTMLSelectElement>["value"],
+  children: ReactNode,
+  displayValue?: ReactNode
+): ReactNode {
+  if (displayValue != null && displayValue !== "") return displayValue;
+  if (value == null || value === "") return "—";
+  const wanted = String(value);
+  let matched: ReactNode | null = null;
+  Children.forEach(children, (child) => {
+    if (matched != null || !isValidElement(child)) return;
+    const option = child as ReactElement<{ value?: string; children?: ReactNode }>;
+    if (String(option.props.value ?? "") === wanted) {
+      matched = option.props.children ?? wanted;
+    }
+  });
+  return matched ?? wanted;
+}
+
 type OfficialMaybeSelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   readOnly?: boolean;
   displayValue?: ReactNode;
@@ -56,9 +84,7 @@ export function OfficialMaybeSelect({
   ...rest
 }: OfficialMaybeSelectProps) {
   if (readOnly) {
-    const shown =
-      displayValue ??
-      (value == null || value === "" ? "—" : String(value));
+    const shown = officialSelectDisplayValue(value, children, displayValue);
     return <OfficialViewValue value={shown} className={className} style={style} />;
   }
   return (

@@ -91,6 +91,20 @@ describe("combineElectricAndDaylight", () => {
     expect(d.grid.lux).toEqual([10, 20, 30, 40]);
   });
 
+
+  it("matches the sky type in the combined disclaimer", () => {
+    const overcast = combineElectricAndDaylight(null, daylight([50, 60]));
+    expect(overcast?.meta.disclaimer).toMatch(/CIE overcast daylight/);
+    const clear = daylight([50, 60]);
+    clear.skyType = "cie_clear";
+    clear.meta.method = "direct_sky_sun_cie_clear";
+    expect(combineElectricAndDaylight(null, clear)?.meta.disclaimer).toMatch(/CIE clear daylight/);
+    const mid = daylight([50, 60]);
+    mid.skyType = "cie_intermediate";
+    mid.meta.method = "direct_sky_sun_cie_intermediate";
+    expect(combineElectricAndDaylight(null, mid)?.meta.disclaimer).toMatch(/CIE intermediate daylight/);
+  });
+
   it("equals daylight when there is no electric component", () => {
     const d = daylight([50, 60]);
     const c = combineElectricAndDaylight(null, d);

@@ -207,7 +207,22 @@ function pairCalcSuffix(suffix: string): { en: string; zh: string } {
 }
 
 function repairPartialOfficialStatus(status: string): string | null {
-  const arrayMatch = status.match(
+  const daylightSkipEn = "Daylight skipped — no official room windows.";
+  const daylightSkipZh = "採光已略過 — 沒有官方房間窗戶。";
+  const daylightSkipPair = `${daylightSkipEn} / ${daylightSkipZh}`;
+  let core = status;
+  let hasDaylightSkip = false;
+  if (core.includes(daylightSkipEn) || core.includes(daylightSkipZh)) {
+    hasDaylightSkip = true;
+    core = core
+      .replace(` · ${daylightSkipPair}`, "")
+      .replace(daylightSkipPair, "")
+      .replace(` · ${daylightSkipEn}`, "")
+      .replace(` · ${daylightSkipZh}`, "")
+      .trim();
+  }
+
+  const arrayMatch = core.match(
     /^Array placed (\d+) fixture\(s\) in (.+?)( · skipped (\d+) already at that position)? \(adds to the room, existing fixtures kept\) \/ 套用為新增，不會取代既有燈具(.*)$/
   );
   if (arrayMatch) {
@@ -220,13 +235,22 @@ function repairPartialOfficialStatus(status: string): string | null {
     return `Array placed ${placed} fixture(s) in ${room}${skipEn} (adds to the room, existing fixtures kept)${suffix?.en ?? ""} / 已在「${room}」放置 ${placed} 盞燈具${skipZh}（套用為新增，不會取代既有燈具）${suffix?.zh ?? ""}`;
   }
 
-  const calcComplete = status.match(
+  const calcComplete = core.match(
     /^Calculation complete \(client-side\) \/ 客戶端計算完成( · skipped (.+))?$/
   );
   if (calcComplete) {
     const skipped = calcComplete[2];
-    if (!skipped) return "Calculation complete (client-side) / 客戶端計算完成";
-    return `Calculation complete (client-side) · skipped ${skipped} / 客戶端計算完成 · 已跳過 ${pairSkipTags(skipped)}`;
+    let en = "Calculation complete (client-side)";
+    let zh = "客戶端計算完成";
+    if (skipped) {
+      en += ` · skipped ${skipped}`;
+      zh += ` · 已跳過 ${pairSkipTags(skipped)}`;
+    }
+    if (hasDaylightSkip) {
+      en += ` · ${daylightSkipEn}`;
+      zh += ` · ${daylightSkipZh}`;
+    }
+    return `${en} / ${zh}`;
   }
 
   const committed = status.match(

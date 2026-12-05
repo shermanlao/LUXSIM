@@ -126,6 +126,31 @@ describe("official editor status and Array-panel labels follow the app language"
     );
   });
 
+  it("keeps the official daylight-skip wording in both EN and ZH after Calculate", () => {
+    const raw = formatCalcCompleteStatus(
+      [],
+      true,
+      [],
+      "Daylight skipped — no official room windows. / 採光已略過 — 沒有官方房間窗戶。"
+    );
+    both(
+      raw,
+      "Calculation complete (client-side) · Daylight skipped — no official room windows.",
+      "客戶端計算完成 · 採光已略過 — 沒有官方房間窗戶。"
+    );
+    const withSkip = formatCalcCompleteStatus(
+      [{ id: "r2", name: "Empty" }],
+      true,
+      [],
+      "Daylight skipped — no official room windows. / 採光已略過 — 沒有官方房間窗戶。"
+    );
+    both(
+      withSkip,
+      "Calculation complete (client-side) · skipped Empty (no fixtures) · Daylight skipped — no official room windows.",
+      "客戶端計算完成 · 已跳過 Empty（沒有燈具） · 採光已略過 — 沒有官方房間窗戶。"
+    );
+  });
+
   it("leaves already complete bilingual official status unchanged", () => {
     const status = "Select a room first / 請先選房間";
     expect(pairOfficialEditorStatus(status)).toBe(status);

@@ -3918,8 +3918,12 @@ export function BuildingEditor({
       }
       return { ...s, ui };
     });
+    const lightHint =
+      "Light mode: select a room in the building tree (space view) to place fixtures.";
     if (mode === "light" && !activeRoom) {
-      setStatus("Light mode: select a room in the building tree (space view) to place fixtures.");
+      setStatus(lightHint);
+    } else if (mode !== "light") {
+      setStatus((current) => (current === lightHint ? null : current));
     }
   }
 

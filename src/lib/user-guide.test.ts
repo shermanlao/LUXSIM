@@ -819,3 +819,12 @@ describe("user guide", () => {
     expect(existsSync(path.join(process.cwd(), "public/docs/guide/calc-storey.svg"))).toBe(true);
   });
 });
+
+describe("official daylight guide figures", () => {
+  it("uses bilingual captions so EN guide shows EN figure titles", () => {
+    const guide = read("docs/USER_GUIDE.md");
+    expect(guide).toContain("![日光採光操作 / Daylight operation](/docs/guide/daylight-overcast.svg)");
+    expect(guide).toContain("![天空、太陽與場地 / Sky, sun and site](/docs/guide/daylight-skies-sun.svg)");
+  });
+});
+

@@ -51,7 +51,7 @@ export function PlanIsoluxToggle({
 
   return (
     <div className={`flex flex-col gap-1 ${className}`} data-plan-isolux-toggle="">
-      <div className="inline-flex items-center gap-1" role="group" aria-label="Plan results display">
+      <div className="inline-flex items-center gap-1" role="group" aria-label={tx("Plan results display / 平面結果顯示")}>
         <button
           type="button"
           className={overlayButtonClass(showFixtures, true)}
@@ -61,14 +61,14 @@ export function PlanIsoluxToggle({
         >
           {tx("Fixtures / 燈具")}
         </button>
-        {btn(showFalseColor, "False colour", onShowFalseColorChange)}
-        {btn(showIsolines, "Isolines", onShowIsolinesChange)}
-        {btn(showValueLabels, "Value labels", onShowValueLabelsChange)}
+        {btn(showFalseColor, tx("False colour / 偽彩"), onShowFalseColorChange)}
+        {btn(showIsolines, tx("Isolines / 等照度線"), onShowIsolinesChange)}
+        {btn(showValueLabels, tx("Value labels / 數值標籤"), onShowValueLabelsChange)}
         <HelpTip helpKey="view.planIsolux" />
       </div>
       {reason && (
         <p className="text-[10px] text-[#c5d0d6] max-w-[22rem] leading-snug" data-plan-isolux-reason="">
-          {reason}
+          {tx(reason)}
         </p>
       )}
     </div>

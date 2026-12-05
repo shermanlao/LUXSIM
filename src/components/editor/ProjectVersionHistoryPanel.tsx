@@ -52,6 +52,8 @@ export function ProjectVersionHistoryPanel({ projectId, onRestore }: Props) {
   const { tx } = useLocalizedText();
   const { lang } = useAppLang();
   const [versions, setVersions] = useState<OfficialVersionListItem[]>([]);
+  const [listLoaded, setListLoaded] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -63,27 +65,34 @@ export function ProjectVersionHistoryPanel({ projectId, onRestore }: Props) {
   const [compare, setCompare] = useState<CompareState | null>(null);
 
   const refresh = useCallback(async () => {
-    const res = await fetch(`/api/projects/${projectId}/versions`);
-    if (!res.ok) {
-      setError(tx("Could not load version history. / 無法載入版本歷史。"));
-      return;
+    setListLoading(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/versions`);
+      if (!res.ok) {
+        setError(tx("Could not load version history. / 無法載入版本歷史。"));
+        setListLoaded(true);
+        return;
+      }
+      setError(null);
+      const data = (await res.json()) as { versions: OfficialVersionListItem[] };
+      setVersions(data.versions);
+      const drafts: Record<string, string> = {};
+      for (const row of data.versions) {
+        drafts[row.id] = row.label ?? "";
+      }
+      setLabelDraft(drafts);
+      setLeftId((current) => {
+        if (current && data.versions.some((row) => row.id === current)) return current;
+        return data.versions[1]?.id ?? data.versions[0]?.id ?? "";
+      });
+      setRightId((current) => {
+        if (current && data.versions.some((row) => row.id === current)) return current;
+        return data.versions[0]?.id ?? "";
+      });
+      setListLoaded(true);
+    } finally {
+      setListLoading(false);
     }
-    setError(null);
-    const data = (await res.json()) as { versions: OfficialVersionListItem[] };
-    setVersions(data.versions);
-    const drafts: Record<string, string> = {};
-    for (const row of data.versions) {
-      drafts[row.id] = row.label ?? "";
-    }
-    setLabelDraft(drafts);
-    setLeftId((current) => {
-      if (current && data.versions.some((row) => row.id === current)) return current;
-      return data.versions[1]?.id ?? data.versions[0]?.id ?? "";
-    });
-    setRightId((current) => {
-      if (current && data.versions.some((row) => row.id === current)) return current;
-      return data.versions[0]?.id ?? "";
-    });
   }, [projectId, tx]);
 
   useEffect(() => {
@@ -182,8 +191,12 @@ export function ProjectVersionHistoryPanel({ projectId, onRestore }: Props) {
       </p>
       {error && <p className="text-[10px] text-[#e8a0a0]">{error}</p>}
       {notice && <p className="text-[10px] text-[#8fbf7a]">{notice}</p>}
-      {versions.length === 0 ? (
-        <p className="text-[10px] text-[var(--muted)]">
+      {!listLoaded || listLoading ? (
+        <p className="text-[10px] text-[var(--muted)]" data-official-version-history-loading="">
+          {tx("Loading version history… / 正在載入版本歷史…")}
+        </p>
+      ) : versions.length === 0 ? (
+        <p className="text-[10px] text-[var(--muted)]" data-official-version-history-empty="">
           {tx("No saved versions yet. Click Save after you change the project. / 尚未有已儲存版本。變更專案後按「儲存」即可。")}
         </p>
       ) : (

@@ -394,6 +394,9 @@ describe("official version history access chrome", () => {
     expect(panel).toContain("data-official-version-compare");
     expect(panel).toContain("/versions/compare");
     expect(panel).toContain("Compare versions");
+    expect(panel).toContain("data-official-version-history-loading");
+    expect(panel).toContain("Loading version history");
+    expect(panel).toContain("listLoaded");
 
     const compareRoute = read("src/app/api/projects/[id]/versions/compare/route.ts");
     expect(compareRoute).toContain("requireProjectAccess");

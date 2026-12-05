@@ -304,9 +304,9 @@ In the **Construction** tools, choose **Add window**. You can first set width, h
 
 ## 日光／採光 / Daylight
 
-![日光採光操作](/docs/guide/daylight-overcast.svg)
+![日光採光操作 / Daylight operation](/docs/guide/daylight-overcast.svg)
 
-![天空、太陽與場地](/docs/guide/daylight-skies-sun.svg)
+![天空、太陽與場地 / Sky, sun and site](/docs/guide/daylight-skies-sun.svg)
 
 官方室內日光：在 **Calculation** 勾選 **Include daylight in Calculate／計算時包含日光**，並選擇天空類型 **CIE overcast／CIE 陰天**、**CIE clear／CIE 晴天** 或 **CIE intermediate／CIE 中間天空**。可設定場地**緯度／經度**（預設香港約 22.3°N、114.2°E）、**北向**（自場景平面 +Y 順時針至地理北的度數；預設 0 表示 +Y 朝北），以及 **Asia/Hong_Kong（UTC+8）民用本地日期與時間**（預設設計正午）。在 **Construction** 為房間牆加上官方窗戶，並設定**可見光穿透率 τ**（預設 0.75）。按 **Calc** 後，若有官方**房間**窗戶，結果列會顯示電燈、日光與合併照度（E合併 = E電燈 + E日光；無燈具時合併等於日光）。日光照度 = **穿過玻璃的直射天空／太陽** + **簡化室內反射分量（IRC）**（使用該房間已存的地板／天花／牆面反射率 ρ，與電燈室內反射同一類箱型房間近似；不含室外反射／地面 ERC）。**DF 只用於 CIE 陰天**（設計室外水平照度 10000 lx；DF = Ein／Eext，**已含 IRC**；較早本機陰天結果曾為僅直射，而家官方日光含 bounce）。晴天／中間天空不計算 DF，改以該日時天空與太陽算出的室外水平照度報告日光照度（含 IRC），並在太陽高於地平線時加入經窗戶可見的**直射陽光**（房間自身牆體遮擋；不含相鄰建築遮擋）。不含天窗、遮陽、門或樓層輪廓開孔作為採光口。沒有官方房間窗戶時會略過採光；關閉日光時電燈結果不變。有合併結果時偽色／等照度顯示合併照度（合併已含 IRC）。唯讀／嵌入可看已存結果，但不能計算或改設定。
 
