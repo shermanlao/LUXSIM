@@ -49,7 +49,8 @@ describe("CIE clear / intermediate daylight", () => {
     const clear = calculateDaylight(roomOpts([south], "cie_clear"));
     expect(clear.summary.dfAve).toBeNull();
     expect(clear.summary.eave).toBeGreaterThan(0);
-    expect(clear.meta.method).toBe("direct_sky_sun_cie_clear");
+    expect(clear.meta.method).toBe("direct_sky_sun_irc_cie_clear");
+    expect(clear.meta.includesIrc).toBe(true);
     expect(clear.outdoorHorizontalLux).toBeGreaterThan(0);
     expect(clear.outdoorHorizontalLux).not.toBe(10_000);
   });

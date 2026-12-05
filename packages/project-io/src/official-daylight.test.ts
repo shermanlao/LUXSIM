@@ -132,6 +132,8 @@ describe("official daylight settings and room calc", () => {
     expect(dl.summary.dfAve).toBeGreaterThan(0.005);
     expect(dl.summary.dfAve).toBeLessThan(0.25);
     expect(dl.summary.eave).toBeCloseTo(dl.summary.dfAve * 10000, 2);
-    expect(dl.meta.method).toBe("direct_sky_cie_overcast");
+    expect(dl.meta.method).toBe("direct_sky_irc_cie_overcast");
+    expect(dl.meta.includesIrc).toBe(true);
+    expect(dl.meta.ircBoostLux!).toBeGreaterThan(0);
   });
 });

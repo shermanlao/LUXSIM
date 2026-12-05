@@ -176,6 +176,7 @@ export function officialDaylightWindowSpec(
 /**
  * Official daylight on the same workplane grid frame as electric calc.
  * Overcast / clear / intermediate per scene.daylight settings.
+ * Always includes the simplified internally reflected component (IRC) using room reflectance.
  */
 export function calculateOfficialRoomDaylight(
   scene: ProjectSceneV2,
@@ -208,7 +209,7 @@ export function calculateOfficialRoomDaylight(
       width: b.width,
       depth: b.depth,
       height: room.heightM,
-      reflectance: room.reflectance,
+      reflectance: room.reflectance ?? { floor: 0.2, ceiling: 0.7, walls: 0.5 },
       workplaneHeight: room.workplaneHeightM,
     },
     windows: specs,
@@ -218,6 +219,9 @@ export function calculateOfficialRoomDaylight(
     skyType: settings.skyType,
     solar,
     northDegCwFromPosY: settings.northDegCwFromPosY ?? DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
+    // Official daylight always includes the simplified IRC (not gated by electric interreflection).
+    includeInternallyReflected: true,
+    bounces: room.calc?.bounces ?? 2,
     pointInside: (lx, ly) => pointInPolygon({ x: b.minX + lx, y: b.minY + ly }, room.polygon),
   });
 }

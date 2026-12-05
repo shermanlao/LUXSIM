@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" role="img" aria-labelledby="t d">
   <title id="t">Site, sky type, date/time and sun for official daylight</title>
-  <desc id="d">Set latitude, longitude, north from +Y, civil local date and time in Asia/Hong_Kong, choose CIE overcast, clear or intermediate, then Calculate. DF is overcast only; clear and intermediate include direct sun through room windows.</desc>
+  <desc id="d">Set latitude, longitude, north from +Y, civil local date and time in Asia/Hong_Kong, choose CIE overcast, clear or intermediate, then Calculate. DF is overcast only (includes IRC); clear and intermediate include direct sun through room windows plus IRC bounce.</desc>
   <rect width="840" height="300" fill="#0f1c24"/>
   <g font-family="Inter, Segoe UI, sans-serif">
     <rect x="20" y="16" width="400" height="200" rx="6" fill="#0a1218" stroke="#2a3842"/>
@@ -19,7 +19,7 @@
     <text x="456" y="134" fill="#c5d0d6" font-size="12">4. Date &amp; time (Asia/Hong_Kong)</text>
     <text x="456" y="156" fill="#c5d0d6" font-size="12">5. Calc → electric · daylight · combined</text>
     <text x="456" y="186" fill="#8aa0ad" font-size="11">DF only for CIE overcast</text>
-    <text x="20" y="246" fill="#e8eef2" font-size="13">Clear and intermediate skies add direct sun through official room windows when the sun is up.</text>
-    <text x="20" y="268" fill="#8aa0ad" font-size="12">晴天與中間天空在太陽高於地平線時，經官方房間窗戶加入直射陽光。DF 僅用於陰天。</text>
+    <text x="20" y="246" fill="#e8eef2" font-size="13">Clear and intermediate skies add direct sun through official room windows when the sun is up; daylight lux includes IRC.</text>
+    <text x="20" y="268" fill="#8aa0ad" font-size="12">晴天與中間天空在太陽高於地平線時，經官方房間窗戶加入直射陽光；日光照度含室內反射 IRC。DF 僅用於陰天（含 IRC）。</text>
   </g>
 </svg>

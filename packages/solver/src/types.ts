@@ -104,6 +104,14 @@ export interface DaylightCalcOptions {
   /** Degrees clockwise from scene +Y to geographic north. */
   northDegCwFromPosY?: number;
   /**
+   * Include the simplified internally reflected daylight component (IRC).
+   * Default true. Set false only for direct-only comparison / tests.
+   * Earlier local overcast slices were direct-through-glazing only; official daylight now includes IRC.
+   */
+  includeInternallyReflected?: boolean;
+  /** Bounce count for daylight IRC (1–5). Default 2 — same range as electric interreflection. */
+  bounces?: number;
+  /**
    * Optional mask in room-local XY (same frame as RoomSpec width/depth).
    * Exterior samples are zeroed and excluded from the summary mean.
    */
@@ -145,10 +153,17 @@ export interface DaylightResults {
   meta: {
     method:
       | "direct_sky_cie_overcast"
+      | "direct_sky_irc_cie_overcast"
       | "direct_sky_sun_cie_clear"
-      | "direct_sky_sun_cie_intermediate";
+      | "direct_sky_sun_irc_cie_clear"
+      | "direct_sky_sun_cie_intermediate"
+      | "direct_sky_sun_irc_cie_intermediate";
     calculatedAt: string;
     disclaimer: string;
+    /** True when the simplified IRC boost was added to direct daylight. */
+    includesIrc?: boolean;
+    /** Uniform workplane IRC boost (lux) added to every interior sample; 0 when IRC off or zero reflectance. */
+    ircBoostLux?: number;
     sunElevationDeg?: number | null;
     sunAzimuthDegFromNorthCw?: number | null;
   };

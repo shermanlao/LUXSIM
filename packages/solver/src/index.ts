@@ -14,6 +14,7 @@ export type {
 export { calculate } from "./calculate";
 export {
   calculateDaylight,
+  applyDaylightIrc,
   cieOvercastRelativeLuminance,
   CIE_OVERCAST_EH_OVER_LZ,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
