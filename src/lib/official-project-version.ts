@@ -219,36 +219,305 @@ export function officialApplyVersionSceneToEditor(
   };
 }
 
-/**
- * Stable payload hook for a later compare-two-versions increment
- * (fixture / illuminance diffs). Not a UI.
- */
-export function officialVersionComparePayload(snapshot: {
+export const OFFICIAL_VERSION_COMPARE_POS_EPS_M = 1e-4;
+export const OFFICIAL_VERSION_COMPARE_ROT_EPS_DEG = 1e-3;
+export const OFFICIAL_VERSION_COMPARE_LUX_EPS = 0.05;
+export const OFFICIAL_VERSION_COMPARE_UO_EPS = 1e-4;
+
+export type OfficialVersionCompareFixture = {
+  instanceId: string;
+  luminaireId: string;
   name: string;
-  scene: ProjectSceneV2;
-  results: ResultsV2;
-}): {
+  roomId: string | null;
+  storeyId: string;
+  position: { x: number; y: number; z: number };
+  rotationDeg: number;
+};
+
+export type OfficialVersionCompareRoom = {
+  id: string;
+  name: string;
+  storeyId: string;
+};
+
+export type OfficialVersionCompareRoomResult = {
+  roomId: string;
+  roomName: string;
+  eave: number;
+  emin: number;
+  emax: number;
+  uo: number;
+};
+
+/** Structured read-only payload for comparing two saved versions. */
+export type OfficialVersionComparePayload = {
   name: string;
   roomCount: number;
   instanceCount: number;
   roomIds: string[];
   instanceIds: string[];
   resultRoomIds: string[];
+  rooms: OfficialVersionCompareRoom[];
+  fixtures: OfficialVersionCompareFixture[];
+  roomResults: OfficialVersionCompareRoomResult[];
+  hasResults: boolean;
   sceneJson: string;
   resultsJson: string;
-} {
+};
+
+export type OfficialVersionFixtureChange = {
+  instanceId: string;
+  left: OfficialVersionCompareFixture;
+  right: OfficialVersionCompareFixture;
+  fields: Array<"luminaireId" | "name" | "roomId" | "storeyId" | "position" | "rotationDeg">;
+};
+
+export type OfficialVersionIlluminanceRoomDiff = {
+  roomId: string;
+  roomName: string;
+  status: "both_changed" | "both_unchanged" | "left_only" | "right_only";
+  left: OfficialVersionCompareRoomResult | null;
+  right: OfficialVersionCompareRoomResult | null;
+  deltas: { eave: number; emin: number; emax: number; uo: number } | null;
+};
+
+export type OfficialVersionComparison = {
+  projectName: { left: string; right: string; changed: boolean };
+  fixtures: {
+    added: OfficialVersionCompareFixture[];
+    removed: OfficialVersionCompareFixture[];
+    changed: OfficialVersionFixtureChange[];
+    unchangedCount: number;
+  };
+  illuminance: {
+    availability: "both" | "neither" | "left_only" | "right_only";
+    rooms: OfficialVersionIlluminanceRoomDiff[];
+  };
+};
+
+function nearlyEqual(a: number, b: number, eps: number): boolean {
+  return Math.abs(a - b) <= eps;
+}
+
+function fixtureFieldsDiffer(
+  left: OfficialVersionCompareFixture,
+  right: OfficialVersionCompareFixture
+): OfficialVersionFixtureChange["fields"] {
+  const fields: OfficialVersionFixtureChange["fields"] = [];
+  if (left.luminaireId !== right.luminaireId) fields.push("luminaireId");
+  if (left.name !== right.name) fields.push("name");
+  if ((left.roomId ?? null) !== (right.roomId ?? null)) fields.push("roomId");
+  if (left.storeyId !== right.storeyId) fields.push("storeyId");
+  if (
+    !nearlyEqual(left.position.x, right.position.x, OFFICIAL_VERSION_COMPARE_POS_EPS_M) ||
+    !nearlyEqual(left.position.y, right.position.y, OFFICIAL_VERSION_COMPARE_POS_EPS_M) ||
+    !nearlyEqual(left.position.z, right.position.z, OFFICIAL_VERSION_COMPARE_POS_EPS_M)
+  ) {
+    fields.push("position");
+  }
+  if (!nearlyEqual(left.rotationDeg, right.rotationDeg, OFFICIAL_VERSION_COMPARE_ROT_EPS_DEG)) {
+    fields.push("rotationDeg");
+  }
+  return fields;
+}
+
+/**
+ * Stable structured payload for version compare (fixture / illuminance diffs).
+ * Built from the same persistable scene used for history rows.
+ */
+export function officialVersionComparePayload(snapshot: {
+  name: string;
+  scene: ProjectSceneV2;
+  results: ResultsV2;
+}): OfficialVersionComparePayload {
   const scene = officialVersionPersistableScene(snapshot.scene);
   const results = snapshot.results ?? { version: 2 as const, byRoomId: {} };
+  const rooms: OfficialVersionCompareRoom[] = (scene.rooms ?? []).map((room) => ({
+    id: room.id,
+    name: room.name,
+    storeyId: room.storeyId,
+  }));
+  rooms.sort((a, b) => a.id.localeCompare(b.id));
+  const roomNameById = new Map(rooms.map((room) => [room.id, room.name] as const));
+  const fixtures: OfficialVersionCompareFixture[] = (scene.instances ?? [])
+    .map((inst) => ({
+      instanceId: inst.instanceId,
+      luminaireId: inst.luminaireId,
+      name: inst.name,
+      roomId: inst.roomId ?? null,
+      storeyId: inst.storeyId,
+      position: {
+        x: inst.position.x,
+        y: inst.position.y,
+        z: inst.position.z,
+      },
+      rotationDeg: inst.rotationDeg,
+    }))
+    .sort((a, b) => a.instanceId.localeCompare(b.instanceId));
+  const roomResults: OfficialVersionCompareRoomResult[] = [];
+  for (const roomId of Object.keys(results.byRoomId ?? {}).sort()) {
+    const calc = results.byRoomId[roomId];
+    const summary = calc?.summary;
+    if (!summary) continue;
+    if (
+      ![summary.eave, summary.emin, summary.emax, summary.uo].every((value) =>
+        Number.isFinite(value)
+      )
+    ) {
+      continue;
+    }
+    roomResults.push({
+      roomId,
+      roomName: roomNameById.get(roomId) ?? roomId,
+      eave: summary.eave,
+      emin: summary.emin,
+      emax: summary.emax,
+      uo: summary.uo,
+    });
+  }
   return {
     name: snapshot.name,
-    roomCount: scene.rooms?.length ?? 0,
-    instanceCount: scene.instances?.length ?? 0,
-    roomIds: (scene.rooms ?? []).map((room) => room.id).slice().sort(),
-    instanceIds: (scene.instances ?? []).map((inst) => inst.instanceId).slice().sort(),
-    resultRoomIds: Object.keys(results.byRoomId ?? {}).slice().sort(),
+    roomCount: rooms.length,
+    instanceCount: fixtures.length,
+    roomIds: rooms.map((room) => room.id),
+    instanceIds: fixtures.map((fixture) => fixture.instanceId),
+    resultRoomIds: roomResults.map((row) => row.roomId),
+    rooms,
+    fixtures,
+    roomResults,
+    hasResults: roomResults.length > 0,
     sceneJson: JSON.stringify(scene),
     resultsJson: JSON.stringify(results),
   };
+}
+
+/** Diff two compare payloads. Left → right: added = only in right, removed = only in left. */
+export function officialCompareVersionPayloads(
+  left: OfficialVersionComparePayload,
+  right: OfficialVersionComparePayload
+): OfficialVersionComparison {
+  const leftFixtures = new Map(left.fixtures.map((fixture) => [fixture.instanceId, fixture] as const));
+  const rightFixtures = new Map(right.fixtures.map((fixture) => [fixture.instanceId, fixture] as const));
+  const added: OfficialVersionCompareFixture[] = [];
+  const removed: OfficialVersionCompareFixture[] = [];
+  const changed: OfficialVersionFixtureChange[] = [];
+  let unchangedCount = 0;
+
+  for (const [id, fixture] of rightFixtures) {
+    const prev = leftFixtures.get(id);
+    if (!prev) {
+      added.push(fixture);
+      continue;
+    }
+    const fields = fixtureFieldsDiffer(prev, fixture);
+    if (fields.length) changed.push({ instanceId: id, left: prev, right: fixture, fields });
+    else unchangedCount += 1;
+  }
+  for (const [id, fixture] of leftFixtures) {
+    if (!rightFixtures.has(id)) removed.push(fixture);
+  }
+
+  const availability: OfficialVersionComparison["illuminance"]["availability"] = left.hasResults
+    ? right.hasResults
+      ? "both"
+      : "left_only"
+    : right.hasResults
+      ? "right_only"
+      : "neither";
+
+  const leftResults = new Map(left.roomResults.map((row) => [row.roomId, row] as const));
+  const rightResults = new Map(right.roomResults.map((row) => [row.roomId, row] as const));
+  const roomIds = new Set([...leftResults.keys(), ...rightResults.keys()]);
+  const roomNameById = new Map<string, string>();
+  for (const room of [...left.rooms, ...right.rooms]) roomNameById.set(room.id, room.name);
+  for (const row of [...left.roomResults, ...right.roomResults]) {
+    roomNameById.set(row.roomId, row.roomName);
+  }
+
+  const rooms: OfficialVersionIlluminanceRoomDiff[] = [];
+  for (const roomId of [...roomIds].sort()) {
+    const leftRow = leftResults.get(roomId) ?? null;
+    const rightRow = rightResults.get(roomId) ?? null;
+    if (leftRow && rightRow) {
+      const deltas = {
+        eave: rightRow.eave - leftRow.eave,
+        emin: rightRow.emin - leftRow.emin,
+        emax: rightRow.emax - leftRow.emax,
+        uo: rightRow.uo - leftRow.uo,
+      };
+      const changedLux =
+        !nearlyEqual(deltas.eave, 0, OFFICIAL_VERSION_COMPARE_LUX_EPS) ||
+        !nearlyEqual(deltas.emin, 0, OFFICIAL_VERSION_COMPARE_LUX_EPS) ||
+        !nearlyEqual(deltas.emax, 0, OFFICIAL_VERSION_COMPARE_LUX_EPS) ||
+        !nearlyEqual(deltas.uo, 0, OFFICIAL_VERSION_COMPARE_UO_EPS);
+      rooms.push({
+        roomId,
+        roomName: rightRow.roomName || leftRow.roomName || roomNameById.get(roomId) || roomId,
+        status: changedLux ? "both_changed" : "both_unchanged",
+        left: leftRow,
+        right: rightRow,
+        deltas: changedLux ? deltas : { eave: 0, emin: 0, emax: 0, uo: 0 },
+      });
+    } else if (leftRow) {
+      rooms.push({
+        roomId,
+        roomName: leftRow.roomName || roomNameById.get(roomId) || roomId,
+        status: "left_only",
+        left: leftRow,
+        right: null,
+        deltas: null,
+      });
+    } else if (rightRow) {
+      rooms.push({
+        roomId,
+        roomName: rightRow.roomName || roomNameById.get(roomId) || roomId,
+        status: "right_only",
+        left: null,
+        right: rightRow,
+        deltas: null,
+      });
+    }
+  }
+
+  return {
+    projectName: {
+      left: left.name,
+      right: right.name,
+      changed: left.name !== right.name,
+    },
+    fixtures: { added, removed, changed, unchangedCount },
+    illuminance: { availability, rooms },
+  };
+}
+
+export function officialFormatVersionCompareLux(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return `${value.toFixed(0)} lx`;
+}
+
+export function officialFormatVersionCompareUo(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return value.toFixed(2);
+}
+
+export function officialFormatVersionCompareDeltaLux(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  const rounded = Math.round(value);
+  if (rounded === 0) return "0 lx";
+  return `${rounded > 0 ? "+" : ""}${rounded} lx`;
+}
+
+export function officialFormatVersionCompareDeltaUo(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  if (Math.abs(value) < OFFICIAL_VERSION_COMPARE_UO_EPS) return "0.00";
+  return `${value > 0 ? "+" : ""}${value.toFixed(2)}`;
+}
+
+export function officialVersionCompareOptionLabel(row: {
+  versionNumber: number;
+  label: string | null;
+}): string {
+  return row.label ? `v${row.versionNumber} · ${row.label}` : `v${row.versionNumber}`;
 }
 
 /** View-only / embed surfaces must not expose version history chrome. */

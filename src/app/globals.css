@@ -1320,6 +1320,95 @@ body:has(.cad-editor-root) header nav {
   width: min(28rem, 100%);
 }
 
+
+.cad-version-compare {
+  border: 1px solid #2a3842;
+  border-radius: 4px;
+  padding: 0.45rem;
+  background: #0a1218;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cad-version-compare__pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.7rem;
+  color: #c5d0d6;
+}
+
+.cad-version-compare__pick select {
+  font-size: 0.7rem;
+}
+
+.cad-version-compare__sub {
+  margin: 0.35rem 0 0.1rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #d4a45a;
+}
+
+.cad-version-compare__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  color: #e8eef2;
+}
+
+.cad-version-compare__tag {
+  display: inline-block;
+  padding: 0 0.25rem;
+  border-radius: 2px;
+  font-size: 0.62rem;
+}
+
+.cad-version-compare__tag--add {
+  background: #1d3a2a;
+  color: #8fbf7a;
+}
+
+.cad-version-compare__tag--rem {
+  background: #3a1d1d;
+  color: #e8a0a0;
+}
+
+.cad-version-compare__tag--chg {
+  background: #3a321d;
+  color: #d4a45a;
+}
+
+.cad-version-compare__table-wrap {
+  overflow: auto;
+  max-height: 12rem;
+}
+
+.cad-version-compare__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.65rem;
+  color: #c5d0d6;
+}
+
+.cad-version-compare__table th,
+.cad-version-compare__table td {
+  border-bottom: 1px solid #2a3842;
+  padding: 0.25rem 0.2rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.cad-version-compare__table th {
+  color: #d4a45a;
+  font-weight: 600;
+}
+
 .cad-editor--view-only .cad-version-history,
 .cad-editor--embed .cad-version-history,
 .cad-editor--review .cad-version-history {

@@ -1,6 +1,8 @@
 import { normalizeScene, normalizeResults, type ProjectSceneV2, type ResultsV2 } from "@luxsim/project-io";
 import { prisma } from "@/lib/prisma";
 import {
+  officialCompareVersionPayloads,
+  officialVersionComparePayload,
   officialVersionContentChanged,
   officialVersionListItemFrom,
   officialVersionPersistableScene,
@@ -8,6 +10,7 @@ import {
   officialVersionSceneJson,
   normalizeOfficialVersionLabel,
   parseOfficialVersionSnapshot,
+  type OfficialVersionComparison,
   type OfficialVersionListItem,
   type OfficialVersionSnapshot,
 } from "@/lib/official-project-version";
@@ -114,4 +117,42 @@ export function officialVersionInputsFromProjectRow(project: {
     scene
   );
   return { name: project.name, scene, results };
+}
+
+export async function officialCompareProjectVersions(args: {
+  projectId: string;
+  leftVersionId: string;
+  rightVersionId: string;
+}): Promise<
+  | {
+      ok: true;
+      left: OfficialVersionListItem;
+      right: OfficialVersionListItem;
+      comparison: OfficialVersionComparison;
+    }
+  | { ok: false; reason: "missing" | "same" }
+> {
+  if (args.leftVersionId === args.rightVersionId) return { ok: false, reason: "same" };
+  const [leftRow, rightRow] = await Promise.all([
+    prisma.projectVersion.findFirst({
+      where: { id: args.leftVersionId, projectId: args.projectId },
+      include: { savedBy: { select: SAVED_BY_SELECT } },
+    }),
+    prisma.projectVersion.findFirst({
+      where: { id: args.rightVersionId, projectId: args.projectId },
+      include: { savedBy: { select: SAVED_BY_SELECT } },
+    }),
+  ]);
+  if (!leftRow || !rightRow) return { ok: false, reason: "missing" };
+  const leftSnap = parseOfficialVersionSnapshot(leftRow);
+  const rightSnap = parseOfficialVersionSnapshot(rightRow);
+  return {
+    ok: true,
+    left: officialVersionListItemFrom(leftRow),
+    right: officialVersionListItemFrom(rightRow),
+    comparison: officialCompareVersionPayloads(
+      officialVersionComparePayload(leftSnap),
+      officialVersionComparePayload(rightSnap)
+    ),
+  };
 }

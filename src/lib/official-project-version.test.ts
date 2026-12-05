@@ -4,6 +4,9 @@ import path from "path";
 import { defaultSceneV2, type ProjectSceneV2, type ResultsV2 } from "@luxsim/project-io";
 import {
   officialApplyVersionSceneToEditor,
+  officialCompareVersionPayloads,
+  officialFormatVersionCompareDeltaLux,
+  officialFormatVersionCompareLux,
   officialFormatVersionSavedAt,
   officialVersionComparePayload,
   officialVersionContentChanged,
@@ -156,9 +159,33 @@ describe("official version snapshots", () => {
     expect(applied.ui.activeRoomId).toBe("room-1");
   });
 
-  it("parses a stored row and exposes a compare hook without building compare UI", () => {
+  it("parses a stored row and builds the official compare payload", () => {
     const scene = officialVersionPersistableScene(sampleScene());
-    const results: ResultsV2 = { version: 2, byRoomId: { "room-1": { grid: [] } as never } };
+    const results: ResultsV2 = {
+      version: 2,
+      byRoomId: {
+        "room-1": {
+          version: 1,
+          grid: { originX: 0, originY: 0, spacing: 0.5, nx: 1, ny: 1, z: 0.8, lux: [400] },
+          summary: {
+            eave: 400,
+            emin: 300,
+            emax: 500,
+            uo: 0.75,
+            ugr: null,
+            lpd: null,
+            totalWatts: 40,
+            areaM2: 12,
+          },
+          meta: {
+            interreflection: true,
+            bounces: 3,
+            calculatedAt: "2026-12-05T01:00:00.000Z",
+            disclaimer: "assist",
+          },
+        },
+      },
+    };
     const snapshot = parseOfficialVersionSnapshot({
       id: "v1",
       versionNumber: 3,
@@ -174,8 +201,9 @@ describe("official version snapshots", () => {
     const compare = officialVersionComparePayload(snapshot);
     expect(compare.roomIds).toEqual(["room-1"]);
     expect(compare.resultRoomIds).toEqual(["room-1"]);
+    expect(compare.hasResults).toBe(true);
+    expect(compare.roomResults[0]?.eave).toBe(400);
     expect(compare.sceneJson).toContain("room-1");
-    expect(compare.sceneJson.length).toBeGreaterThan(10);
     expect(officialVersionListItemFrom({
       id: "v1",
       versionNumber: 3,
@@ -184,6 +212,150 @@ describe("official version snapshots", () => {
       createdAt: "2026-12-05T01:00:00.000Z",
       savedBy: { id: "u1", name: "Sherman", email: "s@example.com" },
     }).label).toBe("Freeze");
+  });
+});
+
+function calcResult(eave: number, emin: number, emax: number, uo: number) {
+  return {
+    version: 1 as const,
+    grid: { originX: 0, originY: 0, spacing: 0.5, nx: 1, ny: 1, z: 0.8, lux: [eave] },
+    summary: {
+      eave,
+      emin,
+      emax,
+      uo,
+      ugr: null,
+      lpd: null,
+      totalWatts: 40,
+      areaM2: 12,
+    },
+    meta: {
+      interreflection: true,
+      bounces: 3,
+      calculatedAt: "2026-12-05T01:00:00.000Z",
+      disclaimer: "assist",
+    },
+  };
+}
+
+describe("official compare two versions", () => {
+  it("reports added, removed, and changed fixtures from the compare payload", () => {
+    const base = sampleScene();
+    const storeyId = base.storeys[0]!.id;
+    const leftScene = {
+      ...base,
+      instances: [
+        {
+          instanceId: "fx-keep",
+          luminaireId: "lum-a",
+          storeyId,
+          roomId: "room-1",
+          name: "Keep",
+          position: { x: 1, y: 1, z: 2.5 },
+          rotationDeg: 0,
+        },
+        {
+          instanceId: "fx-gone",
+          luminaireId: "lum-b",
+          storeyId,
+          roomId: "room-1",
+          name: "Gone",
+          position: { x: 2, y: 1, z: 2.5 },
+          rotationDeg: 0,
+        },
+        {
+          instanceId: "fx-move",
+          luminaireId: "lum-c",
+          storeyId,
+          roomId: "room-1",
+          name: "Move",
+          position: { x: 3, y: 1, z: 2.5 },
+          rotationDeg: 0,
+        },
+      ],
+    };
+    const rightScene = {
+      ...base,
+      instances: [
+        {
+          instanceId: "fx-keep",
+          luminaireId: "lum-a",
+          storeyId,
+          roomId: "room-1",
+          name: "Keep",
+          position: { x: 1, y: 1, z: 2.5 },
+          rotationDeg: 0,
+        },
+        {
+          instanceId: "fx-new",
+          luminaireId: "lum-d",
+          storeyId,
+          roomId: "room-1",
+          name: "New",
+          position: { x: 4, y: 1, z: 2.5 },
+          rotationDeg: 90,
+        },
+        {
+          instanceId: "fx-move",
+          luminaireId: "lum-c",
+          storeyId,
+          roomId: "room-1",
+          name: "Move",
+          position: { x: 3.5, y: 1, z: 2.5 },
+          rotationDeg: 0,
+        },
+      ],
+    };
+    const left = officialVersionComparePayload({
+      name: "A",
+      scene: leftScene,
+      results: { version: 2, byRoomId: {} },
+    });
+    const right = officialVersionComparePayload({
+      name: "A",
+      scene: rightScene,
+      results: { version: 2, byRoomId: {} },
+    });
+    const diff = officialCompareVersionPayloads(left, right);
+    expect(diff.fixtures.added.map((f) => f.instanceId)).toEqual(["fx-new"]);
+    expect(diff.fixtures.removed.map((f) => f.instanceId)).toEqual(["fx-gone"]);
+    expect(diff.fixtures.changed).toHaveLength(1);
+    expect(diff.fixtures.changed[0]?.instanceId).toBe("fx-move");
+    expect(diff.fixtures.changed[0]?.fields).toContain("position");
+    expect(diff.fixtures.unchangedCount).toBe(1);
+    expect(diff.illuminance.availability).toBe("neither");
+  });
+
+  it("diffs room Eavg/Emin/Emax/Uo when both versions have results, and does not invent missing results", () => {
+    const scene = sampleScene();
+    const left = officialVersionComparePayload({
+      name: "A",
+      scene,
+      results: { version: 2, byRoomId: { "room-1": calcResult(400, 300, 500, 0.75) } },
+    });
+    const right = officialVersionComparePayload({
+      name: "A",
+      scene,
+      results: { version: 2, byRoomId: { "room-1": calcResult(460, 320, 520, 0.7) } },
+    });
+    const both = officialCompareVersionPayloads(left, right);
+    expect(both.illuminance.availability).toBe("both");
+    expect(both.illuminance.rooms[0]?.status).toBe("both_changed");
+    expect(both.illuminance.rooms[0]?.deltas?.eave).toBeCloseTo(60);
+    expect(officialFormatVersionCompareLux(460)).toBe("460 lx");
+    expect(officialFormatVersionCompareDeltaLux(60)).toBe("+60 lx");
+
+    const onlyLeft = officialCompareVersionPayloads(
+      left,
+      officialVersionComparePayload({
+        name: "A",
+        scene,
+        results: { version: 2, byRoomId: {} },
+      })
+    );
+    expect(onlyLeft.illuminance.availability).toBe("left_only");
+    expect(onlyLeft.illuminance.rooms[0]?.status).toBe("left_only");
+    expect(onlyLeft.illuminance.rooms[0]?.right).toBeNull();
   });
 });
 
@@ -218,8 +390,18 @@ describe("official version history access chrome", () => {
     expect(view).toContain("readOnly");
     expect(view).not.toContain("ProjectVersionHistoryPanel");
 
+    const panel = read("src/components/editor/ProjectVersionHistoryPanel.tsx");
+    expect(panel).toContain("data-official-version-compare");
+    expect(panel).toContain("/versions/compare");
+    expect(panel).toContain("Compare versions");
+
+    const compareRoute = read("src/app/api/projects/[id]/versions/compare/route.ts");
+    expect(compareRoute).toContain("requireProjectAccess");
+    expect(compareRoute).toContain("officialCompareProjectVersions");
+
     const guide = read("docs/USER_GUIDE.md");
     expect(guide).toMatch(/版本歷史 \/ Version history/);
+    expect(guide).toContain("Compare");
     expect(guide).toContain("/docs/guide/version-history.svg");
     expect(guide.toLowerCase()).not.toContain("dialux");
     expect(guide.toLowerCase()).not.toContain("onshape");
@@ -227,6 +409,7 @@ describe("official version history access chrome", () => {
     expect(guide.toLowerCase()).not.toContain("relux");
 
     const svg = read("public/docs/guide/version-history.svg");
+    expect(svg).toContain("Compare versions");
     expect(svg).toContain("Version history");
     expect(svg.toLowerCase()).not.toContain("dialux");
   });
