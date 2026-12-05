@@ -889,6 +889,10 @@ describe("official lighting energy guide", () => {
     expect(guide).toMatch(/when no room is selected/i);
     expect(guide).toMatch(/未選房間時/);
     expect(guide).toMatch(/storey totals/i);
+    expect(guide).toMatch(/Storey energy totals/);
+    expect(guide).toMatch(/樓層能源合計/);
+    expect(guide).toMatch(/Not calculated/);
+    expect(guide).toMatch(/尚未計算/);
     expect(guide).not.toMatch(/DIALux/);
     expect(existsSync(path.join(process.cwd(), "public/docs/guide/lighting-energy.svg"))).toBe(true);
     const figure = read("public/docs/guide/lighting-energy.svg");

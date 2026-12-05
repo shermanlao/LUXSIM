@@ -11,6 +11,7 @@ import {
   officialEnergyOf,
   officialLightingEnergyMetrics,
 } from "./official-energy";
+import { aggregateStoreyResults } from "./storey-results";
 import { falseColorBarTicks, luxToGrey, luxToRgb, normalizeFalseColorMapping, OFFICIAL_FALSE_COLOR_SCALE, type FalseColorScale } from "./isolux-map";
 import { choosePlanLayout, drawLightingPlan, storeysWithRooms, unionRoomBounds } from "./lighting-plan";
 import {
@@ -76,6 +77,7 @@ import {
   reportProjectSummaryLines,
   reportPtotal,
   reportResultsRows,
+  reportStoreyEnergySectionLines,
   reportRoomListStats,
   reportRoomSummaryLeft,
   reportRoomSummaryRight,
@@ -741,7 +743,7 @@ class ReportPdfBuilder {
     this.beginSectionPage();
     this.markSectionStart("projectSummary");
     let y = this.pageHeader(this.chrome("projectSummary"));
-    const { scene, photometry, wattsById } = this.input;
+    const { scene, results, photometry, wattsById } = this.input;
     const totalArea = scene.rooms.reduce((s, r) => s + roomAreaM2(r), 0);
     const agg = aggregateProjectLuminaires(scene, photometry, wattsById);
     const totals = projectTotals(agg);
@@ -754,7 +756,8 @@ class ReportPdfBuilder {
       energySettings.constantIlluminanceFactor,
       energySettings.daylightDependencyFactor
     );
-    const lines = reportProjectSummaryLines(this.reportLang(), {
+    const lang = this.reportLang();
+    const lines = reportProjectSummaryLines(lang, {
       storeys: scene.storeys.length,
       rooms: scene.rooms.length,
       instances: scene.instances.length,
@@ -772,10 +775,33 @@ class ReportPdfBuilder {
       totalFlux: totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : null,
       efficacy: totals.efficacy != null ? `${totals.efficacy.toFixed(1)} lm/W` : null,
     });
+    const storeyEnergy = reportStoreyEnergySectionLines(
+      lang,
+      scene.storeys.map((storey) => {
+        const storeyAgg = aggregateStoreyResults(scene.rooms, results, storey.id);
+        if (!storeyAgg) {
+          return { storeyName: storey.name || reportStoreyFallback(lang), calculated: false };
+        }
+        const summary = storeyAgg.results.summary;
+        return {
+          storeyName: storey.name || reportStoreyFallback(lang),
+          calculated: true,
+          installedPower: formatInstalledPowerW(
+            summary.totalWatts > 0 ? summary.totalWatts : null
+          ),
+          lpd: formatLpd(summary.lpd),
+          annualEnergy: formatAnnualEnergyKwh(summary.annualEnergyKwh),
+          leni: formatLeni(summary.leni),
+        };
+      })
+    );
+    const allLines = [...lines, ...storeyEnergy];
     this.doc.setFontSize(TYPE.body);
-    lines.forEach((t, i) => {
-      this.doc.text(t, MARGIN, y + i * 7);
-    });
+    for (const t of allLines) {
+      y = this.ensureY(y, 8, this.chrome("projectSummary"));
+      this.doc.text(t, MARGIN, y);
+      y += 7;
+    }
     this.finishPage(this.chrome("projectSummary"));
   }
 

@@ -10,6 +10,8 @@ import {
   reportProjectSummaryLines,
   reportResultsRows,
   reportSkyTypeLabel,
+  reportStoreyEnergyHeading,
+  reportStoreyEnergySectionLines,
 } from "./report-lang";
 import type { ProjectSceneV2, ResultsV2 } from "./types";
 
@@ -237,9 +239,52 @@ describe("report energy settings and daylight language builders", () => {
       "CIE 晴天",
       "CIE 中間天空",
       "CIE 陰天",
+      "樓層能源合計",
+      "尚未計算",
     ]) {
       expect(chrome).toContain(part);
     }
+  });
+
+  it("builds storey energy section lines for calculated and uncalculated storeys", () => {
+    expect(reportStoreyEnergyHeading("en")).toBe("Storey energy totals");
+    expect(reportStoreyEnergyHeading("zh")).toBe("樓層能源合計");
+    const en = reportStoreyEnergySectionLines("en", [
+      {
+        storeyName: "GF",
+        calculated: true,
+        installedPower: "480.0 W",
+        lpd: "4.80 W/m²",
+        annualEnergy: "1200.0 kWh/a",
+        leni: "12.00 kWh/m²·a",
+      },
+      { storeyName: "1F", calculated: false },
+    ]).join("\n");
+    expect(en).toContain("Storey energy totals");
+    expect(en).toContain("GF");
+    expect(en).toContain("Installed power: 480.0 W");
+    expect(en).toContain("Annual lighting energy: 1200.0 kWh/a");
+    expect(en).toContain("Simplified LENI: 12.00 kWh/m²·a");
+    expect(en).toContain("1F");
+    expect(en).toContain("Not calculated");
+    expect(en).not.toMatch(/1F\nInstalled power:/);
+
+    const zh = reportStoreyEnergySectionLines("zh", [
+      {
+        storeyName: "GF",
+        calculated: true,
+        installedPower: "480.0 W",
+        lpd: "4.80 W/m²",
+        annualEnergy: "1200.0 kWh/a",
+        leni: "12.00 kWh/m²·a",
+      },
+      { storeyName: "1F", calculated: false },
+    ]).join("\n");
+    expect(zh).toContain("樓層能源合計");
+    expect(zh).toContain("裝置功率：480.0 W");
+    expect(zh).toContain("年照明能耗：1200.0 kWh/a");
+    expect(zh).toContain("簡化 LENI：12.00 kWh/m²·a");
+    expect(zh).toContain("尚未計算");
   });
 });
 
@@ -348,5 +393,188 @@ describe("Full PDF energy settings and daylight results", () => {
     expect(text).toContain("Daylight Em:");
     expect(text).toContain("Daylight only");
     expect(text).not.toContain("E perpendicular (working plane):");
+  });
+});
+
+describe("Full PDF storey energy totals in project summary", () => {
+  function multiStoreyScene(): ProjectSceneV2 {
+    return {
+      ...baseScene,
+      storeys: [
+        { id: "s1", name: "GF", elevationM: 0, heightM: 2.8 },
+        { id: "s2", name: "1F", elevationM: 2.8, heightM: 2.8 },
+      ],
+      rooms: [
+        {
+          ...baseScene.rooms[0]!,
+          id: "r-office",
+          storeyId: "s1",
+          name: "Open Office",
+          polygon: [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 10, y: 8 },
+            { x: 0, y: 8 },
+          ],
+        },
+        {
+          ...baseScene.rooms[0]!,
+          id: "r-meet",
+          storeyId: "s1",
+          name: "Meeting",
+          polygon: [
+            { x: 0, y: 0 },
+            { x: 5, y: 0 },
+            { x: 5, y: 4 },
+            { x: 0, y: 4 },
+          ],
+        },
+        {
+          ...baseScene.rooms[0]!,
+          id: "r-empty",
+          storeyId: "s2",
+          name: "Empty",
+          polygon: [
+            { x: 0, y: 0 },
+            { x: 6, y: 0 },
+            { x: 6, y: 6 },
+            { x: 0, y: 6 },
+          ],
+        },
+      ],
+      instances: [
+        {
+          instanceId: "i-office",
+          luminaireId: "lum1",
+          storeyId: "s1",
+          roomId: "r-office",
+          name: "L1",
+          position: { x: 5, y: 4, z: 2.6 },
+          rotationDeg: 0,
+        },
+        {
+          instanceId: "i-meet",
+          luminaireId: "lum1",
+          storeyId: "s1",
+          roomId: "r-meet",
+          name: "L2",
+          position: { x: 2.5, y: 2, z: 2.6 },
+          rotationDeg: 0,
+        },
+      ],
+      energy: {
+        annualOperatingHours: 2500,
+        occupancyFactor: 1,
+        constantIlluminanceFactor: 1,
+        daylightDependencyFactor: 1,
+      },
+      ui: { activeStoreyId: "s1", activeRoomId: null, viewMode: "top", tool: "select" },
+    };
+  }
+
+  function storeyTotalsResults(): ResultsV2 {
+    return {
+      version: 2,
+      byRoomId: {
+        "r-office": {
+          ...electricResults(),
+          summary: {
+            eave: 500,
+            emin: 400,
+            emax: 600,
+            uo: 0.8,
+            ugr: 16,
+            lpd: 5,
+            totalWatts: 400,
+            areaM2: 80,
+            annualEnergyKwh: 1000,
+            leni: 12.5,
+          },
+          meta: {
+            interreflection: false,
+            bounces: 0,
+            calculatedAt: "2026-12-05T00:00:00.000Z",
+            disclaimer: "electric",
+            annualOperatingHours: 2500,
+            occupancyFactor: 1,
+            constantIlluminanceFactor: 1,
+            daylightDependencyFactor: 1,
+          },
+        },
+        "r-meet": {
+          ...electricResults(),
+          summary: {
+            eave: 300,
+            emin: 180,
+            emax: 420,
+            uo: 0.6,
+            ugr: 19,
+            lpd: 4,
+            totalWatts: 80,
+            areaM2: 20,
+            annualEnergyKwh: 200,
+            leni: 10,
+          },
+          meta: {
+            interreflection: false,
+            bounces: 0,
+            calculatedAt: "2026-12-05T00:00:00.000Z",
+            disclaimer: "electric",
+            annualOperatingHours: 2500,
+            occupancyFactor: 1,
+            constantIlluminanceFactor: 1,
+            daylightDependencyFactor: 1,
+          },
+        },
+      },
+    };
+  }
+
+  it("prints GF 480 W / 1200.0 kWh/a / LENI 12.00 in EN and ZH project summary and leaves 1F uncalculated", () => {
+    const scene = multiStoreyScene();
+    const results = storeyTotalsResults();
+    const en = pdfText(
+      buildFullReportPdf({
+        projectName: "Storey energy",
+        scene,
+        results,
+        photometry: {},
+        wattsById: { lum1: 240 },
+        lang: "en",
+        sections: ["projectSummary"],
+      })
+    );
+    expect(en).toContain("Storey energy totals");
+    expect(en).toContain("GF");
+    expect(en).toContain("Installed power: 480.0 W");
+    expect(en).toContain("LPD: 4.80 W/m²");
+    expect(en).toContain("Annual lighting energy: 1200.0 kWh/a");
+    expect(en).toContain("Simplified LENI: 12.00 kWh/m²·a");
+    expect(en).toContain("1F");
+    expect(en).toContain("Not calculated");
+    // Project-level totals remain (same arithmetic over all fixtures in the project).
+    expect(en).toMatch(/Installed power: 480\.0 W/);
+    expect(en).toContain("Annual operating hours: 2500 h/a");
+
+    const zh = pdfText(
+      buildFullReportPdf({
+        projectName: "樓層能源",
+        scene,
+        results,
+        photometry: {},
+        wattsById: { lum1: 240 },
+        lang: "zh",
+        sections: ["projectSummary"],
+      })
+    );
+    expect(zh).toContain("樓層能源合計");
+    expect(zh).toContain("GF");
+    expect(zh).toContain("裝置功率：480.0 W");
+    expect(zh).toContain("LPD：4.80 W/m²");
+    expect(zh).toContain("年照明能耗：1200.0 kWh/a");
+    expect(zh).toContain("簡化 LENI：12.00 kWh/m²·a");
+    expect(zh).toContain("1F");
+    expect(zh).toContain("尚未計算");
+    expect(zh).toContain("年運行時數：2500 h/a");
   });
 });

@@ -327,6 +327,69 @@ export function reportProjectSummaryLines(
   return lines;
 }
 
+
+export function reportStoreyEnergyHeading(lang: ReportLang | undefined): string {
+  return reportText(lang, "Storey energy totals", "樓層能源合計");
+}
+
+/**
+ * Compact per-storey Energy/LENI block for the Full PDF project summary.
+ * When totals are missing, print the official not-calculated wording — never invent figures.
+ */
+export function reportStoreyEnergyBlock(
+  lang: ReportLang | undefined,
+  args: {
+    storeyName: string;
+    installedPower?: string;
+    lpd?: string;
+    annualEnergy?: string;
+    leni?: string;
+    calculated: boolean;
+  }
+): string[] {
+  const name = args.storeyName.trim() || reportStoreyFallback(lang);
+  if (!args.calculated) {
+    return [name, reportChrome(lang, "notCalculated")];
+  }
+  const lines = [name];
+  if (args.installedPower) {
+    lines.push(
+      reportText(lang, `Installed power: ${args.installedPower}`, `裝置功率：${args.installedPower}`)
+    );
+  }
+  if (args.lpd) {
+    lines.push(reportText(lang, `LPD: ${args.lpd}`, `LPD：${args.lpd}`));
+  }
+  if (args.annualEnergy) {
+    lines.push(
+      reportText(lang, `Annual lighting energy: ${args.annualEnergy}`, `年照明能耗：${args.annualEnergy}`)
+    );
+  }
+  if (args.leni) {
+    lines.push(reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`));
+  }
+  return lines;
+}
+
+export function reportStoreyEnergySectionLines(
+  lang: ReportLang | undefined,
+  storeys: Array<{
+    storeyName: string;
+    installedPower?: string;
+    lpd?: string;
+    annualEnergy?: string;
+    leni?: string;
+    calculated: boolean;
+  }>
+): string[] {
+  if (!storeys.length) return [];
+  const lines = [reportStoreyEnergyHeading(lang)];
+  for (const storey of storeys) {
+    lines.push(...reportStoreyEnergyBlock(lang, storey));
+  }
+  return lines;
+}
+
 export function reportRoomListStats(
   lang: ReportLang | undefined,
   args: { pTotal: string; area: string; lpd: string; lpdPer100: string; ePerp: string }
@@ -594,6 +657,17 @@ export function reportChromeCjkText(): string {
       combinedEm: "1",
       sourceLabel: reportCombinedSourceLabel("zh", "daylight"),
     }),
+    ...reportStoreyEnergySectionLines("zh", [
+      {
+        storeyName: "樓層",
+        calculated: true,
+        installedPower: "1",
+        lpd: "1",
+        annualEnergy: "1",
+        leni: "1",
+      },
+      { storeyName: "樓層", calculated: false },
+    ]),
     reportRoomListColumnHead("zh"),
     reportResultsColumnHead("zh")
   );
