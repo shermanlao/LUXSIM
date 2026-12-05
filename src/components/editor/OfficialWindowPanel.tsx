@@ -1,11 +1,22 @@
 "use client";
 
-import { mToMm, parseLengthToM, type OfficialWindow, type ProjectSceneV2 } from "@luxsim/project-io";
+import {
+  mToMm,
+  parseLengthToM,
+  type OfficialWindow,
+  type ProjectSceneV2,
+} from "@luxsim/project-io";
 import { useLocalizedText } from "@/components/AppLangProvider";
 import { OfficialMaybeInput } from "@/components/editor/OfficialViewField";
 
 function mmField(metres: number): string {
   return String(Math.round(mToMm(metres)));
+}
+
+function tauField(window: OfficialWindow): string {
+  const tau = window.visibleLightTransmittance;
+  const v = typeof tau === "number" && Number.isFinite(tau) ? tau : 0.75;
+  return v.toFixed(2);
 }
 
 export function OfficialWindowPanel({
@@ -18,7 +29,11 @@ export function OfficialWindowPanel({
   window: OfficialWindow;
   scene: ProjectSceneV2;
   readOnly?: boolean;
-  onChange: (patch: Partial<Pick<OfficialWindow, "widthM" | "heightM" | "sillHeightM" | "offsetM">>) => void;
+  onChange: (
+    patch: Partial<
+      Pick<OfficialWindow, "widthM" | "heightM" | "sillHeightM" | "offsetM" | "visibleLightTransmittance">
+    >
+  ) => void;
   onDelete: () => void;
 }) {
   const { tx } = useLocalizedText();
@@ -32,6 +47,12 @@ export function OfficialWindowPanel({
     const metres = parseLengthToM(raw);
     if (metres == null) return;
     onChange({ [field]: metres });
+  }
+
+  function commitTau(raw: string) {
+    const v = Number(raw);
+    if (!Number.isFinite(v)) return;
+    onChange({ visibleLightTransmittance: v });
   }
 
   return (
@@ -94,6 +115,29 @@ export function OfficialWindowPanel({
           if (e.key === "Enter") commit("offsetM", e.currentTarget.value);
         }}
       />
+      <label className="label" htmlFor="officialWindowTau">
+        {tx("Visible light transmittance τ / 可見光穿透率 τ")}
+      </label>
+      <OfficialMaybeInput
+        readOnly={readOnly}
+        id="officialWindowTau"
+        className="input"
+        type="number"
+        step={0.01}
+        min={0.05}
+        max={1}
+        defaultValue={tauField(window)}
+        key={`t-${window.id}-${window.visibleLightTransmittance ?? 0.75}`}
+        onBlur={(e) => commitTau(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commitTau(e.currentTarget.value);
+        }}
+      />
+      <p className="text-[10px] text-[var(--muted)]">
+        {tx(
+          "Clear glass default 0.75. The opening is treated as the glazed area. / 清玻璃預設 0.75。此開孔視為玻璃面積。"
+        )}
+      </p>
       {!readOnly && (
         <button type="button" className="btn btn-secondary w-full !text-xs" onClick={onDelete}>
           {tx("Delete window / 刪除窗戶")}

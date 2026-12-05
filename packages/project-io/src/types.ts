@@ -1,6 +1,11 @@
 import type { PhotometricData } from "../../photometry/src/types";
-import type { CalcResults, RoomSpec } from "../../solver/src/types";
-export type { CalcResults };
+import type {
+  CalcResults,
+  DaylightResults,
+  OfficialSkyType,
+  RoomSpec,
+} from "../../solver/src/types";
+export type { CalcResults, DaylightResults, OfficialSkyType };
 import type { EditorWorkflowMode } from "./editor-workflow";
 import type { MfBreakdown } from "./maintenance-factor";
 
@@ -93,6 +98,24 @@ export interface OfficialWindow {
   heightM: number;
   /** Sill height above the finished floor of the host storey, in metres. */
   sillHeightM: number;
+  /**
+   * Visible light transmittance τ of the glazing (fraction 0.05–1).
+   * Omitted on older projects; treated as the clear-glass default 0.75.
+   */
+  visibleLightTransmittance?: number;
+}
+
+/** Project-level official daylight settings (CIE overcast first slice). */
+export interface OfficialDaylightSettings {
+  /** When true, Calculate also computes daylight for rooms with official room windows. */
+  include: boolean;
+  /** Sky model. First slice supports CIE overcast only; UI keeps the type named for later skies. */
+  skyType: OfficialSkyType;
+  /**
+   * Design outdoor horizontal illuminance (lux) used to report indoor daylight lux from DF.
+   * Default 10000 lx for overcast. Not weather data.
+   */
+  designOutdoorHorizontalLux?: number;
 }
 
 /**
@@ -292,6 +315,11 @@ export interface ProjectSceneV2 {
    * Omitted on older projects (treated as none).
    */
   doors?: OfficialDoor[];
+  /**
+   * Official indoor daylight settings (CIE overcast first slice).
+   * Omitted on older projects (treated as daylight off).
+   */
+  daylight?: OfficialDaylightSettings;
   /** Fixture code map rules for RCP/schedule import pipelines (project-scoped). */
   fixtureCodeMap?: FixtureCodeMapRule[];
   /** Pending RCP code detections from plan OCR (F2.2). */
@@ -388,6 +416,11 @@ export interface ResultsV2 {
   byRoomId: Record<string, CalcResults>;
   /** Wall calculation surfaces keyed by roomId. Absent on older projects. */
   wallsByRoomId?: Record<string, WallSurfaceResult[]>;
+  /**
+   * Official daylight (CIE overcast) results keyed by roomId.
+   * Absent when daylight was never calculated. Electric byRoomId stays electric-only.
+   */
+  daylightByRoomId?: Record<string, DaylightResults>;
 }
 
 export type AnyScene = SceneJson | ProjectSceneV2;

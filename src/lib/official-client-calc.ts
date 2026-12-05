@@ -1,5 +1,10 @@
 import type { ProjectSceneV2, ResultsV2 } from "@luxsim/project-io";
 import {
+  DAYLIGHT_NO_WINDOWS_STATUS,
+  officialDaylightIncluded,
+  projectHasOfficialDaylightWindows,
+} from "@luxsim/project-io";
+import {
   formatCalcCompleteStatus,
   formatCalcEmptyError,
   planCalcRooms,
@@ -34,10 +39,14 @@ function roomName(scene: ProjectSceneV2, roomId: string): string {
   return scene.rooms.find((r) => r.id === roomId)?.name ?? roomId;
 }
 
+function roomHasFixtures(scene: ProjectSceneV2, roomId: string): boolean {
+  return scene.instances.some((i) => i.roomId === roomId);
+}
+
 /**
  * Split planned rooms into those whose luminaires all have photometry,
- * and those that cannot be calculated because a source IES/LDT is missing.
- * Does not invent or substitute photometry.
+ * daylight-only rooms (no fixtures), and those that cannot be calculated
+ * because a source IES/LDT is missing. Does not invent or substitute photometry.
  */
 export async function partitionRoomsByPhotometry(
   scene: ProjectSceneV2,
@@ -47,6 +56,11 @@ export async function partitionRoomsByPhotometry(
   const readyRoomIds: string[] = [];
   const skippedMissing: OfficialCalcSkip[] = [];
   for (const roomId of roomIds) {
+    if (!roomHasFixtures(scene, roomId)) {
+      // Daylight-only room planned by planCalcRooms — no photometry needed.
+      readyRoomIds.push(roomId);
+      continue;
+    }
     const missingLuminaireIds = await missingPhotometryLuminaireIds(
       scene,
       [roomId],
@@ -71,8 +85,9 @@ export async function partitionRoomsByPhotometry(
  * skip rooms that lack photometry the same way they skip empty rooms: explain
  * in the status and still write results for rooms that can be calculated. A
  * direct Calc room request still fails clearly when that room itself lacks
- * photometry. The scene (fixtures) is never mutated. Calc storey only plans
- * rooms on `scene.ui.activeStoreyId`; other storeys’ existing results are kept.
+ * photometry (unless it is daylight-only with official windows). The scene
+ * (fixtures) is never mutated. Calc storey only plans rooms on
+ * `scene.ui.activeStoreyId`; other storeys’ existing results are kept.
  */
 export async function runOfficialClientCalc(
   scene: ProjectSceneV2,
@@ -142,13 +157,19 @@ export async function runOfficialClientCalc(
     };
   }
 
+  const daylightNote =
+    officialDaylightIncluded(scene) && !projectHasOfficialDaylightWindows(scene)
+      ? DAYLIGHT_NO_WINDOWS_STATUS
+      : null;
+
   return {
     ok: true,
     started: true,
     status: formatCalcCompleteStatus(
       plan.skippedEmpty,
       options?.bilingual ?? true,
-      skippedMissing
+      skippedMissing,
+      daylightNote
     ),
     results: calc.results,
     calculatedRoomIds: readyRoomIds,

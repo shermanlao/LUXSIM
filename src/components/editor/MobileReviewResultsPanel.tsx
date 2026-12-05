@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { En12464Check } from "@luxsim/project-io";
-import type { CalcResults } from "@luxsim/solver";
+import type { CalcResults, DaylightResults } from "@luxsim/solver";
 import { useLocalizedText } from "@/components/AppLangProvider";
 import {
   formatReviewEm,
@@ -19,6 +19,7 @@ type Props = {
   groups: MobileReviewResultsGroup[];
   selection: MobileReviewSelection | null;
   results: CalcResults | null;
+  daylightResults?: DaylightResults | null;
   en12464Check: En12464Check | null;
   maintenanceFactor: number;
   roomName: string | null;
@@ -32,6 +33,7 @@ export function MobileReviewResultsPanel({
   groups,
   selection,
   results,
+  daylightResults = null,
   en12464Check,
   maintenanceFactor,
   roomName,
@@ -65,6 +67,7 @@ export function MobileReviewResultsPanel({
       </div>
       <EditorResultsStrip
         results={results}
+        daylightResults={daylightResults}
         en12464Check={en12464Check}
         maintenanceFactor={maintenanceFactor}
         roomName={roomName}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 280" role="img" aria-labelledby="t d">
+  <title id="t">Official CIE overcast daylight through a room window</title>
+  <desc id="d">On Calculation, turn on Include daylight, keep Sky type as CIE overcast, set window transmittance on the window properties, then Calculate. Results show daylight illuminance and daylight factor on the room workplane.</desc>
+  <rect width="840" height="280" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="20" y="16" width="420" height="190" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <polyline points="60,170 60,50 360,50 360,170 60,170" fill="none" stroke="#c45c26" stroke-width="2"/>
+    <line x1="160" y1="170" x2="260" y2="170" stroke="#5cb8e6" stroke-width="4"/>
+    <text x="210" y="158" text-anchor="middle" fill="#e8eef2" font-size="12">Window τ / 窗戶 τ</text>
+    <path d="M210,168 Q210,110 210,70" fill="none" stroke="#f4d35e" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <circle cx="210" cy="100" r="3" fill="#f4d35e"/>
+    <text x="230" y="96" fill="#f4d35e" font-size="11">Sky / 天空</text>
+    <rect x="90" y="120" width="200" height="40" fill="#1a3340" opacity="0.85"/>
+    <text x="190" y="145" text-anchor="middle" fill="#c5d0d6" font-size="11">Workplane DF · lux / 工作面</text>
+    <rect x="460" y="16" width="360" height="190" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="476" y="44" fill="#e8eef2" font-size="13">Daylight / 日光採光</text>
+    <text x="476" y="70" fill="#c5d0d6" font-size="12">1. Calculation → Include daylight</text>
+    <text x="476" y="92" fill="#c5d0d6" font-size="12">2. Sky type: CIE overcast</text>
+    <text x="476" y="114" fill="#c5d0d6" font-size="12">3. Set window τ in Properties</text>
+    <text x="476" y="136" fill="#c5d0d6" font-size="12">4. Calc room / storey / all</text>
+    <text x="476" y="158" fill="#c5d0d6" font-size="12">5. Read Daylight Ēm and DF</text>
+    <text x="476" y="186" fill="#8aa0ad" font-size="11">Eext design 10000 lx (overcast)</text>
+    <text x="20" y="236" fill="#e8eef2" font-size="13">Direct CIE overcast sky through official room windows. Doors and storey-contour openings are not daylight sources in this step.</text>
+    <text x="20" y="258" fill="#8aa0ad" font-size="12">CIE 陰天直接天空分量經官方房間窗戶。此步驟中，門與樓層輪廓開孔不是採光源。</text>
+  </g>
+</svg>

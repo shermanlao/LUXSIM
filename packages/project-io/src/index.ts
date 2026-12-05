@@ -174,6 +174,26 @@ export type {
   OfficialWindowRefuseReason,
 } from "./official-windows";
 export {
+  DAYLIGHT_NO_WINDOWS_STATUS,
+  DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
+  OFFICIAL_DEFAULT_WINDOW_TAU,
+  OFFICIAL_MAX_WINDOW_TAU,
+  OFFICIAL_MIN_WINDOW_TAU,
+  calculateOfficialRoomDaylight,
+  clampWindowVisibleLightTransmittance,
+  defaultOfficialDaylightSettings,
+  officialDaylightIncluded,
+  officialDaylightOf,
+  officialDaylightWindowSpec,
+  officialNormalizeDaylightSettings,
+  officialRoomDaylightWindows,
+  officialWindowTau,
+  projectHasOfficialDaylightWindows,
+  roomHasOfficialDaylightWindows,
+} from "./official-daylight";
+export type { OfficialDaylightSettings } from "./types";
+
+export {
   ADD_DOOR_HINT_STATUS,
   DOOR_ADDED_STATUS,
   DOOR_DELETED_STATUS,

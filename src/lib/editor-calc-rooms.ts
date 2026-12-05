@@ -1,4 +1,8 @@
-import type { ProjectSceneV2 } from "@luxsim/project-io";
+import {
+  officialDaylightIncluded,
+  roomHasOfficialDaylightWindows,
+  type ProjectSceneV2,
+} from "@luxsim/project-io";
 
 export type CalcScope = "room" | "storey" | "all";
 
@@ -20,7 +24,11 @@ export type CalcRoomsPlan =
       skippedEmpty: CalcRoomSkip[];
     };
 
-/** Choose rooms for Calc room / Calc storey / Calc all. Empty rooms are skipped, not fatal, unless none remain. */
+/**
+ * Choose rooms for Calc room / Calc storey / Calc all.
+ * Empty rooms (no fixtures) are skipped unless official daylight is included and
+ * the room has room-hosted official windows. Skipping is not fatal unless none remain.
+ */
 export function planCalcRooms(scene: ProjectSceneV2, scope: CalcScope): CalcRoomsPlan {
   const rooms =
     scope === "all"
@@ -33,10 +41,14 @@ export function planCalcRooms(scene: ProjectSceneV2, scope: CalcScope): CalcRoom
     return { ok: false, reason: "no-room", scope, roomIds: [], skippedEmpty: [] };
   }
 
+  const daylightOn = officialDaylightIncluded(scene);
   const skippedEmpty: CalcRoomSkip[] = [];
   const roomIds: string[] = [];
   for (const room of rooms) {
-    if (scene.instances.some((i) => i.roomId === room.id)) roomIds.push(room.id);
+    const hasFixtures = scene.instances.some((i) => i.roomId === room.id);
+    const hasDaylight =
+      daylightOn && roomHasOfficialDaylightWindows(scene, room.id);
+    if (hasFixtures || hasDaylight) roomIds.push(room.id);
     else skippedEmpty.push({ id: room.id, name: room.name });
   }
 
@@ -71,7 +83,8 @@ export function formatCalcBusyStatus(scope: CalcScope): string {
 export function formatCalcCompleteStatus(
   skippedEmpty: CalcRoomSkip[],
   bilingual: boolean,
-  skippedMissing: CalcRoomSkip[] = []
+  skippedMissing: CalcRoomSkip[] = [],
+  daylightNote?: string | null
 ): string {
   const base = bilingual
     ? "Calculation complete (client-side) / 客戶端計算完成"
@@ -83,8 +96,9 @@ export function formatCalcCompleteStatus(
   if (skippedMissing.length) {
     parts.push(`${skippedMissing.map((s) => s.name).join(", ")} (missing photometry)`);
   }
-  if (!parts.length) return base;
-  return `${base} · skipped ${parts.join(", ")}`;
+  let status = parts.length ? `${base} · skipped ${parts.join(", ")}` : base;
+  if (daylightNote) status = `${status} · ${daylightNote}`;
+  return status;
 }
 
 export function calcStatusTone(

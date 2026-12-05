@@ -14,6 +14,8 @@ import {
 export const OFFICIAL_DEFAULT_WINDOW_WIDTH_M = 1.2;
 export const OFFICIAL_DEFAULT_WINDOW_HEIGHT_M = 1.5;
 export const OFFICIAL_DEFAULT_WINDOW_SILL_M = 0.9;
+/** Clear-glass default visible light transmittance (fraction). */
+export const OFFICIAL_DEFAULT_WINDOW_TAU = 0.75;
 export const OFFICIAL_MIN_WINDOW_WIDTH_M = 0.1;
 export const OFFICIAL_MIN_WINDOW_HEIGHT_M = 0.1;
 export const OFFICIAL_MIN_WINDOW_SILL_M = 0;
@@ -55,6 +57,7 @@ export type OfficialAddWindowInput = {
   widthM?: number;
   heightM?: number;
   sillHeightM?: number;
+  visibleLightTransmittance?: number;
 };
 
 export type OfficialAddWindowResult =
@@ -252,6 +255,7 @@ export function officialNormalizeWindows(raw: unknown, scene: ProjectSceneV2): O
     if (!id || used.has(id)) id = newWindowId([...out]);
     const wallIndex = asFiniteNumber(rec.wallIndex);
     if (wallIndex == null || !Number.isInteger(wallIndex)) continue;
+    const tauRaw = asFiniteNumber(rec.visibleLightTransmittance);
     const window: OfficialWindow = {
       id,
       storeyId: typeof rec.storeyId === "string" ? rec.storeyId : "",
@@ -262,6 +266,10 @@ export function officialNormalizeWindows(raw: unknown, scene: ProjectSceneV2): O
       widthM: asFiniteNumber(rec.widthM) ?? 0,
       heightM: asFiniteNumber(rec.heightM) ?? 0,
       sillHeightM: asFiniteNumber(rec.sillHeightM) ?? 0,
+      visibleLightTransmittance:
+        tauRaw != null
+          ? Math.min(1, Math.max(0.05, tauRaw))
+          : OFFICIAL_DEFAULT_WINDOW_TAU,
     };
     if (officialValidateWindow(scene, window, out)) continue;
     used.add(id);
@@ -370,6 +378,8 @@ export function officialAddWindowAt(
     widthM: input.widthM ?? OFFICIAL_DEFAULT_WINDOW_WIDTH_M,
     heightM: input.heightM ?? OFFICIAL_DEFAULT_WINDOW_HEIGHT_M,
     sillHeightM: input.sillHeightM ?? OFFICIAL_DEFAULT_WINDOW_SILL_M,
+    visibleLightTransmittance:
+      input.visibleLightTransmittance ?? OFFICIAL_DEFAULT_WINDOW_TAU,
   };
   const reason = officialValidateWindow(scene, window, existing);
   if (reason) {
@@ -386,7 +396,12 @@ export function officialAddWindowAt(
 export function officialUpdateWindow(
   scene: ProjectSceneV2,
   windowId: string,
-  patch: Partial<Pick<OfficialWindow, "offsetM" | "widthM" | "heightM" | "sillHeightM" | "wallIndex">>
+  patch: Partial<
+    Pick<
+      OfficialWindow,
+      "offsetM" | "widthM" | "heightM" | "sillHeightM" | "wallIndex" | "visibleLightTransmittance"
+    >
+  >
 ): OfficialAddWindowResult {
   const existing = officialWindowsOf(scene);
   const current = existing.find((w) => w.id === windowId);
@@ -394,6 +409,12 @@ export function officialUpdateWindow(
     return { ok: false, scene, status: WINDOW_REFUSE_WALL_STATUS, reason: "wall" };
   }
   const next: OfficialWindow = { ...current, ...patch };
+  if (patch.visibleLightTransmittance != null) {
+    next.visibleLightTransmittance = Math.min(
+      1,
+      Math.max(0.05, patch.visibleLightTransmittance)
+    );
+  }
   const reason = officialValidateWindow(scene, next, existing);
   if (reason) {
     return { ok: false, scene, status: officialWindowRefuseStatus(reason), reason };

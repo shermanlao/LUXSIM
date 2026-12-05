@@ -33,6 +33,8 @@ import {
   officialWindowHostPolygon,
   officialWindowEdge,
   officialClampWindowOffsetM,
+  officialDaylightOf,
+  DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
   ADD_WINDOW_HINT_STATUS,
   OFFICIAL_DEFAULT_WINDOW_HEIGHT_M,
   OFFICIAL_DEFAULT_WINDOW_SILL_M,
@@ -665,7 +667,11 @@ export function BuildingEditor({
     [activeRoom, scene.rooms, results, scene.ui.activeStoreyId]
   );
   const activeResults = activeRoom ? results.byRoomId[activeRoom.id] ?? null : null;
+  const activeDaylightResults = activeRoom
+    ? results.daylightByRoomId?.[activeRoom.id] ?? null
+    : null;
   const stripResults = activeResults ?? storeyAggregate?.results ?? null;
+  const daylightSettings = officialDaylightOf(scene);
   const en12464Check = useMemo(() => {
     if (!activeRoom || !activeResults) return null;
     return evaluateEn12464({
@@ -1341,7 +1347,13 @@ export function BuildingEditor({
   }
 
   function updateSelectedWindow(
-    patch: Partial<{ widthM: number; heightM: number; sillHeightM: number; offsetM: number }>
+    patch: Partial<{
+      widthM: number;
+      heightM: number;
+      sillHeightM: number;
+      offsetM: number;
+      visibleLightTransmittance: number;
+    }>
   ) {
     if (readOnly || !selectedWindowId) return;
     patchScene((s) => {
@@ -4204,6 +4216,9 @@ export function BuildingEditor({
     : null;
   const stripRoomForDisplay = mobileReview ? reviewStripRoom : activeRoom;
   const stripResultsForDisplay = mobileReview ? reviewStripResults : stripResults;
+  const stripDaylightForDisplay = mobileReview
+    ? (reviewStripRoom ? results.daylightByRoomId?.[reviewStripRoom.id] ?? null : null)
+    : activeDaylightResults;
   const reviewEn12464Check =
     mobileReview && reviewStripRoom && reviewStripResults
       ? evaluateEn12464({
@@ -5731,6 +5746,54 @@ export function BuildingEditor({
                   }}
                  />
               </details>
+              <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-daylight-settings="">
+                <p className="text-xs font-semibold">{tx("Daylight / 日光採光")}</p>
+                <label className="flex items-center gap-2 text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={daylightSettings.include}
+                    disabled={readOnly}
+                    onChange={(e) => {
+                      const include = e.target.checked;
+                      patchScene((s) => ({
+                        ...s,
+                        daylight: {
+                          ...officialDaylightOf(s),
+                          include,
+                        },
+                      }));
+                    }}
+                    data-daylight-include=""
+                  />
+                  {tx("Include daylight in Calculate / 計算時包含日光")}
+                </label>
+                <label className="label" htmlFor="officialDaylightSkyType">
+                  {tx("Sky type / 天空類型")}
+                </label>
+                <OfficialMaybeSelect
+                  readOnly={readOnly}
+                  id="officialDaylightSkyType"
+                  className="select"
+                  value={daylightSettings.skyType}
+                  onChange={(e) => {
+                    const skyType = e.target.value === "cie_overcast" ? "cie_overcast" as const : "cie_overcast" as const;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: {
+                        ...officialDaylightOf(s),
+                        skyType,
+                      },
+                    }));
+                  }}
+                >
+                  <option value="cie_overcast">{tx("CIE overcast / CIE 陰天")}</option>
+                </OfficialMaybeSelect>
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    `Design outdoor horizontal illuminance ${daylightSettings.designOutdoorHorizontalLux ?? DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX} lx (overcast). DF = Ein / Eext. Direct sky through room windows only — not certified. / 設計室外水平照度 ${daylightSettings.designOutdoorHorizontalLux ?? DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX} lx（陰天）。DF = Ein / Eext。僅房間窗戶直接天空分量 — 非認證。`
+                  )}
+                </p>
+              </div>
               <div className="flex items-center justify-between gap-1">
                 <label className="label mb-0">
                   {tx(lightingStandardAssistHeading(lightingStandardFromUi(scene.ui)))}
@@ -6083,6 +6146,7 @@ export function BuildingEditor({
         groups={reviewResultsGroups}
         selection={reviewSelection}
         results={stripResultsForDisplay}
+        daylightResults={stripDaylightForDisplay}
         en12464Check={reviewEn12464Check}
         maintenanceFactor={
           reviewSelectedRow?.mf
@@ -6112,6 +6176,7 @@ export function BuildingEditor({
         {!chromeMin.results && (
       <EditorResultsStrip
         results={stripResultsForDisplay}
+        daylightResults={stripDaylightForDisplay}
         en12464Check={activeRoom ? en12464Check : null}
         maintenanceFactor={
           stripRoomForDisplay

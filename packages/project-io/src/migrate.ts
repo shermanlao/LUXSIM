@@ -12,6 +12,7 @@ import type {
 } from "./types";
 import { officialNormalizeWindows } from "./official-windows";
 import { officialNormalizeDoors } from "./official-doors";
+import { officialNormalizeDaylightSettings } from "./official-daylight";
 import type { CalcResults } from "../../solver/src/types";
 import { rectPolygon } from "./geometry";
 
@@ -68,6 +69,7 @@ export function defaultSceneV2(): ProjectSceneV2 {
     fixtureLibraryIds: [],
     instances: [],
     windows: [],
+    daylight: officialNormalizeDaylightSettings(undefined),
     doors: [],
     ui: {
       activeStoreyId: storeyId,
@@ -123,6 +125,7 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     fixtureLibraryIds: libraryIds,
     windows: [],
     doors: [],
+    daylight: officialNormalizeDaylightSettings(undefined),
     instances: scene.luminaires.map((l) => ({
       instanceId: l.instanceId,
       luminaireId: l.luminaireId,
@@ -259,6 +262,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     };
     next.windows = officialNormalizeWindows(scene.windows, next);
     next.doors = officialNormalizeDoors(scene.doors, next);
+    next.daylight = officialNormalizeDaylightSettings(scene.daylight);
     return next;
   }
   if (isSceneV1(scene)) return migrateSceneV1toV2(scene);
@@ -280,6 +284,7 @@ export function normalizeResults(
       version: 2,
       byRoomId: r.byRoomId,
       ...(r.wallsByRoomId ? { wallsByRoomId: r.wallsByRoomId } : {}),
+      ...(r.daylightByRoomId ? { daylightByRoomId: r.daylightByRoomId } : {}),
     };
   }
   // v1 single CalcResults → attach to first room if present

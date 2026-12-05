@@ -69,3 +69,65 @@ export interface CalcResults {
     disclaimer: string;
   };
 }
+
+/** Official CIE sky models supported for indoor daylight. First slice: overcast only. */
+export type OfficialSkyType = "cie_overcast";
+
+/** Vertical window rectangle for daylight (plan endpoints + sill/height). Metres. */
+export interface DaylightWindowSpec {
+  /** Opening start on the wall (world or room-local XY). */
+  a: { x: number; y: number };
+  /** Opening end on the wall. */
+  b: { x: number; y: number };
+  sillHeightM: number;
+  heightM: number;
+  /** Unit inward (into the room) horizontal normal. */
+  inward: { x: number; y: number };
+  /** Visible light transmittance τ (0.05–1). */
+  visibleLightTransmittance: number;
+}
+
+export interface DaylightCalcOptions {
+  room: RoomSpec;
+  windows: DaylightWindowSpec[];
+  grid: GridSettings;
+  /** Design outdoor horizontal illuminance (lux) for reporting indoor lux from DF. */
+  designOutdoorHorizontalLux: number;
+  /**
+   * Optional mask in room-local XY (same frame as RoomSpec width/depth).
+   * Exterior samples are zeroed and excluded from the summary mean.
+   */
+  pointInside?: (localX: number, localY: number) => boolean;
+}
+
+export interface DaylightResults {
+  version: 1;
+  skyType: OfficialSkyType;
+  designOutdoorHorizontalLux: number;
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    /** Row-major daylight illuminance (lux), length nx*ny */
+    lux: number[];
+    /** Row-major daylight factor (fraction, not percent), length nx*ny */
+    df: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    dfAve: number;
+    dfMin: number;
+    dfMax: number;
+  };
+  meta: {
+    method: "direct_sky_cie_overcast";
+    calculatedAt: string;
+    disclaimer: string;
+  };
+}

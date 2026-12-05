@@ -1,11 +1,12 @@
 "use client";
 
 import { clampMf, resultsStripLpdMetric, type En12464Check } from "@luxsim/project-io";
-import type { CalcResults } from "@luxsim/solver";
+import type { CalcResults, DaylightResults } from "@luxsim/solver";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
 type Props = {
   results: CalcResults | null;
+  daylightResults?: DaylightResults | null;
   en12464Check: En12464Check | null;
   maintenanceFactor: number;
   roomName: string | null;
@@ -16,6 +17,7 @@ type Props = {
 
 export function EditorResultsStrip({
   results,
+  daylightResults = null,
   en12464Check,
   maintenanceFactor,
   roomName,
@@ -25,6 +27,7 @@ export function EditorResultsStrip({
   const { tx } = useLocalizedText();
   const mf = clampMf(maintenanceFactor);
   const s = results?.summary;
+  const d = daylightResults?.summary;
   const lpdMetric = resultsStripLpdMetric(s?.lpd, s?.eave);
 
   return (
@@ -72,6 +75,29 @@ export function EditorResultsStrip({
             value={en12464Check.overallPass === null ? "—" : en12464Check.overallPass ? tx("Pass / 通過") : tx("Fail / 不合格")}
             sub={en12464Check.templateLabel.replace(/ — .*/, "")}
           />
+        )}
+        {d && (
+          <>
+            <Metric
+              label={tx("Daylight Ēm / 日光 Ēm")}
+              value={`${d.eave.toFixed(0)} lx`}
+              sub={tx("CIE overcast / CIE 陰天")}
+            />
+            <Metric
+              label={tx("DF avg / 平均 DF")}
+              value={`${(d.dfAve * 100).toFixed(2)} %`}
+              sub={
+                daylightResults
+                  ? `Eext ${daylightResults.designOutdoorHorizontalLux.toFixed(0)} lx`
+                  : undefined
+              }
+            />
+            <Metric
+              label={tx("Daylight Uo / 日光 Uo")}
+              value={d.uo.toFixed(2)}
+              sub={`Emin ${d.emin.toFixed(0)} · Emax ${d.emax.toFixed(0)} lx`}
+            />
+          </>
         )}
       </div>
     </div>

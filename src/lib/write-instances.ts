@@ -1,7 +1,9 @@
 import type { PhotometricData } from "@luxsim/photometry";
 import {
+  calculateOfficialRoomDaylight,
   calculateRoomWalls,
   clipResultsToPolygon,
+  officialDaylightIncluded,
   roomToCalcOptions,
   type FixtureInstance,
   type ProjectSceneV2,
@@ -50,14 +52,22 @@ export function clearResultsForRooms(
   for (const id of roomIds) {
     delete nextByRoom[id];
   }
-  if (!results.wallsByRoomId) {
-    return { version: 2, byRoomId: nextByRoom };
+  const next: ResultsV2 = { version: 2, byRoomId: nextByRoom };
+  if (results.wallsByRoomId) {
+    const nextWalls = { ...results.wallsByRoomId };
+    for (const id of roomIds) {
+      delete nextWalls[id];
+    }
+    next.wallsByRoomId = nextWalls;
   }
-  const nextWalls = { ...results.wallsByRoomId };
-  for (const id of roomIds) {
-    delete nextWalls[id];
+  if (results.daylightByRoomId) {
+    const nextDaylight = { ...results.daylightByRoomId };
+    for (const id of roomIds) {
+      delete nextDaylight[id];
+    }
+    next.daylightByRoomId = nextDaylight;
   }
-  return { version: 2, byRoomId: nextByRoom, wallsByRoomId: nextWalls };
+  return next;
 }
 
 export function mergeInstanceDrafts(
@@ -117,36 +127,51 @@ export async function runClientCalcForRooms(
 
   const nextByRoom = { ...results.byRoomId };
   const nextWalls = { ...(results.wallsByRoomId ?? {}) };
+  const nextDaylight = { ...(results.daylightByRoomId ?? {}) };
+  const includeDaylight = officialDaylightIncluded(scene);
 
   for (const room of targetRooms) {
     const inst = scene.instances.filter((i) => i.roomId === room.id);
-    if (!inst.length) continue;
-
-    const photometry: Record<string, PhotometricData> = {};
-    const watts: Record<string, number | null | undefined> = {};
-    for (const i of inst) {
-      const p = await deps.ensurePhotometry(i.luminaireId);
-      if (p) photometry[i.luminaireId] = p;
-      watts[i.luminaireId] = deps.getWatts(i.luminaireId);
+    if (inst.length) {
+      const photometry: Record<string, PhotometricData> = {};
+      const watts: Record<string, number | null | undefined> = {};
+      for (const i of inst) {
+        const p = await deps.ensurePhotometry(i.luminaireId);
+        if (p) photometry[i.luminaireId] = p;
+        watts[i.luminaireId] = deps.getWatts(i.luminaireId);
+      }
+      const opts = roomToCalcOptions(room, inst, photometry, watts);
+      let calc: CalcResults = await runSolver(opts);
+      calc = clipResultsToPolygon(room, calc, opts.luminaires);
+      nextByRoom[room.id] = calc;
+      try {
+        nextWalls[room.id] = calculateRoomWalls({
+          room,
+          instances: inst,
+          photometry,
+          wattsById: watts,
+        });
+      } catch {
+        // Wall surfaces are additive; incomplete IES should not drop workplane results.
+        delete nextWalls[room.id];
+      }
     }
-    const opts = roomToCalcOptions(room, inst, photometry, watts);
-    let calc: CalcResults = await runSolver(opts);
-    calc = clipResultsToPolygon(room, calc, opts.luminaires);
-    nextByRoom[room.id] = calc;
-    try {
-      nextWalls[room.id] = calculateRoomWalls({
-        room,
-        instances: inst,
-        photometry,
-        wattsById: watts,
-      });
-    } catch {
-      // Wall surfaces are additive; incomplete IES should not drop workplane results.
-      delete nextWalls[room.id];
+
+    if (includeDaylight) {
+      const daylight = calculateOfficialRoomDaylight(scene, room);
+      if (daylight) nextDaylight[room.id] = daylight;
+      else delete nextDaylight[room.id];
+    } else {
+      delete nextDaylight[room.id];
     }
   }
 
-  return { version: 2, byRoomId: nextByRoom, wallsByRoomId: nextWalls };
+  return {
+    version: 2,
+    byRoomId: nextByRoom,
+    wallsByRoomId: nextWalls,
+    ...(Object.keys(nextDaylight).length ? { daylightByRoomId: nextDaylight } : {}),
+  };
 }
 
 /** Shared batch write used by drag-drop, arrays, and future placement tools. */

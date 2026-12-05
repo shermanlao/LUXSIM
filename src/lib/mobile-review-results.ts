@@ -35,7 +35,8 @@ export type MobileReviewResultsGroup = {
 };
 
 export function projectHasCalcResults(results: ResultsV2): boolean {
-  return Object.keys(results.byRoomId).length > 0;
+  if (Object.keys(results.byRoomId).length > 0) return true;
+  return Object.keys(results.daylightByRoomId ?? {}).length > 0;
 }
 
 function figuresFromCalc(

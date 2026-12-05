@@ -4,8 +4,19 @@ export type {
   GridSettings,
   CalcOptions,
   CalcResults,
+  OfficialSkyType,
+  DaylightWindowSpec,
+  DaylightCalcOptions,
+  DaylightResults,
 } from "./types";
 export { calculate } from "./calculate";
+export {
+  calculateDaylight,
+  cieOvercastRelativeLuminance,
+  CIE_OVERCAST_EH_OVER_LZ,
+  DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
+  directSkyIlluminanceOverLz,
+} from "./daylight";
 export {
   computeUgr,
   defaultUgrObserverPositions,
