@@ -132,8 +132,28 @@ describe("official daylight settings and room calc", () => {
     expect(dl.summary.dfAve).toBeGreaterThan(0.005);
     expect(dl.summary.dfAve).toBeLessThan(0.25);
     expect(dl.summary.eave).toBeCloseTo(dl.summary.dfAve * 10000, 2);
-    expect(dl.meta.method).toBe("direct_sky_irc_cie_overcast");
+    expect(dl.meta.method).toBe("direct_sky_irc_erc_cie_overcast");
     expect(dl.meta.includesIrc).toBe(true);
     expect(dl.meta.ircBoostLux!).toBeGreaterThan(0);
+    expect(dl.meta.includesErc).toBe(true);
+    expect(dl.meta.ercBoostLux!).toBeGreaterThan(0);
+    expect(dl.meta.groundReflectance).toBeCloseTo(0.2, 6);
+  });
+
+  it("normalizes ground reflectance into daylight settings (default 0.2)", () => {
+    const def = officialNormalizeDaylightSettings({ include: true, skyType: "cie_overcast" });
+    expect(def.groundReflectance).toBeCloseTo(0.2, 6);
+    const custom = officialNormalizeDaylightSettings({
+      include: true,
+      skyType: "cie_overcast",
+      groundReflectance: 0.35,
+    });
+    expect(custom.groundReflectance).toBeCloseTo(0.35, 6);
+    const clamped = officialNormalizeDaylightSettings({
+      include: true,
+      skyType: "cie_overcast",
+      groundReflectance: 2,
+    });
+    expect(clamped.groundReflectance).toBe(1);
   });
 });

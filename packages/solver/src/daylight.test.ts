@@ -68,7 +68,9 @@ describe("CIE overcast daylight math", () => {
     expect(a.summary.eave).toBeCloseTo(a.summary.dfAve * 10_000, 4);
     expect(b.summary.eave).toBeCloseTo(b.summary.dfAve * 5_000, 4);
     expect(a.designOutdoorHorizontalLux).toBe(DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX);
-    expect(a.meta.method).toBe("direct_sky_irc_cie_overcast");
+    expect(a.meta.method).toBe("direct_sky_irc_erc_cie_overcast");
+    expect(a.meta.includesErc).toBe(true);
+    expect(a.meta.ercBoostLux!).toBeGreaterThan(0);
     expect(a.meta.includesIrc).toBe(true);
     expect(a.meta.ircBoostLux!).toBeGreaterThan(0);
     expect(a.grid.df.length).toBe(a.grid.nx * a.grid.ny);

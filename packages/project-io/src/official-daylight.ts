@@ -2,6 +2,7 @@ import {
   calculateDaylight,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
 } from "../../solver/src/daylight";
+import { DEFAULT_GROUND_REFLECTANCE } from "../../solver/src/interreflect";
 import {
   DEFAULT_DAYLIGHT_DATE_LOCAL,
   DEFAULT_DAYLIGHT_TIME_LOCAL,
@@ -26,6 +27,7 @@ import type {
 } from "./types";
 
 export { DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX };
+export { DEFAULT_GROUND_REFLECTANCE };
 export {
   DEFAULT_DAYLIGHT_DATE_LOCAL,
   DEFAULT_DAYLIGHT_TIME_LOCAL,
@@ -88,6 +90,7 @@ export function defaultOfficialDaylightSettings(): OfficialDaylightSettings {
     dateLocal: DEFAULT_DAYLIGHT_DATE_LOCAL,
     timeLocal: DEFAULT_DAYLIGHT_TIME_LOCAL,
     timeZone: DEFAULT_DAYLIGHT_TIME_ZONE,
+    groundReflectance: DEFAULT_GROUND_REFLECTANCE,
   };
 }
 
@@ -99,6 +102,7 @@ export function officialNormalizeDaylightSettings(raw: unknown): OfficialDayligh
   const lat = asFiniteNumber(rec.latitudeDeg);
   const lon = asFiniteNumber(rec.longitudeDeg);
   const north = asFiniteNumber(rec.northDegCwFromPosY);
+  const ground = asFiniteNumber(rec.groundReflectance);
   return {
     include: Boolean(rec.include),
     skyType: normalizeSkyType(rec.skyType),
@@ -116,6 +120,8 @@ export function officialNormalizeDaylightSettings(raw: unknown): OfficialDayligh
       typeof rec.timeZone === "string" && rec.timeZone.trim()
         ? rec.timeZone.trim()
         : DEFAULT_DAYLIGHT_TIME_ZONE,
+    groundReflectance:
+      ground != null ? Math.min(1, Math.max(0, ground)) : DEFAULT_GROUND_REFLECTANCE,
   };
 }
 
@@ -176,7 +182,7 @@ export function officialDaylightWindowSpec(
 /**
  * Official daylight on the same workplane grid frame as electric calc.
  * Overcast / clear / intermediate per scene.daylight settings.
- * Always includes the simplified internally reflected component (IRC) using room reflectance.
+ * Always includes simplified IRC (room ρ) and simplified ERC (site ground ρ).
  */
 export function calculateOfficialRoomDaylight(
   scene: ProjectSceneV2,
@@ -219,9 +225,12 @@ export function calculateOfficialRoomDaylight(
     skyType: settings.skyType,
     solar,
     northDegCwFromPosY: settings.northDegCwFromPosY ?? DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
-    // Official daylight always includes the simplified IRC (not gated by electric interreflection).
+    // Official daylight always includes simplified IRC (not gated by electric interreflection).
     includeInternallyReflected: true,
     bounces: room.calc?.bounces ?? 2,
+    // Official daylight always includes simplified ERC from site ground reflectance.
+    includeExternallyReflected: true,
+    groundReflectance: settings.groundReflectance ?? DEFAULT_GROUND_REFLECTANCE,
     pointInside: (lx, ly) => pointInPolygon({ x: b.minX + lx, y: b.minY + ly }, room.polygon),
   });
 }

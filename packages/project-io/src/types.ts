@@ -133,6 +133,12 @@ export interface OfficialDaylightSettings {
   timeLocal?: string;
   /** IANA zone id; official default Asia/Hong_Kong (UTC+8, no DST). */
   timeZone?: string;
+  /**
+   * Site ground reflectance ρ_g (0–1) for the simplified externally reflected
+   * daylight component (ERC). Default 0.2. Unobstructed ground plane only —
+   * no adjacent-building model.
+   */
+  groundReflectance?: number;
 }
 
 /**

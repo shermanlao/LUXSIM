@@ -35,6 +35,7 @@ import {
   officialClampWindowOffsetM,
   officialDaylightOf,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
+  DEFAULT_GROUND_REFLECTANCE,
   DEFAULT_SITE_LATITUDE_DEG,
   DEFAULT_SITE_LONGITUDE_DEG,
   DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
@@ -5908,9 +5909,34 @@ export function BuildingEditor({
                     }));
                   }}
                 />
+                <label className="label" htmlFor="officialDaylightGroundRho">
+                  {tx("Ground reflectance ρ / 地面反射率 ρ")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightGroundRho"
+                  className="input"
+                  type="number"
+                  step={0.05}
+                  min={0}
+                  max={1}
+                  value={daylightSettings.groundReflectance ?? DEFAULT_GROUND_REFLECTANCE}
+                  onChange={(e) => {
+                    const groundReflectance = Number(e.target.value);
+                    if (!Number.isFinite(groundReflectance)) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: {
+                        ...officialDaylightOf(s),
+                        groundReflectance: Math.min(1, Math.max(0, groundReflectance)),
+                      },
+                    }));
+                  }}
+                  data-daylight-ground-rho=""
+                />
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
-                    "Civil local time in Asia/Hong_Kong (UTC+8). Default site Hong Kong. North is degrees clockwise from scene +Y. DF only for CIE overcast (design Eext 10000 lx). Clear/intermediate include direct sun through room windows — not certified. / 本地民用時 Asia/Hong_Kong（UTC+8）。預設場地香港。北向為自場景 +Y 順時針度數。DF 僅用於 CIE 陰天（設計 Eext 10000 lx）。晴天／中間天空含經房間窗戶的直射陽光 — 非認證。"
+                    "Civil local time in Asia/Hong_Kong (UTC+8). Default site Hong Kong. North is degrees clockwise from scene +Y. Ground ρ (default 0.2) feeds the simplified externally reflected daylight component (ERC) from an unobstructed ground plane. DF only for CIE overcast (design Eext 10000 lx; includes IRC + ERC). Clear/intermediate include direct sun through room windows — not certified. / 本地民用時 Asia/Hong_Kong（UTC+8）。預設場地香港。北向為自場景 +Y 順時針度數。地面 ρ（預設 0.2）用於簡化室外反射分量（ERC，無遮擋地面）。DF 僅用於 CIE 陰天（設計 Eext 10000 lx；含 IRC + ERC）。晴天／中間天空含經房間窗戶的直射陽光 — 非認證。"
                   )}
                 </p>
               </div>

@@ -8,7 +8,11 @@ import {
   type CieSkyParams,
 } from "./cie-sky";
 import { WORKPLANE_CLEARANCE_M, clampGridSpacingM } from "./grid-spacing";
-import { interreflectedWorkplaneBoost } from "./interreflect";
+import {
+  DEFAULT_GROUND_REFLECTANCE,
+  externallyReflectedWorkplaneBoost,
+  interreflectedWorkplaneBoost,
+} from "./interreflect";
 import { sunDirectionScene, type SolarPosition } from "./solar";
 import type {
   DaylightCalcOptions,
@@ -27,11 +31,11 @@ export const DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX = 10_000;
 export const CIE_OVERCAST_EH_OVER_LZ = (7 / 9) * Math.PI;
 
 const DISCLAIMER_OVERCAST =
-  "LUXSIM design-assist daylight (CIE overcast, direct sky through windows + simplified internally reflected component). Not certified. Verify critical projects with a certified daylight tool.";
+  "LUXSIM design-assist daylight (CIE overcast, direct sky through windows + simplified IRC + simplified ERC from ground). Not certified. Verify critical projects with a certified daylight tool.";
 const DISCLAIMER_CLEAR =
-  "LUXSIM design-assist daylight (CIE clear sky + direct sun through windows + simplified internally reflected component). Not certified.";
+  "LUXSIM design-assist daylight (CIE clear sky + direct sun through windows + simplified IRC + simplified ERC from ground). Not certified.";
 const DISCLAIMER_INTERMEDIATE =
-  "LUXSIM design-assist daylight (CIE intermediate sky + direct sun through windows + simplified internally reflected component). Not certified.";
+  "LUXSIM design-assist daylight (CIE intermediate sky + direct sun through windows + simplified IRC + simplified ERC from ground). Not certified.";
 
 /** Relative CIE overcast luminance L(γ)/Lz = (1 + 2 sin γ) / 3. γ = elevation above horizon (rad). */
 export function cieOvercastRelativeLuminance(elevationRad: number): number {
@@ -252,7 +256,8 @@ function summarize(
  * Same approach as electric `interreflectedWorkplaneBoost`: uniform additive boost from
  * the masked direct mean and room surface reflectances. Does not alter the direct field
  * shape beyond the uniform add — no double-counting of the direct component.
- * Earlier official overcast daylight was direct-through-glazing only; DF now includes IRC.
+ * Earlier official overcast daylight was direct-through-glazing only; DF now includes IRC
+ * (and ERC when applied before this helper). Call after applyDaylightErc so IRC bounces ERC too.
  */
 export function applyDaylightIrc(
   room: DaylightCalcOptions["room"],
@@ -282,6 +287,69 @@ export function applyDaylightIrc(
     lux[i] = luxDirect[i]! + ircBoostLux;
   }
   return { lux, ircBoostLux, includesIrc: true };
+}
+
+/**
+ * Apply the simplified ERC boost (unobstructed ground reflecting into vertical windows)
+ * as a uniform additive on the workplane, before IRC. ρ_g = 0 → zero boost.
+ */
+export function applyDaylightErc(
+  luxDirect: number[],
+  windows: DaylightCalcOptions["windows"],
+  room: Pick<DaylightCalcOptions["room"], "width" | "depth">,
+  outdoorHorizontalLux: number,
+  opts?: {
+    includeExternallyReflected?: boolean;
+    groundReflectance?: number;
+    mask?: boolean[];
+  }
+): { lux: number[]; ercBoostLux: number; includesErc: boolean; groundReflectance: number } {
+  const include = opts?.includeExternallyReflected !== false;
+  const rho =
+    opts?.groundReflectance != null && Number.isFinite(opts.groundReflectance)
+      ? Math.min(1, Math.max(0, opts.groundReflectance))
+      : DEFAULT_GROUND_REFLECTANCE;
+  const lux = luxDirect.slice();
+  if (!include) {
+    return { lux, ercBoostLux: 0, includesErc: false, groundReflectance: rho };
+  }
+  const ercBoostLux = externallyReflectedWorkplaneBoost(
+    windows,
+    room,
+    outdoorHorizontalLux,
+    rho
+  );
+  if (!(ercBoostLux > 0)) {
+    return { lux, ercBoostLux: 0, includesErc: true, groundReflectance: rho };
+  }
+  for (let i = 0; i < lux.length; i += 1) {
+    if (opts?.mask && !opts.mask[i]) continue;
+    lux[i] = luxDirect[i]! + ercBoostLux;
+  }
+  return { lux, ercBoostLux, includesErc: true, groundReflectance: rho };
+}
+
+function daylightMethod(
+  skyType: OfficialSkyType,
+  includesIrc: boolean,
+  includesErc: boolean
+): DaylightResults["meta"]["method"] {
+  if (skyType === "cie_overcast") {
+    if (includesIrc && includesErc) return "direct_sky_irc_erc_cie_overcast";
+    if (includesIrc) return "direct_sky_irc_cie_overcast";
+    if (includesErc) return "direct_sky_erc_cie_overcast";
+    return "direct_sky_cie_overcast";
+  }
+  if (skyType === "cie_clear") {
+    if (includesIrc && includesErc) return "direct_sky_sun_irc_erc_cie_clear";
+    if (includesIrc) return "direct_sky_sun_irc_cie_clear";
+    if (includesErc) return "direct_sky_sun_erc_cie_clear";
+    return "direct_sky_sun_cie_clear";
+  }
+  if (includesIrc && includesErc) return "direct_sky_sun_irc_erc_cie_intermediate";
+  if (includesIrc) return "direct_sky_sun_irc_cie_intermediate";
+  if (includesErc) return "direct_sky_sun_erc_cie_intermediate";
+  return "direct_sky_sun_cie_intermediate";
 }
 
 function buildGrid(options: DaylightCalcOptions) {
@@ -341,12 +409,23 @@ function calculateOvercast(options: DaylightCalcOptions): DaylightResults {
       }
     }
   }
-  const { lux, ircBoostLux, includesIrc } = applyDaylightIrc(options.room, luxDirect, {
+  // ERC first (ground into windows), then IRC on (direct + ERC).
+  const {
+    lux: luxWithErc,
+    ercBoostLux,
+    includesErc,
+    groundReflectance,
+  } = applyDaylightErc(luxDirect, windows, options.room, eExt, {
+    includeExternallyReflected: options.includeExternallyReflected,
+    groundReflectance: options.groundReflectance,
+    mask: g.mask,
+  });
+  const { lux, ircBoostLux, includesIrc } = applyDaylightIrc(options.room, luxWithErc, {
     includeInternallyReflected: options.includeInternallyReflected,
     bounces: options.bounces,
     mask: g.mask,
   });
-  // Standard DF includes IRC: Ein / Eext with Ein = direct + IRC.
+  // Standard DF includes ERC + IRC: Ein / Eext with Ein = direct + ERC + IRC.
   const df = lux.map((e) => e / eExt);
   if (g.mask) {
     for (let i = 0; i < g.n; i += 1) {
@@ -379,11 +458,14 @@ function calculateOvercast(options: DaylightCalcOptions): DaylightResults {
       dfMax: summary.dfMax ?? 0,
     },
     meta: {
-      method: includesIrc ? "direct_sky_irc_cie_overcast" : "direct_sky_cie_overcast",
+      method: daylightMethod("cie_overcast", includesIrc, includesErc),
       calculatedAt: new Date().toISOString(),
       disclaimer: DISCLAIMER_OVERCAST,
       includesIrc,
       ircBoostLux,
+      includesErc,
+      ercBoostLux,
+      groundReflectance,
     },
   };
 }
@@ -472,22 +554,31 @@ function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
     }
   }
 
-  const { lux: luxWithIrc, ircBoostLux, includesIrc } = applyDaylightIrc(options.room, lux, {
-    includeInternallyReflected: options.includeInternallyReflected,
-    bounces: options.bounces,
+  const outdoorHorizontal = Edh + (sunDir && sunElev > 0 ? Ebn * Math.sin(sunElev) : 0);
+  // ERC first (ground into windows using this sky's outdoor horizontal), then IRC.
+  const {
+    lux: luxWithErc,
+    ercBoostLux,
+    includesErc,
+    groundReflectance,
+  } = applyDaylightErc(lux, options.windows, options.room, outdoorHorizontal, {
+    includeExternallyReflected: options.includeExternallyReflected,
+    groundReflectance: options.groundReflectance,
     mask: g.mask,
   });
+  const { lux: luxWithIrc, ircBoostLux, includesIrc } = applyDaylightIrc(
+    options.room,
+    luxWithErc,
+    {
+      includeInternallyReflected: options.includeInternallyReflected,
+      bounces: options.bounces,
+      mask: g.mask,
+    }
+  );
 
-  const outdoorHorizontal = Edh + (sunDir && sunElev > 0 ? Ebn * Math.sin(sunElev) : 0);
   const summary = summarize(luxWithIrc, null, g.mask);
   // df grid kept as zeros — DF is overcast-only
   const df = new Array<number>(g.n).fill(0);
-
-  const method: DaylightResults["meta"]["method"] = includesIrc
-    ? skyType === "cie_intermediate"
-      ? "direct_sky_sun_irc_cie_intermediate"
-      : "direct_sky_sun_irc_cie_clear"
-    : cfg.method;
 
   return {
     version: 1,
@@ -514,11 +605,14 @@ function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
       dfMax: null,
     },
     meta: {
-      method,
+      method: daylightMethod(skyType, includesIrc, includesErc),
       calculatedAt: new Date().toISOString(),
       disclaimer: cfg.disclaimer,
       includesIrc,
       ircBoostLux,
+      includesErc,
+      ercBoostLux,
+      groundReflectance,
       sunElevationDeg: solar?.elevationDeg ?? null,
       sunAzimuthDegFromNorthCw: solar?.azimuthDegFromNorthCw ?? null,
     },
@@ -527,8 +621,9 @@ function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
 
 /**
  * Official daylight through vertical windows onto a rectangular workplane grid.
- * Overcast: DF + design 10000 lx (DF includes IRC). Clear/intermediate: sky vault + direct sun + IRC; no DF.
- * Direct through glazing is unchanged; IRC is a uniform simplified bounce boost (no ERC / ground model).
+ * Overcast: DF + design 10000 lx (DF includes ERC + IRC). Clear/intermediate: sky vault +
+ * direct sun + ERC + IRC; no DF. Direct through glazing unchanged; ERC is simplified
+ * unobstructed-ground reflection into windows; IRC is the existing indoor bounce boost.
  */
 export function calculateDaylight(options: DaylightCalcOptions): DaylightResults {
   const skyType: OfficialSkyType = options.skyType ?? "cie_overcast";

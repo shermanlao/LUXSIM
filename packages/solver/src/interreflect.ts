@@ -38,6 +38,11 @@ function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
 }
 
+function clampTauWindow(v: number): number {
+  if (!Number.isFinite(v)) return 0.75;
+  return Math.min(1, Math.max(0.05, v));
+}
+
 /**
  * Indirect component for a vertical wall surface.
  *
@@ -74,4 +79,51 @@ export function interreflectedWallBoost(
     bounceEnergy *= rho * 0.55;
   }
   return indirect;
+}
+
+/**
+ * Default site ground reflectance for simplified ERC (unobstructed ground plane).
+ * Typical light ground / pavement; editable in Calculation daylight settings.
+ */
+export const DEFAULT_GROUND_REFLECTANCE = 0.2;
+
+/** Design-assist share of transmitted ground-reflected flux that reaches the workplane. */
+export const ERC_FORM_TO_WORKPLANE = 0.4;
+
+/**
+ * Simplified externally reflected component (ERC) on the workplane.
+ *
+ * Unobstructed Lambertian ground under outdoor horizontal illuminance E_h
+ * produces vertical-façade irradiance ≈ (ρ_g · E_h) / 2 (infinite ground;
+ * a vertical surface sees the lower half of the reflected hemisphere).
+ * Flux through glazing ≈ Σ (τ_i · A_w_i) · E_ground_vertical.
+ * Uniform workplane share ≈ that flux × ERC_FORM_TO_WORKPLANE / A_floor.
+ *
+ * No adjacent buildings / urban canyon. ρ_g = 0 → zero ERC.
+ * Deterministic design-assist only — not certified radiosity.
+ */
+export function externallyReflectedWorkplaneBoost(
+  windows: Array<{
+    a: { x: number; y: number };
+    b: { x: number; y: number };
+    heightM: number;
+    visibleLightTransmittance: number;
+  }>,
+  room: { width: number; depth: number },
+  outdoorHorizontalLux: number,
+  groundReflectance: number
+): number {
+  const rhoG = clamp01(groundReflectance);
+  if (!(rhoG > 0) || !(outdoorHorizontalLux > 0)) return 0;
+  const Afloor = Math.max(room.width * room.depth, 1e-6);
+  let awTau = 0;
+  for (const w of windows) {
+    const width = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
+    const area = width * Math.max(0, w.heightM);
+    if (!(area > 0)) continue;
+    awTau += area * clampTauWindow(w.visibleLightTransmittance);
+  }
+  if (!(awTau > 0)) return 0;
+  const eGroundVertical = (rhoG * outdoorHorizontalLux) / 2;
+  return (awTau * eGroundVertical * ERC_FORM_TO_WORKPLANE) / Afloor;
 }

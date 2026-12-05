@@ -15,6 +15,7 @@ export { calculate } from "./calculate";
 export {
   calculateDaylight,
   applyDaylightIrc,
+  applyDaylightErc,
   cieOvercastRelativeLuminance,
   CIE_OVERCAST_EH_OVER_LZ,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
@@ -45,7 +46,13 @@ export {
 } from "./ugr";
 export type { UgrObserverPosition } from "./ugr";
 export { estimateFlux } from "./direct";
-export { interreflectedWorkplaneBoost, interreflectedWallBoost } from "./interreflect";
+export {
+  interreflectedWorkplaneBoost,
+  interreflectedWallBoost,
+  externallyReflectedWorkplaneBoost,
+  DEFAULT_GROUND_REFLECTANCE,
+  ERC_FORM_TO_WORKPLANE,
+} from "./interreflect";
 export {
   GRID_SPACING_MIN_M,
   GRID_SPACING_MAX_M,

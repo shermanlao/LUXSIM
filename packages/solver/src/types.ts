@@ -112,6 +112,16 @@ export interface DaylightCalcOptions {
   /** Bounce count for daylight IRC (1–5). Default 2 — same range as electric interreflection. */
   bounces?: number;
   /**
+   * Include the simplified externally reflected component (ERC) from an unobstructed ground plane.
+   * Default true. Set false only for comparison / tests.
+   */
+  includeExternallyReflected?: boolean;
+  /**
+   * Site ground reflectance ρ_g (0–1) for ERC. Default 0.2.
+   * Persisted in official project daylight settings (scene JSON).
+   */
+  groundReflectance?: number;
+  /**
    * Optional mask in room-local XY (same frame as RoomSpec width/depth).
    * Exterior samples are zeroed and excluded from the summary mean.
    */
@@ -154,16 +164,28 @@ export interface DaylightResults {
     method:
       | "direct_sky_cie_overcast"
       | "direct_sky_irc_cie_overcast"
+      | "direct_sky_erc_cie_overcast"
+      | "direct_sky_irc_erc_cie_overcast"
       | "direct_sky_sun_cie_clear"
       | "direct_sky_sun_irc_cie_clear"
+      | "direct_sky_sun_erc_cie_clear"
+      | "direct_sky_sun_irc_erc_cie_clear"
       | "direct_sky_sun_cie_intermediate"
-      | "direct_sky_sun_irc_cie_intermediate";
+      | "direct_sky_sun_irc_cie_intermediate"
+      | "direct_sky_sun_erc_cie_intermediate"
+      | "direct_sky_sun_irc_erc_cie_intermediate";
     calculatedAt: string;
     disclaimer: string;
     /** True when the simplified IRC boost was added to direct daylight. */
     includesIrc?: boolean;
     /** Uniform workplane IRC boost (lux) added to every interior sample; 0 when IRC off or zero reflectance. */
     ircBoostLux?: number;
+    /** True when the simplified ERC path ran (even if ρ_g = 0 yielded a zero boost). */
+    includesErc?: boolean;
+    /** Uniform workplane ERC boost (lux) from ground reflection through windows; 0 when ERC off or ρ_g = 0. */
+    ercBoostLux?: number;
+    /** Ground reflectance used for ERC (0–1). */
+    groundReflectance?: number;
     sunElevationDeg?: number | null;
     sunAzimuthDegFromNorthCw?: number | null;
   };

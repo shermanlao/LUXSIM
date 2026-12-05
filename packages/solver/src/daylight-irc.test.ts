@@ -55,8 +55,8 @@ describe("daylight internally reflected component (IRC)", () => {
       withIrc.meta.ircBoostLux!,
       6
     );
-    expect(withIrc.meta.method).toBe("direct_sky_irc_cie_overcast");
-    expect(directOnly.meta.method).toBe("direct_sky_cie_overcast");
+    expect(withIrc.meta.method).toBe("direct_sky_irc_erc_cie_overcast");
+    expect(directOnly.meta.method).toBe("direct_sky_erc_cie_overcast");
   });
 
   it("raises overcast DF when IRC is included versus direct-only", () => {
@@ -147,7 +147,7 @@ describe("daylight internally reflected component (IRC)", () => {
     const withIrc = calculateDaylight({ ...base, includeInternallyReflected: true });
     const direct = calculateDaylight({ ...base, includeInternallyReflected: false });
     expect(withIrc.summary.dfAve).toBeNull();
-    expect(withIrc.meta.method).toBe("direct_sky_sun_irc_cie_clear");
+    expect(withIrc.meta.method).toBe("direct_sky_sun_irc_erc_cie_clear");
     expect(withIrc.meta.ircBoostLux!).toBeGreaterThan(0);
     expect(withIrc.summary.eave).toBeGreaterThan(direct.summary.eave);
   });
@@ -161,7 +161,7 @@ describe("daylight internally reflected component (IRC)", () => {
     expect(interreflectedWorkplaneBoost(blackRoom, 400, 2)).toBe(0);
   });
 
-  it("combined illuminance equals electric + (direct daylight + IRC)", () => {
+  it("combined illuminance equals electric + (direct daylight + ERC + IRC)", () => {
     const daylight = calculateDaylight({
       room: reflectiveRoom,
       windows: [sideWindow()],
@@ -213,6 +213,7 @@ describe("daylight internally reflected component (IRC)", () => {
         direct.grid.lux[i]! + (daylight.meta.ircBoostLux ?? 0),
         8
       );
+      // direct here still includes default ERC; difference is IRC only.
     }
   });
 });
