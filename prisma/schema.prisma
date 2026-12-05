@@ -29,6 +29,7 @@ model User {
   projectInvitesSent ProjectInvite[] @relation("ProjectInvitesSent")
   projectCollaborations ProjectCollaborator[]
   projectCollaboratorsInvited ProjectCollaborator[] @relation("ProjectCollaboratorsInvited")
+  projectVersionsSaved ProjectVersion[] @relation("ProjectVersionsSaved")
 }
 
 model PasswordResetOtp {
@@ -145,6 +146,7 @@ model Project {
   assets         ProjectAsset[]
   invites        ProjectInvite[]
   collaborators  ProjectCollaborator[]
+  versions       ProjectVersion[]
 
   @@index([orgId])
 }
@@ -193,6 +195,24 @@ model ProjectCollaborator {
 
   @@unique([projectId, userId])
   @@index([userId])
+}
+
+
+model ProjectVersion {
+  id            String   @id @default(cuid())
+  projectId     String
+  versionNumber Int
+  label         String?
+  name          String
+  sceneJson     String
+  resultsJson   String?
+  savedById     String?
+  createdAt     DateTime @default(now())
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  savedBy       User?    @relation("ProjectVersionsSaved", fields: [savedById], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, versionNumber])
+  @@index([projectId, createdAt])
 }
 
 

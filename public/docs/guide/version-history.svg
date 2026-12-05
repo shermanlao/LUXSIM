@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" width="860" height="300" role="img" aria-label="Version history / 版本歷史">
+  <rect width="860" height="300" fill="#0f171d"/>
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="20" y="16" width="320" height="200" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="36" y="40" fill="#e8eef2" font-size="13">Version history / 版本歷史</text>
+    <rect x="36" y="54" width="288" height="44" rx="4" fill="#0f171d" stroke="#2a3842"/>
+    <text x="48" y="72" fill="#e8eef2" font-size="12">v3 · Design freeze</text>
+    <text x="48" y="88" fill="#8aa0ad" font-size="10">5 Dec 2026, 09:30 · Sherman Lao</text>
+    <rect x="36" y="106" width="288" height="44" rx="4" fill="#0f171d" stroke="#2a3842"/>
+    <text x="48" y="124" fill="#e8eef2" font-size="12">v2</text>
+    <text x="48" y="140" fill="#8aa0ad" font-size="10">4 Dec 2026, 18:12 · editor@example.com</text>
+    <rect x="36" y="158" width="288" height="44" rx="4" fill="#0f171d" stroke="#2a3842"/>
+    <text x="48" y="176" fill="#e8eef2" font-size="12">v1</text>
+    <text x="48" y="192" fill="#8aa0ad" font-size="10">4 Dec 2026, 11:05 · Sherman Lao</text>
+
+    <rect x="360" y="16" width="480" height="120" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="376" y="40" fill="#e8eef2" font-size="13">Official Save keeps a version / 官方儲存會保留版本</text>
+    <text x="376" y="68" fill="#c5d0d6" font-size="12">A version is kept only when the persistable project changed.</text>
+    <text x="376" y="88" fill="#8aa0ad" font-size="12">只有可儲存的專案內容有變更時，才會保留版本。</text>
+    <text x="376" y="112" fill="#c5d0d6" font-size="12">Live sync does not create history. / 即時同步不會建立歷史。</text>
+
+    <rect x="360" y="150" width="480" height="120" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="376" y="174" fill="#e8eef2" font-size="13">Restore into editor / 載入編輯器</text>
+    <text x="376" y="198" fill="#c5d0d6" font-size="12">Restore loads the snapshot here. Click Save to write the</text>
+    <text x="376" y="216" fill="#c5d0d6" font-size="12">project file; that Save keeps a new history entry.</text>
+    <text x="376" y="240" fill="#8aa0ad" font-size="12">還原會載入快照。按「儲存」才寫入專案檔，並新增一筆歷史。</text>
+    <text x="376" y="262" fill="#8aa0ad" font-size="11">View-only and embed stay out. / 唯讀與嵌入不會進入版本歷史。</text>
+  </g>
+</svg>

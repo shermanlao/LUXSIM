@@ -1277,6 +1277,55 @@ body:has(.cad-editor-root) header nav {
   display: none !important;
 }
 
+
+.cad-version-history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 18rem;
+  overflow: auto;
+}
+
+.cad-version-history__item {
+  border: 1px solid #2a3842;
+  border-radius: 4px;
+  padding: 0.4rem 0.45rem;
+  background: #0a1218;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cad-version-history__title {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #e8eef2;
+}
+
+.cad-version-history__label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.3rem;
+}
+
+.cad-version-history__label input {
+  min-width: 0;
+  font-size: 0.7rem;
+}
+
+.cad-version-restore-dialog {
+  width: min(28rem, 100%);
+}
+
+.cad-editor--view-only .cad-version-history,
+.cad-editor--embed .cad-version-history,
+.cad-editor--review .cad-version-history {
+  display: none !important;
+}
+
 .cad-sync-overlap__actions {
   margin-top: 0.35rem;
 }

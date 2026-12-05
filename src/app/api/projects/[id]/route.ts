@@ -4,6 +4,10 @@ import { normalizeScene, normalizeResults } from "@luxsim/project-io";
 import { apiErrorResponse } from "@/lib/api-error";
 import { prisma } from "@/lib/prisma";
 import { requireProjectAccess, requireProjectAdministration } from "@/lib/session";
+import {
+  officialKeepProjectVersionAfterSave,
+  officialVersionInputsFromProjectRow,
+} from "@/lib/official-project-version-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -59,9 +63,12 @@ const patchSchema = z.object({
 export async function PATCH(req: Request, { params }: Params) {
   try {
     const { id } = await params;
-    const { project: existing } = await requireProjectAccess(id);
+    const access = await requireProjectAccess(id);
+    const existing = access.project;
 
     const body = patchSchema.parse(await req.json());
+    const changedPersistable =
+      body.name !== undefined || body.scene !== undefined || body.results !== undefined;
     const scene =
       body.scene !== undefined ? normalizeScene(body.scene) : undefined;
     const results =
@@ -79,6 +86,17 @@ export async function PATCH(req: Request, { params }: Params) {
         resultsJson: results !== undefined ? JSON.stringify(results) : undefined,
       },
     });
+
+    if (changedPersistable) {
+      const inputs = officialVersionInputsFromProjectRow(project);
+      await officialKeepProjectVersionAfterSave({
+        projectId: project.id,
+        savedById: access.user.id,
+        name: inputs.name,
+        scene: inputs.scene,
+        results: inputs.results,
+      });
+    }
 
     return NextResponse.json({
       ok: true,

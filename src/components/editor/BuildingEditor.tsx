@@ -371,6 +371,11 @@ import type { OfficialSyncOverlap } from "@/lib/official-scene-sync";
 import { ProjectInvitePanel } from "@/components/editor/ProjectInvitePanel";
 import { ProjectPresenceBar } from "@/components/editor/ProjectPresenceBar";
 import { ProjectSharePanel } from "@/components/editor/ProjectSharePanel";
+import { ProjectVersionHistoryPanel } from "@/components/editor/ProjectVersionHistoryPanel";
+import {
+  officialApplyVersionSceneToEditor,
+  type OfficialVersionSnapshot,
+} from "@/lib/official-project-version";
 import { useOfficialSceneSync } from "@/lib/useOfficialSceneSync";
 import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
 import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
@@ -631,6 +636,7 @@ export function BuildingEditor({
   const syncFlushRef = useRef<(() => Promise<OfficialSyncOverlap[]>) | null>(null);
   const syncMarkSavedRef = useRef<(() => Promise<void>) | null>(null);
   const [syncConflictOpen, setSyncConflictOpen] = useState(false);
+  const [versionRefreshKey, setVersionRefreshKey] = useState(0);
 
   const { autosaveMs, loaded: accountLoaded } = useAccountSettings();
   const [calcTarget, setCalcTarget] = useState<CalcScope | null>(null);
@@ -1064,6 +1070,7 @@ export function BuildingEditor({
           reminderEpochRef.current = null;
           setSaveReminderOpen(false);
           setStatus("Saved");
+          setVersionRefreshKey((n) => n + 1);
           await syncMarkSavedRef.current?.();
           if (updatedAt && cacheUserId) {
             void officialWriteCachedProjectOpen({
@@ -1164,6 +1171,24 @@ export function BuildingEditor({
   });
   syncFlushRef.current = sceneSync.flush;
   syncMarkSavedRef.current = sceneSync.markSaved;
+
+  function restoreOfficialVersion(snapshot: OfficialVersionSnapshot) {
+    if (readOnly || holdServerPersist) return;
+    const local = latestRef.current.scene;
+    const nextScene = officialApplyVersionSceneToEditor(local, snapshot.scene);
+    applyEditorSnapshot({
+      name: snapshot.name,
+      scene: nextScene,
+      results: snapshot.results,
+    });
+    undoStackRef.current.clear();
+    bumpUndoUi();
+    coalesceRef.current = null;
+    setStatus(
+      "Version loaded — Save to keep it / 已載入版本 — 請儲存以寫入專案檔"
+    );
+  }
+
 
   const persistableDirty = Boolean(
     projectPatchDiff(
@@ -4776,6 +4801,11 @@ export function BuildingEditor({
               <>
                 <ProjectSharePanel projectId={projectId} projectName={name} />
                 <ProjectInvitePanel projectId={projectId} />
+                <ProjectVersionHistoryPanel
+                  key={versionRefreshKey}
+                  projectId={projectId}
+                  onRestore={restoreOfficialVersion}
+                />
               </>
             )}
             <button
