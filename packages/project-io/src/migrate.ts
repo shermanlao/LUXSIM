@@ -14,6 +14,7 @@ import { officialNormalizeWindows } from "./official-windows";
 import { officialNormalizeDoors } from "./official-doors";
 import { officialNormalizeSkylights } from "./official-skylights";
 import { officialNormalizeDaylightSettings } from "./official-daylight";
+import { officialNormalizeEnergySettings } from "./official-energy";
 import type { CalcResults } from "../../solver/src/types";
 import { rectPolygon } from "./geometry";
 
@@ -71,6 +72,7 @@ export function defaultSceneV2(): ProjectSceneV2 {
     instances: [],
     windows: [],
     daylight: officialNormalizeDaylightSettings(undefined),
+    energy: officialNormalizeEnergySettings(undefined),
     doors: [],
     skylights: [],
     ui: {
@@ -129,6 +131,7 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     doors: [],
     skylights: [],
     daylight: officialNormalizeDaylightSettings(undefined),
+    energy: officialNormalizeEnergySettings(undefined),
     instances: scene.luminaires.map((l) => ({
       instanceId: l.instanceId,
       luminaireId: l.luminaireId,
@@ -267,6 +270,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     next.doors = officialNormalizeDoors(scene.doors, next);
     next.skylights = officialNormalizeSkylights(scene.skylights, next);
     next.daylight = officialNormalizeDaylightSettings(scene.daylight);
+    next.energy = officialNormalizeEnergySettings(scene.energy);
     return next;
   }
   if (isSceneV1(scene)) return migrateSceneV1toV2(scene);

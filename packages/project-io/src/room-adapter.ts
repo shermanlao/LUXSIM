@@ -13,7 +13,8 @@ export function roomToCalcOptions(
   room: RoomV2,
   instances: FixtureInstance[],
   photometryById: Record<string, PhotometricData>,
-  wattsById: Record<string, number | null | undefined>
+  wattsById: Record<string, number | null | undefined>,
+  annualOperatingHours?: number
 ): CalcOptions {
   const b = roomBounds(room);
   const luminaires: LuminaireInstance[] = [];
@@ -44,6 +45,7 @@ export function roomToCalcOptions(
     interreflection: room.calc.interreflection,
     bounces: room.calc.bounces,
     computeUgr: room.calc.computeUgr,
+    ...(annualOperatingHours != null ? { annualOperatingHours } : {}),
   };
 }
 
@@ -97,6 +99,14 @@ export function clipResultsToPolygon(
   const areaM2 = roomAreaM2(room);
   const totalWatts = results.summary.totalWatts;
   const lpd = totalWatts > 0 && areaM2 > 0 ? totalWatts / areaM2 : null;
+  const hours =
+    typeof results.meta.annualOperatingHours === "number" &&
+    Number.isFinite(results.meta.annualOperatingHours)
+      ? results.meta.annualOperatingHours
+      : 2500;
+  const annualEnergyKwh = totalWatts > 0 ? (totalWatts * hours) / 1000 : null;
+  const leni =
+    annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
   const next: CalcResults = {
     ...results,
     grid: { ...grid, lux },
@@ -108,6 +118,12 @@ export function clipResultsToPolygon(
       uo: eave > 1e-6 ? emin / eave : 0,
       areaM2,
       lpd,
+      annualEnergyKwh,
+      leni,
+    },
+    meta: {
+      ...results.meta,
+      annualOperatingHours: hours,
     },
   };
   const ugrWasRequested =

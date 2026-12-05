@@ -91,6 +91,9 @@ describe("aggregateStoreyResults", () => {
     expect(agg.results.summary.totalWatts).toBeCloseTo(480);
     expect(agg.results.summary.lpd).toBeCloseTo(4.8);
     expect(agg.results.summary.ugr).toBeCloseTo(19);
+    // Default 2500 h/a → 480 W × 2500 / 1000 = 1200 kWh/a; LENI = 12
+    expect(agg.results.summary.annualEnergyKwh).toBeCloseTo(1200);
+    expect(agg.results.summary.leni).toBeCloseTo(12);
   });
 
   it("uses an illuminance-weighted maintenance factor across rooms", () => {

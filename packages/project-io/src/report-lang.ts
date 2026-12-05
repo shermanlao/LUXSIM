@@ -269,6 +269,9 @@ export function reportResultsRows(
     lpdWp: string;
     lpdRoom: string;
     ugr?: string;
+    installedPower?: string;
+    annualEnergy?: string;
+    leni?: string;
   }
 ): string[] {
   const rows = [
@@ -286,6 +289,21 @@ export function reportResultsRows(
       `房間照明功率密度：${args.lpd}（= ${args.lpdRoom} 房間）`
     ),
   ];
+  if (args.installedPower) {
+    rows.push(
+      reportText(lang, `Installed lighting power: ${args.installedPower}`, `裝置照明功率：${args.installedPower}`)
+    );
+  }
+  if (args.annualEnergy) {
+    rows.push(
+      reportText(lang, `Annual lighting energy: ${args.annualEnergy}`, `年照明能耗：${args.annualEnergy}`)
+    );
+  }
+  if (args.leni) {
+    rows.push(
+      reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`)
+    );
+  }
   if (args.ugr) {
     rows.push(`UGR: ${args.ugr}`);
   }

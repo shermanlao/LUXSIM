@@ -151,6 +151,15 @@ export interface OfficialDaylightSettings {
   groundReflectance?: number;
 }
 
+/** Project-level official lighting energy settings (installed power × annual hours). */
+export interface OfficialEnergySettings {
+  /**
+   * Annual lighting operating hours (h/a). Official default 2500.
+   * Persisted with other calculation settings in scene JSON.
+   */
+  annualOperatingHours: number;
+}
+
 /**
  * Official door: an opening in a wall, not a hole in the room polygon.
  * Uses the same wall-opening fields as OfficialWindow. `sillHeightM` is the
@@ -386,6 +395,11 @@ export interface ProjectSceneV2 {
    * Omitted on older projects (treated as daylight off).
    */
   daylight?: OfficialDaylightSettings;
+  /**
+   * Official lighting energy settings (annual operating hours).
+   * Omitted on older projects (treated as default 2500 h/a).
+   */
+  energy?: OfficialEnergySettings;
   /** Fixture code map rules for RCP/schedule import pipelines (project-scoped). */
   fixtureCodeMap?: FixtureCodeMapRule[];
   /** Pending RCP code detections from plan OCR (F2.2). */

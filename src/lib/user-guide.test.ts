@@ -833,3 +833,19 @@ describe("official daylight guide figures", () => {
   });
 });
 
+
+describe("official lighting energy guide", () => {
+  it("documents official lighting energy assessment and guide figure", () => {
+    const guide = read("docs/USER_GUIDE.md");
+    expect(guide).toContain("![照明能源評估 / Lighting energy assessment](/docs/guide/lighting-energy.svg)");
+    expect(guide).toMatch(/2500 h\/a/);
+    expect(guide).toMatch(/2500 小時[\/／]年/);
+    expect(guide).toMatch(/Simplified LENI/i);
+    expect(guide).toMatch(/簡化 LENI/);
+    expect(guide).toMatch(/installed lighting power/i);
+    expect(guide).toMatch(/裝置照明功率/);
+    expect(guide).not.toMatch(/DIALux/);
+    expect(existsSync(path.join(process.cwd(), "public/docs/guide/lighting-energy.svg"))).toBe(true);
+  });
+});
+

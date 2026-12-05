@@ -4,6 +4,13 @@ import { polarPlane, polarToXY } from "../../photometry/src/interpolate";
 import { formatCct, formatDimensions, luminaireBody, resolvedFlux } from "../../photometry/src/flux";
 import type { ProjectSceneV2, ResultsV2, RoomV2 } from "./types";
 import { roomAreaM2 } from "./geometry";
+import {
+  formatAnnualEnergyKwh,
+  formatInstalledPowerW,
+  formatLeni,
+  officialAnnualOperatingHours,
+  officialLightingEnergyMetrics,
+} from "./official-energy";
 import { falseColorBarTicks, luxToGrey, luxToRgb, normalizeFalseColorMapping, OFFICIAL_FALSE_COLOR_SCALE, type FalseColorScale } from "./isolux-map";
 import { choosePlanLayout, drawLightingPlan, storeysWithRooms, unionRoomBounds } from "./lighting-plan";
 import {
@@ -1187,6 +1194,11 @@ class ReportPdfBuilder {
     );
     const lpd = summary.lpd;
     const mf = roomMaintenanceFactor(room);
+    const energy = officialLightingEnergyMetrics(
+      summary.totalWatts,
+      summary.areaM2,
+      officialAnnualOperatingHours(this.input.scene)
+    );
     const rows = reportResultsRows(this.reportLang(), {
       ePerp: formatLux(summary.eave),
       maintainedEm: formatLux(maintainedAverageLux(summary.eave, mf)),
@@ -1194,6 +1206,11 @@ class ReportPdfBuilder {
       lpd: formatLpd(lpd),
       lpdWp: formatLpdPer100Lx(lpd, summary.eave),
       lpdRoom: formatLpdPer100Lx(lpd, summary.eave),
+      installedPower: formatInstalledPowerW(
+        energy.installedPowerW > 0 ? energy.installedPowerW : null
+      ),
+      annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
+      leni: formatLeni(energy.leni),
       ugr: summary.ugr != null ? summary.ugr.toFixed(1) : undefined,
     });
     this.font("bold");

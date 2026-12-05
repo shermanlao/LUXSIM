@@ -34,6 +34,8 @@ import {
   officialWindowEdge,
   officialClampWindowOffsetM,
   officialDaylightOf,
+  officialEnergyOf,
+  DEFAULT_ANNUAL_OPERATING_HOURS,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
   DEFAULT_GROUND_REFLECTANCE,
   DEFAULT_SITE_LATITUDE_DEG,
@@ -694,6 +696,7 @@ export function BuildingEditor({
     : null;
   const stripResults = activeResults ?? storeyAggregate?.results ?? null;
   const daylightSettings = officialDaylightOf(scene);
+  const energySettings = officialEnergyOf(scene);
   const en12464Check = useMemo(() => {
     if (!activeRoom || !activeResults) return null;
     return evaluateEn12464({
@@ -5901,6 +5904,39 @@ export function BuildingEditor({
                   }}
                  />
               </details>
+              <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-energy-settings="">
+                <p className="text-xs font-semibold">{tx("Energy / 能源評估")}</p>
+                <label className="label" htmlFor="officialAnnualOperatingHours">
+                  {tx("Annual operating hours (h/a) / 年運行時數（小時／年）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialAnnualOperatingHours"
+                  className="input"
+                  type="number"
+                  step={1}
+                  min={0}
+                  max={8760}
+                  value={energySettings.annualOperatingHours ?? DEFAULT_ANNUAL_OPERATING_HOURS}
+                  onChange={(e) => {
+                    const annualOperatingHours = Number(e.target.value);
+                    if (!Number.isFinite(annualOperatingHours)) return;
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        annualOperatingHours: Math.min(8760, Math.max(0, annualOperatingHours)),
+                      },
+                    }));
+                  }}
+                  data-energy-annual-hours=""
+                />
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Official default 2500 h/a (typical commercial / office). Annual energy = installed power × hours ÷ 1000 (kWh/a). Simplified LENI = annual energy ÷ floor area (kWh/m²·a). Installed power and LPD use the same fixture wattage as Calculate. No occupancy, absence, or daylight-dimming factors in this assessment. View-only cannot edit hours. / 官方預設 2500 小時／年（典型商業／辦公室）。年能耗＝裝置功率×時數÷1000（kWh／年）。簡化 LENI＝年能耗÷樓面面積（kWh／m²·年）。裝置功率與 LPD 使用與 Calculate 相同的燈具瓦數。本評估不含人在、缺席或日光調光係數。唯讀不能改時數。"
+                  )}
+                </p>
+              </div>
               <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-daylight-settings="">
                 <p className="text-xs font-semibold">{tx("Daylight / 日光採光")}</p>
                 <label className="flex items-center gap-2 text-[11px]">
@@ -6434,6 +6470,7 @@ export function BuildingEditor({
         daylightResults={stripDaylightForDisplay}
         combinedResults={stripCombinedForDisplay}
         en12464Check={reviewEn12464Check}
+        annualOperatingHours={energySettings.annualOperatingHours}
         maintenanceFactor={
           reviewSelectedRow?.mf
             ?? (stripRoomForDisplay
@@ -6465,6 +6502,7 @@ export function BuildingEditor({
         daylightResults={stripDaylightForDisplay}
         combinedResults={stripCombinedForDisplay}
         en12464Check={activeRoom ? en12464Check : null}
+        annualOperatingHours={energySettings.annualOperatingHours}
         maintenanceFactor={
           stripRoomForDisplay
             ? resolveMaintenanceFactor({

@@ -247,6 +247,22 @@ export {
 } from "./official-daylight";
 export type { OfficialDaylightSettings } from "./types";
 export {
+  DEFAULT_ANNUAL_OPERATING_HOURS,
+  MAX_ANNUAL_OPERATING_HOURS,
+  MIN_ANNUAL_OPERATING_HOURS,
+  clampAnnualOperatingHours,
+  defaultOfficialEnergySettings,
+  formatAnnualEnergyKwh,
+  formatInstalledPowerW,
+  formatLeni,
+  officialAnnualOperatingHours,
+  officialEnergyOf,
+  officialLightingEnergyMetrics,
+  officialNormalizeEnergySettings,
+  resultsStripEnergyMetrics,
+} from "./official-energy";
+export type { OfficialEnergySettings, OfficialLightingEnergyMetrics } from "./official-energy";
+export {
   combineElectricAndDaylight,
   officialDisplayIlluminanceResults,
   roomHasDisplayIlluminance,

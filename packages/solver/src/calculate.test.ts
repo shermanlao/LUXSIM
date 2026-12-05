@@ -41,5 +41,63 @@ describe("calculate", () => {
     expect(results.summary.ugr).not.toBeNull();
     expect(results.grid.lux.length).toBe(results.grid.nx * results.grid.ny);
     expect(results.meta.disclaimer).toMatch(/design-assist/i);
+    expect(results.summary.totalWatts).toBe(30);
+    expect(results.summary.lpd).toBeCloseTo(30 / 16);
+    expect(results.summary.annualEnergyKwh).toBeCloseTo((30 * 2500) / 1000);
+    expect(results.summary.leni).toBeCloseTo(((30 * 2500) / 1000) / 16);
+    expect(results.meta.annualOperatingHours).toBe(2500);
+  });
+
+  it("uses custom annual operating hours for energy and LENI", () => {
+    const { data } = parseIes(fixture);
+    const results = calculate({
+      room: {
+        width: 4,
+        depth: 4,
+        height: 2.8,
+        reflectance: { floor: 0.2, ceiling: 0.7, walls: 0.5 },
+        workplaneHeight: 0.75,
+      },
+      luminaires: [
+        {
+          id: "1",
+          name: "Demo",
+          position: { x: 2, y: 2, z: 2.6 },
+          rotationDeg: 0,
+          photometry: data,
+          watts: 40,
+        },
+      ],
+      grid: { spacing: 0.5 },
+      interreflection: false,
+      bounces: 0,
+      computeUgr: false,
+      annualOperatingHours: 2000,
+    });
+    expect(results.summary.totalWatts).toBe(40);
+    expect(results.summary.annualEnergyKwh).toBeCloseTo(80);
+    expect(results.summary.leni).toBeCloseTo(80 / 16);
+    expect(results.meta.annualOperatingHours).toBe(2000);
+  });
+
+  it("leaves energy empty when there are no fixtures", () => {
+    const results = calculate({
+      room: {
+        width: 4,
+        depth: 4,
+        height: 2.8,
+        reflectance: { floor: 0.2, ceiling: 0.7, walls: 0.5 },
+        workplaneHeight: 0.75,
+      },
+      luminaires: [],
+      grid: { spacing: 0.5 },
+      interreflection: false,
+      bounces: 0,
+      computeUgr: false,
+    });
+    expect(results.summary.totalWatts).toBe(0);
+    expect(results.summary.lpd).toBeNull();
+    expect(results.summary.annualEnergyKwh).toBeNull();
+    expect(results.summary.leni).toBeNull();
   });
 });

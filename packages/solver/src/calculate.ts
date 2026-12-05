@@ -66,6 +66,15 @@ export function calculate(options: CalcOptions): CalcResults {
   }
   const areaM2 = room.width * room.depth;
   const lpd = totalWatts > 0 ? totalWatts / areaM2 : null;
+  // Official default 2500 h/a — same constant as project-io official-energy.
+  const hoursRaw = options.annualOperatingHours;
+  const annualOperatingHours =
+    typeof hoursRaw === "number" && Number.isFinite(hoursRaw)
+      ? Math.min(8760, Math.max(0, hoursRaw))
+      : 2500;
+  const annualEnergyKwh = totalWatts > 0 ? (totalWatts * annualOperatingHours) / 1000 : null;
+  const leni =
+    annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
 
   let ugr: number | null = null;
   let ugrObservers: CalcResults["ugrObservers"];
@@ -98,6 +107,8 @@ export function calculate(options: CalcOptions): CalcResults {
       lpd,
       totalWatts,
       areaM2,
+      annualEnergyKwh,
+      leni,
     },
     ugrObservers,
     meta: {
@@ -105,6 +116,7 @@ export function calculate(options: CalcOptions): CalcResults {
       bounces: options.bounces ?? 0,
       calculatedAt: new Date().toISOString(),
       disclaimer: DISCLAIMER,
+      annualOperatingHours,
     },
   };
 }

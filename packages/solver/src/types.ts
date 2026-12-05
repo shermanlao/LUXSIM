@@ -37,6 +37,11 @@ export interface CalcOptions {
   bounces: number;
   /** Compute basic UGR */
   computeUgr: boolean;
+  /**
+   * Annual lighting operating hours (h/a) for official energy / simplified LENI.
+   * When omitted, the solver uses the official default 2500 h/a.
+   */
+  annualOperatingHours?: number;
 }
 
 export interface CalcResults {
@@ -60,6 +65,10 @@ export interface CalcResults {
     lpd: number | null;
     totalWatts: number;
     areaM2: number;
+    /** Annual lighting energy (kWh/a). Null when installed power is 0. */
+    annualEnergyKwh?: number | null;
+    /** Simplified LENI (kWh/m²·a). Null when power is 0 or area unusable. */
+    leni?: number | null;
   };
   ugrObservers?: { x: number; y: number; z: number; ugr: number }[];
   meta: {
@@ -67,6 +76,8 @@ export interface CalcResults {
     bounces: number;
     calculatedAt: string;
     disclaimer: string;
+    /** Hours used for annual energy / LENI when calculated. */
+    annualOperatingHours?: number;
   };
 }
 

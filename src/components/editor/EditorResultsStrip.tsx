@@ -1,6 +1,12 @@
 "use client";
 
-import { clampMf, resultsStripLpdMetric, type En12464Check } from "@luxsim/project-io";
+import {
+  clampMf,
+  DEFAULT_ANNUAL_OPERATING_HOURS,
+  resultsStripEnergyMetrics,
+  resultsStripLpdMetric,
+  type En12464Check,
+} from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
@@ -12,6 +18,8 @@ type Props = {
   maintenanceFactor: number;
   roomName: string | null;
   scope?: "room" | "storey";
+  /** Official annual operating hours (h/a) for energy / LENI. */
+  annualOperatingHours?: number;
   /** When set, replaces the editor "run Calc" hint (used on the phone review path). */
   emptyHint?: string;
 };
@@ -24,6 +32,7 @@ export function EditorResultsStrip({
   maintenanceFactor,
   roomName,
   scope = "room",
+  annualOperatingHours = DEFAULT_ANNUAL_OPERATING_HOURS,
   emptyHint,
 }: Props) {
   const { tx } = useLocalizedText();
@@ -32,6 +41,11 @@ export function EditorResultsStrip({
   const d = daylightResults?.summary;
   const c = combinedResults?.summary;
   const lpdMetric = resultsStripLpdMetric(s?.lpd, s?.eave);
+  const energyMetric = resultsStripEnergyMetrics(
+    s?.totalWatts,
+    s?.areaM2,
+    annualOperatingHours
+  );
 
   return (
     <div className="cad-results-strip" role="region" aria-label={tx("Calculation results / 計算結果")}>
@@ -74,6 +88,21 @@ export function EditorResultsStrip({
           label="LPD"
           value={lpdMetric.value}
           sub={lpdMetric.per100Lx}
+        />
+        <Metric
+          label={tx("Power / 功率")}
+          value={s ? energyMetric.power : "—"}
+          sub={s ? energyMetric.hoursSub : undefined}
+        />
+        <Metric
+          label={tx("Energy / 年能耗")}
+          value={s ? energyMetric.energy : "—"}
+          sub={s ? energyMetric.hoursSub : undefined}
+        />
+        <Metric
+          label="LENI"
+          value={s ? energyMetric.leni : "—"}
+          sub={tx("simplified / 簡化")}
         />
         {en12464Check && (
           <Metric

@@ -557,6 +557,15 @@ When a fixture is selected in the **3D** view, an emission-direction arrow is dr
 
 When a fixture is selected, **Properties** also shows a **Light cone / 光束錐** side-elevation preview of the same emission axis and beam cone. It does not replace the 3D cone, and it keeps the X / Y / Z / Rotation fields and the Top-view C0 hint. For axially symmetric downward photometry, the workplane illuminance peak stays under the fixture’s plan position; rotating the fixture in plan does not slide that peak along the C0 arrow.
 
+
+## 照明能源評估 / Lighting energy assessment
+
+![照明能源評估 / Lighting energy assessment](/docs/guide/lighting-energy.svg)
+
+在 **Calculation** 右側 **Energy／能源評估** 可設定專案的**年運行時數**（小時／年）。官方預設為 **2500 h/a**（典型商業／辦公室年運行時數量級）。數值會寫入專案場景 JSON，與其他計算設定一併儲存。年照明能耗以「裝置照明功率 × 年運行時數 ÷ 1000」計算（單位 kWh／年）；簡化 LENI 為「年能耗 ÷ 樓面面積」（單位 kWh／m²·年）。裝置功率與 LPD 使用與 Calculate 相同的官方燈具瓦數與房間面積，不會另起一套功率模型。本評估不含人在、缺席或日光調光／控制係數，也不是完整建築 HVAC 或 DIN V 18599 模型。計算結果列會顯示功率、LPD、年能耗與簡化 LENI；樓層加總沿用既有樓層結果加總。沒有燈具時，功率／能耗／LENI 顯示為「—」，不會虛構數字。捨棄結果會一併清除相關計算數字。唯讀／嵌入可顯示已儲存的數字，但不能計算或改年運行時數。
+
+On **Calculation**, the right-hand **Energy** section sets the project **annual operating hours** (h/a). The official default is **2500 h/a** (a typical commercial / office order of magnitude). The value is stored in the project scene JSON with the other calculation settings. Annual lighting energy is **installed lighting power × annual hours ÷ 1000** (kWh/a). Simplified LENI is **annual energy ÷ floor area** (kWh/m²·a). Installed power and LPD reuse the same official fixture wattage and room area as Calculate — there is no second power model. This assessment does not include occupancy, absence, or daylight-dimming / control factors, and it is not a full building HVAC or DIN V 18599 model. The results strip shows power, LPD, annual energy, and simplified LENI; storey totals use the existing storey results aggregate. With no fixtures, power / energy / LENI show as “—” (no invented numbers). Discard results clears the related calculated figures together. View-only / embed may show saved numbers but cannot calculate or edit the annual hours.
+
 ## 房間屬性 / Room properties
 
 選取房間後，屬性會依工作分頁分開顯示。
@@ -571,13 +580,13 @@ When a fixture is selected, **Properties** also shows a **Light cone / 光束錐
 
 工作面、網格間距與維護係數不在此分頁。若未選房間（或已選燈具），Construction 的右欄會收起。
 
-在 **Calculation**，右側顯示計算屬性：房間名稱與面積（供對照）、**Workplane (m)** 與 **Show**、**Grid spacing**、維護係數／CIE 97、**Daylight／日光採光**（是否在 Calculate 時包含日光、天空類型、地面反射率 ρ），以及該專案照明標準的輔助檢查（預設 EN 12464-1:2021；僅為輔助，不是認證）。未選房間時仍會顯示 Isoline levels。選取燈具時，燈具屬性改在 **Light** 分頁右側顯示；選取燈具不會改動目前房間。
+在 **Calculation**，右側顯示計算屬性：房間名稱與面積（供對照）、**Workplane (m)** 與 **Show**、**Grid spacing**、維護係數／CIE 97、**Energy／能源評估**（年運行時數，預設 2500 小時／年）、**Daylight／日光採光**（是否在 Calculate 時包含日光、天空類型、地面反射率 ρ），以及該專案照明標準的輔助檢查（預設 EN 12464-1:2021；僅為輔助，不是認證）。未選房間時仍會顯示 Isoline levels。選取燈具時，燈具屬性改在 **Light** 分頁右側顯示；選取燈具不會改動目前房間。
 
 After you select a room, properties are split by workflow tab.
 
 On **Construction**, the right-hand rail shows modelling properties only when a room is selected and no fixture is selected: name, **Height (mm)**, **Area**, **Origin (first corner)**, **Bounding min** when the first corner is not the bounding-box minimum, and ρ floor / ceiling / walls. Workplane, grid spacing, and maintenance factor are not shown here. If no room is selected (or a fixture is selected), the Construction right rail hides.
 
-On **Calculation**, the right-hand rail shows calculation properties: room name and area for context, **Workplane (m)** with the **Show** checkbox, **Grid spacing**, maintenance factor / CIE 97, **Daylight** (whether Calculate includes daylight, the sky type, and ground reflectance ρ), and lighting-standard assist for that project (default EN 12464-1:2021; assist only — not certification). Isoline levels stay visible when no room is selected. When a fixture is selected, its properties appear on the **Light** tab. Selecting a fixture does not change the active room.
+On **Calculation**, the right-hand rail shows calculation properties: room name and area for context, **Workplane (m)** with the **Show** checkbox, **Grid spacing**, maintenance factor / CIE 97, **Energy** (annual operating hours, default 2500 h/a), **Daylight** (whether Calculate includes daylight, the sky type, and ground reflectance ρ), and lighting-standard assist for that project (default EN 12464-1:2021; assist only — not certification). Isoline levels stay visible when no room is selected. When a fixture is selected, its properties appear on the **Light** tab. Selecting a fixture does not change the active room.
 
 ## 專案燈具庫 / Fixture library
 

@@ -105,12 +105,18 @@ describe("EditorResultsStrip wiring", () => {
       path.resolve(__dirname, "../../../src/components/editor/EditorResultsStrip.tsx"),
       "utf8"
     );
-    expect(src).toContain('import { clampMf, resultsStripLpdMetric, type En12464Check } from "@luxsim/project-io";');
+    expect(src).toContain("resultsStripLpdMetric");
+    expect(src).toContain("resultsStripEnergyMetrics");
+    expect(src).toContain('from "@luxsim/project-io"');
     expect(src).toContain("const lpdMetric = resultsStripLpdMetric(s?.lpd, s?.eave);");
+    expect(src).toContain("resultsStripEnergyMetrics(");
     expect(src).toMatch(/sub=\{lpdMetric\.per100Lx\}/);
     const lpdBlock = src.slice(src.indexOf('label="LPD"'), src.indexOf("{en12464Check"));
     expect(lpdBlock).toContain("lpdMetric.value");
     expect(lpdBlock).toContain("lpdMetric.per100Lx");
+    expect(lpdBlock).toContain("energyMetric.power");
+    expect(lpdBlock).toContain("energyMetric.energy");
+    expect(lpdBlock).toContain("energyMetric.leni");
     expect(lpdBlock).not.toMatch(/maintainedAverageLux|eave\s*\*\s*mf|eave\s*\*\s*maintenanceFactor/);
     expect(src).not.toMatch(/lpd\s*\/\s*\(\s*(s\.)?eave/);
   });
