@@ -132,9 +132,13 @@ describe("official Line click-to-pick wiring", () => {
     expect(guide).toMatch(/Spacing Y 在直線模式維持停用/);
     expect(guide).toMatch(/one line only/);
     expect(guide).toMatch(/只沿一條線/);
+    expect(guide).toMatch(/Align to path/);
+    expect(guide).toMatch(/沿路徑切線/);
+    expect(guide).toMatch(/Absolute rotation/);
     expect(tips).toContain('helpKey: "tool.lineArray"');
     expect(tips).toContain("LINE_ARRAY_PICK_HINT");
     expect(tips).toContain("LINE_ARRAY_SPACING_Y_REASON");
+    expect(tips).toContain("LINE_ARRAY_ROTATION_REASON");
     expect(LINE_ARRAY_PICK_HINT).toMatch(/Click two points on the Top plan/);
     expect(LINE_ARRAY_SPACING_Y_REASON).toMatch(/Spacing Y stays disabled/);
   });

@@ -15,7 +15,7 @@ import {
   type AutomaticPlacementRefusal,
 } from "@/lib/automatic-placement";
 import { OFFICIAL_WAIT_COPY, type OfficialWaitCopy } from "@/lib/official-wait-dialog";
-import { defaultCircleRadiusM, planFixtureArray, type ArrayMode, type ArrayParams, type ArrayPoint, type PolygonArrayAlignment } from "@/lib/arrange-array";
+import { defaultCircleRadiusM, planFixtureArray, type ArrayMode, type ArrayParams, type ArrayPoint, type ArrayPathAlignment } from "@/lib/arrange-array";
 import {
   filterPointsOccupiedInRoom,
   type OccupiedFixtureRef,
@@ -24,11 +24,18 @@ import { HelpTip } from "@/components/HelpTip";
 import {
   EMPTY_LINE_PICK,
   LINE_ARRAY_PICK_HINT,
+  LINE_ARRAY_ROTATION_REASON,
   LINE_ARRAY_SPACING_Y_REASON,
   isLinePickComplete,
   lineArrayDerivedSpacingM,
   type LinePickState,
 } from "@/lib/line-array-pick";
+import {
+  ARRAY_PATH_ALIGNMENT_INWARD,
+  ARRAY_PATH_ALIGNMENT_LABEL,
+  ARRAY_PATH_ALIGNMENT_OFF,
+  ARRAY_PATH_ALIGNMENT_TANGENT,
+} from "@/lib/array-path-alignment";
 import {
   CIRCLE_ARRAY_PICK_HINT,
   CIRCLE_ARRAY_ROTATION_REASON,
@@ -118,7 +125,7 @@ export function FixtureArrayPanel({
   const [spacingY, setSpacingY] = useState("1.5");
   const [wallOffset, setWallOffset] = useState("0.5");
   const [rotationDeg, setRotationDeg] = useState("0");
-  const [polygonAlignment, setPolygonAlignment] = useState<PolygonArrayAlignment>("off");
+  const [pathAlignment, setPathAlignment] = useState<ArrayPathAlignment>("off");
   const [radius, setRadius] = useState("1");
 
   const [targetEm, setTargetEm] = useState(String(DEFAULT_TARGET_EM_MAINTAINED_LX));
@@ -215,7 +222,9 @@ export function FixtureArrayPanel({
       circleCentre: circlePicked ? circlePick.centre : null,
       polygonPath: pathComplete ? polygonPick.vertices : null,
       polygonPathClosed: pathComplete ? polygonPick.closed : false,
-      polygonAlignment: mode === "polygon" ? polygonAlignment : "off",
+      polygonAlignment: mode === "polygon" ? pathAlignment : "off",
+      lineAlignment: mode === "line" ? (pathAlignment === "inward" ? "tangent" : pathAlignment) : "off",
+      circleAlignment: mode === "circle" ? pathAlignment : "off",
     };
   }
 
@@ -352,7 +361,7 @@ export function FixtureArrayPanel({
     }
     // Numeric fallback is previewed only when the user presses Preview.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, room, linePick.start, linePick.end, count, rotationDeg, existingInstances, luminaireId]);
+  }, [mode, room, linePick.start, linePick.end, count, rotationDeg, pathAlignment, existingInstances, luminaireId]);
 
   useEffect(() => {
     if (mode !== "circle" || !room) return;
@@ -364,7 +373,7 @@ export function FixtureArrayPanel({
     }
     // Numeric room-centre fallback is previewed only when the user presses Preview.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, room, circlePick.centre, count, radius, rotationDeg, existingInstances, luminaireId]);
+  }, [mode, room, circlePick.centre, count, radius, rotationDeg, pathAlignment, existingInstances, luminaireId]);
 
   useEffect(() => {
     if (mode !== "polygon" || !room) return;
@@ -381,7 +390,7 @@ export function FixtureArrayPanel({
     }
     // Room-outline fallback is previewed only when the user presses Preview.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, room, polygonPick.vertices, polygonPick.finished, polygonPick.closed, count, rotationDeg, polygonAlignment, existingInstances, luminaireId]);
+  }, [mode, room, polygonPick.vertices, polygonPick.finished, polygonPick.closed, count, rotationDeg, pathAlignment, existingInstances, luminaireId]);
 
   const lineComplete = mode === "line" && isLinePickComplete(linePick);
   const derivedLineSpacing =
@@ -567,6 +576,18 @@ export function FixtureArrayPanel({
           </div>
           <p className="text-[10px] text-[#8fa3ad]">{tx(CIRCLE_ARRAY_PICK_HINT)}</p>
           <p className="text-[10px] text-[#8fa3ad]">{tx(CIRCLE_ARRAY_ROTATION_REASON)}</p>
+          <div>
+            <label className="label">{tx(ARRAY_PATH_ALIGNMENT_LABEL)}</label>
+            <select
+              className="input"
+              value={pathAlignment}
+              onChange={(e) => setPathAlignment(e.target.value as ArrayPathAlignment)}
+            >
+              <option value="off">{tx(ARRAY_PATH_ALIGNMENT_OFF)}</option>
+              <option value="tangent">{tx(ARRAY_PATH_ALIGNMENT_TANGENT)}</option>
+              <option value="inward">{tx(ARRAY_PATH_ALIGNMENT_INWARD)}</option>
+            </select>
+          </div>
           {!room ? null : !circlePick.centre ? (
             <p className="text-[10px] text-[#c5d4dc]">
               {tx("Optional: click once on the Top plan to set the centre / 可在平面圖點一下設定圓心")}
@@ -602,15 +623,15 @@ export function FixtureArrayPanel({
             <label className="label">{tx(POLYGON_ARRAY_ALIGNMENT_LABEL)}</label>
             <select
               className="input"
-              value={polygonAlignment}
-              onChange={(e) => setPolygonAlignment(e.target.value as PolygonArrayAlignment)}
+              value={pathAlignment}
+              onChange={(e) => setPathAlignment(e.target.value as ArrayPathAlignment)}
             >
               <option value="off">{tx(POLYGON_ARRAY_ALIGNMENT_OFF)}</option>
               <option value="tangent">{tx(POLYGON_ARRAY_ALIGNMENT_TANGENT)}</option>
               <option value="inward">{tx(POLYGON_ARRAY_ALIGNMENT_INWARD)}</option>
             </select>
           </div>
-          {polygonAlignment === "inward" &&
+          {pathAlignment === "inward" &&
             isPolygonPathComplete(polygonPick) &&
             !polygonPick.closed && (
               <p className="text-[10px] text-[#ffb088]">{tx(POLYGON_ARRAY_INWARD_OPEN_STATUS)}</p>
@@ -653,6 +674,18 @@ export function FixtureArrayPanel({
             <input className="input" value={count} onChange={(e) => setCount(e.target.value)} />
           </div>
           <p className="text-[10px] text-[#8fa3ad]">{tx(LINE_ARRAY_PICK_HINT)}</p>
+          <p className="text-[10px] text-[#8fa3ad]">{tx(LINE_ARRAY_ROTATION_REASON)}</p>
+          <div>
+            <label className="label">{tx(ARRAY_PATH_ALIGNMENT_LABEL)}</label>
+            <select
+              className="input"
+              value={pathAlignment === "inward" ? "tangent" : pathAlignment}
+              onChange={(e) => setPathAlignment(e.target.value as ArrayPathAlignment)}
+            >
+              <option value="off">{tx(ARRAY_PATH_ALIGNMENT_OFF)}</option>
+              <option value="tangent">{tx(ARRAY_PATH_ALIGNMENT_TANGENT)}</option>
+            </select>
+          </div>
           {!room ? null : !linePick.start ? (
             <p className="text-[10px] text-[#c5d4dc]">
               {tx("Optional: click two points on the Top plan / 可在平面圖點兩下設定線段")}

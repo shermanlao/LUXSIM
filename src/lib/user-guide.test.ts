@@ -297,6 +297,8 @@ describe("user guide", () => {
     expect(tips).toContain('helpKey: "tool.lineArray"');
     expect(tips).toContain("LINE_ARRAY_PICK_HINT");
     expect(tips).toContain("LINE_ARRAY_SPACING_Y_REASON");
+    expect(tips).toContain("LINE_ARRAY_ROTATION_REASON");
+    expect(tips).toContain("ARRAY_PATH_ALIGNMENT_LABEL");
     expect(LINE_ARRAY_PICK_HINT).toMatch(/Click two points on the Top plan/);
     expect(LINE_ARRAY_SPACING_Y_REASON).toMatch(/Spacing Y stays disabled/);
   });
@@ -323,6 +325,9 @@ describe("user guide", () => {
     expect(CIRCLE_ARRAY_PICK_HINT).toMatch(/Click once on the Top plan/);
     expect(CIRCLE_ARRAY_UNUSED_FIELDS_REASON).toMatch(/stay disabled/);
     expect(CIRCLE_ARRAY_ROTATION_REASON).toMatch(/not aimed at the centre/);
+    expect(CIRCLE_ARRAY_ROTATION_REASON).toMatch(/Align to path|Aim inward/);
+    expect(guide).toMatch(/Align to path/);
+    expect(guide).toMatch(/Aim inward/);
   });
 
   it("keeps the Polygon array tip and guide in sync with room-outline placement and rotation", () => {

@@ -1,6 +1,12 @@
 import { STOREY_METRICS_EXPLANATION } from "@luxsim/project-io";
 import { localizeBilingualText, type AppLang } from "@/lib/app-lang";
-import { LINE_ARRAY_PICK_HINT, LINE_ARRAY_SPACING_Y_REASON } from "@/lib/line-array-pick";
+import { LINE_ARRAY_PICK_HINT, LINE_ARRAY_ROTATION_REASON, LINE_ARRAY_SPACING_Y_REASON } from "@/lib/line-array-pick";
+import {
+  ARRAY_PATH_ALIGNMENT_INWARD,
+  ARRAY_PATH_ALIGNMENT_LABEL,
+  ARRAY_PATH_ALIGNMENT_OFF,
+  ARRAY_PATH_ALIGNMENT_TANGENT,
+} from "@/lib/array-path-alignment";
 import {
   CIRCLE_ARRAY_PICK_HINT,
   CIRCLE_ARRAY_ROTATION_REASON,
@@ -215,15 +221,15 @@ export const UI_TIPS: UiTipSeed[] = [
     helpKey: "tool.lineArray",
     title: "Line array",
     titleZh: "直線排列",
-    body: `${localizeBilingualText("en", LINE_ARRAY_PICK_HINT)} ${localizeBilingualText("en", LINE_ARRAY_SPACING_Y_REASON)}`,
-    bodyZh: `${localizeBilingualText("zh", LINE_ARRAY_PICK_HINT)} ${localizeBilingualText("zh", LINE_ARRAY_SPACING_Y_REASON)}`,
+    body: `${localizeBilingualText("en", LINE_ARRAY_PICK_HINT)} ${localizeBilingualText("en", LINE_ARRAY_ROTATION_REASON)} ${localizeBilingualText("en", ARRAY_PATH_ALIGNMENT_LABEL)}: ${localizeBilingualText("en", ARRAY_PATH_ALIGNMENT_OFF)}; ${localizeBilingualText("en", ARRAY_PATH_ALIGNMENT_TANGENT)}. ${localizeBilingualText("en", LINE_ARRAY_SPACING_Y_REASON)}`,
+    bodyZh: `${localizeBilingualText("zh", LINE_ARRAY_PICK_HINT)} ${localizeBilingualText("zh", LINE_ARRAY_ROTATION_REASON)} ${localizeBilingualText("zh", ARRAY_PATH_ALIGNMENT_LABEL)}：${localizeBilingualText("zh", ARRAY_PATH_ALIGNMENT_OFF)}；${localizeBilingualText("zh", ARRAY_PATH_ALIGNMENT_TANGENT)}。${localizeBilingualText("zh", LINE_ARRAY_SPACING_Y_REASON)}`,
   },
   {
     helpKey: "tool.circleArray",
     title: "Circular array",
     titleZh: "圓形排列",
-    body: `${localizeBilingualText("en", CIRCLE_ARRAY_PICK_HINT)} ${localizeBilingualText("en", CIRCLE_ARRAY_ROTATION_REASON)} ${localizeBilingualText("en", CIRCLE_ARRAY_UNUSED_FIELDS_REASON)}`,
-    bodyZh: `${localizeBilingualText("zh", CIRCLE_ARRAY_PICK_HINT)} ${localizeBilingualText("zh", CIRCLE_ARRAY_ROTATION_REASON)} ${localizeBilingualText("zh", CIRCLE_ARRAY_UNUSED_FIELDS_REASON)}`,
+    body: `${localizeBilingualText("en", CIRCLE_ARRAY_PICK_HINT)} ${localizeBilingualText("en", CIRCLE_ARRAY_ROTATION_REASON)} ${localizeBilingualText("en", ARRAY_PATH_ALIGNMENT_LABEL)}: ${localizeBilingualText("en", ARRAY_PATH_ALIGNMENT_OFF)}; ${localizeBilingualText("en", ARRAY_PATH_ALIGNMENT_TANGENT)}; ${localizeBilingualText("en", ARRAY_PATH_ALIGNMENT_INWARD)}. ${localizeBilingualText("en", CIRCLE_ARRAY_UNUSED_FIELDS_REASON)}`,
+    bodyZh: `${localizeBilingualText("zh", CIRCLE_ARRAY_PICK_HINT)} ${localizeBilingualText("zh", CIRCLE_ARRAY_ROTATION_REASON)} ${localizeBilingualText("zh", ARRAY_PATH_ALIGNMENT_LABEL)}：${localizeBilingualText("zh", ARRAY_PATH_ALIGNMENT_OFF)}；${localizeBilingualText("zh", ARRAY_PATH_ALIGNMENT_TANGENT)}；${localizeBilingualText("zh", ARRAY_PATH_ALIGNMENT_INWARD)}。${localizeBilingualText("zh", CIRCLE_ARRAY_UNUSED_FIELDS_REASON)}`,
   },
   {
     helpKey: "tool.polygonArray",

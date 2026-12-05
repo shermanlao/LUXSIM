@@ -41,7 +41,8 @@ describe("official Circle array wiring", () => {
     expect(arrange).toContain('export type ArrayMode = "rect" | "line" | "circle" | "polygon"');
     expect(arrange).toContain("planCircleArray");
     expect(arrange).toMatch(/Spacing X, Spacing Y, and wall offset are intentionally unused/);
-    expect(arrange).toMatch(/not aimed at the centre or along the tangent/);
+    expect(arrange).toMatch(/not aimed at the centre/);
+    expect(arrange).toMatch(/circleAlignment|Align to path|"tangent"/);
 
     expect(top).toContain('from "@/lib/circle-array-pick"');
     expect(top).toContain("applyCircleCentrePick");
@@ -76,7 +77,7 @@ describe("official Circle array wiring", () => {
   it("keeps Spacing X/Y and wall offset disabled in Circle mode, without a second ring or target-Ēm circle path", () => {
     expect(CIRCLE_ARRAY_UNUSED_FIELDS_REASON).toMatch(/one circle/i);
     expect(CIRCLE_ARRAY_UNUSED_FIELDS_REASON).toMatch(/disabled/i);
-    expect(CIRCLE_ARRAY_ROTATION_REASON).toMatch(/fixture orientation/i);
+    expect(CIRCLE_ARRAY_ROTATION_REASON).toMatch(/start angle/i);
     expect(CIRCLE_ARRAY_ROTATION_REASON).toMatch(/not aimed at the centre/i);
     const arrangeByEm = readSrc("src/lib/arrange-by-em.ts");
     expect(arrangeByEm).toContain('mode: "rect"');
@@ -139,10 +140,12 @@ describe("official Circle array wiring", () => {
     expect(guide).toMatch(/房間中心/);
     expect(guide).toMatch(/Radius/);
     expect(guide).toMatch(/半徑/);
-    expect(guide).toMatch(/fixture orientation/);
+    expect(guide).toMatch(/fixture heading|fixture orientation/);
     expect(guide).toMatch(/燈具朝向/);
     expect(guide).toMatch(/not aimed at the centre/);
     expect(guide).toMatch(/不會自動指向圓心/);
+    expect(guide).toMatch(/Align to path/);
+    expect(guide).toMatch(/Aim inward/);
     expect(guide).toMatch(/Spacing X, Spacing Y and wall offset stay disabled/);
     expect(guide).toMatch(/Spacing X、Spacing Y 與離牆在圓形模式維持停用/);
     expect(tips).toContain('helpKey: "tool.circleArray"');

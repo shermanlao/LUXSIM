@@ -386,8 +386,8 @@ In **Light** mode, **Place from plan codes** sits near **Detect from plan** and 
 1. 可在 **Top** 平面圖上點兩下，設定線段的起點與終點。第一次點擊是起點，第二次點擊完成線段，預覽會沿這條線更新。
 2. 線段完成後，再點一下會開始一條新線（先重設起點，再點終點）。
 3. 未完成起點時按 **Esc** 會取消該起點，回到用數量與間距的預設直線。即使瀏覽器處於全畫面，也不會因此退出全畫面。沒有未完成點選時，**Esc** 仍可用來退出全畫面。
-4. 若未點選端點，**Count**、**Spacing X** 與 **Rotation** 仍會在房間中心沿旋轉方向排成一直線，行為與先前相同。
-5. 點選端點後，燈具由起點到終點均勻分布；沿線間距由線段長度與 **Count** 決定，並顯示在 **Along line** 欄。**Rotation** 仍是燈具朝向，不是線的方向。
+4. 若未點選端點，**Count**、**Spacing X** 與 **Rotation** 仍會在房間中心沿旋轉方向排成一直線，行為與先前相同。此時 **Rotation** 仍決定直線方向；若開啟 **Align to path**，燈具朝向跟隨該直線方向，不會再用 **Rotation** 把線轉第二次。
+5. 點選端點後，燈具由起點到終點均勻分布；沿線間距由線段長度與 **Count** 決定，並顯示在 **Along line** 欄。**Alignment**（對齊）預設為 **Absolute rotation**（絕對旋轉）：**Rotation** 是燈具朝向，不是線的方向。可改為 **Align to path**（沿路徑切線），讓每盞燈具沿起點→終點切線朝向；此時 **Rotation** 是加在該切線上的朝向偏移，不會移動端點或位置。直線是開放路徑，沒有 **Aim inward**（朝內）。
 6. Spacing Y 在直線模式維持停用。直線排列只沿一條線放置，不會用 Spacing Y 再排第二列。矩形排列才使用 Spacing Y。
 7. 落在房間多邊形外的點不會放置；與同房已有燈具相距 1 mm 內的點會略過，既有燈具不會被刪除。點 **Clear line** 可清除已選線段。點選直線時，雙擊空白處不會重置視野，仍可用滾輪縮放。
 
@@ -396,8 +396,8 @@ In **Light** mode, select a room in the building tree, then choose **Line** in *
 1. Click two points on the **Top** plan to set the line start and end. The first click is the start; the second click completes the segment and the preview follows that line.
 2. After a segment is complete, a later click starts a new line.
 3. **Esc** cancels an unfinished start and returns to the centred numeric line. It does not exit the browser’s fullscreen view. When you are not mid-pick, **Esc** can still exit fullscreen.
-4. If you do not pick endpoints, **Count**, **Spacing X** and **Rotation** still place a line through the room centre, as before.
-5. With endpoints picked, fixtures are spaced evenly from start to end. The along-line spacing comes from the segment length and **Count**, and is shown in **Along line**. **Rotation** is still the fixture orientation, not the line direction.
+4. If you do not pick endpoints, **Count**, **Spacing X** and **Rotation** still place a line through the room centre, as before. **Rotation** still orients that line; if **Align to path** is on, fixture heading follows that line direction without applying **Rotation** a second time to turn the line again.
+5. With endpoints picked, fixtures are spaced evenly from start to end. The along-line spacing comes from the segment length and **Count**, and is shown in **Along line**. **Alignment** defaults to **Absolute rotation**: **Rotation** is the fixture orientation, not the line direction. Choose **Align to path** to aim each fixture along the start→end tangent; **Rotation** is then an added heading offset and does not move the endpoints or the placed positions. A line is an open path, so **Aim inward** is not offered.
 6. **Spacing Y stays disabled** in Line mode because a line array places fixtures along one line only. **Spacing Y** is used by Rectangular arrays.
 7. Points outside the room polygon are not placed. Points within 1 mm of an existing fixture in the same room are skipped; existing fixtures are kept. **Clear line** removes the picked segment. While you are picking a line, double-click does not reset the view; wheel zoom still works toward the cursor.
 
@@ -406,21 +406,21 @@ In **Light** mode, select a room in the building tree, then choose **Line** in *
 
 在 **Light** 模式，先在左側選一個房間，再開右側 **Arrange** 的 **Circle**（圓形）。
 
-1. 用 **Count**、**Radius**（公尺）和 **Rotation** 放置燈具。預設圓心是房間外接矩形的中心，與直線模式未點選端點時所用的中心相同。半徑以欄位上看到的數值為準；未改過時，會按房間較短邊的約四分之一預填。
+1. 用 **Count**、**Radius**（公尺）、**Alignment**（對齊）和 **Rotation** 放置燈具。預設圓心是房間外接矩形的中心，與直線模式未點選端點時所用的中心相同。半徑以欄位上看到的數值為準；未改過時，會按房間較短邊的約四分之一預填。
 2. 可在 **Top** 平面圖上點一下，設定圓心。之後再點一下會改設圓心。
 3. 按 **Esc** 會取消已選圓心，回到房間中心的預設圓。即使瀏覽器處於全畫面，也不會因此退出全畫面。沒有已選圓心時，**Esc** 仍可用來退出全畫面。點 **Clear centre** 同樣回到房間中心。
 4. 若未點選圓心，**Count**、**Radius** 與 **Rotation** 仍會以房間中心畫圓。
-5. 燈具在圓周上均勻分布。**Count** 為 1 時，單一點放在起始角度的半徑上，而不是圓心。角度 0° 是 +X 方向，**Rotation** 是第一點的起始角度，同時也是燈具朝向，與直線模式相同，不會自動指向圓心或沿切線。
+5. 燈具在圓周上均勻分布。**Count** 為 1 時，單一點放在起始角度的半徑上，而不是圓心。角度 0° 是 +X 方向。**Rotation** 一律是第一點的起始角度，只改 **Alignment** 不會移動位置。**Alignment** 預設為 **Absolute rotation**（絕對旋轉）：此時 **Rotation** 同時是燈具朝向，不會自動指向圓心或沿切線。可改為 **Align to path**（沿路徑切線）沿圓切線對準，或 **Aim inward**（朝內）指向圓心；對齊開啟時，**Rotation** 不會再當作朝向偏移。
 6. Spacing X、Spacing Y 與離牆在圓形模式維持停用。圓形排列只在一個圓周上放置，不會用這些欄位再排第二圈或徑向間距。矩形排列才使用這些欄位。若要依目標照度在房間內自動佈燈，請改用 **Automatic placement**（自動佈燈），那是另一項排列操作，不是圓形排列。
 7. 落在房間多邊形外的點不會放置；與同房已有燈具相距 1 mm 內的點會略過，既有燈具不會被刪除。點選圓心時，雙擊空白處不會重置視野，仍可用滾輪縮放。
 
 In **Light** mode, select a room in the building tree, then choose **Circle** in **Arrange**.
 
-1. Place fixtures with **Count**, **Radius** (metres) and **Rotation**. The default centre is the room’s bounding-box centre, the same centre used by the Line numeric fallback. The radius used is the value shown in the field; if you have not changed it, it is prefilled to about a quarter of the room’s shorter side.
+1. Place fixtures with **Count**, **Radius** (metres), **Alignment**, and **Rotation**. The default centre is the room’s bounding-box centre, the same centre used by the Line numeric fallback. The radius used is the value shown in the field; if you have not changed it, it is prefilled to about a quarter of the room’s shorter side.
 2. Click once on the **Top** plan to set the circle centre. A later click replaces the centre.
 3. **Esc** cancels an unwanted centre pick and returns to the room-centre fallback. It does not exit the browser’s fullscreen view. When no centre is picked, **Esc** can still exit fullscreen. **Clear centre** also returns to the room centre.
 4. If you do not pick a centre, **Count**, **Radius** and **Rotation** still place the circle on the room centre.
-5. Fixtures are spaced equally around the circle. When **Count** is 1, the single point is placed at the start angle on the radius, not at the centre. Angle 0° is +X. **Rotation** is the start angle of the first point and is also the fixture orientation, as in Line mode; fixtures are not aimed at the centre or along the tangent.
+5. Fixtures are spaced equally around the circle. When **Count** is 1, the single point is placed at the start angle on the radius, not at the centre. Angle 0° is +X. **Rotation** is always the start angle of the first point; changing only **Alignment** does not move positions. **Alignment** defaults to **Absolute rotation**: **Rotation** is also the fixture heading, and fixtures are not aimed at the centre or along the tangent. Choose **Align to path** to aim along the circle tangent, or **Aim inward** to aim toward the centre. When alignment is on, **Rotation** is not reused as a heading offset.
 6. **Spacing X, Spacing Y and wall offset stay disabled** in Circle mode because a circular array places fixtures on one circle only. Those fields are used by Rectangular arrays. To place fixtures automatically from a target illuminance inside the room, use **Automatic placement**, which is a separate Arrange operation, not a circular array.
 7. Points outside the room polygon are not placed. Points within 1 mm of an existing fixture in the same room are skipped; existing fixtures are kept. While you are picking a centre, double-click does not reset the view; wheel zoom still works toward the cursor.
 

@@ -1,9 +1,12 @@
 import { pointInPolygon, roomBounds, type RoomV2, type Vec2 } from "@luxsim/project-io";
+import type { ArrayPathAlignment } from "./array-path-alignment";
 
 export type ArrayMode = "rect" | "line" | "circle" | "polygon";
 
-/** Official Polygon-array fixture heading relative to the path. Default / omitted is off. */
-export type PolygonArrayAlignment = "off" | "tangent" | "inward";
+/** Official path-array fixture heading relative to the path. Default / omitted is off. */
+export type { ArrayPathAlignment };
+/** Alias kept for existing Polygon call sites. */
+export type PolygonArrayAlignment = ArrayPathAlignment;
 
 export type ArrayParams = {
   mode: ArrayMode;
@@ -59,7 +62,24 @@ export type ArrayParams = {
    * Open custom paths have no defined interior: `"inward"` falls back to
    * the path tangent (same heading as `"tangent"`).
    */
-  polygonAlignment?: PolygonArrayAlignment;
+  polygonAlignment?: ArrayPathAlignment;
+  /**
+   * Official Line-array alignment. Default / omitted is `"off"`: absolute
+   * `rotationDeg` heading. `"tangent"` (and `"inward"`, which falls back to
+   * tangent on an open line) aims along start→end when endpoints are picked;
+   * with the numeric room-centre fallback, heading follows the line direction
+   * that `rotationDeg` already set for placement (no second rotation of the line).
+   * When endpoints are picked and alignment is on, `rotationDeg` is an offset.
+   */
+  lineAlignment?: ArrayPathAlignment;
+  /**
+   * Official Circle-array alignment. Default / omitted is `"off"`: fixture
+   * heading equals `rotationDeg` (also the start angle). `"tangent"` aims
+   * along the CCW circle tangent; `"inward"` aims toward the centre.
+   * `rotationDeg` always remains the start angle of positions; when alignment
+   * is on it is not reused as a heading offset.
+   */
+  circleAlignment?: ArrayPathAlignment;
 };
 
 export type ArrayPoint = { x: number; y: number; rotationDeg: number };
@@ -101,22 +121,27 @@ export function planRectArray(room: RoomV2, params: Omit<ArrayParams, "mode" | "
  * Count = 1: the midpoint.
  * A degenerate (sub-millimetre) segment yields a single point at the start.
  * Spacing Y is intentionally unused — the official line is one-dimensional.
+ * Alignment `"off"` (default) keeps absolute `rotationDeg`. `"tangent"` /
+ * `"inward"` (open line; inward falls back to tangent) aims along start→end;
+ * `rotationDeg` is then an added heading offset and does not move points.
  */
 export function planLineArrayAlongSegment(
   start: Vec2,
   end: Vec2,
   count: number,
-  rotationDeg: number
+  rotationDeg: number,
+  alignment: ArrayPathAlignment = "off"
 ): ArrayPoint[] {
   const n = Math.max(1, Math.floor(count));
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const length = Math.hypot(dx, dy);
+  const heading = fixtureRotationForLineSegment(alignment, rotationDeg, dx, dy);
   if (length < DEGENERATE_SEGMENT_M) {
-    return [{ x: start.x, y: start.y, rotationDeg }];
+    return [{ x: start.x, y: start.y, rotationDeg: heading }];
   }
   if (n === 1) {
-    return [{ x: start.x + dx / 2, y: start.y + dy / 2, rotationDeg }];
+    return [{ x: start.x + dx / 2, y: start.y + dy / 2, rotationDeg: heading }];
   }
   const points: ArrayPoint[] = [];
   for (let i = 0; i < n; i += 1) {
@@ -124,7 +149,7 @@ export function planLineArrayAlongSegment(
     points.push({
       x: start.x + t * dx,
       y: start.y + t * dy,
-      rotationDeg,
+      rotationDeg: heading,
     });
   }
   return points;
@@ -132,11 +157,21 @@ export function planLineArrayAlongSegment(
 
 export function planLineArray(
   room: RoomV2,
-  params: Pick<ArrayParams, "count" | "spacingX" | "rotationDeg" | "lineStart" | "lineEnd">
+  params: Pick<
+    ArrayParams,
+    "count" | "spacingX" | "rotationDeg" | "lineStart" | "lineEnd" | "lineAlignment"
+  >
 ): ArrayPoint[] {
   const rotationDeg = params.rotationDeg;
+  const alignment = params.lineAlignment ?? "off";
   if (params.lineStart && params.lineEnd) {
-    return planLineArrayAlongSegment(params.lineStart, params.lineEnd, params.count, rotationDeg);
+    return planLineArrayAlongSegment(
+      params.lineStart,
+      params.lineEnd,
+      params.count,
+      rotationDeg,
+      alignment
+    );
   }
 
   const count = Math.max(1, Math.floor(params.count));
@@ -144,10 +179,15 @@ export function planLineArray(
   const b = roomBounds(room);
   const cx = (b.minX + b.maxX) / 2;
   const cy = (b.minY + b.maxY) / 2;
+  // Placement geometry: Rotation orients the line (unchanged when alignment is on).
   const rad = (rotationDeg * Math.PI) / 180;
   const dx = Math.cos(rad);
   const dy = Math.sin(rad);
   const half = (count - 1) / 2;
+  // Align to path: heading follows the line direction. Do not apply Rotation
+  // again as an offset (that would be a second turn of the same angle).
+  const heading =
+    alignment === "off" ? rotationDeg : fixtureRotationForLineSegment(alignment, 0, dx, dy);
   const points: ArrayPoint[] = [];
 
   for (let i = 0; i < count; i += 1) {
@@ -155,7 +195,7 @@ export function planLineArray(
     points.push({
       x: cx + t * spacing * dx,
       y: cy + t * spacing * dy,
-      rotationDeg,
+      rotationDeg: heading,
     });
   }
   return points;
@@ -176,29 +216,37 @@ export function roomAabbCentre(room: RoomV2): Vec2 {
 
 /**
  * Place `count` fixtures equally spaced on a circle.
- * Angle 0° is +X; `rotationDeg` is both the start angle of the first point
- * (`cos`/`sin` of that angle) and the fixture orientation — fixtures are
- * not aimed at the centre or along the tangent.
+ * Angle 0° is +X; `rotationDeg` is always the start angle of the first point
+ * (`cos`/`sin` of that angle). Alignment `"off"` (default) also uses that
+ * value as the fixture orientation — fixtures are not aimed at the centre or
+ * along the tangent. `"tangent"` aims along the CCW circle tangent; `"inward"`
+ * aims toward the centre. When alignment is on, `rotationDeg` is not reused
+ * as a heading offset (positions must not move when only Alignment changes).
  * Count = 1 places the single point at that start angle on the radius, not
  * at the centre.
  * Spacing X, Spacing Y, and wall offset are intentionally unused.
  */
 export function planCircleArray(
   room: RoomV2,
-  params: Pick<ArrayParams, "count" | "rotationDeg" | "circleCentre"> & { radius: number }
+  params: Pick<ArrayParams, "count" | "rotationDeg" | "circleCentre" | "circleAlignment"> & {
+    radius: number;
+  }
 ): ArrayPoint[] {
   const count = Math.max(1, Math.floor(params.count));
   const radius = Math.max(0, params.radius);
   const rotationDeg = params.rotationDeg;
+  const alignment = params.circleAlignment ?? "off";
   const centre = params.circleCentre ?? roomAabbCentre(room);
   const startRad = (rotationDeg * Math.PI) / 180;
   const points: ArrayPoint[] = [];
   for (let i = 0; i < count; i += 1) {
     const angle = startRad + (i * 2 * Math.PI) / count;
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
     points.push({
-      x: centre.x + radius * Math.cos(angle),
-      y: centre.y + radius * Math.sin(angle),
-      rotationDeg,
+      x: centre.x + radius * cosA,
+      y: centre.y + radius * sinA,
+      rotationDeg: fixtureRotationForCircleSample(alignment, rotationDeg, cosA, sinA),
     });
   }
   return points;
@@ -346,7 +394,7 @@ export function planOpenPathArray(
   path: Vec2[],
   count: number,
   rotationDeg: number,
-  alignment: PolygonArrayAlignment = "off"
+  alignment: ArrayPathAlignment = "off"
 ): ArrayPoint[] {
   if (path.length === 0) return [];
   const n = Math.max(1, Math.floor(count));
@@ -416,7 +464,7 @@ export function planClosedPathArray(
   path: Vec2[],
   count: number,
   rotationDeg: number,
-  alignment: PolygonArrayAlignment = "off"
+  alignment: ArrayPathAlignment = "off"
 ): ArrayPoint[] {
   const n = Math.max(1, Math.floor(count));
   if (path.length === 0) return [];
@@ -507,13 +555,54 @@ function inwardHeadingDeg(tangentDx: number, tangentDy: number, ccw: boolean): n
 }
 
 /**
+ * Heading for a Line segment. Alignment `"off"` returns `rotationDeg`.
+ * Otherwise start→end tangent (+ offset). `"inward"` on an open line falls
+ * back to tangent. A degenerate segment keeps absolute `rotationDeg`.
+ */
+export function fixtureRotationForLineSegment(
+  alignment: ArrayPathAlignment,
+  rotationDeg: number,
+  dx: number,
+  dy: number
+): number {
+  if (alignment === "off") return rotationDeg;
+  const tangentHeading = headingDegFromDir(dx, dy);
+  if (tangentHeading == null) return rotationDeg;
+  // Open line: inward is undefined — use tangent (shared with open Polygon).
+  return tangentHeading + rotationDeg;
+}
+
+/**
+ * Heading for a Circle sample at unit direction (cosA, sinA) from centre.
+ * Alignment `"off"` returns absolute `rotationDeg`. `"tangent"` is the CCW
+ * tangent; `"inward"` points toward the centre. No heading offset from
+ * `rotationDeg` when alignment is on (Rotation stays the start angle only).
+ */
+export function fixtureRotationForCircleSample(
+  alignment: ArrayPathAlignment,
+  rotationDeg: number,
+  cosA: number,
+  sinA: number
+): number {
+  if (alignment === "off") return rotationDeg;
+  if (alignment === "inward") {
+    // Toward centre: -radial.
+    const inward = headingDegFromDir(-cosA, -sinA);
+    return inward ?? rotationDeg;
+  }
+  // CCW tangent of (cos θ, sin θ) is (-sin θ, cos θ).
+  const tangent = headingDegFromDir(-sinA, cosA);
+  return tangent ?? rotationDeg;
+}
+
+/**
  * Absolute fixture heading for a Polygon sample. Alignment `"off"` returns
  * `rotationDeg` unchanged. Otherwise `rotationDeg` is an offset on tangent
  * or inward. Open paths never invent an inward heading: they use tangent.
  * A degenerate sample with no direction keeps absolute `rotationDeg`.
  */
 export function fixtureRotationForPolygonSample(
-  alignment: PolygonArrayAlignment,
+  alignment: ArrayPathAlignment,
   rotationDeg: number,
   sample: PolygonPathSample,
   opts: { closed: boolean; ccw: boolean }
