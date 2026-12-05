@@ -403,7 +403,7 @@ import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
 import { OfficialSkylightPanel } from "@/components/editor/OfficialSkylightPanel";
 import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
 import { OFFICIAL_WAIT_COPY, officialWaitAfterPaint, officialWaitBeforeWork, officialWaitYield } from "@/lib/official-wait-dialog";
-import { officialSaveBlob, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
+import { officialPickSaveDestination, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
 import { runOfficialFullPdfExport } from "@/lib/official-full-pdf-export";
 import { OfficialFullPdfExportDialog } from "@/components/editor/OfficialFullPdfExportDialog";
 import type { OfficialFullPdfSelection } from "@luxsim/project-io";
@@ -924,6 +924,12 @@ export function BuildingEditor({
   }
 
   async function saveOfficialLuxFile() {
+    const lxmName = `${name.replace(/[^\w\-]+/g, "_") || "luxsim-project"}.lxm`;
+    const picked = await officialPickSaveDestination({
+      suggestedName: lxmName,
+      types: [OFFICIAL_SAVE_TYPES.lxm],
+    });
+    if (picked.kind === "cancelled") return;
     await officialWait.run(OFFICIAL_WAIT_COPY.savingProjectFile, async () => {
       const toExport = sceneWithView(scene);
       const names: Record<string, string> = {};
@@ -940,7 +946,7 @@ export function BuildingEditor({
         assetMeta,
         loadAssetFile: (id, meta) => fetchProjectAssetFile(projectId, id, meta?.kind),
       });
-      exportLuxsimFile(
+      await exportLuxsimFile(
         buildLuxsimProject({
           name,
           scene: toExport as never,
@@ -949,7 +955,9 @@ export function BuildingEditor({
           sourceFiles: collected.sourceFiles,
           assets: packedAssets.assets,
           luminaireLibrary: collected.luminaireLibrary,
-        })
+        }),
+        undefined,
+        picked.destination
       );
       const messages: string[] = [];
       if (collected.missingSourceIds.length) {
@@ -3883,6 +3891,13 @@ export function BuildingEditor({
 
   async function confirmOfficialFullPdfExport(selection: OfficialFullPdfSelection) {
     setFullPdfPickerOpen(false);
+    const reportName = `${name.replace(/[^\w\-]+/g, "_")}-report.pdf`;
+    // Open Save As on Export click (user gesture) before the long async PDF build.
+    const picked = await officialPickSaveDestination({
+      suggestedName: reportName,
+      types: [OFFICIAL_SAVE_TYPES.pdf],
+    });
+    if (picked.kind === "cancelled") return;
     await officialWait.run(OFFICIAL_WAIT_COPY.exportingPdf, (progress) =>
       runOfficialFullPdfExport({
         projectName: name,
@@ -3899,6 +3914,7 @@ export function BuildingEditor({
         reportProgress: progress,
         yieldTo: officialWaitYield,
         setStatus,
+        saveDestination: picked.destination,
       })
     );
   }
@@ -3945,6 +3961,12 @@ export function BuildingEditor({
     }
     const names: Record<string, string> = {};
     for (const l of library) names[l.id] = l.name;
+    const zipName = `${name.replace(/[^\w\-]+/g, "_")}-verification-pack.zip`;
+    const picked = await officialPickSaveDestination({
+      suggestedName: zipName,
+      types: [OFFICIAL_SAVE_TYPES.zip],
+    });
+    if (picked.kind === "cancelled") return;
     await officialWait.run(OFFICIAL_WAIT_COPY.exportingVerification, async (progress) => {
       progress({
         percent: 0,
@@ -3963,6 +3985,7 @@ export function BuildingEditor({
         results,
         sourceFiles: collected.sourceFiles,
         luminaireNames: names,
+        destination: picked.destination,
       });
       progress({
         percent: 100,

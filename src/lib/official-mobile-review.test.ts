@@ -120,7 +120,9 @@ describe("user guide phone review path", () => {
     expect(guide).toContain("The list and the plan stay in sync");
     expect(guide).toContain("Ēm");
     expect(guide).toContain("可按「完整 PDF 報告」匯出官方完整 PDF");
-    expect(guide).toContain("tap **Full PDF report** to download the official Full PDF");
+    expect(guide).toContain("tap **Full PDF report** to export the official Full PDF");
+    expect(guide).toMatch(/finished PDF still downloads/);
+    expect(guide).toMatch(/save-path dialog opens when the browser supports it/);
     expect(guide).toContain("儲存 .lxm、核對包，以及分享連結與 QR 碼的管理，仍只供可編輯的專案使用");
     expect(guide).toContain("**Save .lxm**, the verification pack, and share-link / QR management stay available only on an editable project");
   });

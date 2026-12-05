@@ -13,7 +13,7 @@ import {
 } from "@luxsim/project-io";
 import type { CalcResults } from "@luxsim/solver";
 import type { PhotometricData } from "@luxsim/photometry";
-import { officialSaveBlob, OFFICIAL_SAVE_TYPES, type OfficialSaveHost } from "@/lib/official-save-file";
+import { officialSaveBlob, OFFICIAL_SAVE_TYPES, type OfficialSaveDestination, type OfficialSaveHost } from "@/lib/official-save-file";
 
 export async function exportPdfReport(opts: {
   projectName: string;
@@ -110,7 +110,11 @@ export async function exportPdfReport(opts: {
 }
 
 
-export async function exportLuxsimFile(project: LuxsimProjectFile, host?: OfficialSaveHost) {
+export async function exportLuxsimFile(
+  project: LuxsimProjectFile,
+  host?: OfficialSaveHost,
+  destination?: OfficialSaveDestination
+) {
   const text = serializeLuxsim(project);
   const filename = luxsimProjectDownloadName(project.name);
   const blob = new Blob([text], { type: LUXSIM_PROJECT_MIME });
@@ -118,6 +122,7 @@ export async function exportLuxsimFile(project: LuxsimProjectFile, host?: Offici
     suggestedName: filename,
     types: [OFFICIAL_SAVE_TYPES.lxm],
     host: host ?? { download: (file, name) => downloadBlob(name, file) },
+    destination,
   });
 }
 
@@ -128,6 +133,7 @@ export async function exportDialuxPack(opts: {
   sourceFiles: Record<string, { filename: string; text: string }>;
   luminaireNames: Record<string, string>;
   host?: OfficialSaveHost;
+  destination?: OfficialSaveDestination;
 }) {
   const blob = await buildDialuxPack(opts);
   const filename = `${sanitize(opts.projectName)}-verification-pack.zip`;
@@ -135,6 +141,7 @@ export async function exportDialuxPack(opts: {
     suggestedName: filename,
     types: [OFFICIAL_SAVE_TYPES.zip],
     host: opts.host ?? { download: (file, name) => downloadBlob(name, file) },
+    destination: opts.destination,
   });
 }
 

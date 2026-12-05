@@ -21,7 +21,7 @@ import {
 import type { PhotometricData } from "@luxsim/photometry";
 import { captureOfficialReport3dViewsAsync } from "@/lib/official-pdf-3d-capture";
 import { renderAllReport3dViewsAsync } from "@/lib/render-scene-3d";
-import { officialSaveBlob, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
+import { officialSaveBlob, OFFICIAL_SAVE_TYPES, type OfficialSaveDestination } from "@/lib/official-save-file";
 import { officialPublicHref } from "@/lib/official-export-public-url";
 import type { OfficialWaitProgressReporter } from "@/lib/official-wait-dialog";
 import { officialWaitYield } from "@/lib/official-wait-dialog";
@@ -41,6 +41,8 @@ export type OfficialFullPdfExportInput = {
   reportProgress?: OfficialWaitProgressReporter;
   yieldTo?: () => Promise<void>;
   setStatus?: (status: string) => void;
+  /** Chosen on Export click before the long async build, when possible. */
+  saveDestination?: OfficialSaveDestination;
 };
 
 type ProgressClock = {
@@ -302,6 +304,7 @@ export async function runOfficialFullPdfExport(input: OfficialFullPdfExportInput
   await officialSaveBlob(doc.output("blob"), {
     suggestedName: reportName,
     types: [OFFICIAL_SAVE_TYPES.pdf],
+    destination: input.saveDestination,
   });
   await clock.complete(weights.finish);
 }

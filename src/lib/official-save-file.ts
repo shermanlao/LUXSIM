@@ -1,7 +1,10 @@
 /**
  * Save an exported file with the browser's "Save as" path dialog when available.
- * If the user cancels, nothing is written. If the picker is unavailable, fall back
- * to a regular download.
+ * Prefer obtaining the file handle while a user gesture is still valid (for example
+ * on Export click, before a long async build). If the user cancels a picker that
+ * appeared, nothing is written and no silent download starts. If the picker is
+ * unavailable, blocked, or cannot be shown because the user-gesture was lost,
+ * fall back to a regular download so a finished export still reaches the user.
  */
 
 export type OfficialSaveResult = "saved" | "cancelled" | "downloaded";
@@ -18,20 +21,32 @@ export const OFFICIAL_SAVE_TYPES = {
   ldt: { description: "EULUMDAT", accept: { "text/plain": [".ldt"] } },
 } as const satisfies Record<string, OfficialSaveType>;
 
-export type OfficialSavePicker = (options: {
-  suggestedName?: string;
-  types?: OfficialSaveType[];
-  excludeAcceptAllOption?: boolean;
-}) => Promise<{
+export type OfficialSaveHandle = {
   createWritable: () => Promise<{
     write: (data: Blob) => Promise<void>;
     close: () => Promise<void>;
   }>;
-}>;
+};
+
+export type OfficialSavePicker = (options: {
+  suggestedName?: string;
+  types?: OfficialSaveType[];
+  excludeAcceptAllOption?: boolean;
+}) => Promise<OfficialSaveHandle>;
+
+export type OfficialSaveDestination =
+  | { mode: "handle"; handle: OfficialSaveHandle }
+  | { mode: "download" };
+
+export type OfficialPickSaveResult =
+  | { kind: "cancelled" }
+  | { kind: "destination"; destination: OfficialSaveDestination };
 
 export type OfficialSaveHost = {
   showSaveFilePicker?: OfficialSavePicker;
   download?: (blob: Blob, filename: string) => void;
+  /** Test seam for navigator.userActivation.isActive. */
+  userActivationActive?: boolean;
 };
 
 export function officialDownloadBlob(blob: Blob, filename: string): void {
@@ -54,10 +69,70 @@ function defaultPicker(): OfficialSavePicker | undefined {
   return typeof fn === "function" ? fn.bind(window) : undefined;
 }
 
+function errorName(error: unknown): string {
+  if (!error || typeof error !== "object") return "";
+  return "name" in error ? String((error as { name?: string }).name) : "";
+}
+
 function isAbortError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const name = "name" in error ? String((error as { name?: string }).name) : "";
-  return name === "AbortError";
+  return errorName(error) === "AbortError";
+}
+
+/** Picker could not be shown (lost gesture, insecure context, already open, …). */
+export function isOfficialSavePickerBlockedError(error: unknown): boolean {
+  const name = errorName(error);
+  return name === "SecurityError" || name === "NotAllowedError" || name === "NotSupportedError";
+}
+
+/**
+ * Whether a transient user activation is active.
+ * Returns undefined when the host / browser does not expose the signal.
+ */
+export function officialUserActivationActive(host?: OfficialSaveHost): boolean | undefined {
+  if (typeof host?.userActivationActive === "boolean") return host.userActivationActive;
+  if (typeof navigator === "undefined") return undefined;
+  const ua = (navigator as Navigator & { userActivation?: { isActive?: boolean } }).userActivation;
+  if (!ua || typeof ua.isActive !== "boolean") return undefined;
+  return ua.isActive;
+}
+
+async function writeOfficialSaveHandle(handle: OfficialSaveHandle, blob: Blob): Promise<"saved"> {
+  const writable = await handle.createWritable();
+  await writable.write(blob);
+  await writable.close();
+  return "saved";
+}
+
+/**
+ * Open the system save picker while a user gesture is still valid, or decide to
+ * download later. Does not write bytes yet.
+ */
+export async function officialPickSaveDestination(options: {
+  suggestedName: string;
+  types: OfficialSaveType[];
+  host?: OfficialSaveHost;
+}): Promise<OfficialPickSaveResult> {
+  const picker = options.host?.showSaveFilePicker ?? defaultPicker();
+  if (!canUseOfficialSavePicker(picker) || !picker) {
+    return { kind: "destination", destination: { mode: "download" } };
+  }
+  // Lost gesture: do not call the picker (some engines reject with AbortError,
+  // which must not be treated as a user cancel of a visible dialog).
+  if (officialUserActivationActive(options.host) === false) {
+    return { kind: "destination", destination: { mode: "download" } };
+  }
+  try {
+    const handle = await picker({
+      suggestedName: options.suggestedName,
+      types: options.types,
+      excludeAcceptAllOption: false,
+    });
+    return { kind: "destination", destination: { mode: "handle", handle } };
+  } catch (error) {
+    if (isAbortError(error)) return { kind: "cancelled" };
+    // SecurityError / NotAllowedError / other blocked cases → download later.
+    return { kind: "destination", destination: { mode: "download" } };
+  }
 }
 
 /** Show a save-path dialog and write the blob, or fall back to a download. */
@@ -67,27 +142,47 @@ export async function officialSaveBlob(
     suggestedName: string;
     types: OfficialSaveType[];
     host?: OfficialSaveHost;
+    /** Pre-chosen destination from officialPickSaveDestination (Full PDF, .lxm, zip). */
+    destination?: OfficialSaveDestination;
   }
 ): Promise<OfficialSaveResult> {
-  const picker = options.host?.showSaveFilePicker ?? defaultPicker();
   const download = options.host?.download ?? officialDownloadBlob;
-  if (canUseOfficialSavePicker(picker) && picker) {
-    try {
-      const handle = await picker({
-        suggestedName: options.suggestedName,
-        types: options.types,
-        excludeAcceptAllOption: false,
-      });
-      const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
-      return "saved";
-    } catch (error) {
-      if (isAbortError(error)) return "cancelled";
+
+  if (options.destination) {
+    if (options.destination.mode === "handle") {
+      return writeOfficialSaveHandle(options.destination.handle, blob);
+    }
+    download(blob, options.suggestedName);
+    return "downloaded";
+  }
+
+  const picker = options.host?.showSaveFilePicker ?? defaultPicker();
+  if (!canUseOfficialSavePicker(picker) || !picker) {
+    download(blob, options.suggestedName);
+    return "downloaded";
+  }
+
+  // After a long async build the gesture is often gone — skip the picker and
+  // download so the finished file still reaches the user.
+  if (officialUserActivationActive(options.host) === false) {
+    download(blob, options.suggestedName);
+    return "downloaded";
+  }
+
+  try {
+    const handle = await picker({
+      suggestedName: options.suggestedName,
+      types: options.types,
+      excludeAcceptAllOption: false,
+    });
+    return writeOfficialSaveHandle(handle, blob);
+  } catch (error) {
+    if (isAbortError(error)) return "cancelled";
+    if (isOfficialSavePickerBlockedError(error)) {
       download(blob, options.suggestedName);
       return "downloaded";
     }
+    download(blob, options.suggestedName);
+    return "downloaded";
   }
-  download(blob, options.suggestedName);
-  return "downloaded";
 }
