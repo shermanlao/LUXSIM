@@ -111,6 +111,11 @@ export type TopViewQueryApi = {
 };
 import { officialPlanIsoluxModels } from "@/lib/plan-falsecolor-layer";
 import { paintStaticPlanLayer, PLAN_DXF_STROKE } from "@/lib/plan-static-raster";
+import {
+  officialPlanIsoluxPaintOrder,
+  officialPlanRoomFillPaintOrder,
+  officialPlanSurfaceOutlineVisibleRoomIds,
+} from "@/lib/plan-shared-footprint-display";
 import type { PhotometricData } from "@luxsim/photometry";
 import { planSymbolGeom } from "./LuminaireBody";
 
@@ -1224,7 +1229,7 @@ export function TopView2D({
     : "";
   const isoluxModels = useMemo(() => {
     if (!results || (!showFalseColor && !showIsolines && !showValueLabels)) return [];
-    return officialPlanIsoluxModels({
+    const entries = officialPlanIsoluxModels({
       rooms,
       results,
       fixtures: scene.instances,
@@ -1232,20 +1237,42 @@ export function TopView2D({
       showIsolines,
       showValueLabels,
       colorScale: falseColorScale,
-    }).map(({ model }) => model);
+    }).map(({ room, model }) => ({
+      roomId: room.id,
+      model,
+      clipPolygon: room.polygon.map((p) => ({ x: p.x, y: p.y })),
+    }));
+    return officialPlanIsoluxPaintOrder(entries, scene.ui.activeRoomId);
     // Rebuild when any of the six applied scale numbers change, not only object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results, showFalseColor, showIsolines, showValueLabels, rooms, scene.instances, isoluxScaleKey]);
+  }, [
+    results,
+    showFalseColor,
+    showIsolines,
+    showValueLabels,
+    rooms,
+    scene.instances,
+    isoluxScaleKey,
+    scene.ui.activeRoomId,
+  ]);
 
-  const roomFillLayers = useMemo(
+  const roomFillLayers = useMemo(() => {
+    const ordered = officialPlanRoomFillPaintOrder(rooms, scene.ui.activeRoomId);
+    return ordered.map((room) => ({
+      polygon: room.polygon,
+      fill:
+        room.id === scene.ui.activeRoomId
+          ? "rgba(31,111,139,0.25)"
+          : "rgba(42,59,70,0.55)",
+    }));
+  }, [rooms, scene.ui.activeRoomId]);
+
+  const surfaceOutlineRoomIds = useMemo(
     () =>
-      rooms.map((room) => ({
-        polygon: room.polygon,
-        fill:
-          room.id === scene.ui.activeRoomId
-            ? "rgba(31,111,139,0.25)"
-            : "rgba(42,59,70,0.55)",
-      })),
+      officialPlanSurfaceOutlineVisibleRoomIds({
+        rooms: rooms.map((r) => ({ id: r.id, polygon: r.polygon })),
+        activeRoomId: scene.ui.activeRoomId,
+      }),
     [rooms, scene.ui.activeRoomId]
   );
 
@@ -1879,7 +1906,7 @@ export function TopView2D({
               });
             })}
 
-        {rooms.map((room) => {
+        {officialPlanRoomFillPaintOrder(rooms, scene.ui.activeRoomId).map((room) => {
           const active = room.id === scene.ui.activeRoomId;
           return (
             <polygon
@@ -1912,7 +1939,9 @@ export function TopView2D({
         )}
 
 
-        {storeyTaskAreas.map((task) => {
+        {storeyTaskAreas
+          .filter((task) => surfaceOutlineRoomIds.has(task.roomId))
+          .map((task) => {
           const selected = task.id === selectedTaskAreaId;
           const pts = task.polygon
             .map((p) => {
@@ -1948,7 +1977,9 @@ export function TopView2D({
           );
         })}
 
-        {storeyCalcSurfaces.map((surface) => {
+        {storeyCalcSurfaces
+          .filter((surface) => surfaceOutlineRoomIds.has(surface.roomId))
+          .map((surface) => {
           const selected = surface.id === selectedCalcSurfaceId;
           const pts = surface.polygon
             .map((p) => {
@@ -1992,7 +2023,9 @@ export function TopView2D({
         })}
 
 
-        {storeyTiltedCalcSurfaces.map((surface) => {
+        {storeyTiltedCalcSurfaces
+          .filter((surface) => surfaceOutlineRoomIds.has(surface.roomId))
+          .map((surface) => {
           const selected = surface.id === selectedTiltedCalcSurfaceId;
           const pts = surface.polygon
             .map((p) => {
@@ -2036,7 +2069,9 @@ export function TopView2D({
           );
         })}
 
-        {storeyVerticalCalcSurfaces.map((surface) => {
+        {storeyVerticalCalcSurfaces
+          .filter((surface) => surfaceOutlineRoomIds.has(surface.roomId))
+          .map((surface) => {
           const selected = surface.id === selectedVerticalCalcSurfaceId;
           const pts = surface.polyline
             .map((p) => {

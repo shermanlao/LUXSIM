@@ -82,6 +82,34 @@ function paintLabels(
   }
 }
 
+
+function normalizeFalseColorEntry(
+  entry: IsoluxModel | { model: IsoluxModel; clipPolygon?: ReadonlyArray<PlanWorldPoint> }
+): { model: IsoluxModel; clipPolygon?: ReadonlyArray<PlanWorldPoint> } {
+  if (entry && typeof entry === "object" && "model" in entry && entry.model) {
+    return { model: entry.model, clipPolygon: entry.clipPolygon };
+  }
+  return { model: entry as IsoluxModel };
+}
+
+function clipCtxToWorldPolygon(
+  ctx: CanvasRenderingContext2D,
+  polygon: ReadonlyArray<PlanWorldPoint>,
+  toScreen: (x: number, y: number) => PlanWorldPoint
+): boolean {
+  if (polygon.length < 3) return false;
+  const first = toScreen(polygon[0]!.x, polygon[0]!.y);
+  ctx.beginPath();
+  ctx.moveTo(first.x, first.y);
+  for (let i = 1; i < polygon.length; i += 1) {
+    const s = toScreen(polygon[i]!.x, polygon[i]!.y);
+    ctx.lineTo(s.x, s.y);
+  }
+  ctx.closePath();
+  ctx.clip();
+  return true;
+}
+
 /**
  * Paint the static plan into a viewport-sized canvas. Callers must keep this
  * content out of the live SVG tree.
@@ -97,7 +125,19 @@ export function paintStaticPlanLayer(
     underlay?: PlanStaticUnderlay | null;
     polylines: ReadonlyArray<ReadonlyArray<PlanWorldPoint>>;
     toScreen: (x: number, y: number) => PlanWorldPoint;
-    falseColor?: ReadonlyArray<IsoluxModel>;
+    /**
+     * False-colour / greyscale fields. Prefer clipPolygon = the room's official
+     * plan polygon so fields never bleed into a neighbouring shared footprint.
+     * Paint active room last via caller order.
+     */
+    falseColor?: ReadonlyArray<
+      | IsoluxModel
+      | {
+          model: IsoluxModel;
+          /** World-metre room polygon; field is clipped to this outline. */
+          clipPolygon?: ReadonlyArray<PlanWorldPoint>;
+        }
+    >;
     falseColorOpacity?: number;
     showIsolines?: boolean;
     showValueLabels?: boolean;
@@ -185,63 +225,72 @@ export function paintStaticPlanLayer(
   }
 
   const fields = input.falseColor;
-  if (input.showFalseColor !== false && fields && fields.length) {
+  if (fields && fields.length) {
     const opacity = input.falseColorOpacity ?? 0.92;
-    for (const model of fields) {
-      const source = canvasForFalseColorField(model);
-      const rect = isoluxFieldScreenRect(model.world, model.width, model.height, input.toScreen);
-      if (!source || !rect) continue;
-      ctx.save();
-      ctx.globalAlpha *= Math.max(0, Math.min(1, opacity));
-      try {
-        ctx.drawImage(source, rect.x, rect.y, rect.width, rect.height);
-      } catch {
-        /* tainted or not yet decodable */
-      }
-      ctx.restore();
-    }
-  }
-
-  if (fields && (input.showIsolines || input.showValueLabels)) {
-    for (const model of fields) {
+    const showFc = input.showFalseColor !== false;
+    for (const raw of fields) {
+      const { model, clipPolygon } = normalizeFalseColorEntry(raw);
       const toS = (px: { x: number; y: number }) => {
         const w = isoluxPxToWorld(model.world, px);
         return input.toScreen(w.x, w.y);
       };
-      const topLeft = toS({ x: 0, y: 0 });
-      const topRight = toS({ x: model.width, y: 0 });
-      const imgW = Math.hypot(topRight.x - topLeft.x, topRight.y - topLeft.y);
-      const fontScreen = Math.max(8, Math.min(18, model.fontPx * (imgW / Math.max(model.width, 1))));
-      const showFc = input.showFalseColor !== false;
-      const contourColor = showFc ? "#3a2a12" : "#e8eef2";
-      const labelFill = showFc ? "#1a1a1a" : "#f5f7f8";
-      const valueFill = showFc ? "#1a3370" : "#dce8ff";
-      if (input.showIsolines) {
-        ctx.beginPath();
-        let anyLine = false;
-        for (const c of model.contours) {
-          for (const line of c.polylines) {
-            if (line.length < 2) continue;
-            const first = toS(line[0]!);
-            ctx.moveTo(first.x, first.y);
-            for (let i = 1; i < line.length; i += 1) {
-              const p = toS(line[i]!);
-              ctx.lineTo(p.x, p.y);
-            }
-            anyLine = true;
+      if (showFc) {
+        const source = canvasForFalseColorField(model);
+        const rect = isoluxFieldScreenRect(model.world, model.width, model.height, input.toScreen);
+        if (source && rect) {
+          ctx.save();
+          if (clipPolygon && clipPolygon.length >= 3) {
+            clipCtxToWorldPolygon(ctx, clipPolygon, input.toScreen);
           }
+          ctx.globalAlpha *= Math.max(0, Math.min(1, opacity));
+          try {
+            ctx.drawImage(source, rect.x, rect.y, rect.width, rect.height);
+          } catch {
+            /* tainted or not yet decodable */
+          }
+          ctx.restore();
         }
-        if (anyLine) {
-          ctx.strokeStyle = contourColor;
-          ctx.lineWidth = 1.2;
-          ctx.lineJoin = "round";
-          ctx.lineCap = "round";
-          ctx.stroke();
-        }
-        paintLabels(ctx, model.contourLabels, toS, fontScreen, labelFill);
       }
-      if (input.showValueLabels) {
-        paintLabels(ctx, model.valueLabels, toS, Math.max(7, fontScreen - 2), valueFill, -1);
+      if (input.showIsolines || input.showValueLabels) {
+        const topLeft = toS({ x: 0, y: 0 });
+        const topRight = toS({ x: model.width, y: 0 });
+        const imgW = Math.hypot(topRight.x - topLeft.x, topRight.y - topLeft.y);
+        const fontScreen = Math.max(8, Math.min(18, model.fontPx * (imgW / Math.max(model.width, 1))));
+        const contourColor = showFc ? "#3a2a12" : "#e8eef2";
+        const labelFill = showFc ? "#1a1a1a" : "#f5f7f8";
+        const valueFill = showFc ? "#1a3370" : "#dce8ff";
+        ctx.save();
+        if (clipPolygon && clipPolygon.length >= 3) {
+          clipCtxToWorldPolygon(ctx, clipPolygon, input.toScreen);
+        }
+        if (input.showIsolines) {
+          ctx.beginPath();
+          let anyLine = false;
+          for (const c of model.contours) {
+            for (const line of c.polylines) {
+              if (line.length < 2) continue;
+              const first = toS(line[0]!);
+              ctx.moveTo(first.x, first.y);
+              for (let i = 1; i < line.length; i += 1) {
+                const pt = toS(line[i]!);
+                ctx.lineTo(pt.x, pt.y);
+              }
+              anyLine = true;
+            }
+          }
+          if (anyLine) {
+            ctx.strokeStyle = contourColor;
+            ctx.lineWidth = 1.2;
+            ctx.lineJoin = "round";
+            ctx.lineCap = "round";
+            ctx.stroke();
+          }
+          paintLabels(ctx, model.contourLabels, toS, fontScreen, labelFill);
+        }
+        if (input.showValueLabels) {
+          paintLabels(ctx, model.valueLabels, toS, Math.max(7, fontScreen - 2), valueFill, -1);
+        }
+        ctx.restore();
       }
     }
   }
