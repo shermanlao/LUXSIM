@@ -217,7 +217,7 @@ function normalizeCamera3d(
 }
 
 function normalizeRoomCalc(calc: RoomV2["calc"] | undefined): RoomV2["calc"] {
-  return {
+  const next: RoomV2["calc"] = {
     gridSpacing: calc?.gridSpacing ?? 0.5,
     interreflection: calc?.interreflection ?? true,
     bounces: calc?.bounces ?? 2,
@@ -226,6 +226,13 @@ function normalizeRoomCalc(calc: RoomV2["calc"] | undefined): RoomV2["calc"] {
     en12464TemplateId: calc?.en12464TemplateId ?? "",
     mfBreakdown: calc?.mfBreakdown ? normalizeMfBreakdown(calc.mfBreakdown) : undefined,
   };
+  if (calc?.ugrViewMode === "heading") {
+    next.ugrViewMode = "heading";
+    const raw = calc.ugrViewHeadingDeg;
+    const n = typeof raw === "number" ? raw : Number(raw);
+    next.ugrViewHeadingDeg = Number.isFinite(n) ? ((n % 360) + 360) % 360 : 0;
+  }
+  return next;
 }
 
 function normalizeRoom(room: RoomV2): RoomV2 {

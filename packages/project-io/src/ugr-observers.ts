@@ -9,6 +9,29 @@ import type { RoomV2, Vec2 } from "./types";
 /** Inset from the boundary after snapping an outside observer inside the polygon. */
 const SNAP_INSET_M = 0.05;
 
+export type OfficialUgrViewMode = "towardRoomCentre" | "heading";
+
+/** Normalise a plan heading to [0, 360). Non-finite → 0. */
+export function normalizeUgrViewHeadingDeg(raw: unknown, fallback = 0): number {
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return ((fallback % 360) + 360) % 360;
+  return ((n % 360) + 360) % 360;
+}
+
+/** Official UGR viewing mode for a room; omitted settings mean toward room centre. */
+export function officialUgrViewMode(room: RoomV2): OfficialUgrViewMode {
+  return room.calc.ugrViewMode === "heading" ? "heading" : "towardRoomCentre";
+}
+
+/**
+ * Heading used when mode is "heading"; otherwise null so computeUgr keeps the
+ * legacy look-toward-centre path.
+ */
+export function officialUgrViewHeadingDeg(room: RoomV2): number | null {
+  if (officialUgrViewMode(room) !== "heading") return null;
+  return normalizeUgrViewHeadingDeg(room.calc.ugrViewHeadingDeg, 0);
+}
+
 export function polygonToLocal(room: RoomV2): { local: Vec2[]; width: number; depth: number } {
   const b = roomBounds(room);
   return {
@@ -89,14 +112,22 @@ function snapInside(point: Vec2, polygon: Vec2[], interior: Vec2): Vec2 {
  * AABB-fraction points that already lie in the polygon are kept; any point
  * in a notch or otherwise outside is snapped along the line to an interior
  * target so all six remain inside. Eye height stays 1.2 m.
+ *
+ * When the room uses heading viewing mode, every observer carries the same
+ * `viewHeadingDeg` so computeUgr aims along that plan direction instead of
+ * toward the room centre.
  */
 export function ugrObserverPositionsInRoom(room: RoomV2): UgrObserverPosition[] {
   const { local, width, depth } = polygonToLocal(room);
   const defaults = defaultUgrObserverPositions(width, depth, UGR_EYE_HEIGHT_M);
   const target = interiorTarget(local, width, depth);
-  if (!target) return defaults;
-  return defaults.map((p) => {
-    const xy = snapInside({ x: p.x, y: p.y }, local, target);
-    return { x: xy.x, y: xy.y, z: UGR_EYE_HEIGHT_M };
-  });
+  const heading = officialUgrViewHeadingDeg(room);
+  const placed = !target
+    ? defaults
+    : defaults.map((p) => {
+        const xy = snapInside({ x: p.x, y: p.y }, local, target);
+        return { x: xy.x, y: xy.y, z: UGR_EYE_HEIGHT_M };
+      });
+  if (heading == null) return placed;
+  return placed.map((p) => ({ ...p, viewHeadingDeg: heading }));
 }

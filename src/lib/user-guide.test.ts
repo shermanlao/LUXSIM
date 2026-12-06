@@ -156,6 +156,7 @@ describe("user guide", () => {
     expect(headings).toContain("照明平面圖例 / Lighting Plan legend");
     expect(headings).toContain("計算樓層 / Calc storey");
     expect(headings).toContain("計算目前視圖 / Calc current view");
+    expect(headings).toContain("UGR 視向 / UGR viewing");
     expect(headings).toContain("捨棄結果 / Discard results");
     expect(headings).toContain("等照度線與數值圖 / Isolines and value labels");
     expect(headings).toContain("房間屬性 / Room properties");
@@ -875,6 +876,21 @@ describe("user guide", () => {
     expect(guide).not.toMatch(/DIALux/);
     const tips = read("src/lib/ui-tips.ts");
     expect(tips).toContain('helpKey: "calc.currentView"');
+  });
+
+  it("documents UGR viewing modes", () => {
+    expect(guide).toMatch(/UGR 視向 \/ UGR viewing/);
+    expect(guide).toMatch(/Toward room centre/);
+    expect(guide).toMatch(/望向房間中心/);
+    expect(guide).toMatch(/Plan heading/);
+    expect(guide).toMatch(/平面方位/);
+    expect(guide).toMatch(/not certified UGR|非認證 UGR/);
+    expect(guide).toMatch(/0°/);
+    expect(guide).toContain("![UGR 視向 / UGR viewing](/docs/guide/ugr-viewing.svg)");
+    expect(existsSync(path.join(process.cwd(), "public/docs/guide/ugr-viewing.svg"))).toBe(true);
+    expect(guide).not.toMatch(/DIALux/);
+    const tips = read("src/lib/ui-tips.ts");
+    expect(tips).toContain('helpKey: "room.ugrViewing"');
   });
 });
 

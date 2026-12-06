@@ -175,6 +175,8 @@ import {
   lightingStandardFromUi,
   clampMf,
   clampGridSpacingM,
+  normalizeUgrViewHeadingDeg,
+  officialUgrViewMode,
   clampWorkplaneHeightM,
   clampReflectance,
   GRID_SPACING_MIN_M,
@@ -6673,6 +6675,95 @@ export function BuildingEditor({
                   }}
                  />
               </details>
+              <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-ugr-view-settings="">
+                <div className="flex items-center justify-between gap-1">
+                  <p className="text-xs font-semibold mb-0">{tx("UGR viewing / UGR 視向")}</p>
+                  <HelpTip helpKey="room.ugrViewing" />
+                </div>
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Simplified CIE 117 assist only — not certified UGR. Default six observers at seated eye height 1.2 m. Summary UGR is the maximum. / 僅為簡化 CIE 117 輔助估計 — 非認證 UGR。預設六個觀測點，坐姿眼高 1.2 m。結果 UGR 取最大值。"
+                  )}
+                </p>
+                <label className="label" htmlFor="officialUgrViewMode">
+                  {tx("Viewing mode / 視向模式")}
+                </label>
+                <OfficialMaybeSelect
+                  readOnly={readOnly}
+                  id="officialUgrViewMode"
+                  className="input"
+                  value={officialUgrViewMode(activeRoom)}
+                  onChange={(e) => {
+                    const mode = e.target.value === "heading" ? "heading" : "towardRoomCentre";
+                    patchScene((s) => ({
+                      ...s,
+                      rooms: s.rooms.map((r) => {
+                        if (r.id !== activeRoom.id) return r;
+                        if (mode === "heading") {
+                          return {
+                            ...r,
+                            calc: {
+                              ...r.calc,
+                              ugrViewMode: "heading",
+                              ugrViewHeadingDeg: normalizeUgrViewHeadingDeg(
+                                r.calc.ugrViewHeadingDeg,
+                                0
+                              ),
+                            },
+                          };
+                        }
+                        const nextCalc = { ...r.calc };
+                        delete nextCalc.ugrViewMode;
+                        delete nextCalc.ugrViewHeadingDeg;
+                        return { ...r, calc: nextCalc };
+                      }),
+                    }));
+                  }}
+                >
+                  <option value="towardRoomCentre">
+                    {tx("Toward room centre / 望向房間中心")}
+                  </option>
+                  <option value="heading">{tx("Plan heading / 平面方位")}</option>
+                </OfficialMaybeSelect>
+                {officialUgrViewMode(activeRoom) === "heading" ? (
+                  <>
+                    <label className="label" htmlFor="officialUgrViewHeadingDeg">
+                      {tx("Heading (°) / 方位角（°）")}
+                    </label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      id="officialUgrViewHeadingDeg"
+                      className="input"
+                      type="number"
+                      step={1}
+                      value={normalizeUgrViewHeadingDeg(activeRoom.calc.ugrViewHeadingDeg, 0)}
+                      onChange={(e) => {
+                        const next = normalizeUgrViewHeadingDeg(e.target.value, 0);
+                        patchScene((s) => ({
+                          ...s,
+                          rooms: s.rooms.map((r) =>
+                            r.id === activeRoom.id
+                              ? {
+                                  ...r,
+                                  calc: {
+                                    ...r.calc,
+                                    ugrViewMode: "heading",
+                                    ugrViewHeadingDeg: next,
+                                  },
+                                }
+                              : r
+                          ),
+                        }));
+                      }}
+                    />
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "0° = look toward plan +Y (Top north); clockwise in plan, same sense as site north. Every default observer uses this heading. / 0°＝望向平面 +Y（俯視北方）；平面順時針，與場地北向相同。所有預設觀測點使用此方位。"
+                      )}
+                    </p>
+                  </>
+                ) : null}
+              </div>
               <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-energy-settings="">
                 <p className="text-xs font-semibold">{tx("Energy / 能源評估")}</p>
                 <label className="label" htmlFor="officialAnnualOperatingHours">

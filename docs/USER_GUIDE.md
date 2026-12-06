@@ -584,6 +584,24 @@ On the **Calculation** tab, with a room selected, use **Draw vertical calculatio
 6. If no rooms intersect the view, or nothing left in the view can be calculated, the command refuses with a clear bilingual status and writes nothing new.
 7. **Calc room**, **Calc storey**, and **Calc all** behaviour is unchanged.
 
+## UGR 視向 / UGR viewing
+
+在 **Calculation** 右側、選取房間後，可用 **UGR viewing／UGR 視向** 設定此房簡化 CIE 117 輔助眩光估計的望向方式。這仍是**輔助估計，不是認證 UGR**；預設六個觀測點、坐姿眼高 1.2 m、結果 UGR 取最大值，這些都不變。
+
+1. **Toward room centre／望向房間中心**（預設）：每個觀測點水平望向房間包圍盒中心，與既有行為相同；未設定新欄位的舊專案維持此模式，已測數字不會無故改變。
+2. **Plan heading／平面方位**：輸入方位角（度）。**0°＝望向平面 +Y（俯視北方）**，平面內順時針，與場地北向（`northDegCwFromPosY`）同一慣例。六個預設觀測點都沿此同一方位望，而不是望向中心。
+3. 設定寫入該房 `calc.ugrViewMode`／`calc.ugrViewHeadingDeg`，與專案一併儲存。按 **Calc room**／**Calc storey**／**Calc current view**／**Calc all** 時會使用已儲存的視向。捨棄結果會清掉已算的 UGR 數字，但不會清掉你設定的視向。
+4. 唯讀／嵌入／手機檢視可看到已儲存的模式與方位（若有），但不能改。此版不提供使用者自行放置觀測點、19 點表、窗眩光或 GR。
+
+![UGR 視向 / UGR viewing](/docs/guide/ugr-viewing.svg)
+
+On **Calculation**, with a room selected, **UGR viewing** sets how this room’s simplified CIE 117 assist glare estimate looks. It remains an **assist estimate, not certified UGR**. The default six observers, seated eye height 1.2 m, and summary UGR as the maximum of those observers stay as they are.
+
+1. **Toward room centre** (default): each observer looks horizontally toward the room AABB centre — the previous behaviour. Existing projects without the new fields keep this mode, so already-tested numbers do not change silently.
+2. **Plan heading**: type a heading in degrees. **0° = look toward plan +Y (Top north)**, clockwise in plan, the same sense as site north (`northDegCwFromPosY`). All six default observers use that same heading instead of aiming at the centre.
+3. Settings are stored on the room as `calc.ugrViewMode` / `calc.ugrViewHeadingDeg` with the project. **Calc room** / **Calc storey** / **Calc current view** / **Calc all** use the stored viewing settings. Discard results clears calculated UGR numbers but does not wipe the viewing settings.
+4. View-only / embed / mobile review can show the saved mode and heading when present, but cannot edit them. This slice does not add user-placed observers, a CIE 117 19-position table, window glare, or GR.
+
 ## 捨棄結果 / Discard results
 
 功能列的 **Discard results**（捨棄結果）與 **Calc room**、**Calc storey**、**Calc current view**、**Calc all** 同屬一組計算按鈕；唯讀專案會隱藏此指令，與其他計算操作一致。

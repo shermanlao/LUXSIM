@@ -50,9 +50,11 @@ export {
 export {
   computeUgr,
   defaultUgrObserverPositions,
+  ugrViewDirectionFromHeadingDeg,
   UGR_EYE_HEIGHT_M,
 } from "./ugr";
 export type { UgrObserverPosition } from "./ugr";
+
 export { estimateFlux } from "./direct";
 export {
   interreflectedWorkplaneBoost,

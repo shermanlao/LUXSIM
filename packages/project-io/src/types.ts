@@ -293,6 +293,18 @@ export interface RoomV2 {
     en12464TemplateId?: string;
     /** CIE 97-style MF components (product overrides overall MF when set) */
     mfBreakdown?: Partial<MfBreakdown>;
+    /**
+     * Official simplified UGR assist viewing mode for this room.
+     * Omitted or "towardRoomCentre" = look toward the room AABB centre (legacy default).
+     * "heading" = every default observer looks along `ugrViewHeadingDeg`.
+     */
+    ugrViewMode?: "towardRoomCentre" | "heading";
+    /**
+     * Plan heading in degrees when ugrViewMode is "heading".
+     * 0° = look toward plan +Y (Top north), clockwise in plan (same sense as
+     * site northDegCwFromPosY). Normalised to [0, 360).
+     */
+    ugrViewHeadingDeg?: number;
   };
 }
 

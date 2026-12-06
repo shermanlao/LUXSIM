@@ -327,7 +327,16 @@ export type {
 } from "./official-doors";
 
 export { roomToCalcOptions, clipResultsToPolygon, roomSpecFromV2 } from "./room-adapter";
-export { ugrObserverPositionsInRoom, polygonCentroid, interiorTarget } from "./ugr-observers";
+export {
+  ugrObserverPositionsInRoom,
+  polygonCentroid,
+  interiorTarget,
+  officialUgrViewMode,
+  officialUgrViewHeadingDeg,
+  normalizeUgrViewHeadingDeg,
+} from "./ugr-observers";
+export type { OfficialUgrViewMode } from "./ugr-observers";
+
 export {
   parseDxfEntities,
   parseDxfInsUnits,

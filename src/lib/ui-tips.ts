@@ -273,6 +273,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "在俯視圖上，可對目前樓層已有計算結果的房間，分別開關偽彩、等照度線與數值標籤，不必先選房間。等照度線與數值標籤可疊在偽彩上。在 3D 視圖中，灰階與偽彩是唯一互斥的顯示模式，並共用同一條可互動的照度比例尺；等照度線與數值標籤使用相同按鈕樣式，可疊在兩種模式上，繪於該房工作面高度（同一等照度模型），若隱藏工作面則繪於樓面。工作面會立即跟隨「工作面（米）」，顯示或隱藏時不會隱藏樓面、牆或燈具，也不會隱藏灰階、偽彩、等照度線或數值標籤。偽彩、等照度線與數值標籤留在俯視與 3D 的疊圖上。等照度線數值在計算分頁右側屬性欄（整個專案共用；預設收合，點開後才展開），可維持自動（依結果範圍分階）或改為自訂勒克斯值。預設包括內建 100 / 200 / 300 / 500 與 300 / 500 / 750；可套用預設，也可儲存、重新命名或刪除專案中自訂的命名預設。內建預設不會被覆寫。空白或無效的自訂列表會被拒絕，並保留上一次有效設定。唯讀專案仍會顯示已儲存的自動或自訂等照度線；編輯數值或預設會隱藏。俯視、3D、既有完整 PDF 的 2D 等照度圖，以及完整 PDF 的 3D 等照度線章節使用同一組數值。照度比例尺不變。提交變更時可能顯示「正在更新等照度線…」；平移、縮放與編輯中輸入不會重建等照度模型。沒有結果的房間不會虛構數值。完整 PDF 報告會在工作面等照度圖上包含等照度線與數值標籤，並另有 3D 等照度線章節，以相同官方視點提供專案總覽與各房間靜幀；既有 2D 等照度快照與 3D 灰階／偽彩章節會保留。",
   },
   {
+    helpKey: "room.ugrViewing",
+    title: "UGR viewing",
+    titleZh: "UGR 視向",
+    body: "Sets the simplified CIE 117 assist viewing direction for this room’s default six observers (seated eye height 1.2 m). Toward room centre keeps the legacy look. Plan heading aims every observer along one plan direction: 0° = plan +Y (Top north), clockwise, same sense as site north. Summary UGR is still the maximum of the observers. Assist estimate only — not certified UGR. Hidden editing on a view-only project.",
+    bodyZh: "設定此房預設六個觀測點（坐姿眼高 1.2 m）的簡化 CIE 117 輔助視向。「望向房間中心」維持既有行為。「平面方位」令每個觀測點沿同一平面方向望：0°＝平面 +Y（俯視北方），順時針，與場地北向相同。結果 UGR 仍取觀測點最大值。僅為輔助估計 — 非認證 UGR。唯讀專案不可編輯。",
+  },
+  {
     helpKey: "room.maintenanceFactor",
     title: "Maintenance factor (CIE 97)",
     titleZh: "維護係數（CIE 97）",
