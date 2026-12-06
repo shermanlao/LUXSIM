@@ -481,3 +481,62 @@ describe("runOfficialClientCalc — Calc storey", () => {
     expect(runSolver).not.toHaveBeenCalled();
   });
 });
+
+describe("runOfficialClientCalc — Calc current view", () => {
+  it("skips missing photometry in the view, keeps outside-view results, and writes the rest", async () => {
+    const storey = defaultSceneV2().ui.activeStoreyId;
+    const prior: ResultsV2 = {
+      version: 2,
+      byRoomId: {
+        r_out: fakeResult(55),
+        r_missing: fakeResult(42),
+      },
+    };
+    const instances = [
+      fixture("i_ok", "r_ok", storey, "lum_ok"),
+      fixture("i_missing", "r_missing", storey, "lum_missing"),
+      fixture("i_out", "r_out", storey, "lum_ok"),
+    ];
+    const scene = sceneWith(
+      [
+        room("r_ok", "Ok", storey),
+        room("r_missing", "Broken", storey),
+        room("r_out", "Outside", storey),
+      ],
+      instances,
+      "r_ok"
+    );
+    // Place Outside far away so the view AABB misses it.
+    scene.rooms = scene.rooms.map((r) =>
+      r.id === "r_out" ? { ...r, polygon: rectPolygon(50, 50, 4, 4) } : r
+    );
+    const runSolver = solverForEave(175);
+
+    const out = await runOfficialClientCalc(
+      scene,
+      prior,
+      "view",
+      {
+        ensurePhotometry: async (id) => (id === "lum_ok" ? photo : null),
+        getWatts: () => 30,
+        runSolver,
+      },
+      {
+        luminaireNames: { lum_missing: "Downlight A" },
+        viewQuery: {
+          kind: "plan",
+          storeyId: storey,
+          aabb: { minX: -1, maxX: 10, minY: -1, maxY: 10 },
+        },
+      }
+    );
+
+    expect(out.ok).toBe(true);
+    expect(out.calculatedRoomIds).toEqual(["r_ok"]);
+    expect(out.results.byRoomId.r_ok?.summary.eave).toBe(175);
+    expect(out.results.byRoomId.r_missing?.summary.eave).toBe(42);
+    expect(out.results.byRoomId.r_out?.summary.eave).toBe(55);
+    expect(out.status).toContain("Broken (missing photometry)");
+    expect(runSolver).toHaveBeenCalledTimes(1);
+  });
+});

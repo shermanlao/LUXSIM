@@ -170,6 +170,7 @@ describe("planCalcRooms", () => {
 describe("formatCalcBusyStatus", () => {
   it("uses a bilingual storey busy status", () => {
     expect(formatCalcBusyStatus("storey")).toBe("Calculating storey… / 正在計算樓層…");
+    expect(formatCalcBusyStatus("view")).toBe("Calculating current view… / 正在計算目前視圖…");
     expect(formatCalcBusyStatus("room")).toBe("Calculating on client…");
     expect(formatCalcBusyStatus("all")).toBe("Calculating on client…");
   });

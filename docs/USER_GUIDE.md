@@ -16,9 +16,9 @@ The header has a **Language** / **語言** control. The options are **English** 
 
 ## 開啟專案 / Open a project
 
-在 [Projects](/projects) 點選專案卡片，或使用 **New project**、**Open .lxm** 進入編輯器時，會出現載入對話框，顯示「Loading project…／正在載入專案…」。直接開啟專案網址時也會看到同一個對話框。載入完成、編輯器可以使用後，對話框會自行關閉；載入期間不能點背景關閉，也沒有關閉按鈕。若你最近在這部電腦的這個瀏覽器開啟過這個專案（最多 6 個最近開啟的專案），再次開啟時會立刻從本機緩存帶出專案資料和圖則，不必先等伺服器回應；這個緩存會保留到隔夜，登出時會清除。另一個瀏覽器或另一部電腦不會有這份緩存。若伺服器上有較新的版本（例如在其他分頁、裝置或由其他人儲存過），稍後會改載入伺服器上的最新內容。建立新專案或開啟 .lxm 檔（舊的 .lux、.luxsim 或 .luxsim.json 檔同樣可以開啟）時，在進入編輯器之前也會顯示同一個對話框（「Creating project…／正在建立專案…」或「Opening project file…／正在開啟專案檔…」）。其他需要較長時間的工作同樣使用這個載入對話框，例如 **Calc room**／**Calc storey**／**Calc all**、匯出 **Full PDF report**、匯入圖則或光度檔、儲存大型專案、儲存 .lxm 專案檔、從圖則偵測燈具編號、按圖則燈碼佈燈、自動佈燈的預覽或套用、產生 LDT、從 DXF 建立房間、從圖則建立樓層與房間、辨認房間（「Analysing rooms…／正在辨認房間…」）、套用圖則圖層，以及更新等照度線（「Updating isolines…／正在更新等照度線…」）。對話框會在工作進行期間顯示，完成並繪製結果後自行關閉；同樣不能點背景或關閉按鈕來取消。平移、縮放、選取、環繞旋轉 3D 視圖，或在屬性欄位輸入時，不會出現此對話框。官方專案檔副檔名為 .lxm；在 Documentation 模式按 **Save .lxm** 會開啟儲存路徑對話框（若瀏覽器支援），讓你選擇位置與檔名，再把專案名稱.lxm 與專案使用的圖則／底圖一併寫入。若取消對話框，不會另存檔案，也不會改為靜默下載。若瀏覽器沒有此對話框，或對話框因失去操作手勢／被封鎖而無法出現，則改為下載到瀏覽器的下載資料夾，讓已完成的檔案仍可取得。匯出完整 PDF 時，會在按「匯出」確認後、長時間產生報告之前先開啟儲存路徑對話框（若可用），完成後寫入該路徑；若對話框無法出現，報告完成後仍會下載。用 **Open .lxm** 在新帳戶或新工作區開啟時，會還原圖則、比例與位置，不必重新上傳。舊的 .lux、.luxsim 或 .luxsim.json 檔同樣可以開啟；沒有內嵌圖則的舊檔仍可開啟，房間、燈具、計算結果與光度檔會保留，但圖則不會被發明出來。
+在 [Projects](/projects) 點選專案卡片，或使用 **New project**、**Open .lxm** 進入編輯器時，會出現載入對話框，顯示「Loading project…／正在載入專案…」。直接開啟專案網址時也會看到同一個對話框。載入完成、編輯器可以使用後，對話框會自行關閉；載入期間不能點背景關閉，也沒有關閉按鈕。若你最近在這部電腦的這個瀏覽器開啟過這個專案（最多 6 個最近開啟的專案），再次開啟時會立刻從本機緩存帶出專案資料和圖則，不必先等伺服器回應；這個緩存會保留到隔夜，登出時會清除。另一個瀏覽器或另一部電腦不會有這份緩存。若伺服器上有較新的版本（例如在其他分頁、裝置或由其他人儲存過），稍後會改載入伺服器上的最新內容。建立新專案或開啟 .lxm 檔（舊的 .lux、.luxsim 或 .luxsim.json 檔同樣可以開啟）時，在進入編輯器之前也會顯示同一個對話框（「Creating project…／正在建立專案…」或「Opening project file…／正在開啟專案檔…」）。其他需要較長時間的工作同樣使用這個載入對話框，例如 **Calc room**／**Calc storey**／**Calc current view**／**Calc all**、匯出 **Full PDF report**、匯入圖則或光度檔、儲存大型專案、儲存 .lxm 專案檔、從圖則偵測燈具編號、按圖則燈碼佈燈、自動佈燈的預覽或套用、產生 LDT、從 DXF 建立房間、從圖則建立樓層與房間、辨認房間（「Analysing rooms…／正在辨認房間…」）、套用圖則圖層，以及更新等照度線（「Updating isolines…／正在更新等照度線…」）。對話框會在工作進行期間顯示，完成並繪製結果後自行關閉；同樣不能點背景或關閉按鈕來取消。平移、縮放、選取、環繞旋轉 3D 視圖，或在屬性欄位輸入時，不會出現此對話框。官方專案檔副檔名為 .lxm；在 Documentation 模式按 **Save .lxm** 會開啟儲存路徑對話框（若瀏覽器支援），讓你選擇位置與檔名，再把專案名稱.lxm 與專案使用的圖則／底圖一併寫入。若取消對話框，不會另存檔案，也不會改為靜默下載。若瀏覽器沒有此對話框，或對話框因失去操作手勢／被封鎖而無法出現，則改為下載到瀏覽器的下載資料夾，讓已完成的檔案仍可取得。匯出完整 PDF 時，會在按「匯出」確認後、長時間產生報告之前先開啟儲存路徑對話框（若可用），完成後寫入該路徑；若對話框無法出現，報告完成後仍會下載。用 **Open .lxm** 在新帳戶或新工作區開啟時，會還原圖則、比例與位置，不必重新上傳。舊的 .lux、.luxsim 或 .luxsim.json 檔同樣可以開啟；沒有內嵌圖則的舊檔仍可開啟，房間、燈具、計算結果與光度檔會保留，但圖則不會被發明出來。
 
-When you open a project from [Projects](/projects), after **New project** or **Open .lxm**, or by opening a project URL directly, a loading dialog shows *Loading project…* / *正在載入專案…*. It stays until the editor is ready to use, and cannot be dismissed by clicking the backdrop or a close button while the project is loading. If you recently opened this project in this browser on this computer (up to 6 recently opened projects), it reopens faster from a local cache of the project data and plan file, without waiting for the server first. That cache stays overnight and is cleared when you sign out. Another browser or computer will not have this cache. If a newer save exists on the server (from another tab, device, or teammate), the editor then refreshes to that current server version. Creating a new project or opening a .lxm file (older .lux, .luxsim and .luxsim.json files still open) shows the same dialog before the editor appears (*Creating project…* / *正在建立專案…*, or *Opening project file…* / *正在開啟專案檔…*). The same loading dialog also appears while other work that can take time is running, such as **Calc room** / **Calc storey** / **Calc all**, exporting the **Full PDF report**, importing a plan or photometry, saving a large project, saving a .lxm project file, detecting fixture codes from a plan, placing fixtures from plan codes, planning Automatic placement, generating an LDT, creating rooms from DXF, creating a storey and rooms from plan, analysing rooms (*Analysing rooms…* / *正在辨認房間…*), applying plan layers, and updating isolines (*Updating isolines…* / *正在更新等照度線…*). It stays until the result is ready to use, and cannot be dismissed by clicking the backdrop or a close button. It does not appear for pan, zoom, selection, orbiting the 3D view, or typing in property fields. The official project file extension is .lxm. **Save .lxm** in Documentation mode opens a save-path dialog (when the browser supports it) so you choose the folder and file name, then writes ProjectName.lxm including the plan underlays the project uses. Cancelling the dialog does not also download the file, and does not start a silent download. If the browser has no such dialog, or the dialog cannot appear because the user-gesture was lost or blocked, the file is downloaded to the browser’s download folder so a finished export still reaches you. For the Full PDF report, the save-path dialog opens when you confirm **Export**, before the long report build (when the browser supports it); the finished PDF is then written to that path. If the dialog cannot appear, the finished PDF still downloads after the export completes. **Open .lxm** on a new account or workspace restores those drawings with their scale and placement, so you do not need to re-upload them. Older files without embedded drawings still open, and older .lux, .luxsim and .luxsim.json files still open. Rooms, fixtures, results, and photometry are kept, and a missing plan is not invented.
+When you open a project from [Projects](/projects), after **New project** or **Open .lxm**, or by opening a project URL directly, a loading dialog shows *Loading project…* / *正在載入專案…*. It stays until the editor is ready to use, and cannot be dismissed by clicking the backdrop or a close button while the project is loading. If you recently opened this project in this browser on this computer (up to 6 recently opened projects), it reopens faster from a local cache of the project data and plan file, without waiting for the server first. That cache stays overnight and is cleared when you sign out. Another browser or computer will not have this cache. If a newer save exists on the server (from another tab, device, or teammate), the editor then refreshes to that current server version. Creating a new project or opening a .lxm file (older .lux, .luxsim and .luxsim.json files still open) shows the same dialog before the editor appears (*Creating project…* / *正在建立專案…*, or *Opening project file…* / *正在開啟專案檔…*). The same loading dialog also appears while other work that can take time is running, such as **Calc room** / **Calc storey** / **Calc current view** / **Calc all**, exporting the **Full PDF report**, importing a plan or photometry, saving a large project, saving a .lxm project file, detecting fixture codes from a plan, placing fixtures from plan codes, planning Automatic placement, generating an LDT, creating rooms from DXF, creating a storey and rooms from plan, analysing rooms (*Analysing rooms…* / *正在辨認房間…*), applying plan layers, and updating isolines (*Updating isolines…* / *正在更新等照度線…*). It stays until the result is ready to use, and cannot be dismissed by clicking the backdrop or a close button. It does not appear for pan, zoom, selection, orbiting the 3D view, or typing in property fields. The official project file extension is .lxm. **Save .lxm** in Documentation mode opens a save-path dialog (when the browser supports it) so you choose the folder and file name, then writes ProjectName.lxm including the plan underlays the project uses. Cancelling the dialog does not also download the file, and does not start a silent download. If the browser has no such dialog, or the dialog cannot appear because the user-gesture was lost or blocked, the file is downloaded to the browser’s download folder so a finished export still reaches you. For the Full PDF report, the save-path dialog opens when you confirm **Export**, before the long report build (when the browser supports it); the finished PDF is then written to that path. If the dialog cannot appear, the finished PDF still downloads after the export completes. **Open .lxm** on a new account or workspace restores those drawings with their scale and placement, so you do not need to re-upload them. Older files without embedded drawings still open, and older .lux, .luxsim and .luxsim.json files still open. Rooms, fixtures, results, and photometry are kept, and a missing plan is not invented.
 
 
 ## 儲存提醒 / Save reminder
@@ -537,7 +537,7 @@ On the **Calculation** tab, with a room selected, use **Draw vertical calculatio
 
 ## 計算樓層 / Calc storey
 
-功能列的 **Calc room**、**Calc storey**、**Calc all**、**Discard results** 是同一組官方計算按鈕；唯讀專案會隱藏整組，與其他編輯操作一致。
+功能列的 **Calc room**、**Calc storey**、**Calc current view**、**Calc all**、**Discard results** 是同一組官方計算按鈕；唯讀專案會隱藏整組，與其他編輯操作一致。
 
 1. 在左側建築樹選好目前樓層（可不必選房間）。
 2. 按 **Calc storey**（計算樓層）。狀態列會顯示「Calculating storey…／正在計算樓層…」，並使用與 **Calc room**／**Calc all** 相同的載入對話框「Calculating…／正在計算…」。
@@ -545,11 +545,11 @@ On the **Calculation** tab, with a room selected, use **Draw vertical calculatio
 4. 缺配光的房間會像 **Calc all** 一樣略過並在狀態說明（可顯示燈具名稱），仍寫入本層可計算房間的結果。沒有燈具的房間同樣略過。
 5. 若目前樓層沒有房間，或本層沒有任何可計算房間，會以雙語狀態拒絕，且不寫入新結果。
 6. 計算成功後，若選的是樓層而不是單一房間，底部結果列會用既有的樓層加總（`aggregateStoreyResults`）顯示本層合計數字。
-7. **Calc room** 仍只算目前房間；**Calc all** 仍算專案內全部房間。本操作不會新增「目前視圖」計算範圍。
+7. **Calc room** 仍只算目前房間；**Calc all** 仍算專案內全部房間；**Calc current view**（計算目前視圖）只算與目前視圖相交的房間。
 
 ![計算樓層 / Calc storey](/docs/guide/calc-storey.svg)
 
-**Calc room**, **Calc storey**, **Calc all**, and **Discard results** share the same official Calc control group on the file bar. The whole group is hidden on a view-only project, the same as other edit actions.
+**Calc room**, **Calc storey**, **Calc current view**, **Calc all**, and **Discard results** share the same official Calc control group on the file bar. The whole group is hidden on a view-only project, the same as other edit actions.
 
 1. Select the active storey in the building tree (a room selection is not required).
 2. Click **Calc storey**. The status shows *Calculating storey…* / *正在計算樓層…*, and the same loading dialog used by **Calc room** / **Calc all** appears (*Calculating…* / *正在計算…*).
@@ -557,12 +557,36 @@ On the **Calculation** tab, with a room selected, use **Draw vertical calculatio
 4. Rooms with missing photometry are skipped the same way as **Calc all**, with an explanation in the status (by luminaire name when that is the existing pattern), while results are still written for rooms on this storey that can be calculated. Rooms with no fixtures are also skipped.
 5. If the active storey has no rooms, or nothing left that can be calculated, the command refuses with a clear bilingual status and writes nothing new.
 6. After a successful storey calc, when the storey (not a single room) is selected, the bottom results strip shows this storey’s combined figures through the existing storey aggregator.
-7. **Calc room** still calculates only the active room; **Calc all** still calculates every room in the project. This increment does not add a “current view” calc scope.
+7. **Calc room** still calculates only the active room; **Calc all** still calculates every room in the project; **Calc current view** calculates only rooms that intersect the current viewport.
 
+
+## 計算目前視圖 / Calc current view
+
+功能列的 **Calc current view**（計算目前視圖）與 **Calc room**、**Calc storey**、**Calc all**、**Discard results** 同屬一組官方計算按鈕；唯讀專案會隱藏整組。
+
+1. 切換到要計算的視圖（俯視／底視、正視、側視或 3D），並平移／縮放／環繞到目標範圍。不必為此改選房間。
+2. 按 **Calc current view**。狀態列會顯示「Calculating current view…／正在計算目前視圖…」，並使用與其他 Calc 相同的載入對話框「Calculating…／正在計算…」。
+3. 只計算**目前視圖可見範圍**內、且該視圖實際顯示的房間。房間幾何與可見範圍有交集即算（部分可見也算）。俯視／底視使用平移縮放後的平面矩形（通常為目前樓層）；正視／側視使用立面可見範圍；3D 使用目前相機視錐對房間體積（平面多邊形上擠至房間高度）。3D 若已選房間而進入隔離顯示，則只考慮該房。
+4. 視圖外房間的既有結果會保留，不會被清掉或覆寫（與計算樓層保留其他樓層結果相同）。
+5. 沒有燈具的房間會略過；若已開啟官方日光且該房有窗或天窗，則仍會計算。缺配光的房間會像 **Calc storey**／**Calc all** 一樣略過並在狀態說明（可顯示燈具名稱），仍寫入視圖內可計算房間的結果。
+6. 若目前視圖沒有相交的房間，或以相交房間皆無可計算內容，會以雙語狀態拒絕，且不寫入新結果。
+7. **Calc room**、**Calc storey**、**Calc all** 的行為不變。
+
+![計算目前視圖 / Calc current view](/docs/guide/calc-current-view.svg)
+
+**Calc current view** sits in the same official Calc control group as **Calc room**, **Calc storey**, **Calc all**, and **Discard results**. The whole group is hidden on a view-only project.
+
+1. Switch to the view you want to calculate (Top / Bottom, Front, Side, or 3D) and pan / zoom / orbit to the target region. You do not need to change the active room for this command.
+2. Click **Calc current view**. The status shows *Calculating current view…* / *正在計算目前視圖…*, and the same loading dialog used by the other Calc actions appears (*Calculating…* / *正在計算…*).
+3. Only rooms that are **displayed in the current view** and whose geometry intersects the visible region are calculated. Partial visibility counts. Top / Bottom use the visible plan rectangle after pan/zoom (typically the active storey). Front / Side use the visible elevation range. 3D uses the current camera frustum against the official room volume (plan polygon extruded to room height). When 3D is isolating a selected room, only that room is considered.
+4. Existing results for rooms outside the view are kept and are not cleared or overwritten (the same idea as Calc storey keeping other storeys’ results).
+5. Rooms with no fixtures are skipped, unless official daylight is included and the room has windows and/or skylights. Rooms with missing photometry are skipped the same way as **Calc storey** / **Calc all**, with an explanation in the status (by luminaire name when that is the existing pattern), while results are still written for rooms in the view that can be calculated.
+6. If no rooms intersect the view, or nothing left in the view can be calculated, the command refuses with a clear bilingual status and writes nothing new.
+7. **Calc room**, **Calc storey**, and **Calc all** behaviour is unchanged.
 
 ## 捨棄結果 / Discard results
 
-功能列的 **Discard results**（捨棄結果）與 **Calc room**、**Calc storey**、**Calc all** 同屬一組計算按鈕；唯讀專案會隱藏此指令，與其他計算操作一致。
+功能列的 **Discard results**（捨棄結果）與 **Calc room**、**Calc storey**、**Calc current view**、**Calc all** 同屬一組計算按鈕；唯讀專案會隱藏此指令，與其他計算操作一致。
 
 1. 按 **Discard results**。若專案內沒有任何計算結果，不會出現確認對話框，狀態列會以雙語說明沒有可捨棄的結果。
 2. 若有結果，會出現確認對話框，可選擇範圍：**目前房間**（只清除目前選取房間的結果）或 **全部結果**（清除專案內所有已有結果的房間）。按 **Confirm** 才會捨棄；按 **Cancel**、Esc 或點背景則不變更。
@@ -570,7 +594,7 @@ On the **Calculation** tab, with a room selected, use **Draw vertical calculatio
 4. 確認後，所選範圍的計算結果會被清除，包括偽彩、等照度線、數值圖與結果列，直到再按 Calculate。只捨棄一間房間時，其他房間（包括其他樓層）的結果會保留。房間、燈具與幾何不會被刪除。
 5. 此操作可像其他計算寫入一樣用 **Undo** 撤銷。變更燈具時出現的捨棄確認仍然適用，並非本指令。
 
-**Discard results** sits in the same official Calc control group as **Calc room**, **Calc storey**, and **Calc all**. It is hidden on a view-only project, the same as the other Calc actions.
+**Discard results** sits in the same official Calc control group as **Calc room**, **Calc storey**, **Calc current view**, and **Calc all**. It is hidden on a view-only project, the same as the other Calc actions.
 
 1. Click **Discard results**. If the project has no calculation results, the confirmation dialog is not shown, and the status explains in English and Chinese that there is nothing to discard.
 2. If there are results, a confirmation dialog lets you choose the scope: **Current room** (clears only the active room) or **All results** (clears every room in the project that has results). **Confirm** discards that scope. **Cancel**, Esc, or clicking the backdrop leaves the results unchanged.

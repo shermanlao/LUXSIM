@@ -330,8 +330,12 @@ import {
   formatCalcEmptyError,
   planCalcRooms,
   type CalcScope,
+  type CalcViewQuery,
 } from "@/lib/editor-calc-rooms";
 import { runOfficialClientCalc } from "@/lib/official-client-calc";
+import type { TopViewQueryApi } from "@/components/editor/TopView2D";
+import type { ElevationViewQueryApi } from "@/components/editor/ElevationView2D";
+import type { Scene3dViewQueryApi } from "@/components/editor/OrbitViewBridge";
 import {
   createUndoStack,
   editorUndoKeyAction,
@@ -687,6 +691,9 @@ export function BuildingEditor({
   const cadSourceEntitiesByAssetRef = useRef<Map<string, DxfEntity[]>>(new Map());
   /** Live 3D orbit; flushed into scene.ui.camera3d on save */
   const camera3dRef = useRef<Camera3dView | null>(initialScene.ui.camera3d ?? null);
+  const topViewQueryApiRef = useRef<TopViewQueryApi | null>(null);
+  const elevViewQueryApiRef = useRef<ElevationViewQueryApi | null>(null);
+  const scene3dViewQueryApiRef = useRef<Scene3dViewQueryApi | null>(null);
   const lastSavedRef = useRef<ProjectSnapshot>(
     snapshotProject(initialName, initialScene, initialResults)
   );
@@ -3696,9 +3703,58 @@ export function BuildingEditor({
     []
   );
 
+  function currentCalcViewQuery(): CalcViewQuery | null {
+    const storeyId = scene.ui.activeStoreyId;
+    const storey = scene.storeys.find((s) => s.id === storeyId);
+    const elevationM = storey?.elevationM ?? 0;
+    const mode = scene.ui.viewMode === "bottom" ? "top" : scene.ui.viewMode;
+    if (mode === "top") {
+      const aabb = topViewQueryApiRef.current?.getVisibleWorldAabb() ?? null;
+      if (!aabb) return null;
+      return { kind: "plan", aabb, storeyId };
+    }
+    if (mode === "front" || mode === "side") {
+      const range = elevViewQueryApiRef.current?.getVisibleRange() ?? null;
+      if (!range) return null;
+      return { kind: "elevation", range, storeyId, elevationM };
+    }
+    if (mode === "persp3d") {
+      const frustum = scene3dViewQueryApiRef.current?.getFrustumQuery() ?? null;
+      if (!frustum) {
+        // Fallback when the WebGL bridge has not published yet: use the last orbit pose.
+        const cam = camera3dRef.current;
+        if (!cam) return null;
+        return {
+          kind: "persp3d",
+          frustum: {
+            position: cam.position,
+            target: cam.target,
+            fovDeg: 45,
+            aspect: 1.5,
+            near: 0.05,
+            far: 800,
+            mirrorPivotX: cam.target[0],
+          },
+          storeyId,
+          elevationM,
+          isolateRoomId: scene.ui.activeRoomId ?? null,
+        };
+      }
+      return {
+        kind: "persp3d",
+        frustum,
+        storeyId,
+        elevationM,
+        isolateRoomId: scene.ui.activeRoomId ?? null,
+      };
+    }
+    return null;
+  }
+
   async function runCalc(scope: CalcScope) {
     if (readOnly) return;
-    const plan = planCalcRooms(scene, scope);
+    const viewQuery = scope === "view" ? currentCalcViewQuery() : null;
+    const plan = planCalcRooms(scene, scope, viewQuery);
     if (!plan.ok) {
       setStatus(formatCalcEmptyError(plan));
       return;
@@ -3713,7 +3769,7 @@ export function BuildingEditor({
         results,
         scope,
         writeCalcDeps(),
-        { luminaireNames: luminaireNameMap(), bilingual: true }
+        { luminaireNames: luminaireNameMap(), bilingual: true, viewQuery }
       );
       if (!calc.ok) {
         setStatus(calc.status);
@@ -5024,6 +5080,7 @@ export function BuildingEditor({
           showRcpOverlay={showRcpOverlay && workflow === "light"}
           selectedRcpId={selectedRcpId}
           active={topViewActive}
+          viewQueryApiRef={topViewQueryApiRef}
         />
         </div>
       )}
@@ -5036,6 +5093,7 @@ export function BuildingEditor({
           selectedId={selectedId}
           onSelect={setSelectedId}
           photometry={photoCache}
+          viewQueryApiRef={elevViewQueryApiRef}
           onDropLuminaire={(id, a, z) => {
             const room = activeRoom ?? scene.rooms.find((r) => r.storeyId === scene.ui.activeStoreyId);
             if (!room) {
@@ -5063,6 +5121,7 @@ export function BuildingEditor({
           selectedId={selectedId}
           onSelect={setSelectedId}
           photometry={photoCache}
+          viewQueryApiRef={elevViewQueryApiRef}
           onDropLuminaire={(id, a, z) => {
             const room = activeRoom ?? scene.rooms.find((r) => r.storeyId === scene.ui.activeStoreyId);
             if (!room) {
@@ -5115,6 +5174,7 @@ export function BuildingEditor({
           viewReadyGeneration={scene3dReadyGeneration}
           onViewReady={markOfficialViewReady}
           onFalseColorFieldReady={markScaleFieldReady}
+          viewQueryApiRef={scene3dViewQueryApiRef}
         />
         </div>
       )}
@@ -5287,6 +5347,16 @@ export function BuildingEditor({
             {calculating && calcTarget === "storey" ? tx("Calculating… / 正在計算…") : tx("Calc storey / 計算樓層")}
           </button>
           <HelpTip helpKey="calc.storey" />
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs"
+            disabled={calculating}
+            onClick={() => void runCalc("view")}
+            title={tx("Calc current view / 計算目前視圖")}
+          >
+            {calculating && calcTarget === "view" ? tx("Calculating… / 正在計算…") : tx("Calc current view / 計算目前視圖")}
+          </button>
+          <HelpTip helpKey="calc.currentView" />
           <button
             type="button"
             className="btn btn-accent !text-xs"

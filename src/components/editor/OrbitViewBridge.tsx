@@ -3,9 +3,15 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import type { PerspectiveCamera } from "three";
 import { enforcePlanAlignedOrbit, type Camera3dView } from "@luxsim/project-io";
+import type { Persp3dFrustumQuery } from "@/lib/editor-calc-view";
 
 export type { Camera3dView };
+
+export type Scene3dViewQueryApi = {
+  getFrustumQuery: () => Persp3dFrustumQuery | null;
+};
 
 function sameView(a: Camera3dView, b: Camera3dView): boolean {
   return (
@@ -27,15 +33,22 @@ export function OrbitViewBridge({
   viewRef,
   initialView,
   frameKey,
+  mirrorPivotX,
+  viewQueryApiRef,
 }: {
   viewRef: React.MutableRefObject<Camera3dView | null>;
   initialView: Camera3dView | null;
   frameKey?: string;
+  /** Official mirrored-root pivot X (BuildingScene3D start target X). */
+  mirrorPivotX?: number;
+  viewQueryApiRef?: React.MutableRefObject<Scene3dViewQueryApi | null>;
 }) {
   const { camera, gl } = useThree();
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const appliedKey = useRef<string | undefined>(undefined);
   const navigating = useRef(false);
+  const pivotRef = useRef(mirrorPivotX ?? initialView?.target[0] ?? 0);
+  pivotRef.current = mirrorPivotX ?? initialView?.target[0] ?? pivotRef.current;
 
   useLayoutEffect(() => {
     const raw = initialView ?? viewRef.current;
@@ -91,16 +104,43 @@ export function OrbitViewBridge({
     };
     if (navigating.current) {
       viewRef.current = current;
-      return;
+    } else {
+      const aligned = enforcePlanAlignedOrbit(current);
+      if (!sameView(current, aligned)) {
+        camera.position.set(...aligned.position);
+        camera.up.set(0, 1, 0);
+        controls.update();
+      }
+      viewRef.current = aligned;
     }
-    const aligned = enforcePlanAlignedOrbit(current);
-    if (!sameView(current, aligned)) {
-      camera.position.set(...aligned.position);
-      camera.up.set(0, 1, 0);
-      controls.update();
+
+    if (viewQueryApiRef) {
+      const cam = camera as PerspectiveCamera;
+      const live = viewRef.current;
+      viewQueryApiRef.current = {
+        getFrustumQuery: () => {
+          if (!live) return null;
+          const aspect =
+            cam.aspect > 1e-6 && Number.isFinite(cam.aspect) ? cam.aspect : 1.5;
+          return {
+            position: live.position,
+            target: live.target,
+            fovDeg: cam.fov || 45,
+            aspect,
+            near: cam.near > 0 ? cam.near : 0.05,
+            far: cam.far > 0 ? cam.far : 800,
+            mirrorPivotX: pivotRef.current,
+          };
+        },
+      };
     }
-    viewRef.current = aligned;
   });
+
+  useLayoutEffect(() => {
+    return () => {
+      if (viewQueryApiRef) viewQueryApiRef.current = null;
+    };
+  }, [viewQueryApiRef]);
 
   return null;
 }

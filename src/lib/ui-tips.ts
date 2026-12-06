@@ -301,6 +301,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "以與「計算房間」和「計算全部」相同的官方客戶端求解器，計算作用中樓層的每一間房，包括牆面。其他樓層的房間不會重算，既有結果會保留。沒有燈具或缺少配光的房間會被略過，並在狀態列說明；本層仍可計算的房間會得到結果。若該樓層沒有房間，或已沒有可計算的房間，指令會以雙語狀態拒絕，且不會寫入新結果。唯讀專案中會隱藏。",
   },
   {
+    helpKey: "calc.currentView",
+    title: "Calc current view",
+    titleZh: "計算目前視圖",
+    body: "Calculates every room whose geometry intersects the visible region of the current editor viewport (Top / Bottom plan rectangle, Front / Side elevation range, or 3D camera frustum). Partial visibility counts. Only rooms displayed in that view are considered — typically the active storey, or the isolated room in 3D when a room is selected. Existing results for rooms outside the view are kept. Empty rooms and missing photometry are skipped like Calc storey / Calc all. Hidden on a view-only project.",
+    bodyZh: "計算與目前編輯器視圖可見範圍相交的每一個房間（俯視／底視平面矩形、正視／側視立面範圍，或 3D 相機視錐）。部分可見也算。只考慮該視圖實際顯示的房間——通常是目前樓層；在 3D 若已選房間則只考慮該房。視圖外房間的既有結果會保留。沒有燈具或缺少配光的房間會像計算樓層／計算全部一樣略過。唯讀專案中會隱藏。",
+  },
+  {
     helpKey: "calc.discardResults",
     title: "Discard results",
     titleZh: "捨棄結果",

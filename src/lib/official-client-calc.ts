@@ -10,6 +10,7 @@ import {
   planCalcRooms,
   type CalcRoomSkip,
   type CalcScope,
+  type CalcViewQuery,
 } from "@/lib/editor-calc-rooms";
 import {
   formatMissingPhotometryStatus,
@@ -81,22 +82,27 @@ export async function partitionRoomsByPhotometry(
 }
 
 /**
- * Official Calc room / Calc storey / Calc all path. Calc storey and Calc all
- * skip rooms that lack photometry the same way they skip empty rooms: explain
- * in the status and still write results for rooms that can be calculated. A
- * direct Calc room request still fails clearly when that room itself lacks
- * photometry (unless it is daylight-only with official windows or skylights). The scene
+ * Official Calc room / Calc storey / Calc all / Calc current view path. Calc storey,
+ * Calc all, and Calc current view skip rooms that lack photometry the same way they
+ * skip empty rooms: explain in the status and still write results for rooms that can
+ * be calculated. A direct Calc room request still fails clearly when that room itself
+ * lacks photometry (unless it is daylight-only with official windows or skylights). The scene
  * (fixtures) is never mutated. Calc storey only plans rooms on
- * `scene.ui.activeStoreyId`; other storeys’ existing results are kept.
+ * `scene.ui.activeStoreyId`; Calc current view only plans rooms that intersect the
+ * supplied view query. Existing results outside the planned set are kept.
  */
 export async function runOfficialClientCalc(
   scene: ProjectSceneV2,
   results: ResultsV2,
   scope: CalcScope,
   deps: WriteInstancesCalcDeps,
-  options?: { luminaireNames?: Record<string, string>; bilingual?: boolean }
+  options?: {
+    luminaireNames?: Record<string, string>;
+    bilingual?: boolean;
+    viewQuery?: CalcViewQuery | null;
+  }
 ): Promise<OfficialClientCalcResult> {
-  const plan = planCalcRooms(scene, scope);
+  const plan = planCalcRooms(scene, scope, options?.viewQuery);
   const skippedEmpty: OfficialCalcSkip[] = plan.skippedEmpty.map((s) => ({
     ...s,
     reason: "no-fixtures",
@@ -122,8 +128,8 @@ export async function runOfficialClientCalc(
   );
 
   // Calc room: a single-room request with missing photometry lands here with
-  // no ready rooms and fails clearly. Calc storey / Calc all skip missing
-  // photometry rooms like empty rooms when others remain.
+  // no ready rooms and fails clearly. Calc storey / Calc all / Calc current view
+  // skip missing photometry rooms like empty rooms when others remain.
   if (!readyRoomIds.length) {
     const missingLuminaireIds = [
       ...new Set(skippedMissing.flatMap((s) => s.missingLuminaireIds ?? [])),

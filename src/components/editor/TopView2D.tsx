@@ -100,6 +100,14 @@ import {
   PLAN_PAN_BUTTON,
   planViewTransform,
 } from "@/lib/plan-zoom";
+import {
+  visibleWorldAabbFromPlanScreen,
+  type PlanAabb,
+} from "@/lib/editor-calc-view";
+
+export type TopViewQueryApi = {
+  getVisibleWorldAabb: () => PlanAabb | null;
+};
 import { officialPlanIsoluxModels } from "@/lib/plan-falsecolor-layer";
 import { paintStaticPlanLayer, PLAN_DXF_STROKE } from "@/lib/plan-static-raster";
 import type { PhotometricData } from "@luxsim/photometry";
@@ -212,6 +220,8 @@ type Props = {
   onSelectVerticalCalcSurface?: (id: string | null) => void;
   onDeleteVerticalCalcSurface?: (surfaceId: string) => void;
   onCancelDrawVerticalCalcSurface?: () => void;
+  /** Optional API for Calc current view — visible plan AABB after pan/zoom. */
+  viewQueryApiRef?: React.MutableRefObject<TopViewQueryApi | null>;
 };
 
 function isTypingField(el: EventTarget | null) {
@@ -308,6 +318,7 @@ export function TopView2D({
   onSelectVerticalCalcSurface,
   onDeleteVerticalCalcSurface,
   onCancelDrawVerticalCalcSurface,
+  viewQueryApiRef,
 }: Props) {
   const anyFilletPickActive = filletPickActive || filletAllPickActive;
   const { tx } = useLocalizedText();
@@ -503,6 +514,20 @@ export function TopView2D({
       y: world.minY + world.depth - (svgY - live.oy) / live.scale,
     };
   };
+
+  useEffect(() => {
+    if (!viewQueryApiRef) return;
+    viewQueryApiRef.current = {
+      getVisibleWorldAabb: () => {
+        const live = planViewTransform(fitOx, fitOy, fitScale, viewW, viewH, liveViewRef.current);
+        if (!(live.scale > 0) || !(viewW > 0) || !(viewH > 0)) return null;
+        return visibleWorldAabbFromPlanScreen(world, live, viewW, viewH);
+      },
+    };
+    return () => {
+      viewQueryApiRef.current = null;
+    };
+  }, [viewQueryApiRef, fitOx, fitOy, fitScale, viewW, viewH, world]);
 
   function offsetAlongSegment(a: Vec2, b: Vec2, point: Vec2): number {
     const dx = b.x - a.x;

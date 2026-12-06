@@ -155,6 +155,7 @@ describe("user guide", () => {
     expect(headings).toContain("自動佈燈 / Automatic placement");
     expect(headings).toContain("照明平面圖例 / Lighting Plan legend");
     expect(headings).toContain("計算樓層 / Calc storey");
+    expect(headings).toContain("計算目前視圖 / Calc current view");
     expect(headings).toContain("捨棄結果 / Discard results");
     expect(headings).toContain("等照度線與數值圖 / Isolines and value labels");
     expect(headings).toContain("房間屬性 / Room properties");
@@ -856,6 +857,24 @@ describe("user guide", () => {
     expect(guide).toMatch(/view-only|唯讀/);
     expect(guide).toContain("![計算樓層 / Calc storey](/docs/guide/calc-storey.svg)");
     expect(existsSync(path.join(process.cwd(), "public/docs/guide/calc-storey.svg"))).toBe(true);
+  });
+
+  it("documents Calc current view for the viewport", () => {
+    expect(guide).toMatch(/計算目前視圖 \/ Calc current view/);
+    expect(guide).toMatch(/\*\*Calc current view\*\*/);
+    expect(guide).toMatch(/Calculating current view…/);
+    expect(guide).toMatch(/正在計算目前視圖…/);
+    expect(guide).toMatch(/current view|目前視圖/);
+    expect(guide).toMatch(/frustum|視錐/);
+    expect(guide).toMatch(/partial visibility|部分可見/);
+    expect(guide).toMatch(/view-only|唯讀/);
+    expect(guide).not.toMatch(/This increment does not add a .current view. calc scope/);
+    expect(guide).not.toMatch(/本操作不會新增「目前視圖」計算範圍/);
+    expect(guide).toContain("![計算目前視圖 / Calc current view](/docs/guide/calc-current-view.svg)");
+    expect(existsSync(path.join(process.cwd(), "public/docs/guide/calc-current-view.svg"))).toBe(true);
+    expect(guide).not.toMatch(/DIALux/);
+    const tips = read("src/lib/ui-tips.ts");
+    expect(tips).toContain('helpKey: "calc.currentView"');
   });
 });
 

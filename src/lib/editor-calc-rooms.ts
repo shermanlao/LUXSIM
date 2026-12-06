@@ -3,8 +3,15 @@ import {
   roomHasOfficialDaylightSources,
   type ProjectSceneV2,
 } from "@luxsim/project-io";
+import {
+  displayedRoomsForViewQuery,
+  roomIntersectsViewQuery,
+  type CalcViewQuery,
+} from "@/lib/editor-calc-view";
 
-export type CalcScope = "room" | "storey" | "all";
+export type CalcScope = "room" | "storey" | "all" | "view";
+
+export type { CalcViewQuery };
 
 export type CalcRoomSkip = { id: string; name: string };
 
@@ -25,17 +32,34 @@ export type CalcRoomsPlan =
     };
 
 /**
- * Choose rooms for Calc room / Calc storey / Calc all.
+ * Choose rooms for Calc room / Calc storey / Calc all / Calc current view.
  * Empty rooms (no fixtures) are skipped unless official daylight is included and
  * the room has official daylight sources (room windows and/or skylights). Skipping is not fatal unless none remain.
+ *
+ * For scope `"view"`, pass an explicit `viewQuery` describing the visible region
+ * of the current editor viewport. Rooms outside the view are not selected;
+ * existing results for those rooms are kept by the caller (same idea as Calc storey).
  */
-export function planCalcRooms(scene: ProjectSceneV2, scope: CalcScope): CalcRoomsPlan {
-  const rooms =
-    scope === "all"
-      ? scene.rooms
-      : scope === "storey"
-        ? scene.rooms.filter((r) => r.storeyId === scene.ui.activeStoreyId)
-        : scene.rooms.filter((r) => r.id === scene.ui.activeRoomId);
+export function planCalcRooms(
+  scene: ProjectSceneV2,
+  scope: CalcScope,
+  viewQuery?: CalcViewQuery | null
+): CalcRoomsPlan {
+  let rooms;
+  if (scope === "all") {
+    rooms = scene.rooms;
+  } else if (scope === "storey") {
+    rooms = scene.rooms.filter((r) => r.storeyId === scene.ui.activeStoreyId);
+  } else if (scope === "view") {
+    if (!viewQuery) {
+      return { ok: false, reason: "no-room", scope, roomIds: [], skippedEmpty: [] };
+    }
+    rooms = displayedRoomsForViewQuery(scene.rooms, viewQuery).filter((r) =>
+      roomIntersectsViewQuery(r, viewQuery)
+    );
+  } else {
+    rooms = scene.rooms.filter((r) => r.id === scene.ui.activeRoomId);
+  }
 
   if (!rooms.length) {
     return { ok: false, reason: "no-room", scope, roomIds: [], skippedEmpty: [] };
@@ -59,6 +83,15 @@ export function planCalcRooms(scene: ProjectSceneV2, scope: CalcScope): CalcRoom
 }
 
 export function formatCalcEmptyError(plan: Extract<CalcRoomsPlan, { ok: false }>): string {
+  if (plan.scope === "view") {
+    if (plan.reason === "no-room") {
+      return "No rooms in the current view / 目前視圖沒有房間";
+    }
+    if (plan.skippedEmpty.length === 1) {
+      return `Room “${plan.skippedEmpty[0]!.name}” in the current view has no fixtures / 目前視圖房間「${plan.skippedEmpty[0]!.name}」沒有燈具`;
+    }
+    return "No rooms in the current view have fixtures to calculate / 目前視圖沒有可計算的房間";
+  }
   if (plan.scope === "storey") {
     if (plan.reason === "no-room") {
       return "No rooms on this storey / 此樓層沒有房間";
@@ -76,6 +109,7 @@ export function formatCalcEmptyError(plan: Extract<CalcRoomsPlan, { ok: false }>
 }
 
 export function formatCalcBusyStatus(scope: CalcScope): string {
+  if (scope === "view") return "Calculating current view… / 正在計算目前視圖…";
   if (scope === "storey") return "Calculating storey… / 正在計算樓層…";
   return "Calculating on client…";
 }
@@ -147,7 +181,7 @@ export function calcStatusTone(
   if (!status) return null;
   const lower = status.toLowerCase();
   if (
-    /fail|missing photometry|no fixtures|select or create|select a room first|no calculation results to discard|缺少|失敗|no rooms on this storey|此樓層沒有|請先選房間|沒有可捨棄的計算結果/.test(
+    /fail|missing photometry|no fixtures|select or create|select a room first|no calculation results to discard|缺少|失敗|no rooms on this storey|此樓層沒有|請先選房間|沒有可捨棄的計算結果|no rooms in the current view|目前視圖沒有/.test(
       lower
     ) ||
     lower.includes("no rooms have fixtures")

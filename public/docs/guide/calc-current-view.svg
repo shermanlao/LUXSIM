@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" role="img" aria-labelledby="t d">
+  <title id="t">Calc current view</title>
+  <desc id="d">Calc current view calculates rooms that intersect the visible viewport and keeps results outside the view unchanged.</desc>
+  <rect width="840" height="300" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="20" y="16" width="380" height="210" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="36" y="42" fill="#e8eef2" font-size="13">Current viewport · 目前視圖</text>
+    <rect x="48" y="58" width="220" height="130" rx="4" fill="none" stroke="#7ec8e3" stroke-dasharray="6 4"/>
+    <rect x="60" y="72" width="110" height="70" rx="4" fill="#1a2c38" stroke="#c45c26" stroke-width="2"/>
+    <text x="72" y="112" fill="#7ec8e3" font-size="11">Room A · in view</text>
+    <rect x="150" y="100" width="100" height="70" rx="4" fill="#1a2c38" stroke="#c45c26" stroke-width="2"/>
+    <text x="158" y="140" fill="#7ec8e3" font-size="11">Room B · partial</text>
+    <rect x="280" y="72" width="90" height="70" rx="4" fill="#152029" stroke="#4a5c68"/>
+    <text x="288" y="112" fill="#8aa0ad" font-size="11">Room C · kept</text>
+    <text x="48" y="210" fill="#8aa0ad" font-size="11">Outside view → results kept / 視圖外結果保留</text>
+
+    <rect x="420" y="16" width="400" height="210" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="436" y="42" fill="#e8eef2" font-size="13">Calc current view / 計算目前視圖</text>
+    <text x="436" y="70" fill="#c5d0d6" font-size="12">1. Pan / zoom / orbit the view</text>
+    <text x="436" y="92" fill="#c5d0d6" font-size="12">2. Click Calc current view</text>
+    <text x="436" y="114" fill="#c5d0d6" font-size="12">3. Intersecting rooms recalculate</text>
+    <text x="436" y="136" fill="#c5d0d6" font-size="12">4. Outside-view results kept</text>
+    <text x="436" y="158" fill="#c5d0d6" font-size="12">5. Top · Front/Side · 3D frustum</text>
+    <text x="436" y="190" fill="#8aa0ad" font-size="11">Same solver as Calc room / storey / all</text>
+    <text x="436" y="208" fill="#8aa0ad" font-size="11">與 Calc room／storey／all 同一官方計算路徑</text>
+
+    <text x="20" y="258" fill="#e8eef2" font-size="13">Calc current view recalculates only rooms visible in the viewport; others stay as they were.</text>
+    <text x="20" y="280" fill="#8aa0ad" font-size="12">計算目前視圖只重算視圖內房間；視圖外的既有結果會保留。</text>
+  </g>
+</svg>

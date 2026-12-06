@@ -14,6 +14,14 @@ import {
   planViewTransform,
 } from "@/lib/plan-zoom";
 import {
+  visibleElevationRangeFromScreen,
+  type ElevationRange,
+} from "@/lib/editor-calc-view";
+
+export type ElevationViewQueryApi = {
+  getVisibleRange: () => ElevationRange | null;
+};
+import {
   OFFICIAL_PLAN_FIT_MARGIN,
   OFFICIAL_PLAN_VIEW_H,
   OFFICIAL_PLAN_VIEW_W,
@@ -32,6 +40,8 @@ type Props = {
   readOnly?: boolean;
   /** When false, hide lighting fixture symbols and do not let them take hits. Default shown. */
   showFixtures?: boolean;
+  /** Optional API for Calc current view — visible elevation range after pan/zoom. */
+  viewQueryApiRef?: React.MutableRefObject<ElevationViewQueryApi | null>;
 };
 
 /** Front: X–Z plane; Side: Y–Z plane */
@@ -46,6 +56,7 @@ export function ElevationView2D({
   photometry,
   readOnly = false,
   showFixtures = true,
+  viewQueryApiRef,
 }: Props) {
   const { tx } = useLocalizedText();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -128,6 +139,28 @@ export function ElevationView2D({
     const z = elev + height - ((sy - live.oy) / live.scale - padM);
     return { a, z };
   }
+
+  useEffect(() => {
+    if (!viewQueryApiRef) return;
+    viewQueryApiRef.current = {
+      getVisibleRange: () => {
+        const live = planViewTransform(fitOx, fitOy, fitScale, viewW, viewH, liveViewRef.current);
+        if (!(live.scale > 0) || !(viewW > 0) || !(viewH > 0)) return null;
+        return visibleElevationRangeFromScreen(mode, {
+          minA,
+          elev,
+          storeyHeightM: height,
+          padM,
+          transform: live,
+          viewW,
+          viewH,
+        });
+      },
+    };
+    return () => {
+      viewQueryApiRef.current = null;
+    };
+  }, [viewQueryApiRef, mode, minA, elev, height, padM, fitOx, fitOy, fitScale, viewW, viewH]);
 
   return (
     <div

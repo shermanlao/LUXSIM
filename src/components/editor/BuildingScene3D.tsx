@@ -17,7 +17,7 @@ import type {
 import { editorRoomCamera, officialDisplayIlluminanceResults, officialStoreyOutlineRing, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
-import { OrbitViewBridge } from "./OrbitViewBridge";
+import { OrbitViewBridge, type Scene3dViewQueryApi } from "./OrbitViewBridge";
 import { PlanUnderlay3D } from "./PlanUnderlay3D";
 import { LuminaireBodyMesh } from "./LuminaireBody";
 import { FixtureEmissionGizmo } from "./FixtureEmissionGizmo";
@@ -279,6 +279,7 @@ export function BuildingScene3D({
   onViewReady,
   onFalseColorFieldReady,
   readOnly = false,
+  viewQueryApiRef,
 }: {
   scene: ProjectSceneV2;
   results: ResultsV2 | null;
@@ -309,6 +310,8 @@ export function BuildingScene3D({
   /** Called after a frame with the applied false-colour / greyscale field. */
   onFalseColorFieldReady?: () => void;
   readOnly?: boolean;
+  /** Optional API for Calc current view — live camera frustum. */
+  viewQueryApiRef?: React.MutableRefObject<Scene3dViewQueryApi | null>;
 }) {
   const storeyId = scene.ui.activeStoreyId;
   const storey = scene.storeys.find((s) => s.id === storeyId);
@@ -516,6 +519,8 @@ export function BuildingScene3D({
           viewRef={viewRef}
           initialView={startView}
           frameKey={`${storeyId ?? ""}:${isolateId ?? ""}`}
+          mirrorPivotX={startView.target[0]}
+          viewQueryApiRef={viewQueryApiRef}
         />
       </Canvas>
     </div>
