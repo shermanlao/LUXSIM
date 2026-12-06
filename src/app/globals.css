@@ -14,16 +14,18 @@
   --font-display: "Fraunces", Georgia, serif;
   --font-body: "Source Sans 3", "Segoe UI", sans-serif;
   /* Official chrome stacking (not a z-index arms race with modal layers).
-     Header and editor chrome sit above the plan/canvas; floating HelpTips
-     and the Account menu sit above the header; fullscreen (100) and
-     official modal/wait backdrops (200–210) stay above those popovers.
-     Fullscreen lifts .cad-body via body.official-editor-fullscreen so the
-     fixed Exit fullscreen control is not trapped under the site header. */
+     Header and editor chrome sit above the plan/canvas; the fixed fullscreen
+     plan viewport is 100. Docked left/right rails sit above that viewport
+     (101) so Calculation property clicks are not stolen. Floating HelpTips
+     and the Account menu sit above the fullscreen plan (110). Official
+     modal/wait backdrops stay at 200–210. Fullscreen also lifts .cad-body
+     so Exit fullscreen is not trapped under the site header. */
   --official-stack-editor: 0;
   --official-stack-chrome: 20;
   --official-stack-header: 40;
-  --official-stack-popover: 80;
   --official-stack-fullscreen: 100;
+  --official-stack-fullscreen-rails: 101;
+  --official-stack-popover: 110;
 }
 
 @theme inline {
@@ -287,7 +289,8 @@ a {
 
 /* Lift the editor body stacking context above the site header while the
    official fullscreen viewport is open, so Exit fullscreen receives clicks.
-   Popovers (80) stay below; official modal/wait backdrops (200–210) stay above. */
+   Docked rails sit above the fixed plan; HelpTips/Account (popover) sit above
+   the plan; official modal/wait backdrops (200–210) stay above those. */
 body.official-editor-fullscreen .cad-body {
   z-index: var(--official-stack-fullscreen);
 }
@@ -299,6 +302,34 @@ body.official-editor-fullscreen .cad-body {
   background: #0f1c24;
   display: flex;
   flex-direction: column;
+}
+
+/* Do not let the fixed plan cover the docked Building / Calculation rails.
+   Clicks on Calculation property controls must hit the rail, not the plan.
+   View-cluster (Exit fullscreen) stays in the centre column, still clickable. */
+body.official-editor-fullscreen .cad-left,
+body.official-editor-fullscreen .cad-right {
+  position: relative;
+  z-index: var(--official-stack-fullscreen-rails);
+  pointer-events: auto;
+}
+
+/* Desktop grid: keep the fixed viewport inside the centre column gutters so
+   it does not paint over the rails (z-index alone is not enough for hit tests
+   when the fixed box is inset:0). */
+@media (min-width: 1101px) {
+  body.official-editor-fullscreen .cad-body:not(.cad-body--no-left):not(.cad-body--min-left) .editor-fullscreen-viewport {
+    left: 248px;
+  }
+  body.official-editor-fullscreen .cad-body.cad-body--min-left .editor-fullscreen-viewport {
+    left: 28px;
+  }
+  body.official-editor-fullscreen .cad-body:not(.cad-body--no-right):not(.cad-body--min-right) .editor-fullscreen-viewport {
+    right: 288px;
+  }
+  body.official-editor-fullscreen .cad-body.cad-body--min-right .editor-fullscreen-viewport {
+    right: 28px;
+  }
 }
 
 

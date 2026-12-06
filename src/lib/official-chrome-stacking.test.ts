@@ -116,7 +116,7 @@ function zIndexValue(decls: Record<string, string>, vars: Record<string, string>
   const raw = decls["z-index"];
   expect(raw, `missing z-index in ${JSON.stringify(decls)}`).toBeDefined();
   const trimmed = raw.trim();
-  const varMatch = trimmed.match(/^var\((--official-stack-(?:editor|chrome|header|popover|fullscreen))\)$/);
+  const varMatch = trimmed.match(/^var\((--official-stack-(?:editor|chrome|header|popover|fullscreen(?:-rails)?))\)$/);
   if (varMatch) return cssNumber(vars[varMatch[1]]);
   return cssNumber(trimmed);
 }
@@ -130,16 +130,21 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
     const editor = cssNumber(vars["--official-stack-editor"]);
     const chrome = cssNumber(vars["--official-stack-chrome"]);
     const header = cssNumber(vars["--official-stack-header"]);
-    const popover = cssNumber(vars["--official-stack-popover"]);
     const fullscreen = cssNumber(vars["--official-stack-fullscreen"]);
+    const rails = cssNumber(vars["--official-stack-fullscreen-rails"]);
+    const popover = cssNumber(vars["--official-stack-popover"]);
     expect(editor).toBeLessThan(chrome);
     expect(chrome).toBeLessThan(header);
-    expect(header).toBeLessThan(popover);
-    expect(popover).toBeLessThan(fullscreen);
+    expect(header).toBeLessThan(fullscreen);
+    expect(fullscreen).toBeLessThan(rails);
+    expect(rails).toBeLessThan(popover);
     expect(fullscreen).toBe(100);
+    expect(rails).toBe(101);
+    expect(popover).toBe(110);
     expect(header).toBeLessThan(100);
     expect(header).toBeLessThan(200);
     expect(fullscreen).toBeLessThan(200);
+    expect(popover).toBeLessThan(200);
   });
 
   it("gives the app header a stacking context above the editor and visible overflow for the Account menu", () => {
@@ -228,7 +233,7 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
     const liftedBody = mergedDecls(rules, "body.official-editor-fullscreen .cad-body");
     expect(zIndexValue(liftedBody, vars)).toBe(fullscreenZ);
     expect(zIndexValue(liftedBody, vars)).toBeGreaterThan(headerZ);
-    expect(zIndexValue(liftedBody, vars)).toBeGreaterThan(cssNumber(vars["--official-stack-popover"]));
+    expect(cssNumber(vars["--official-stack-popover"])).toBeGreaterThan(zIndexValue(liftedBody, vars));
     expect(zIndexValue(liftedBody, vars)).toBeLessThan(200);
 
     const viewbarFs = mergedDecls(rules, ".editor-view-cluster .editor-viewbar__fullscreen");
@@ -262,6 +267,48 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
     const wait = read("src/components/OfficialWaitDialog.tsx");
     expect(wait).not.toMatch(/onClick/);
     expect(wait).not.toMatch(/<button/i);
+  });
+
+  it("lets Calculation property controls receive clicks in official fullscreen", () => {
+    const fullscreenZ = cssNumber(vars["--official-stack-fullscreen"]);
+    const railsZ = cssNumber(vars["--official-stack-fullscreen-rails"]);
+    const popoverZ = cssNumber(vars["--official-stack-popover"]);
+
+    const leftRail = mergedDecls(rules, "body.official-editor-fullscreen .cad-left");
+    const rightRail = mergedDecls(rules, "body.official-editor-fullscreen .cad-right");
+    expect(leftRail.position).toBe("relative");
+    expect(rightRail.position).toBe("relative");
+    expect(zIndexValue(leftRail, vars)).toBe(railsZ);
+    expect(zIndexValue(rightRail, vars)).toBe(railsZ);
+    expect(railsZ).toBeGreaterThan(fullscreenZ);
+    expect((leftRail["pointer-events"] ?? "").toLowerCase()).toBe("auto");
+    expect((rightRail["pointer-events"] ?? "").toLowerCase()).toBe("auto");
+
+    // Desktop gutters keep the fixed plan inside the centre column so it does
+    // not paint over Calculation property draw / name / height / tilt controls.
+    expect(css).toMatch(
+      /body\.official-editor-fullscreen \.cad-body:not\(\.cad-body--no-right\):not\(\.cad-body--min-right\) \.editor-fullscreen-viewport\s*\{[^}]*right:\s*288px/s,
+    );
+    expect(css).toMatch(
+      /body\.official-editor-fullscreen \.cad-body:not\(\.cad-body--no-left\):not\(\.cad-body--min-left\) \.editor-fullscreen-viewport\s*\{[^}]*left:\s*248px/s,
+    );
+    expect(css).toMatch(
+      /body\.official-editor-fullscreen \.cad-body\.cad-body--min-right \.editor-fullscreen-viewport\s*\{[^}]*right:\s*28px/s,
+    );
+    expect(css).toMatch(
+      /body\.official-editor-fullscreen \.cad-body\.cad-body--min-left \.editor-fullscreen-viewport\s*\{[^}]*left:\s*28px/s,
+    );
+
+    // HelpTips / Account stay above the fullscreen plan so rail tips are not covered.
+    expect(popoverZ).toBeGreaterThan(railsZ);
+    expect(popoverZ).toBeGreaterThan(fullscreenZ);
+
+    const editor = read("src/components/editor/BuildingEditor.tsx");
+    expect(editor).toContain('data-cad-right-rail=""');
+    expect(editor).toContain("editor-fullscreen-viewport");
+    // Exit fullscreen stays inside the view cluster (centre column), not under the right rail.
+    expect(editor).toContain('tx("Exit fullscreen / 退出全螢幕")');
+    expect(editor).toContain("editor-viewbar__fullscreen");
   });
 
   it("portals official HelpTips so rail and viewport overflow cannot clip them", () => {
