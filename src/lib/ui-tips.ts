@@ -113,6 +113,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "先選取房間，再於俯視圖點選角點，以毫米輸入高度（內部以米儲存）畫水平計算面。輸入毫米長度可鎖定下一點；Shift 限制為 90°。點近第一點閉合。Esc 取消未完成點選且不退出全螢幕。高度限制在 0 至房間高度。與作業區（僅工作面）及自動天花網格不同。法線向上，朝向有用受光空間。",
   },
   {
+    helpKey: "tool.drawTiltedCalcSurface",
+    title: "Draw tilted calculation surface",
+    titleZh: "繪製傾斜計算面",
+    body: "With a room selected, click corners on the Top plan to draw a tilted calculation surface (simple polygon). Type a millimetre length to lock the next point; Shift constrains to 90°. Click near the first point to close. Esc cancels an unfinished pick without exiting fullscreen. Set reference height (mm), tilt from horizontal (0–89°), and plan heading of the slope (0° = +Y, clockwise) in Calculation properties. Normals are perpendicular to the plane and face into the useful lit volume (upward-biased). Distinct from horizontal and vertical calculation surfaces.",
+    bodyZh: "先選取房間，再於俯視圖點選角點畫傾斜計算面（簡單多邊形）。輸入毫米長度可鎖定下一點；Shift 限制為 90°。點近第一點閉合。Esc 取消未完成點選且不退出全螢幕。在計算屬性設定參考高度（毫米）、相對水平傾角（0–89°）與平面坡向（0° = +Y，順時針）。法線垂直於平面，朝向有用受光空間（偏向上）。與水平及垂直計算面不同。",
+  },
+  {
     helpKey: "tool.drawVerticalCalcSurface",
     title: "Draw vertical calculation surface",
     titleZh: "繪製垂直計算面",

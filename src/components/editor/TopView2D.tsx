@@ -39,6 +39,7 @@ import {
   officialTaskAreasOf,
   officialCalcSurfacesOf,
   officialVerticalCalcSurfacesOf,
+  officialTiltedCalcSurfacesOf,
   pointInOrOnPolygon,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
@@ -129,6 +130,7 @@ type Props = {
   onDrawTaskAreaPolygon?: (points: Vec2[]) => void;
   onDrawCalcSurfacePolygon?: (points: Vec2[]) => void;
   onDrawVerticalCalcSurfacePolyline?: (points: Vec2[]) => void;
+  onDrawTiltedCalcSurfacePolygon?: (points: Vec2[]) => void;
   onMoveRoom?: (roomId: string, dx: number, dy: number) => void;
   onSetRoomPolygon?: (roomId: string, polygon: Vec2[], opts?: { discrete?: boolean }) => void;
   onVertexStretchStatus?: (status: string) => void;
@@ -220,6 +222,10 @@ type Props = {
   onSelectVerticalCalcSurface?: (id: string | null) => void;
   onDeleteVerticalCalcSurface?: (surfaceId: string) => void;
   onCancelDrawVerticalCalcSurface?: () => void;
+  selectedTiltedCalcSurfaceId?: string | null;
+  onSelectTiltedCalcSurface?: (id: string | null) => void;
+  onDeleteTiltedCalcSurface?: (surfaceId: string) => void;
+  onCancelDrawTiltedCalcSurface?: () => void;
   /** Optional API for Calc current view — visible plan AABB after pan/zoom. */
   viewQueryApiRef?: React.MutableRefObject<TopViewQueryApi | null>;
 };
@@ -245,6 +251,7 @@ export function TopView2D({
   onDrawTaskAreaPolygon,
   onDrawCalcSurfacePolygon,
   onDrawVerticalCalcSurfacePolyline,
+  onDrawTiltedCalcSurfacePolygon,
   onMoveRoom,
   onSetRoomPolygon,
   onVertexStretchStatus,
@@ -318,6 +325,10 @@ export function TopView2D({
   onSelectVerticalCalcSurface,
   onDeleteVerticalCalcSurface,
   onCancelDrawVerticalCalcSurface,
+  selectedTiltedCalcSurfaceId = null,
+  onSelectTiltedCalcSurface,
+  onDeleteTiltedCalcSurface,
+  onCancelDrawTiltedCalcSurface,
   viewQueryApiRef,
 }: Props) {
   const anyFilletPickActive = filletPickActive || filletAllPickActive;
@@ -382,12 +393,14 @@ export function TopView2D({
   const drawingTaskArea = scene.ui.tool === "drawTaskArea";
   const drawingCalcSurface = scene.ui.tool === "drawCalcSurface";
   const drawingVerticalCalcSurface = scene.ui.tool === "drawVerticalCalcSurface";
+  const drawingTiltedCalcSurface = scene.ui.tool === "drawTiltedCalcSurface";
   const drawing =
     ((scene.ui.tool === "drawRoom" || drawingContour) &&
       officialDrawRoomAllowed(underlay)) ||
     drawingTaskArea ||
     drawingCalcSurface ||
-    drawingVerticalCalcSurface;
+    drawingVerticalCalcSurface ||
+    drawingTiltedCalcSurface;
   const activeStorey = scene.storeys.find((s) => s.id === storeyId);
   const storeyOutlines = useMemo(
     () => (activeStorey?.outline ? [activeStorey.outline] : []),
@@ -556,6 +569,10 @@ export function TopView2D({
     () => officialVerticalCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
     [scene.verticalCalcSurfaces, storeyId]
   );
+  const storeyTiltedCalcSurfaces = useMemo(
+    () => officialTiltedCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
+    [scene.tiltedCalcSurfaces, storeyId]
+  );
   const storeyDoors = officialDoorsOnStorey(scene, storeyId);
 
   const dxfWorldEntities = useMemo(
@@ -609,7 +626,9 @@ export function TopView2D({
     if (drawingContour && onDrawStoreyContour) onDrawStoreyContour(points);
     else if (drawingTaskArea && onDrawTaskAreaPolygon) onDrawTaskAreaPolygon(points);
     else if (drawingCalcSurface && onDrawCalcSurfacePolygon) onDrawCalcSurfacePolygon(points);
-    else if (drawingVerticalCalcSurface && onDrawVerticalCalcSurfacePolyline) {
+    else if (drawingTiltedCalcSurface && onDrawTiltedCalcSurfacePolygon) {
+      onDrawTiltedCalcSurfacePolygon(points);
+    } else if (drawingVerticalCalcSurface && onDrawVerticalCalcSurfacePolyline) {
       onDrawVerticalCalcSurfacePolyline(points);
     } else onDrawRoomPolygon(points);
     setDraft([]);
@@ -731,6 +750,11 @@ export function TopView2D({
         onCancelDrawCalcSurface?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "drawTiltedCalcSurface") {
+        e.preventDefault();
+        onCancelDrawTiltedCalcSurface?.();
+        return;
+      }
       if (e.key === "Escape" && scene.ui.tool === "drawVerticalCalcSurface") {
         e.preventDefault();
         onCancelDrawVerticalCalcSurface?.();
@@ -774,6 +798,17 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteVerticalCalcSurface(selectedVerticalCalcSurfaceId);
+        return;
+      }
+
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedTiltedCalcSurfaceId &&
+        onDeleteTiltedCalcSurface &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteTiltedCalcSurface(selectedTiltedCalcSurfaceId);
         return;
       }
       if (
@@ -1936,6 +1971,7 @@ export function TopView2D({
                 if (
                   drawing ||
                   scene.ui.tool === "drawCalcSurface" ||
+                  scene.ui.tool === "drawTiltedCalcSurface" ||
                   scene.ui.tool === "drawVerticalCalcSurface" ||
                   scene.ui.tool === "drawTaskArea"
                 )
@@ -1955,6 +1991,50 @@ export function TopView2D({
           );
         })}
 
+
+        {storeyTiltedCalcSurfaces.map((surface) => {
+          const selected = surface.id === selectedTiltedCalcSurfaceId;
+          const pts = surface.polygon
+            .map((p) => {
+              const s = toScreen(p.x, p.y);
+              return `${s.x},${s.y}`;
+            })
+            .join(" ");
+          return (
+            <polygon
+              key={`tcsurf-${surface.id}`}
+              data-tilted-calc-surface=""
+              points={pts}
+              fill={selected ? "rgba(100,180,220,0.22)" : "rgba(70,140,180,0.14)"}
+              stroke={selected ? "#64b4dc" : "#468cb4"}
+              strokeWidth={selected ? 2 : 1.25}
+              strokeDasharray="6 3"
+              style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || readOnly) return;
+                if (
+                  drawing ||
+                  scene.ui.tool === "drawCalcSurface" ||
+                  scene.ui.tool === "drawTiltedCalcSurface" ||
+                  scene.ui.tool === "drawVerticalCalcSurface" ||
+                  scene.ui.tool === "drawTaskArea"
+                )
+                  return;
+                if (scene.ui.tool !== "select") return;
+                e.stopPropagation();
+                onSelectTiltedCalcSurface?.(surface.id);
+                onSelectCalcSurface?.(null);
+                onSelectVerticalCalcSurface?.(null);
+                onSelectTaskArea?.(null);
+                onSelectRoom?.(surface.roomId);
+                onSelect?.(null);
+                onSelectWindow?.(null);
+                onSelectDoor?.(null);
+                onSelectSkylight?.(null);
+              }}
+            />
+          );
+        })}
 
         {storeyVerticalCalcSurfaces.map((surface) => {
           const selected = surface.id === selectedVerticalCalcSurfaceId;
@@ -1979,6 +2059,7 @@ export function TopView2D({
                 if (
                   drawing ||
                   scene.ui.tool === "drawCalcSurface" ||
+                  scene.ui.tool === "drawTiltedCalcSurface" ||
                   scene.ui.tool === "drawVerticalCalcSurface" ||
                   scene.ui.tool === "drawTaskArea"
                 )

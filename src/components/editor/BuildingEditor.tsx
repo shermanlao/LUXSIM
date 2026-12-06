@@ -87,6 +87,16 @@ import {
   VERTICAL_CALC_SURFACE_REFUSE_HEIGHT_STATUS,
   CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
   CALC_SURFACE_REFUSE_HEIGHT_STATUS,
+  officialTiltedCalcSurfacesOf,
+  officialTiltedCalcSurfacesForRoom,
+  officialAddTiltedCalcSurface,
+  officialRenameTiltedCalcSurface,
+  officialSetTiltedCalcSurfacePlane,
+  officialDeleteTiltedCalcSurface,
+  TILTED_CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_HEIGHT_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_TILT_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_HEADING_STATUS,
   ADD_SKYLIGHT_HINT_STATUS,
   OFFICIAL_DEFAULT_SKYLIGHT_WIDTH_M,
   OFFICIAL_DEFAULT_SKYLIGHT_DEPTH_M,
@@ -450,6 +460,7 @@ import {
   IconDrawTaskArea,
   IconDrawCalcSurface,
   IconDrawVerticalCalcSurface,
+  IconDrawTiltedCalcSurface,
   IconCalibrate,
   IconDrawRoom,
   IconRect,
@@ -596,6 +607,10 @@ export function BuildingEditor({
   const [selectedVerticalCalcSurfaceId, setSelectedVerticalCalcSurfaceId] = useState<string | null>(null);
   const [verticalCalcBottomMm, setVerticalCalcBottomMm] = useState("0");
   const [verticalCalcTopMm, setVerticalCalcTopMm] = useState("2800");
+  const [selectedTiltedCalcSurfaceId, setSelectedTiltedCalcSurfaceId] = useState<string | null>(null);
+  const [tiltedCalcHeightMm, setTiltedCalcHeightMm] = useState("750");
+  const [tiltedCalcTiltDeg, setTiltedCalcTiltDeg] = useState("30");
+  const [tiltedCalcHeadingDeg, setTiltedCalcHeadingDeg] = useState("0");
   const [windowWidthMm, setWindowWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_WIDTH_M))));
   const [windowHeightMm, setWindowHeightMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_HEIGHT_M))));
   const [windowSillMm, setWindowSillMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_SILL_M))));
@@ -731,6 +746,8 @@ export function BuildingEditor({
     officialCalcSurfacesOf(scene).find((s) => s.id === selectedCalcSurfaceId) ?? null;
   const selectedVerticalCalcSurface =
     officialVerticalCalcSurfacesOf(scene).find((s) => s.id === selectedVerticalCalcSurfaceId) ?? null;
+  const selectedTiltedCalcSurface =
+    officialTiltedCalcSurfacesOf(scene).find((s) => s.id === selectedTiltedCalcSurfaceId) ?? null;
   const activeRoom = scene.rooms.find((r) => r.id === scene.ui.activeRoomId) ?? null;
   const activeRoomTaskAreas = activeRoom
     ? officialTaskAreasForRoom(scene, activeRoom.id)
@@ -740,6 +757,9 @@ export function BuildingEditor({
     : [];
   const activeRoomVerticalCalcSurfaces = activeRoom
     ? officialVerticalCalcSurfacesForRoom(scene, activeRoom.id)
+    : [];
+  const activeRoomTiltedCalcSurfaces = activeRoom
+    ? officialTiltedCalcSurfacesForRoom(scene, activeRoom.id)
     : [];
   const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
   const storeyAggregate = useMemo(
@@ -1446,6 +1466,19 @@ export function BuildingEditor({
         );
       }
     }
+    if (tool === "drawTiltedCalcSurface") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(TILTED_CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      } else {
+        const room = scene.rooms.find((r) => r.id === scene.ui.activeRoomId);
+        if (room) {
+          setTiltedCalcHeightMm(String(Math.round(mToMm(room.workplaneHeightM))));
+        }
+        setStatus(
+          "Click corners on the Top plan to draw a tilted calculation surface. Close on the start. Esc cancels. / 在俯視圖點選角點畫傾斜計算面。閉合起點。Esc 取消。"
+        );
+      }
+    }
   }
 
   function windowPlaceDims() {
@@ -1988,6 +2021,130 @@ export function BuildingEditor({
     });
     if (selectedVerticalCalcSurfaceId === surfaceId) setSelectedVerticalCalcSurfaceId(null);
   }
+
+  function drawTiltedCalcSurfacePolygon(points: Vec2[]) {
+    if (readOnly) return;
+    const roomId = scene.ui.activeRoomId;
+    if (!roomId) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      return;
+    }
+    const heightM = parseLengthToM(tiltedCalcHeightMm);
+    if (heightM == null) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const tiltDeg = Number(tiltedCalcTiltDeg);
+    if (!Number.isFinite(tiltDeg)) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_TILT_STATUS);
+      return;
+    }
+    const headingDeg = Number(tiltedCalcHeadingDeg);
+    if (!Number.isFinite(headingDeg)) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_HEADING_STATUS);
+      return;
+    }
+    const id = nid("tcsurf");
+    const preview = officialAddTiltedCalcSurface(scene, {
+      id,
+      roomId,
+      polygon: points,
+      heightM,
+      tiltDeg,
+      headingDeg,
+    });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddTiltedCalcSurface(s, {
+        id,
+        roomId,
+        polygon: points,
+        heightM,
+        tiltDeg,
+        headingDeg,
+      });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedTiltedCalcSurfaceId(id);
+    setSelectedCalcSurfaceId(null);
+    setSelectedVerticalCalcSurfaceId(null);
+    setSelectedTaskAreaId(null);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedTiltedCalcSurface(name: string) {
+    if (readOnly || !selectedTiltedCalcSurfaceId) return;
+    const preview = officialRenameTiltedCalcSurface(scene, selectedTiltedCalcSurfaceId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameTiltedCalcSurface(s, selectedTiltedCalcSurfaceId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "tilted-calc-surface-name" }
+    );
+  }
+
+  function setSelectedTiltedCalcPlaneFromFields(rawHeight: string, rawTilt: string, rawHeading: string) {
+    if (readOnly || !selectedTiltedCalcSurfaceId) return;
+    setTiltedCalcHeightMm(rawHeight);
+    setTiltedCalcTiltDeg(rawTilt);
+    setTiltedCalcHeadingDeg(rawHeading);
+    const heightM = parseLengthToM(rawHeight);
+    if (heightM == null) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const tiltDeg = Number(rawTilt);
+    if (!Number.isFinite(tiltDeg)) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_TILT_STATUS);
+      return;
+    }
+    const headingDeg = Number(rawHeading);
+    if (!Number.isFinite(headingDeg)) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_HEADING_STATUS);
+      return;
+    }
+    const preview = officialSetTiltedCalcSurfacePlane(scene, selectedTiltedCalcSurfaceId, {
+      heightM,
+      tiltDeg,
+      headingDeg,
+    });
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialSetTiltedCalcSurfacePlane(s, selectedTiltedCalcSurfaceId, {
+          heightM,
+          tiltDeg,
+          headingDeg,
+        });
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "tilted-calc-surface-plane" }
+    );
+  }
+
+  function deleteTiltedCalcSurfaceById(surfaceId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteTiltedCalcSurface(scene, surfaceId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteTiltedCalcSurface(s, surfaceId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedTiltedCalcSurfaceId === surfaceId) setSelectedTiltedCalcSurfaceId(null);
+  }
+
 
   function drawStoreyContour(points: Vec2[]) {
     if (refuseUncalibratedDrawRoom()) return;
@@ -4982,6 +5139,7 @@ export function BuildingEditor({
               setSelectedTaskAreaId(null);
               setSelectedCalcSurfaceId(null);
               setSelectedVerticalCalcSurfaceId(null);
+              setSelectedTiltedCalcSurfaceId(null);
             }
           }}
           onAddSkylightAt={addSkylightAtPoint}
@@ -4996,6 +5154,7 @@ export function BuildingEditor({
               setSelectedSkylightId(null);
               setSelectedCalcSurfaceId(null);
               setSelectedVerticalCalcSurfaceId(null);
+              setSelectedTiltedCalcSurfaceId(null);
             }
           }}
           onDeleteTaskArea={deleteTaskAreaById}
@@ -5003,6 +5162,7 @@ export function BuildingEditor({
           onSelectCalcSurface={(id) => {
             setSelectedCalcSurfaceId(id);
             setSelectedVerticalCalcSurfaceId(null);
+            setSelectedTiltedCalcSurfaceId(null);
             if (id) {
               setSelectedWindowId(null);
               setSelectedDoorId(null);
@@ -5019,6 +5179,7 @@ export function BuildingEditor({
           onSelectVerticalCalcSurface={(id) => {
             setSelectedVerticalCalcSurfaceId(id);
             setSelectedCalcSurfaceId(null);
+            setSelectedTiltedCalcSurfaceId(null);
             setSelectedTaskAreaId(null);
             setSelectedWindowId(null);
             setSelectedDoorId(null);
@@ -5034,6 +5195,27 @@ export function BuildingEditor({
           onDeleteVerticalCalcSurface={deleteVerticalCalcSurfaceById}
           onCancelDrawVerticalCalcSurface={() => selectEditorTool("select")}
           onDrawVerticalCalcSurfacePolyline={drawVerticalCalcSurfacePolyline}
+          selectedTiltedCalcSurfaceId={selectedTiltedCalcSurfaceId}
+          onSelectTiltedCalcSurface={(id) => {
+            setSelectedTiltedCalcSurfaceId(id);
+            setSelectedCalcSurfaceId(null);
+            setSelectedVerticalCalcSurfaceId(null);
+            setSelectedTaskAreaId(null);
+            setSelectedWindowId(null);
+            setSelectedDoorId(null);
+            setSelectedSkylightId(null);
+            if (id) {
+              const surf = officialTiltedCalcSurfacesOf(scene).find((s) => s.id === id);
+              if (surf) {
+                setTiltedCalcHeightMm(String(Math.round(mToMm(surf.heightM))));
+                setTiltedCalcTiltDeg(String(surf.tiltDeg));
+                setTiltedCalcHeadingDeg(String(surf.headingDeg));
+              }
+            }
+          }}
+          onDeleteTiltedCalcSurface={deleteTiltedCalcSurfaceById}
+          onCancelDrawTiltedCalcSurface={() => selectEditorTool("select")}
+          onDrawTiltedCalcSurfacePolygon={drawTiltedCalcSurfacePolygon}
           photometry={photoCache}
           onDropLuminaire={(id, x, y) => placeAt(id, x, y)}
           onMoveInstance={(id, x, y) => moveInstance(id, x, y)}
@@ -6533,6 +6715,157 @@ export function BuildingEditor({
                       </button>
                     </div>
                   )}
+
+                  <div className="flex items-center gap-1 pt-1">
+                    <button
+                      type="button"
+                      data-help-key="tool.drawTiltedCalcSurface"
+                      className={`btn w-full !text-xs justify-start ${
+                        scene.ui.tool === "drawTiltedCalcSurface" ? "btn-accent" : "btn-secondary"
+                      }`}
+                      onClick={() => selectEditorTool("drawTiltedCalcSurface")}
+                    >
+                      <IconDrawTiltedCalcSurface className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Draw tilted calculation surface / 繪製傾斜計算面")}
+                    </button>
+                    <HelpTip helpKey="tool.drawTiltedCalcSurface" />
+                  </div>
+                  <label className="label mb-0">{tx("Reference height (mm) / 參考高度（毫米）")}</label>
+                  <OfficialMaybeInput
+                    readOnly={readOnly}
+                    className="input"
+                    value={
+                      selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                        ? String(Math.round(mToMm(selectedTiltedCalcSurface.heightM)))
+                        : tiltedCalcHeightMm
+                    }
+                    onChange={(e) => {
+                      const tilt =
+                        selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                          ? String(selectedTiltedCalcSurface.tiltDeg)
+                          : tiltedCalcTiltDeg;
+                      const heading =
+                        selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                          ? String(selectedTiltedCalcSurface.headingDeg)
+                          : tiltedCalcHeadingDeg;
+                      if (selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id) {
+                        setSelectedTiltedCalcPlaneFromFields(e.target.value, tilt, heading);
+                      } else {
+                        setTiltedCalcHeightMm(e.target.value);
+                      }
+                    }}
+                    onBlur={endCoalesce}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="label mb-0">{tx("Tilt (°) / 傾角（度）")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={
+                          selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                            ? String(selectedTiltedCalcSurface.tiltDeg)
+                            : tiltedCalcTiltDeg
+                        }
+                        onChange={(e) => {
+                          const height =
+                            selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                              ? String(Math.round(mToMm(selectedTiltedCalcSurface.heightM)))
+                              : tiltedCalcHeightMm;
+                          const heading =
+                            selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                              ? String(selectedTiltedCalcSurface.headingDeg)
+                              : tiltedCalcHeadingDeg;
+                          if (selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id) {
+                            setSelectedTiltedCalcPlaneFromFields(height, e.target.value, heading);
+                          } else {
+                            setTiltedCalcTiltDeg(e.target.value);
+                          }
+                        }}
+                        onBlur={endCoalesce}
+                      />
+                    </div>
+                    <div>
+                      <label className="label mb-0">{tx("Heading (°) / 坡向（度）")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={
+                          selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                            ? String(selectedTiltedCalcSurface.headingDeg)
+                            : tiltedCalcHeadingDeg
+                        }
+                        onChange={(e) => {
+                          const height =
+                            selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                              ? String(Math.round(mToMm(selectedTiltedCalcSurface.heightM)))
+                              : tiltedCalcHeightMm;
+                          const tilt =
+                            selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                              ? String(selectedTiltedCalcSurface.tiltDeg)
+                              : tiltedCalcTiltDeg;
+                          if (selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id) {
+                            setSelectedTiltedCalcPlaneFromFields(height, tilt, e.target.value);
+                          } else {
+                            setTiltedCalcHeadingDeg(e.target.value);
+                          }
+                        }}
+                        onBlur={endCoalesce}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-[var(--muted)]">
+                    {tx(
+                      "Tilted plane; height 0–room height; tilt 0–89°; heading 0°=+Y CW. / 傾斜面；高度 0–房間高度；傾角 0–89°；坡向 0°=+Y 順時針。"
+                    )}
+                  </p>
+                  {activeRoomTiltedCalcSurfaces.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="label mb-0">{tx("Tilted calculation surfaces / 傾斜計算面")}</p>
+                      {activeRoomTiltedCalcSurfaces.map((surface) => {
+                        const selected = surface.id === selectedTiltedCalcSurfaceId;
+                        return (
+                          <button
+                            key={surface.id}
+                            type="button"
+                            className={`btn w-full !text-xs justify-start ${
+                              selected ? "btn-accent" : "btn-secondary"
+                            }`}
+                            onClick={() => {
+                              setSelectedTiltedCalcSurfaceId(surface.id);
+                              setSelectedCalcSurfaceId(null);
+                              setSelectedVerticalCalcSurfaceId(null);
+                              setSelectedTaskAreaId(null);
+                              setTiltedCalcHeightMm(String(Math.round(mToMm(surface.heightM))));
+                              setTiltedCalcTiltDeg(String(surface.tiltDeg));
+                              setTiltedCalcHeadingDeg(String(surface.headingDeg));
+                            }}
+                          >
+                            {surface.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id && (
+                    <div className="space-y-1">
+                      <label className="label">{tx("Tilted calculation surface name / 傾斜計算面名稱")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={selectedTiltedCalcSurface.name}
+                        onChange={(e) => renameSelectedTiltedCalcSurface(e.target.value)}
+                        onBlur={endCoalesce}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteTiltedCalcSurfaceById(selectedTiltedCalcSurface.id)}
+                      >
+                        {tx("Delete tilted calculation surface / 刪除傾斜計算面")}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
               <p className="label mb-0">{tx("Area / 面積")}</p>
@@ -7482,6 +7815,12 @@ export function BuildingEditor({
             : null
         }
         selectedVerticalCalcSurfaceId={selectedVerticalCalcSurfaceId}
+        tiltedCalcSurfaceResults={
+          stripRoomForDisplay
+            ? results.tiltedCalcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
+        selectedTiltedCalcSurfaceId={selectedTiltedCalcSurfaceId}
         calcSurfaceResults={
           stripRoomForDisplay
             ? results.calcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null

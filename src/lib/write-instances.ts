@@ -6,6 +6,7 @@ import {
   calculateSceneRoomTaskAreas,
   calculateSceneRoomCalcSurfaces,
   calculateSceneRoomVerticalCalcSurfaces,
+  calculateSceneRoomTiltedCalcSurfaces,
   clipResultsToPolygon,
   combineElectricAndDaylight,
   officialEnergyOf,
@@ -86,6 +87,13 @@ export function clearResultsForRooms(
       delete nextVertical[id];
     }
     next.verticalCalcSurfacesByRoomId = nextVertical;
+  }
+  if (results.tiltedCalcSurfacesByRoomId) {
+    const nextTilted = { ...results.tiltedCalcSurfacesByRoomId };
+    for (const id of roomIds) {
+      delete nextTilted[id];
+    }
+    next.tiltedCalcSurfacesByRoomId = nextTilted;
   }
   if (results.ceilingsByRoomId) {
     const nextCeilings = { ...results.ceilingsByRoomId };
@@ -171,6 +179,7 @@ export async function runClientCalcForRooms(
   const nextTaskAreas = { ...(results.taskAreasByRoomId ?? {}) };
   const nextCalcSurfaces = { ...(results.calcSurfacesByRoomId ?? {}) };
   const nextVerticalCalcSurfaces = { ...(results.verticalCalcSurfacesByRoomId ?? {}) };
+  const nextTiltedCalcSurfaces = { ...(results.tiltedCalcSurfacesByRoomId ?? {}) };
   const nextCeilings = { ...(results.ceilingsByRoomId ?? {}) };
   const nextDaylight = { ...(results.daylightByRoomId ?? {}) };
   const nextCombined = { ...(results.combinedByRoomId ?? {}) };
@@ -251,6 +260,19 @@ export async function runClientCalcForRooms(
         delete nextVerticalCalcSurfaces[room.id];
       }
       try {
+        nextTiltedCalcSurfaces[room.id] = calculateSceneRoomTiltedCalcSurfaces(
+          scene,
+          room,
+          inst,
+          photometry,
+          watts,
+          officialEnergyOf(scene)
+        );
+        if (!nextTiltedCalcSurfaces[room.id]?.length) delete nextTiltedCalcSurfaces[room.id];
+      } catch {
+        delete nextTiltedCalcSurfaces[room.id];
+      }
+      try {
         const ceiling = calculateRoomCeiling({
           room,
           instances: inst,
@@ -269,6 +291,7 @@ export async function runClientCalcForRooms(
       delete nextTaskAreas[room.id];
       delete nextCalcSurfaces[room.id];
       delete nextVerticalCalcSurfaces[room.id];
+      delete nextTiltedCalcSurfaces[room.id];
       delete nextCeilings[room.id];
     }
 
@@ -297,6 +320,9 @@ export async function runClientCalcForRooms(
     ...(Object.keys(nextCalcSurfaces).length ? { calcSurfacesByRoomId: nextCalcSurfaces } : {}),
     ...(Object.keys(nextVerticalCalcSurfaces).length
       ? { verticalCalcSurfacesByRoomId: nextVerticalCalcSurfaces }
+      : {}),
+    ...(Object.keys(nextTiltedCalcSurfaces).length
+      ? { tiltedCalcSurfacesByRoomId: nextTiltedCalcSurfaces }
       : {}),
     ...(Object.keys(nextCeilings).length ? { ceilingsByRoomId: nextCeilings } : {}),
     ...(Object.keys(nextDaylight).length ? { daylightByRoomId: nextDaylight } : {}),

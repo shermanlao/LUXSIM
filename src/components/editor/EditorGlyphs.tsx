@@ -192,3 +192,19 @@ export function IconDrawVerticalCalcSurface({ className = "w-4 h-4" }: { classNa
     </svg>
   );
 }
+
+export function IconDrawTiltedCalcSurface({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M3 18L10 6h11v12H3z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeDasharray="2 2"
+      />
+      <path d="M10 6l7 12" stroke="currentColor" strokeWidth="1.4" opacity="0.85" />
+      <path d="M5 16h6" stroke="currentColor" strokeWidth="1.3" opacity="0.7" />
+    </svg>
+  );
+}
+

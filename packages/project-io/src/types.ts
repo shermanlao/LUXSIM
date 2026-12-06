@@ -274,6 +274,34 @@ export interface OfficialVerticalCalcSurface {
   topM: number;
 }
 
+/**
+ * Official user-drawn tilted / arbitrary-plane calculation surface.
+ * Plan polygon plus reference height at the polygon centroid, tilt from
+ * horizontal (degrees), and plan heading of the slope (0° = plan +Y,
+ * clockwise — same sense as site northDegCwFromPosY). Height/tilt/heading
+ * are typed in the editor (mm / deg); scene stores metres and degrees.
+ * Illuminance normal is perpendicular to the plane and points into the
+ * useful lit volume (upward-biased: nz ≥ 0 for tilt in [0, 89°]).
+ */
+export interface OfficialTiltedCalcSurface {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  /** Default "Tilted calculation surface N / 傾斜計算面 N"; user may rename. */
+  name: string;
+  /** Simple polygon in plan metres. */
+  polygon: Vec2[];
+  /** Reference height at the polygon centroid, metres, in [0, room.heightM]. */
+  heightM: number;
+  /** Tilt from horizontal in degrees, clamped to [0, 89]. */
+  tiltDeg: number;
+  /**
+   * Plan heading of the downslope in degrees: 0° = +Y, clockwise.
+   * Normalised to [0, 360).
+   */
+  headingDeg: number;
+}
+
 export interface RoomV2 {
   id: string;
   storeyId: string;
@@ -486,6 +514,12 @@ export interface ProjectSceneV2 {
    */
   verticalCalcSurfaces?: OfficialVerticalCalcSurface[];
   /**
+   * Official user-drawn tilted / arbitrary-plane calculation surfaces.
+   * Omitted on older projects (treated as none). Distinct from horizontal
+   * and vertical calculation surfaces.
+   */
+  tiltedCalcSurfaces?: OfficialTiltedCalcSurface[];
+  /**
    * Official indoor daylight settings (CIE overcast first slice).
    * Omitted on older projects (treated as daylight off).
    */
@@ -503,7 +537,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawCalcSurface" | "drawVerticalCalcSurface";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
@@ -673,6 +707,40 @@ export interface VerticalCalcSurfaceResult {
   };
 }
 
+/** User-drawn tilted / arbitrary-plane calculation surface result. */
+export interface TiltedCalcSurfaceResult {
+  id: string;
+  roomId: string;
+  tiltedCalcSurfaceId: string;
+  name: string;
+  /** Surface polygon in world XY (same as the scene object). */
+  polygon: Vec2[];
+  /** Reference height at polygon centroid (metres). */
+  heightM: number;
+  tiltDeg: number;
+  headingDeg: number;
+  /** Into useful lit volume; perpendicular to the tilted plane (nz ≥ 0). */
+  normal: { x: number; y: number; z: number };
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    /** Sample heights (row-major) on the tilted plane; metres. */
+    z: number[];
+    /** Row-major lux; samples outside the surface polygon are 0 and excluded from summary. */
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+}
+
 /** Automatic horizontal ceiling calculation surface — stored beside workplane / walls / task areas. */
 export interface CeilingSurfaceResult {
   id: string;
@@ -713,6 +781,8 @@ export interface ResultsV2 {
   calcSurfacesByRoomId?: Record<string, CalcSurfaceResult[]>;
   /** User-drawn vertical calculation-surface results keyed by roomId. Absent on older projects. */
   verticalCalcSurfacesByRoomId?: Record<string, VerticalCalcSurfaceResult[]>;
+  /** User-drawn tilted calculation-surface results keyed by roomId. Absent on older projects. */
+  tiltedCalcSurfacesByRoomId?: Record<string, TiltedCalcSurfaceResult[]>;
   /** Automatic ceiling calculation surfaces keyed by roomId. Absent on older projects. */
   ceilingsByRoomId?: Record<string, CeilingSurfaceResult>;
   /**

@@ -29,6 +29,7 @@ export type {
   OfficialTaskArea,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
+  OfficialTiltedCalcSurface,
   OfficialWindowHostKind,
   EditorWorkflowMode,
   WallSurfaceResult,
@@ -36,6 +37,7 @@ export type {
   TaskAreaResult,
   CalcSurfaceResult,
   VerticalCalcSurfaceResult,
+  TiltedCalcSurfaceResult,
   CeilingSurfaceResult,
 } from "./types";
 export { normalizeWorkflowMode, WORKFLOW_MODES } from "./editor-workflow";
@@ -1149,3 +1151,54 @@ export {
   calculateSceneRoomVerticalCalcSurfaces,
 } from "./vertical-calc-surface-calc";
 export type { CalculateVerticalCalcSurfacesInput } from "./vertical-calc-surface-calc";
+
+export {
+  TILTED_CALC_SURFACE_MIN_AREA_M2,
+  TILTED_CALC_SURFACE_MAX_TILT_DEG,
+  TILTED_CALC_SURFACE_ADDED_STATUS,
+  TILTED_CALC_SURFACE_RENAMED_STATUS,
+  TILTED_CALC_SURFACE_PLANE_STATUS,
+  TILTED_CALC_SURFACE_DELETED_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_VERTICES_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_CROSS_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_AREA_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_OUTSIDE_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_VOLUME_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_MISSING_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_EMPTY_NAME_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_HEIGHT_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_TILT_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_HEADING_STATUS,
+  officialTiltedCalcSurfacesOf,
+  officialTiltedCalcSurfacesForRoom,
+  officialDefaultTiltedCalcSurfaceName,
+  officialNextTiltedCalcSurfaceName,
+  officialClampTiltedCalcSurfaceHeightM,
+  officialClampTiltedCalcSurfaceTiltDeg,
+  officialNormalizeTiltedCalcSurfaceHeadingDeg,
+  officialTiltedCalcSurfaceCentroid,
+  officialTiltedCalcSurfaceNormal,
+  officialTiltedCalcSurfaceZAt,
+  officialTiltedCalcSurfaceLiesInRoom,
+  officialTiltedCalcSurfaceInRoomVolume,
+  officialValidateTiltedCalcSurface,
+  officialNormalizeTiltedCalcSurfaces,
+  officialAddTiltedCalcSurface,
+  officialRenameTiltedCalcSurface,
+  officialSetTiltedCalcSurfacePlane,
+  officialDeleteTiltedCalcSurface,
+} from "./official-tilted-calc-surfaces";
+export type {
+  OfficialTiltedCalcSurfaceRefuseReason,
+  OfficialAddTiltedCalcSurfaceResult,
+  OfficialUpdateTiltedCalcSurfaceResult,
+} from "./official-tilted-calc-surfaces";
+
+export {
+  tiltedCalcSurfaceGridAxes,
+  calculateRoomTiltedCalcSurfaces,
+  calculateSceneRoomTiltedCalcSurfaces,
+} from "./tilted-calc-surface-calc";
+export type { CalculateTiltedCalcSurfacesInput } from "./tilted-calc-surface-calc";
+

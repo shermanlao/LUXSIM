@@ -11,7 +11,7 @@ import {
   type En12464Check,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
-import type { CalcSurfaceResult, CeilingSurfaceResult, TaskAreaResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
+import type { CalcSurfaceResult, CeilingSurfaceResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
 type Props = {
@@ -39,6 +39,7 @@ type Props = {
   /** User-drawn calculation-surface summaries for the active room (optional). */
   calcSurfaceResults?: CalcSurfaceResult[] | null;
   verticalCalcSurfaceResults?: VerticalCalcSurfaceResult[] | null;
+  tiltedCalcSurfaceResults?: TiltedCalcSurfaceResult[] | null;
   /** Automatic ceiling summary for the active room (optional; workplane metrics stay). */
   ceilingResult?: CeilingSurfaceResult | null;
   /** Selected task area id — that area's figures are emphasised when present. */
@@ -46,6 +47,7 @@ type Props = {
   /** Selected calculation surface id — that surface's figures are emphasised when present. */
   selectedCalcSurfaceId?: string | null;
   selectedVerticalCalcSurfaceId?: string | null;
+  selectedTiltedCalcSurfaceId?: string | null;
 };
 
 export function EditorResultsStrip({
@@ -65,10 +67,12 @@ export function EditorResultsStrip({
   taskAreaResults = null,
   calcSurfaceResults = null,
   verticalCalcSurfaceResults = null,
+  tiltedCalcSurfaceResults = null,
   ceilingResult = null,
   selectedTaskAreaId = null,
   selectedCalcSurfaceId = null,
   selectedVerticalCalcSurfaceId = null,
+  selectedTiltedCalcSurfaceId = null,
 }: Props) {
   const { tx } = useLocalizedText();
   const mf = clampMf(maintenanceFactor);
@@ -253,6 +257,19 @@ export function EditorResultsStrip({
               label={`${selected ? "★ " : ""}${tx("Vertical calculation surface / 垂直計算面")} · ${s.name}`}
               value={`${s.summary.eave.toFixed(0)} lx`}
               sub={`${s.bottomM.toFixed(2)}–${s.topM.toFixed(2)} m · Emin ${s.summary.emin.toFixed(0)} · Emax ${s.summary.emax.toFixed(0)} · Uo ${s.summary.uo.toFixed(2)}`}
+            />
+          );
+        })}
+        {(tiltedCalcSurfaceResults ?? []).map((s) => {
+          const selected =
+            selectedTiltedCalcSurfaceId != null &&
+            s.tiltedCalcSurfaceId === selectedTiltedCalcSurfaceId;
+          return (
+            <Metric
+              key={s.id}
+              label={`${selected ? "★ " : ""}${tx("Tilted calculation surface / 傾斜計算面")} · ${s.name}`}
+              value={`${s.summary.eave.toFixed(0)} lx`}
+              sub={`${s.heightM.toFixed(2)} m · ${s.tiltDeg.toFixed(0)}° · Emin ${s.summary.emin.toFixed(0)} · Emax ${s.summary.emax.toFixed(0)} · Uo ${s.summary.uo.toFixed(2)}`}
             />
           );
         })}

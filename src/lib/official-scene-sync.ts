@@ -8,8 +8,10 @@ import type {
   OfficialTaskArea,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
+  OfficialTiltedCalcSurface,
   CalcSurfaceResult,
   VerticalCalcSurfaceResult,
+  TiltedCalcSurfaceResult,
   OfficialWindow,
   ProjectSceneV2,
   RcpDetectionProposal,
@@ -36,6 +38,7 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "taskAreas",
   "calcSurfaces",
   "verticalCalcSurfaces",
+  "tiltedCalcSurfaces",
   "underlays",
   "fixtureCodeMap",
   "rcpProposals",
@@ -44,6 +47,7 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "taskAreaResults",
   "calcSurfaceResults",
   "verticalCalcSurfaceResults",
+  "tiltedCalcSurfaceResults",
   "name",
   "fixtureLibraryIds",
   "uiPersist",
@@ -76,6 +80,7 @@ export type OfficialSyncDocument = {
   taskAreas: OfficialTaskArea[];
   calcSurfaces: OfficialCalcSurface[];
   verticalCalcSurfaces: OfficialVerticalCalcSurface[];
+  tiltedCalcSurfaces: OfficialTiltedCalcSurface[];
   underlays: OfficialSyncUnderlay[];
   fixtureLibraryIds: string[];
   fixtureCodeMap: FixtureCodeMapRule[];
@@ -163,6 +168,7 @@ export function officialSyncDocumentFrom(input: {
     taskAreas: scene.taskAreas ?? [],
     calcSurfaces: scene.calcSurfaces ?? [],
     verticalCalcSurfaces: scene.verticalCalcSurfaces ?? [],
+    tiltedCalcSurfaces: scene.tiltedCalcSurfaces ?? [],
     underlays: scene.underlays.map(officialStripUnderlayEntities),
     fixtureLibraryIds: scene.fixtureLibraryIds,
     fixtureCodeMap: scene.fixtureCodeMap ?? [],
@@ -193,6 +199,7 @@ export function officialApplySyncDocumentToScene(
     taskAreas: doc.taskAreas,
     calcSurfaces: doc.calcSurfaces,
     verticalCalcSurfaces: doc.verticalCalcSurfaces,
+    tiltedCalcSurfaces: doc.tiltedCalcSurfaces,
     underlays: doc.underlays.map((underlay) => {
       const dxfEntities = dxfById.get(underlay.id);
       return dxfEntities !== undefined ? { ...underlay, dxfEntities } : underlay;
@@ -480,6 +487,18 @@ export function officialMergeSyncDocuments(args: {
     label,
     overlaps
   );
+  const tiltedCalcSurfaceRows = officialMergeIdList(
+    {
+      collection: "tiltedCalcSurfaceResults",
+      idOf: (row) => row.id,
+      base: recordByRoom(args.base.results.tiltedCalcSurfacesByRoomId),
+      current: recordByRoom(args.current.results.tiltedCalcSurfacesByRoomId),
+      incoming: recordByRoom(args.incoming.results.tiltedCalcSurfacesByRoomId),
+    },
+    user,
+    label,
+    overlaps
+  );
 
   const doc: OfficialSyncDocument = {
     name,
@@ -495,6 +514,11 @@ export function officialMergeSyncDocuments(args: {
       "verticalCalcSurfaces",
       (row: OfficialVerticalCalcSurface) => row.id,
       "verticalCalcSurfaces"
+    ),
+    tiltedCalcSurfaces: mergeList(
+      "tiltedCalcSurfaces",
+      (row: OfficialTiltedCalcSurface) => row.id,
+      "tiltedCalcSurfaces"
     ),
     underlays: mergeList("underlays", (row: OfficialSyncUnderlay) => row.id, "underlays"),
     fixtureCodeMap: mergeList("fixtureCodeMap", (row: FixtureCodeMapRule) => row.id, "fixtureCodeMap"),
@@ -520,6 +544,11 @@ export function officialMergeSyncDocuments(args: {
             verticalCalcSurfaceRows as Array<{ id: string; value: VerticalCalcSurfaceResult[] }>
           )
         : args.current.results.verticalCalcSurfacesByRoomId,
+      tiltedCalcSurfacesByRoomId: tiltedCalcSurfaceRows.length
+        ? toRecord(
+            tiltedCalcSurfaceRows as Array<{ id: string; value: TiltedCalcSurfaceResult[] }>
+          )
+        : args.current.results.tiltedCalcSurfacesByRoomId,
     },
     uiPersist,
   };
@@ -546,6 +575,13 @@ export function officialMergeSyncDocuments(args: {
     !args.incoming.results.verticalCalcSurfacesByRoomId
   ) {
     delete doc.results.verticalCalcSurfacesByRoomId;
+  }
+  if (
+    !tiltedCalcSurfaceRows.length &&
+    !args.current.results.tiltedCalcSurfacesByRoomId &&
+    !args.incoming.results.tiltedCalcSurfacesByRoomId
+  ) {
+    delete doc.results.tiltedCalcSurfacesByRoomId;
   }
   return { doc, overlaps: officialPruneResolvedOverlaps(doc, overlaps) };
 }
@@ -593,6 +629,8 @@ export function officialSyncValueAt(
       return doc.results.calcSurfacesByRoomId?.[id] ?? { __deleted: true };
     case "verticalCalcSurfaceResults":
       return doc.results.verticalCalcSurfacesByRoomId?.[id] ?? { __deleted: true };
+    case "tiltedCalcSurfaceResults":
+      return doc.results.tiltedCalcSurfacesByRoomId?.[id] ?? { __deleted: true };
     case "storeys":
       return doc.storeys.find((row) => row.id === id) ?? { __deleted: true };
     case "rooms":
@@ -611,6 +649,8 @@ export function officialSyncValueAt(
       return doc.calcSurfaces.find((row) => row.id === id) ?? { __deleted: true };
     case "verticalCalcSurfaces":
       return doc.verticalCalcSurfaces.find((row) => row.id === id) ?? { __deleted: true };
+    case "tiltedCalcSurfaces":
+      return doc.tiltedCalcSurfaces.find((row) => row.id === id) ?? { __deleted: true };
     case "underlays":
       return doc.underlays.find((row) => row.id === id) ?? { __deleted: true };
     case "fixtureCodeMap":
@@ -732,6 +772,7 @@ export function officialPutSyncValue(
     taskAreas: doc.taskAreas.slice(),
     calcSurfaces: doc.calcSurfaces.slice(),
     verticalCalcSurfaces: doc.verticalCalcSurfaces.slice(),
+    tiltedCalcSurfaces: doc.tiltedCalcSurfaces.slice(),
     underlays: doc.underlays.slice(),
     fixtureLibraryIds: doc.fixtureLibraryIds.slice(),
     fixtureCodeMap: doc.fixtureCodeMap.slice(),
@@ -749,6 +790,9 @@ export function officialPutSyncValue(
         : undefined,
       verticalCalcSurfacesByRoomId: doc.results.verticalCalcSurfacesByRoomId
         ? { ...doc.results.verticalCalcSurfacesByRoomId }
+        : undefined,
+      tiltedCalcSurfacesByRoomId: doc.results.tiltedCalcSurfacesByRoomId
+        ? { ...doc.results.tiltedCalcSurfacesByRoomId }
         : undefined,
     },
     uiPersist: { ...doc.uiPersist },
@@ -829,6 +873,20 @@ export function officialPutSyncValue(
         delete next.results.verticalCalcSurfacesByRoomId;
       }
       return next;
+    case "tiltedCalcSurfaceResults":
+      if (!next.results.tiltedCalcSurfacesByRoomId) next.results.tiltedCalcSurfacesByRoomId = {};
+      if (deleted) delete next.results.tiltedCalcSurfacesByRoomId[id];
+      else
+        next.results.tiltedCalcSurfacesByRoomId[id] = value as NonNullable<
+          ResultsV2["tiltedCalcSurfacesByRoomId"]
+        >[string];
+      if (
+        next.results.tiltedCalcSurfacesByRoomId &&
+        Object.keys(next.results.tiltedCalcSurfacesByRoomId).length === 0
+      ) {
+        delete next.results.tiltedCalcSurfacesByRoomId;
+      }
+      return next;
     case "storeys":
       next.storeys = replace(next.storeys, (row) => row.id);
       return next;
@@ -855,6 +913,9 @@ export function officialPutSyncValue(
       return next;
     case "verticalCalcSurfaces":
       next.verticalCalcSurfaces = replace(next.verticalCalcSurfaces, (row) => row.id);
+      return next;
+    case "tiltedCalcSurfaces":
+      next.tiltedCalcSurfaces = replace(next.tiltedCalcSurfaces, (row) => row.id);
       return next;
     case "underlays":
       next.underlays = replace(next.underlays, (row) => row.id);
@@ -898,6 +959,8 @@ export function officialSyncCollectionLabel(collection: OfficialSyncCollection):
     taskAreas: "Task area / 作業區",
     calcSurfaces: "Calculation surface / 計算面",
     verticalCalcSurfaces: "Vertical calculation surface / 垂直計算面",
+    tiltedCalcSurfaces: "Tilted calculation surface / 傾斜計算面",
+    tiltedCalcSurfaceResults: "Tilted calculation surface results / 傾斜計算面結果",
     underlays: "Plan / 圖則",
     fixtureCodeMap: "Fixture code map / 燈具代碼對照",
     rcpProposals: "Plan detection / 圖則偵測",

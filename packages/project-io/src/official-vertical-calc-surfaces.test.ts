@@ -232,9 +232,10 @@ describe("guide and gap mention vertical calculation surfaces", () => {
     const gap = readFileSync(path.join(process.cwd(), "docs/DIALUX_GAP.md"), "utf8");
     expect(guide).toMatch(/Draw vertical calculation surface/);
     expect(guide).toMatch(/垂直計算面/);
-    expect(guide).toMatch(/Tilted \/ arbitrary-plane surfaces are still not available/);
+    expect(guide).toMatch(/Draw tilted calculation surface/);
     expect(gap).toMatch(/Official user-drawn vertical calculation surfaces/);
     expect(gap).not.toMatch(/Custom vertical surfaces are not yet available/);
-    expect(gap).toMatch(/Tilted \/ arbitrary-plane surfaces are not yet available/);
+    expect(gap).toMatch(/Official user-drawn tilted/);
+    expect(gap).not.toMatch(/Tilted \/ arbitrary-plane surfaces are not yet available/);
   });
 });
