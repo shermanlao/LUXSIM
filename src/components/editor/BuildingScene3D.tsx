@@ -14,9 +14,10 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialStoreyOutlineRing, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
+import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
 import { OrbitViewBridge, type Scene3dViewQueryApi } from "./OrbitViewBridge";
 import { PlanUnderlay3D } from "./PlanUnderlay3D";
 import { LuminaireBodyMesh } from "./LuminaireBody";
@@ -280,6 +281,8 @@ export function BuildingScene3D({
   onFalseColorFieldReady,
   readOnly = false,
   viewQueryApiRef,
+  selectedTiltedCalcSurfaceId = null,
+  onSelectTiltedCalcSurface,
 }: {
   scene: ProjectSceneV2;
   results: ResultsV2 | null;
@@ -312,6 +315,8 @@ export function BuildingScene3D({
   readOnly?: boolean;
   /** Optional API for Calc current view — live camera frustum. */
   viewQueryApiRef?: React.MutableRefObject<Scene3dViewQueryApi | null>;
+  selectedTiltedCalcSurfaceId?: string | null;
+  onSelectTiltedCalcSurface?: (id: string | null) => void;
 }) {
   const storeyId = scene.ui.activeStoreyId;
   const storey = scene.storeys.find((s) => s.id === storeyId);
@@ -325,6 +330,10 @@ export function BuildingScene3D({
     return isolateId ? i.roomId === isolateId : true;
   });
   const underlay = isolateId ? undefined : scene.underlays.find((u) => u.storeyId === storeyId);
+  const tiltedSurfaces = officialTiltedCalcSurfacesOf(scene).filter((s) => {
+    if (s.storeyId !== storeyId) return false;
+    return isolateId ? s.roomId === isolateId : true;
+  });
   const elev = storey?.elevationM ?? 0;
   const outlineRing = isolateId ? null : officialStoreyOutlineRing(storey);
 
@@ -448,6 +457,22 @@ export function BuildingScene3D({
               </group>
             );
           })}
+
+        {tiltedSurfaces.length > 0 && (
+          <TiltedCalcSurfaces3D
+            surfaces={tiltedSurfaces}
+            resultsByRoomId={results?.tiltedCalcSurfacesByRoomId}
+            elevationM={elev}
+            showFalseColor={
+              Boolean(showIlluminanceField) &&
+              (display3d === "falsecolor" || display3d === "greyscale")
+            }
+            scale={falseColorScale}
+            palette={display3d === "greyscale" ? "greyscale" : "falsecolor"}
+            selectedTiltedCalcSurfaceId={selectedTiltedCalcSurfaceId}
+            onSelectTiltedCalcSurface={readOnly ? undefined : onSelectTiltedCalcSurface}
+          />
+        )}
 
         {showIsolines && results && (
           <Scene3dIsoluxOverlay

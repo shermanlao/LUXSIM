@@ -26,6 +26,7 @@ import {
   type Vec2,
   type WallSurfaceResult,
   officialStoreyOutlineRing,
+  officialTiltedCalcSurfacesOf,
   officialWindowOpeningSpec,
   officialWindowsForHost,
   officialSkylightsForRoom,
@@ -34,6 +35,11 @@ import {
   officialDoorsForHost,
 } from "@luxsim/project-io";
 import { officialIlluminanceFieldHeightM } from "./workplane-display";
+import {
+  createTiltedCalcSurfaceFalseColorGeometry,
+  createTiltedCalcSurfacePlateGeometry,
+  tiltedCalcSurfaceResultFor,
+} from "./tilted-calc-surface-3d";
 
 export const EDITOR_BG = "#0f1c24";
 export const REPORT_BG = "#f3f3f0";
@@ -1486,6 +1492,27 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
       toneMapped: false,
     })
   );
+  const tiltedPlateMat = track(
+    new THREE.MeshStandardMaterial({
+      color: "#c5d0d8",
+      roughness: 0.95,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  const tiltedFalseColorMat = track(
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      depthWrite: true,
+      toneMapped: false,
+      transparent: true,
+      opacity: 0.95,
+    })
+  );
 
   if (outlineRing) {
     const contourFloor = createStoreyContourFloorGeometry(outlineRing, elev);
@@ -1713,6 +1740,57 @@ export function buildBuildingThreeScene(opts: BuildBuildingSceneOpts): {
         if (wg) {
           track(wg);
           content.add(new THREE.Mesh(wg, wallFalseColorMat));
+        }
+      }
+      const tiltedForRoomFc = officialTiltedCalcSurfacesOf(opts.scene).filter(
+        (s) => s.roomId === room.id
+      );
+      for (const surface of tiltedForRoomFc) {
+        const tiltedResults = opts.results?.tiltedCalcSurfacesByRoomId?.[room.id];
+        const result = tiltedCalcSurfaceResultFor(tiltedResults, surface.id);
+        if (result && result.grid.lux.some((v) => v > 0)) {
+          const tg = createTiltedCalcSurfaceFalseColorGeometry(result, elev, scale, "falsecolor");
+          if (tg) {
+            track(tg);
+            content.add(new THREE.Mesh(tg, tiltedFalseColorMat));
+            continue;
+          }
+        }
+        const plate = createTiltedCalcSurfacePlateGeometry(surface, elev);
+        if (plate) {
+          track(plate);
+          content.add(new THREE.Mesh(plate, tiltedPlateMat));
+        }
+      }
+    } else {
+      const tiltedForRoom = officialTiltedCalcSurfacesOf(opts.scene).filter(
+        (s) => s.roomId === room.id
+      );
+      for (const surface of tiltedForRoom) {
+        const tiltedResults = opts.results?.tiltedCalcSurfacesByRoomId?.[room.id];
+        const result = tiltedCalcSurfaceResultFor(tiltedResults, surface.id);
+        if (
+          opts.mode === "greyscale" &&
+          result &&
+          result.grid.lux.some((v) => v > 0)
+        ) {
+          const greyScale = opts.falseColorScale ?? OFFICIAL_FALSE_COLOR_SCALE;
+          const tg = createTiltedCalcSurfaceFalseColorGeometry(
+            result,
+            elev,
+            greyScale,
+            "greyscale"
+          );
+          if (tg) {
+            track(tg);
+            content.add(new THREE.Mesh(tg, tiltedFalseColorMat));
+            continue;
+          }
+        }
+        const plate = createTiltedCalcSurfacePlateGeometry(surface, elev);
+        if (plate) {
+          track(plate);
+          content.add(new THREE.Mesh(plate, tiltedPlateMat));
         }
       }
     }

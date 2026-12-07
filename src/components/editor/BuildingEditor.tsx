@@ -5359,6 +5359,8 @@ export function BuildingEditor({
           onViewReady={markOfficialViewReady}
           onFalseColorFieldReady={markScaleFieldReady}
           viewQueryApiRef={scene3dViewQueryApiRef}
+          selectedTiltedCalcSurfaceId={selectedTiltedCalcSurfaceId}
+          onSelectTiltedCalcSurface={setSelectedTiltedCalcSurfaceId}
         />
         </div>
       )}
