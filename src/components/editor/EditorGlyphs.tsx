@@ -208,3 +208,14 @@ export function IconDrawTiltedCalcSurface({ className = "w-4 h-4" }: { className
   );
 }
 
+export function IconPlaceUgrObserver({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <circle cx="12" cy="14" r="3.2" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M12 4v6.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M9 7.5h6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity="0.85" />
+      <path d="M7 19.5h10" stroke="currentColor" strokeWidth="1.3" opacity="0.65" />
+    </svg>
+  );
+}
+

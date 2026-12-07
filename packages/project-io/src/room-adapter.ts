@@ -12,7 +12,7 @@ import {
   clampOfficialEnergyFactor,
   officialNormalizeEnergySettings,
 } from "./official-energy";
-import { ugrObserverPositionsInRoom } from "./ugr-observers";
+import { ugrAllObserverPositionsInRoom } from "./official-ugr-user-observers";
 
 /**
  * Build solver options for one room.
@@ -193,7 +193,7 @@ export function clipResultsToPolygon(
       roomSpecFromV2(room),
       luminaires,
       eave,
-      ugrObserverPositionsInRoom(room)
+      ugrAllObserverPositionsInRoom(room)
     );
     next.summary.ugr = ugrResult.ugr;
     next.ugrObservers = ugrResult.observers;

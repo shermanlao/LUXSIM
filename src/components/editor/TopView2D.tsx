@@ -40,6 +40,7 @@ import {
   officialCalcSurfacesOf,
   officialVerticalCalcSurfacesOf,
   officialTiltedCalcSurfacesOf,
+  officialUgrUserObserversOf,
   pointInOrOnPolygon,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
@@ -231,6 +232,12 @@ type Props = {
   onSelectTiltedCalcSurface?: (id: string | null) => void;
   onDeleteTiltedCalcSurface?: (surfaceId: string) => void;
   onCancelDrawTiltedCalcSurface?: () => void;
+  selectedUgrUserObserverId?: string | null;
+  onSelectUgrUserObserver?: (id: string | null) => void;
+  onPlaceUgrUserObserverAt?: (point: Vec2) => void;
+  onMoveUgrUserObserverTo?: (observerId: string, point: Vec2) => void;
+  onDeleteUgrUserObserver?: (observerId: string) => void;
+  onCancelPlaceUgrUserObserver?: () => void;
   /** Optional API for Calc current view — visible plan AABB after pan/zoom. */
   viewQueryApiRef?: React.MutableRefObject<TopViewQueryApi | null>;
 };
@@ -334,6 +341,12 @@ export function TopView2D({
   onSelectTiltedCalcSurface,
   onDeleteTiltedCalcSurface,
   onCancelDrawTiltedCalcSurface,
+  selectedUgrUserObserverId = null,
+  onSelectUgrUserObserver,
+  onPlaceUgrUserObserverAt,
+  onMoveUgrUserObserverTo,
+  onDeleteUgrUserObserver,
+  onCancelPlaceUgrUserObserver,
   viewQueryApiRef,
 }: Props) {
   const anyFilletPickActive = filletPickActive || filletAllPickActive;
@@ -578,6 +591,16 @@ export function TopView2D({
     () => officialTiltedCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
     [scene.tiltedCalcSurfaces, storeyId]
   );
+  const storeyUgrUserObservers = useMemo(() => {
+    const out: { roomId: string; observer: ReturnType<typeof officialUgrUserObserversOf>[number] }[] = [];
+    for (const room of scene.rooms) {
+      if (room.storeyId !== storeyId) continue;
+      for (const observer of officialUgrUserObserversOf(room)) {
+        out.push({ roomId: room.id, observer });
+      }
+    }
+    return out;
+  }, [scene.rooms, storeyId]);
   const storeyDoors = officialDoorsOnStorey(scene, storeyId);
 
   const dxfWorldEntities = useMemo(
@@ -765,6 +788,11 @@ export function TopView2D({
         onCancelDrawVerticalCalcSurface?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "placeUgrObserver") {
+        e.preventDefault();
+        onCancelPlaceUgrUserObserver?.();
+        return;
+      }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
         selectedSkylightId &&
@@ -814,6 +842,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteTiltedCalcSurface(selectedTiltedCalcSurfaceId);
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedUgrUserObserverId &&
+        onDeleteUgrUserObserver &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteUgrUserObserver(selectedUgrUserObserverId);
         return;
       }
       if (
@@ -904,6 +942,14 @@ export function TopView2D({
     selectedDoorId,
     onDeleteDoor,
     onCancelAddDoor,
+    selectedUgrUserObserverId,
+    onDeleteUgrUserObserver,
+    onCancelPlaceUgrUserObserver,
+    onCancelDrawTaskArea,
+    onCancelDrawCalcSurface,
+    onCancelDrawTiltedCalcSurface,
+    onCancelDrawVerticalCalcSurface,
+    onCancelAddSkylight,
     readOnly,
   ]);
 
@@ -1482,8 +1528,13 @@ export function TopView2D({
             onAddSkylightAt(w);
             return;
           }
+          if (scene.ui.tool === "placeUgrObserver" && onPlaceUgrUserObserverAt && !readOnly) {
+            onPlaceUgrUserObserverAt(w);
+            return;
+          }
           setActiveVertex(null);
           onSelect(null);
+          onSelectUgrUserObserver?.(null);
           onSelectWindow?.(null);
           onSelectDoor?.(null);
         }}
@@ -1507,6 +1558,7 @@ export function TopView2D({
           const snapNeeded =
             drawing ||
             scene.ui.tool === "calibrate" ||
+            scene.ui.tool === "placeUgrObserver" ||
             linePickActive ||
             circlePickActive ||
             polygonPickActive ||
@@ -2066,6 +2118,63 @@ export function TopView2D({
                 onSelectSkylight?.(null);
               }}
             />
+          );
+        })}
+
+        {storeyUgrUserObservers.map(({ roomId, observer }) => {
+          const selected = observer.id === selectedUgrUserObserverId;
+          const screen = toScreen(observer.x, observer.y);
+          return (
+            <g
+              key={observer.id}
+              transform={`translate(${screen.x}, ${screen.y})`}
+              style={{ cursor: readOnly ? "default" : "pointer" }}
+              onPointerDown={(e) => {
+                if (readOnly) return;
+                e.stopPropagation();
+                onSelectUgrUserObserver?.(observer.id);
+                onSelectTiltedCalcSurface?.(null);
+                onSelectCalcSurface?.(null);
+                onSelectVerticalCalcSurface?.(null);
+                onSelectTaskArea?.(null);
+                onSelectRoom?.(roomId);
+                onSelect?.(null);
+                onSelectWindow?.(null);
+                onSelectDoor?.(null);
+                onSelectSkylight?.(null);
+                if (onMoveUgrUserObserverTo && scene.ui.tool === "select") {
+                  const start = toWorld(e.clientX, e.clientY);
+                  const origin = { x: observer.x, y: observer.y };
+                  const onUp = (ev: PointerEvent) => {
+                    window.removeEventListener("pointerup", onUp);
+                    const now = toWorld(ev.clientX, ev.clientY);
+                    const next = {
+                      x: origin.x + (now.x - start.x),
+                      y: origin.y + (now.y - start.y),
+                    };
+                    if (Math.hypot(next.x - origin.x, next.y - origin.y) < 1e-6) return;
+                    onMoveUgrUserObserverTo(observer.id, next);
+                  };
+                  window.addEventListener("pointerup", onUp);
+                }
+              }}
+            >
+              <circle
+                r={selected ? 8 : 6}
+                fill={selected ? "rgba(196,92,38,0.2)" : "rgba(31,111,139,0.15)"}
+                stroke={selected ? "#c45c26" : "#1f6f8b"}
+                strokeWidth={selected ? 2.2 : 1.6}
+              />
+              <circle r={2.2} fill={selected ? "#c45c26" : "#1f6f8b"} />
+              <line
+                x1={0}
+                y1={-10}
+                x2={0}
+                y2={-4}
+                stroke={selected ? "#c45c26" : "#1f6f8b"}
+                strokeWidth={1.5}
+              />
+            </g>
           );
         })}
 

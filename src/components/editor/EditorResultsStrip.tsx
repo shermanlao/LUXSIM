@@ -123,7 +123,13 @@ export function EditorResultsStrip({
         <Metric
           label="UGR"
           value={s?.ugr != null ? s.ugr.toFixed(1) : "—"}
-          sub={scope === "storey" && s?.ugr != null ? tx("max / 最大") : undefined}
+          sub={
+            s?.ugr != null
+              ? scope === "storey"
+                ? tx("max / 最大")
+                : tx("max of defaults + placed / 預設與放置點最大值")
+              : undefined
+          }
           assist
         />
         <Metric
@@ -208,6 +214,17 @@ export function EditorResultsStrip({
             />
           </>
         )}
+        {(results?.ugrObservers ?? [])
+          .filter((o) => o.kind === "user")
+          .map((o) => (
+            <Metric
+              key={o.id ?? `${o.x},${o.y},${o.z}`}
+              label={o.name ?? tx("UGR observer / UGR 觀測點")}
+              value={o.ugr.toFixed(1)}
+              sub={`${o.z.toFixed(2)} m`}
+              assist
+            />
+          ))}
         {(wallResults ?? []).map((w) => (
           <Metric
             key={w.id}

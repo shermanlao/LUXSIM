@@ -28,6 +28,7 @@ export function collectReportUserText(input: {
     calcSurfacesByRoomId?: Record<string, Array<{ name?: string }>>;
     verticalCalcSurfacesByRoomId?: Record<string, Array<{ name?: string }>>;
     tiltedCalcSurfacesByRoomId?: Record<string, Array<{ name?: string }>>;
+    byRoomId?: Record<string, { ugrObservers?: Array<{ name?: string }> }>;
     ceilingsByRoomId?: Record<string, { name?: string }>;
   };
 }): string {
@@ -61,6 +62,11 @@ export function collectReportUserText(input: {
   }
   for (const surfaces of Object.values(input.results?.tiltedCalcSurfacesByRoomId ?? {})) {
     for (const s of surfaces) add(s?.name);
+  }
+  for (const roomRes of Object.values(input.results?.byRoomId ?? {})) {
+    for (const o of roomRes.ugrObservers ?? []) {
+      if (o?.name) add(o.name);
+    }
   }
   for (const ceiling of Object.values(input.results?.ceilingsByRoomId ?? {})) {
     add(ceiling?.name);

@@ -600,21 +600,25 @@ On the **Calculation** tab, with a room selected, use **Draw tilted calculation 
 
 ## UGR 視向 / UGR viewing
 
-在 **Calculation** 右側、選取房間後，可用 **UGR viewing／UGR 視向** 設定此房簡化 CIE 117 輔助眩光估計的望向方式。這仍是**輔助估計，不是認證 UGR**；預設六個觀測點、坐姿眼高 1.2 m、結果 UGR 取最大值，這些都不變。
+在 **Calculation** 右側、選取房間後，可用 **UGR viewing／UGR 視向** 設定此房簡化 CIE 117 輔助眩光估計的望向方式。這仍是**輔助估計，不是認證 UGR**。預設仍有六個觀測點、坐姿眼高 1.2 m；**結果 UGR 取預設六點與所有使用者放置觀測點的最大值**（房間內最大輔助 UGR）。
 
-1. **Toward room centre／望向房間中心**（預設）：每個觀測點水平望向房間包圍盒中心，與既有行為相同；未設定新欄位的舊專案維持此模式，已測數字不會無故改變。
+1. **Toward room centre／望向房間中心**（預設）：每個預設觀測點水平望向房間包圍盒中心，與既有行為相同；未設定新欄位的舊專案維持此模式，已測數字不會無故改變。
 2. **Plan heading／平面方位**：輸入方位角（度）。**0°＝望向平面 +Y（俯視北方）**，平面內順時針，與場地北向（`northDegCwFromPosY`）同一慣例。六個預設觀測點都沿此同一方位望，而不是望向中心。
-3. 設定寫入該房 `calc.ugrViewMode`／`calc.ugrViewHeadingDeg`，與專案一併儲存。按 **Calc room**／**Calc storey**／**Calc current view**／**Calc all** 時會使用已儲存的視向。捨棄結果會清掉已算的 UGR 數字，但不會清掉你設定的視向。
-4. 唯讀／嵌入／手機檢視可看到已儲存的模式與方位（若有），但不能改。此版不提供使用者自行放置觀測點、19 點表、窗眩光或 GR。
+3. **Place UGR observer／放置 UGR 觀測點**：選取房間後按此工具，在俯視圖房間內點一下即可加入額外觀測點（預設眼高 1.2 m，可改毫米高度）。視向跟隨房間模式；可為此點設定獨立方位（同一 0°＝+Y、順時針慣例）。可選取、拖移、重新命名或刪除。完整 PDF 房間結果會列出使用者放置點的名稱、眼高與 UGR。
+4. 視向與放置點寫入房間並隨專案儲存。按 **Calc room**／**Calc storey**／**Calc current view**／**Calc all** 時會一併計算。捨棄結果或變更燈具會清掉已算的 UGR 數字，但不會清掉視向設定或放置點位置。
+5. 唯讀／嵌入／手機檢視可看到已儲存的模式、方位與放置點（若有），但不能改。此版仍不提供 19 點表、窗眩光或 GR。
 
 ![UGR 視向 / UGR viewing](/docs/guide/ugr-viewing.svg)
 
-On **Calculation**, with a room selected, **UGR viewing** sets how this room’s simplified CIE 117 assist glare estimate looks. It remains an **assist estimate, not certified UGR**. The default six observers, seated eye height 1.2 m, and summary UGR as the maximum of those observers stay as they are.
+![放置 UGR 觀測點 / Place UGR observer](/docs/guide/place-ugr-observer.svg)
 
-1. **Toward room centre** (default): each observer looks horizontally toward the room AABB centre — the previous behaviour. Existing projects without the new fields keep this mode, so already-tested numbers do not change silently.
+On **Calculation**, with a room selected, **UGR viewing** sets how this room’s simplified CIE 117 assist glare estimate looks. It remains an **assist estimate, not certified UGR**. The default six observers and seated eye height 1.2 m remain; **summary UGR is the maximum of the default six and every user-placed observer** (the highest assist UGR in the room).
+
+1. **Toward room centre** (default): each default observer looks horizontally toward the room AABB centre — the previous behaviour. Existing projects without the new fields keep this mode, so already-tested numbers do not change silently.
 2. **Plan heading**: type a heading in degrees. **0° = look toward plan +Y (Top north)**, clockwise in plan, the same sense as site north (`northDegCwFromPosY`). All six default observers use that same heading instead of aiming at the centre.
-3. Settings are stored on the room as `calc.ugrViewMode` / `calc.ugrViewHeadingDeg` with the project. **Calc room** / **Calc storey** / **Calc current view** / **Calc all** use the stored viewing settings. Discard results clears calculated UGR numbers but does not wipe the viewing settings.
-4. View-only / embed / mobile review can show the saved mode and heading when present, but cannot edit them. This slice does not add user-placed observers, a CIE 117 19-position table, window glare, or GR.
+3. **Place UGR observer**: with a room selected, arm this tool and click inside the room on the Top plan to add an extra observer (default eye height 1.2 m; edit height in millimetres). Viewing follows the room mode; you may set a per-observer heading (same 0° = +Y, clockwise convention). Select, drag, rename, or delete in Calculation properties. The Full PDF room results list each placed observer’s name, eye height, and UGR.
+4. Viewing settings and placed positions are stored on the room with the project. **Calc room** / **Calc storey** / **Calc current view** / **Calc all** calculate them together. Discard results or changing fixtures clears calculated UGR numbers but does not wipe viewing settings or placed positions.
+5. View-only / embed / mobile review can show the saved mode, heading, and placed observers when present, but cannot edit them. This slice still does not add a CIE 117 19-position table, window glare, or GR.
 
 ## 捨棄結果 / Discard results
 

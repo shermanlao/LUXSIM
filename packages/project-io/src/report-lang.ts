@@ -115,6 +115,7 @@ export const REPORT_CHROME = {
   calcSurfaces: ["Calculation surfaces — horizontal illuminance", "計算面 — 水平照度"],
   verticalCalcSurfaces: ["Vertical calculation surfaces — vertical illuminance", "垂直計算面 — 垂直照度"],
   tiltedCalcSurfaces: ["Tilted calculation surfaces — plane illuminance", "傾斜計算面 — 平面照度"],
+  ugrUserObservers: ["UGR observers (user-placed)", "UGR 觀測點（使用者放置）"],
   ceilingSurfaces: ["Ceiling — horizontal illuminance", "天花 — 水平照度"],
   properties: ["Properties", "屬性"],
   luminousIntensity: ["Luminous intensity distribution", "光強分布"],

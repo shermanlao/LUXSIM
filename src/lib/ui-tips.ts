@@ -283,8 +283,15 @@ export const UI_TIPS: UiTipSeed[] = [
     helpKey: "room.ugrViewing",
     title: "UGR viewing",
     titleZh: "UGR 視向",
-    body: "Sets the simplified CIE 117 assist viewing direction for this room’s default six observers (seated eye height 1.2 m). Toward room centre keeps the legacy look. Plan heading aims every observer along one plan direction: 0° = plan +Y (Top north), clockwise, same sense as site north. Summary UGR is still the maximum of the observers. Assist estimate only — not certified UGR. Hidden editing on a view-only project.",
-    bodyZh: "設定此房預設六個觀測點（坐姿眼高 1.2 m）的簡化 CIE 117 輔助視向。「望向房間中心」維持既有行為。「平面方位」令每個觀測點沿同一平面方向望：0°＝平面 +Y（俯視北方），順時針，與場地北向相同。結果 UGR 仍取觀測點最大值。僅為輔助估計 — 非認證 UGR。唯讀專案不可編輯。",
+    body: "Sets the simplified CIE 117 assist viewing direction for this room’s default six observers (seated eye height 1.2 m). Toward room centre keeps the legacy look. Plan heading aims every default observer along one plan direction: 0° = plan +Y (Top north), clockwise, same sense as site north. You may also place extra observers on the Top plan; each can optionally override heading. Summary UGR is the maximum of the default six and every placed observer. Assist estimate only — not certified UGR. Hidden editing on a view-only project.",
+    bodyZh: "設定此房預設六個觀測點（坐姿眼高 1.2 m）的簡化 CIE 117 輔助視向。「望向房間中心」維持既有行為。「平面方位」令每個預設觀測點沿同一平面方向望：0°＝平面 +Y（俯視北方），順時針，與場地北向相同。亦可在俯視圖額外放置觀測點，並可選覆寫方位。結果 UGR 取預設六點與所有放置點的最大值。僅為輔助估計 — 非認證 UGR。唯讀專案不可編輯。",
+  },
+  {
+    helpKey: "tool.placeUgrObserver",
+    title: "Place UGR observer",
+    titleZh: "放置 UGR 觀測點",
+    body: "On Calculation, with a room selected, click the Top plan inside the room to place an extra UGR assist observer. Eye height defaults to 1.2 m (edit in millimetres). Viewing follows the room’s UGR mode unless you set a per-observer heading (0° = plan +Y, clockwise). Select, drag, rename, or delete in Calculation properties. Discard clears UGR numbers but keeps positions. Assist only — not certified UGR. Hidden on a view-only project.",
+    bodyZh: "在 Calculation、已選房間時，於俯視圖房間內點一下即可放置額外的 UGR 輔助觀測點。眼高預設 1.2 m（以毫米編輯）。視向跟隨房間 UGR 模式，亦可為此點設定方位（0°＝平面 +Y，順時針）。可在計算屬性中選取、拖移、重新命名或刪除。捨棄結果會清掉 UGR 數字但保留位置。僅為輔助 — 非認證 UGR。唯讀專案會隱藏。",
   },
   {
     helpKey: "room.maintenanceFactor",

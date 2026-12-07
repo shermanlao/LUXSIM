@@ -17,6 +17,10 @@ export type UgrObserverPosition = {
    * observer looks horizontally toward the room AABB centre (legacy default).
    */
   viewHeadingDeg?: number;
+  /** Optional tag so results can show default vs user-placed observers. */
+  kind?: "default" | "user";
+  id?: string;
+  name?: string;
 };
 
 /**
@@ -77,7 +81,18 @@ export function computeUgr(
   luminaires: LuminaireInstance[],
   backgroundLux: number,
   observerPositions?: UgrObserverPosition[]
-): { ugr: number; observers: { x: number; y: number; z: number; ugr: number }[] } {
+): {
+  ugr: number;
+  observers: {
+    x: number;
+    y: number;
+    z: number;
+    ugr: number;
+    kind?: "default" | "user";
+    id?: string;
+    name?: string;
+  }[];
+} {
   const positions: UgrObserverPosition[] =
     observerPositions && observerPositions.length
       ? observerPositions
@@ -114,7 +129,15 @@ export function computeUgr(
       sum += (L * L * Math.max(area, 0.01)) / (p * p * r * r);
     }
     const ugr = 8 * Math.log10((0.25 / Lb) * Math.max(sum, 1e-12));
-    observers.push({ x: eye.x, y: eye.y, z: eye.z, ugr });
+    observers.push({
+      x: eye.x,
+      y: eye.y,
+      z: eye.z,
+      ugr,
+      ...(eyePos.kind ? { kind: eyePos.kind } : {}),
+      ...(eyePos.id ? { id: eyePos.id } : {}),
+      ...(eyePos.name ? { name: eyePos.name } : {}),
+    });
   }
 
   const maxUgr = observers.reduce((m, o) => Math.max(m, o.ugr), -Infinity);

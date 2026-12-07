@@ -187,6 +187,12 @@ import {
   clampGridSpacingM,
   normalizeUgrViewHeadingDeg,
   officialUgrViewMode,
+  officialAddUgrUserObserver,
+  officialMoveUgrUserObserver,
+  officialUpdateUgrUserObserver,
+  officialDeleteUgrUserObserver,
+  officialUgrUserObserversOf,
+  UGR_EYE_HEIGHT_M,
   clampWorkplaneHeightM,
   clampReflectance,
   GRID_SPACING_MIN_M,
@@ -461,6 +467,7 @@ import {
   IconDrawCalcSurface,
   IconDrawVerticalCalcSurface,
   IconDrawTiltedCalcSurface,
+  IconPlaceUgrObserver,
   IconCalibrate,
   IconDrawRoom,
   IconRect,
@@ -608,6 +615,8 @@ export function BuildingEditor({
   const [verticalCalcBottomMm, setVerticalCalcBottomMm] = useState("0");
   const [verticalCalcTopMm, setVerticalCalcTopMm] = useState("2800");
   const [selectedTiltedCalcSurfaceId, setSelectedTiltedCalcSurfaceId] = useState<string | null>(null);
+  const [selectedUgrUserObserverId, setSelectedUgrUserObserverId] = useState<string | null>(null);
+  const [ugrUserObserverHeightMm, setUgrUserObserverHeightMm] = useState("1200");
   const [tiltedCalcHeightMm, setTiltedCalcHeightMm] = useState("750");
   const [tiltedCalcTiltDeg, setTiltedCalcTiltDeg] = useState("30");
   const [tiltedCalcHeadingDeg, setTiltedCalcHeadingDeg] = useState("0");
@@ -749,6 +758,10 @@ export function BuildingEditor({
   const selectedTiltedCalcSurface =
     officialTiltedCalcSurfacesOf(scene).find((s) => s.id === selectedTiltedCalcSurfaceId) ?? null;
   const activeRoom = scene.rooms.find((r) => r.id === scene.ui.activeRoomId) ?? null;
+  const selectedUgrUserObserver =
+    activeRoom != null
+      ? officialUgrUserObserversOf(activeRoom).find((o) => o.id === selectedUgrUserObserverId) ?? null
+      : null;
   const activeRoomTaskAreas = activeRoom
     ? officialTaskAreasForRoom(scene, activeRoom.id)
     : [];
@@ -1430,6 +1443,19 @@ export function BuildingEditor({
     if (tool === "addWindow") setStatus(ADD_WINDOW_HINT_STATUS);
     if (tool === "addDoor") setStatus(ADD_DOOR_HINT_STATUS);
     if (tool === "addSkylight") setStatus(ADD_SKYLIGHT_HINT_STATUS);
+    if (tool === "placeUgrObserver") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(
+          tx("Select a room before placing a UGR observer. / 請先選取房間再放置 UGR 觀測點。")
+        );
+      } else {
+        setStatus(
+          tx(
+            "Click inside the room on the Top plan to place a UGR observer. Esc cancels. / 在俯視圖房間內點一下放置 UGR 觀測點。Esc 取消。"
+          )
+        );
+      }
+    }
     if (tool === "drawTaskArea") {
       if (!scene.ui.activeRoomId) {
         setStatus(TASK_AREA_REFUSE_NO_ROOM_STATUS);
@@ -2131,6 +2157,64 @@ export function BuildingEditor({
       },
       { coalesce: "tilted-calc-surface-plane" }
     );
+  }
+
+
+  function placeUgrUserObserverAt(point: { x: number; y: number }) {
+    if (readOnly) return;
+    if (!activeRoom) {
+      setStatus(tx("Select a room before placing a UGR observer. / 請先選取房間再放置 UGR 觀測點。"));
+      return;
+    }
+    const heightM = parseLengthToM(ugrUserObserverHeightMm) ?? UGR_EYE_HEIGHT_M;
+    const observerId = nid("ugrObs");
+    const preview = officialAddUgrUserObserver(
+      scene,
+      activeRoom.id,
+      point,
+      heightM,
+      undefined,
+      observerId
+    );
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddUgrUserObserver(
+        s,
+        activeRoom.id,
+        point,
+        heightM,
+        undefined,
+        observerId
+      );
+      return result.ok ? result.scene : s;
+    });
+    setSelectedUgrUserObserverId(observerId);
+    selectEditorTool("select");
+  }
+
+  function moveUgrUserObserverTo(observerId: string, point: { x: number; y: number }) {
+    if (readOnly || !activeRoom) return;
+    const preview = officialMoveUgrUserObserver(scene, activeRoom.id, observerId, point);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialMoveUgrUserObserver(s, activeRoom.id, observerId, point);
+      return result.ok ? result.scene : s;
+    });
+    setSelectedUgrUserObserverId(observerId);
+  }
+
+  function deleteUgrUserObserverById(observerId: string) {
+    if (readOnly || !activeRoom) return;
+    const preview = officialDeleteUgrUserObserver(scene, activeRoom.id, observerId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteUgrUserObserver(s, activeRoom.id, observerId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedUgrUserObserverId === observerId) setSelectedUgrUserObserverId(null);
   }
 
   function deleteTiltedCalcSurfaceById(surfaceId: string) {
@@ -5204,6 +5288,7 @@ export function BuildingEditor({
             setSelectedWindowId(null);
             setSelectedDoorId(null);
             setSelectedSkylightId(null);
+            setSelectedUgrUserObserverId(null);
             if (id) {
               const surf = officialTiltedCalcSurfacesOf(scene).find((s) => s.id === id);
               if (surf) {
@@ -5216,6 +5301,18 @@ export function BuildingEditor({
           onDeleteTiltedCalcSurface={deleteTiltedCalcSurfaceById}
           onCancelDrawTiltedCalcSurface={() => selectEditorTool("select")}
           onDrawTiltedCalcSurfacePolygon={drawTiltedCalcSurfacePolygon}
+          selectedUgrUserObserverId={selectedUgrUserObserverId}
+          onSelectUgrUserObserver={(id) => {
+            setSelectedUgrUserObserverId(id);
+            if (id && activeRoom) {
+              const obs = officialUgrUserObserversOf(activeRoom).find((o) => o.id === id);
+              if (obs) setUgrUserObserverHeightMm(String(Math.round(mToMm(obs.heightM))));
+            }
+          }}
+          onPlaceUgrUserObserverAt={placeUgrUserObserverAt}
+          onMoveUgrUserObserverTo={moveUgrUserObserverTo}
+          onDeleteUgrUserObserver={deleteUgrUserObserverById}
+          onCancelPlaceUgrUserObserver={() => selectEditorTool("select")}
           photometry={photoCache}
           onDropLuminaire={(id, x, y) => placeAt(id, x, y)}
           onMoveInstance={(id, x, y) => moveInstance(id, x, y)}
@@ -7017,7 +7114,7 @@ export function BuildingEditor({
                 </div>
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
-                    "Simplified CIE 117 assist only — not certified UGR. Default six observers at seated eye height 1.2 m. Summary UGR is the maximum. / 僅為簡化 CIE 117 輔助估計 — 非認證 UGR。預設六個觀測點，坐姿眼高 1.2 m。結果 UGR 取最大值。"
+                    "Simplified CIE 117 assist only — not certified UGR. Default six observers at seated eye height 1.2 m; you may place more. Summary UGR is the maximum of the default six and every placed observer. / 僅為簡化 CIE 117 輔助估計 — 非認證 UGR。預設六個觀測點，坐姿眼高 1.2 m；可再放置更多。結果 UGR 取預設六點與所有放置點的最大值。"
                   )}
                 </p>
                 <label className="label" htmlFor="officialUgrViewMode">
@@ -7093,11 +7190,194 @@ export function BuildingEditor({
                     />
                     <p className="text-[10px] text-[var(--muted)]">
                       {tx(
-                        "0° = look toward plan +Y (Top north); clockwise in plan, same sense as site north. Every default observer uses this heading. / 0°＝望向平面 +Y（俯視北方）；平面順時針，與場地北向相同。所有預設觀測點使用此方位。"
+                        "0° = look toward plan +Y (Top north); clockwise in plan, same sense as site north. Every default observer uses this heading; placed observers follow unless overridden. / 0°＝望向平面 +Y（俯視北方）；平面順時針，與場地北向相同。所有預設觀測點使用此方位；放置點除非覆寫否則跟隨。"
                       )}
                     </p>
                   </>
                 ) : null}
+                <div className="space-y-2" data-official-ugr-user-observers="">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className={`btn btn-sm flex-1 justify-start gap-1.5 ${
+                        scene.ui.tool === "placeUgrObserver" ? "btn-accent" : "btn-secondary"
+                      }`}
+                      data-help-key="tool.placeUgrObserver"
+                      disabled={readOnly}
+                      onClick={() => selectEditorTool("placeUgrObserver")}
+                    >
+                      <IconPlaceUgrObserver className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Place UGR observer / 放置 UGR 觀測點")}
+                    </button>
+                    <HelpTip helpKey="tool.placeUgrObserver" />
+                  </div>
+                  <div>
+                    <label className="label mb-0">{tx("Eye height (mm) / 眼高（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      value={
+                        selectedUgrUserObserver
+                          ? String(Math.round(mToMm(selectedUgrUserObserver.heightM)))
+                          : ugrUserObserverHeightMm
+                      }
+                      onChange={(e) => {
+                        setUgrUserObserverHeightMm(e.target.value);
+                        if (!selectedUgrUserObserver || !activeRoom || readOnly) return;
+                        const heightM = parseLengthToM(e.target.value);
+                        if (heightM == null) return;
+                        const observerId = selectedUgrUserObserver.id;
+                        const preview = officialUpdateUgrUserObserver(
+                          scene,
+                          activeRoom.id,
+                          observerId,
+                          { heightM }
+                        );
+                        if (!preview.ok) {
+                          setStatus(preview.status);
+                          return;
+                        }
+                        patchScene(
+                          (s) => {
+                            const result = officialUpdateUgrUserObserver(
+                              s,
+                              activeRoom.id,
+                              observerId,
+                              { heightM }
+                            );
+                            return result.ok ? result.scene : s;
+                          },
+                          { coalesce: "ugr-user-observer-height" }
+                        );
+                        setStatus(preview.status);
+                      }}
+                      onBlur={endCoalesce}
+                    />
+                  </div>
+                  {selectedUgrUserObserver ? (
+                    <>
+                      <div>
+                        <label className="label mb-0">{tx("Name / 名稱")}</label>
+                        <OfficialMaybeInput
+                          readOnly={readOnly}
+                          className="input"
+                          value={selectedUgrUserObserver.name}
+                          onChange={(e) => {
+                            if (!activeRoom || readOnly) return;
+                            const observerId = selectedUgrUserObserver.id;
+                            const name = e.target.value;
+                            const preview = officialUpdateUgrUserObserver(
+                              scene,
+                              activeRoom.id,
+                              observerId,
+                              { name }
+                            );
+                            if (!preview.ok) {
+                              setStatus(preview.status);
+                              return;
+                            }
+                            patchScene(
+                              (s) => {
+                                const result = officialUpdateUgrUserObserver(
+                                  s,
+                                  activeRoom.id,
+                                  observerId,
+                                  { name }
+                                );
+                                return result.ok ? result.scene : s;
+                              },
+                              { coalesce: "ugr-user-observer-name" }
+                            );
+                            setStatus(preview.status);
+                          }}
+                          onBlur={endCoalesce}
+                        />
+                      </div>
+                      <div>
+                        <label className="label mb-0">
+                          {tx("Observer heading (°) optional / 觀測點方位角（°，可選）")}
+                        </label>
+                        <OfficialMaybeInput
+                          readOnly={readOnly}
+                          className="input"
+                          placeholder={tx("Follow room mode / 跟隨房間模式")}
+                          value={
+                            selectedUgrUserObserver.headingDeg != null
+                              ? String(selectedUgrUserObserver.headingDeg)
+                              : ""
+                          }
+                          onChange={(e) => {
+                            if (!activeRoom || readOnly) return;
+                            const observerId = selectedUgrUserObserver.id;
+                            const raw = e.target.value.trim();
+                            const patch =
+                              raw === ""
+                                ? { headingDeg: null as null }
+                                : { headingDeg: normalizeUgrViewHeadingDeg(raw, 0) };
+                            const preview = officialUpdateUgrUserObserver(
+                              scene,
+                              activeRoom.id,
+                              observerId,
+                              patch
+                            );
+                            if (!preview.ok) {
+                              setStatus(preview.status);
+                              return;
+                            }
+                            patchScene(
+                              (s) => {
+                                const result = officialUpdateUgrUserObserver(
+                                  s,
+                                  activeRoom.id,
+                                  observerId,
+                                  patch
+                                );
+                                return result.ok ? result.scene : s;
+                              },
+                              { coalesce: "ugr-user-observer-heading" }
+                            );
+                            setStatus(preview.status);
+                          }}
+                          onBlur={endCoalesce}
+                        />
+                      </div>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => deleteUgrUserObserverById(selectedUgrUserObserver.id)}
+                        >
+                          {tx("Delete observer / 刪除觀測點")}
+                        </button>
+                      )}
+                    </>
+                  ) : null}
+                  {officialUgrUserObserversOf(activeRoom).length > 0 && (
+                    <div className="space-y-1">
+                      <p className="label mb-0">{tx("Placed UGR observers / 已放置 UGR 觀測點")}</p>
+                      {officialUgrUserObserversOf(activeRoom).map((observer) => {
+                        const selected = observer.id === selectedUgrUserObserverId;
+                        return (
+                          <button
+                            key={observer.id}
+                            type="button"
+                            className={`btn btn-sm w-full justify-start ${
+                              selected ? "btn-accent" : "btn-secondary"
+                            }`}
+                            onClick={() => {
+                              setSelectedUgrUserObserverId(observer.id);
+                              setUgrUserObserverHeightMm(
+                                String(Math.round(mToMm(observer.heightM)))
+                              );
+                            }}
+                          >
+                            {observer.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-energy-settings="">
                 <p className="text-xs font-semibold">{tx("Energy / 能源評估")}</p>

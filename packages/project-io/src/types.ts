@@ -302,6 +302,24 @@ export interface OfficialTiltedCalcSurface {
   headingDeg: number;
 }
 
+/** User-placed UGR assist observer on a room (in addition to the default six). */
+export interface OfficialUgrUserObserver {
+  id: string;
+  /** Default "UGR observer N / UGR 觀測點 N"; user may rename. */
+  name: string;
+  /** Plan position in world metres; must lie in the room polygon. */
+  x: number;
+  y: number;
+  /** Eye height in metres (editor types mm). Default seated 1.2 m. */
+  heightM: number;
+  /**
+   * Optional plan heading override in degrees.
+   * 0° = look toward plan +Y (Top north), clockwise.
+   * Omitted → follow the room’s official UGR viewing mode.
+   */
+  headingDeg?: number;
+}
+
 export interface RoomV2 {
   id: string;
   storeyId: string;
@@ -333,6 +351,12 @@ export interface RoomV2 {
      * site northDegCwFromPosY). Normalised to [0, 360).
      */
     ugrViewHeadingDeg?: number;
+    /**
+     * Optional user-placed UGR assist observers for this room.
+     * Omitted or empty on older projects. Positions persist across discard;
+     * calculated UGR numbers live on results only.
+     */
+    ugrUserObservers?: OfficialUgrUserObserver[];
   };
 }
 
@@ -537,7 +561,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */

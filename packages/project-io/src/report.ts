@@ -1643,6 +1643,31 @@ class ReportPdfBuilder {
       y = this.drawOfficialTable(y, tSurfCols, tSurfRows, this.chrome("summaryResults"), ctx);
       y += 4;
     }
+
+    const ugrObservers = this.input.results.byRoomId?.[room.id]?.ugrObservers ?? [];
+    const ugrUserObservers = ugrObservers.filter((o) => o.kind === "user");
+    if (ugrUserObservers.length) {
+      y = this.ensureY(y, 16, this.chrome("summaryResults"), ctx);
+      this.font("bold");
+      this.doc.setFontSize(TYPE.body);
+      this.doc.text(this.chrome("ugrUserObservers"), MARGIN, y);
+      y += 6;
+      const ugrW = this.contentWidth();
+      const ugrCols: OfficialPdfTableCol[] = [
+        { label: this.chrome("name"), w: 70 },
+        { label: this.chrome("height"), w: 30, align: "right" },
+        { label: "UGR", w: 25, align: "right" },
+      ];
+      ugrCols[0]!.w += ugrW - ugrCols.reduce((s, c) => s + c.w, 0);
+      const ugrRows = ugrUserObservers.map((o) => [
+        o.name ?? o.id ?? "—",
+        `${o.z.toFixed(2)} m`,
+        o.ugr.toFixed(1),
+      ]);
+      y = this.drawOfficialTable(y, ugrCols, ugrRows, this.chrome("summaryResults"), ctx);
+      y += 4;
+    }
+
     const ceiling = this.input.results.ceilingsByRoomId?.[room.id];
     if (ceiling) {
       y = this.ensureY(y, 16, this.chrome("summaryResults"), ctx);

@@ -85,7 +85,15 @@ export interface CalcResults {
     /** Simplified LENI (kWh/m²·a). Null when power is 0 or area unusable. */
     leni?: number | null;
   };
-  ugrObservers?: { x: number; y: number; z: number; ugr: number }[];
+  ugrObservers?: {
+    x: number;
+    y: number;
+    z: number;
+    ugr: number;
+    kind?: "default" | "user";
+    id?: string;
+    name?: string;
+  }[];
   meta: {
     interreflection: boolean;
     bounces: number;

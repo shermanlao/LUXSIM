@@ -17,6 +17,7 @@ import { officialNormalizeTaskAreas } from "./official-task-areas";
 import { officialNormalizeCalcSurfaces } from "./official-calc-surfaces";
 import { officialNormalizeVerticalCalcSurfaces } from "./official-vertical-calc-surfaces";
 import { officialNormalizeTiltedCalcSurfaces } from "./official-tilted-calc-surfaces";
+import { officialNormalizeUgrUserObservers } from "./official-ugr-user-observers";
 import { officialNormalizeDaylightSettings } from "./official-daylight";
 import { officialNormalizeEnergySettings } from "./official-energy";
 import type { CalcResults } from "../../solver/src/types";
@@ -239,9 +240,16 @@ function normalizeRoomCalc(calc: RoomV2["calc"] | undefined): RoomV2["calc"] {
 }
 
 function normalizeRoom(room: RoomV2): RoomV2 {
+  const calc = normalizeRoomCalc(room.calc);
+  const observers = officialNormalizeUgrUserObservers(room.calc?.ugrUserObservers, {
+    ...room,
+    calc,
+  });
+  if (observers.length) calc.ugrUserObservers = observers;
+  else delete calc.ugrUserObservers;
   return {
     ...room,
-    calc: normalizeRoomCalc(room.calc),
+    calc,
   };
 }
 

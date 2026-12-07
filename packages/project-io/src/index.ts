@@ -30,6 +30,7 @@ export type {
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
   OfficialTiltedCalcSurface,
+  OfficialUgrUserObserver,
   OfficialWindowHostKind,
   EditorWorkflowMode,
   WallSurfaceResult,
@@ -338,6 +339,28 @@ export {
   normalizeUgrViewHeadingDeg,
 } from "./ugr-observers";
 export type { OfficialUgrViewMode } from "./ugr-observers";
+export {
+  officialAddUgrUserObserver,
+  officialMoveUgrUserObserver,
+  officialUpdateUgrUserObserver,
+  officialDeleteUgrUserObserver,
+  officialUgrUserObserversOf,
+  officialNormalizeUgrUserObservers,
+  officialDefaultUgrUserObserverName,
+  officialNextUgrUserObserverName,
+  officialClampUgrUserObserverHeightM,
+  officialUgrUserObserverLiesInRoom,
+  officialUgrUserObserverToComputePosition,
+  ugrAllObserverPositionsInRoom,
+  UGR_EYE_HEIGHT_M,
+  UGR_USER_OBSERVER_MIN_HEIGHT_M,
+  UGR_USER_OBSERVER_ADDED_STATUS,
+  UGR_USER_OBSERVER_MOVED_STATUS,
+  UGR_USER_OBSERVER_UPDATED_STATUS,
+  UGR_USER_OBSERVER_DELETED_STATUS,
+} from "./official-ugr-user-observers";
+export type { OfficialUgrUserObserverRefuseReason } from "./official-ugr-user-observers";
+
 
 export {
   parseDxfEntities,

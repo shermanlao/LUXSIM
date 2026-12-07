@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-label="Place UGR observer">
+  <rect width="640" height="360" fill="#f7fafb"/>
+  <rect x="80" y="60" width="360" height="240" fill="#e8eef2" stroke="#2a3842" stroke-width="2"/>
+  <text x="100" y="50" font-family="Source Sans 3, sans-serif" font-size="14" fill="#5a6b76">Top / 俯視 — room</text>
+  <!-- default observers -->
+  <circle cx="140" cy="120" r="5" fill="#1f6f8b"/>
+  <circle cx="220" cy="120" r="5" fill="#1f6f8b"/>
+  <circle cx="300" cy="120" r="5" fill="#1f6f8b"/>
+  <circle cx="140" cy="240" r="5" fill="#1f6f8b"/>
+  <circle cx="220" cy="240" r="5" fill="#1f6f8b"/>
+  <circle cx="300" cy="240" r="5" fill="#1f6f8b"/>
+  <text x="120" y="100" font-family="Source Sans 3, sans-serif" font-size="12" fill="#5a6b76">default six</text>
+  <!-- user placed -->
+  <circle cx="340" cy="180" r="8" fill="none" stroke="#c45c26" stroke-width="2.5"/>
+  <circle cx="340" cy="180" r="3" fill="#c45c26"/>
+  <path d="M340 150 v22" stroke="#c45c26" stroke-width="2"/>
+  <text x="360" y="175" font-family="Source Sans 3, sans-serif" font-size="13" fill="#c45c26">user-placed</text>
+  <text x="360" y="195" font-family="Source Sans 3, sans-serif" font-size="12" fill="#5a6b76">click to place</text>
+  <rect x="470" y="80" width="140" height="180" rx="8" fill="#fff" stroke="#c5d0d6"/>
+  <text x="485" y="110" font-family="Source Sans 3, sans-serif" font-size="13" fill="#12202a">Calculation</text>
+  <text x="485" y="135" font-family="Source Sans 3, sans-serif" font-size="12" fill="#5a6b76">Place UGR</text>
+  <text x="485" y="155" font-family="Source Sans 3, sans-serif" font-size="12" fill="#5a6b76">observer</text>
+  <text x="485" y="190" font-family="Source Sans 3, sans-serif" font-size="12" fill="#5a6b76">Height 1200 mm</text>
+  <text x="485" y="215" font-family="Source Sans 3, sans-serif" font-size="12" fill="#5a6b76">Heading optional</text>
+</svg>
