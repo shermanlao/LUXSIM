@@ -123,13 +123,35 @@ describe("language pack wiring", () => {
     expect(nav).toContain('id="account-language"');
     expect(nav).toContain("LanguageSwitcher");
     expect(shell).toContain("LanguageSwitcher compact");
+    expect(shell).toContain('status === "unauthenticated"');
+    expect(shell).toContain("showHeaderLanguage");
+    expect(shell).toMatch(/showHeaderLanguage \? <LanguageSwitcher compact \/> : null\}/);
     expect(provider).toContain("AppLangProvider");
     expect(layout).toContain("luxsim-guide-lang");
     expect(layout).toContain("zh-Hant");
     expect(docs).toContain("## 語言 / Language");
     expect(docs).toContain("Account settings");
     expect(docs).toContain("Save reminder");
+    expect(docs).toMatch(/open \*\*Account settings\*\*|開啟 \*\*Account settings\*\*/);
+    expect(docs).not.toMatch(/標題列有 \*\*Language\*\*/);
+    expect(docs).not.toMatch(/The header has a \*\*Language\*\*/);
     expect(docs).toMatch(/shared|共用同一項設定|updates the other|跟著變/);
+  });
+
+  it("keeps language in Account settings and drops the signed-in top-bar duplicate", () => {
+    const nav = read("src/components/NavAuth.tsx");
+    const shell = read("src/components/AppShell.tsx");
+    expect(nav).toContain('<LanguageSwitcher id="account-language" />');
+    // Embed / unsigned chrome may still show a compact header switcher.
+    expect(shell).toContain("LanguageSwitcher compact");
+    expect(shell).toContain('officialIsEmbedPath');
+    // Signed-in editor chrome must not always render the compact switch beside NavAuth.
+    expect(shell).not.toMatch(
+      /<nav className="flex items-center gap-4 text-sm">\s*<LanguageSwitcher compact \/>\s*<NavAuth \/>/
+    );
+    expect(shell).toMatch(
+      /showHeaderLanguage \? <LanguageSwitcher compact \/> : null\}\s*<NavAuth \/>/
+    );
   });
 
   it("official wait and confirm dialogs render only the selected language", () => {

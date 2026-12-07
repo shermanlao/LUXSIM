@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { NavAuth } from "@/components/NavAuth";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -11,6 +12,9 @@ import { officialIsEmbedPath } from "@/lib/official-embed";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const { tx } = useLocalizedText();
+  const { status } = useSession();
+  /** Signed-in chrome uses Account settings only; unsigned visitors keep a header control. */
+  const showHeaderLanguage = status === "unauthenticated";
 
   if (officialIsEmbedPath(pathname)) {
     return (
@@ -41,7 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             LUX<span className="text-[var(--accent)]">SIM</span>
           </Link>
           <nav className="flex items-center gap-4 text-sm">
-            <LanguageSwitcher compact />
+            {showHeaderLanguage ? <LanguageSwitcher compact /> : null}
             <NavAuth />
           </nav>
         </div>
