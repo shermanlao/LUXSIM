@@ -1318,6 +1318,13 @@ function applyDxfInsertTransform(
   return { x: ox + dx * cos - dy * sin, y: oy + dx * sin + dy * cos };
 }
 
+
+/** Append items without `target.push(...items)`, which overflows the call stack on large CAD explode results. */
+function officialAppendItems<T>(target: T[], items: ReadonlyArray<T>): T[] {
+  for (let i = 0; i < items.length; i++) target.push(items[i]!);
+  return target;
+}
+
 function explodeDxfInserts(
   inserts: OfficialDxfInsert[],
   blocks: Map<string, OfficialDxfBlockDef>
@@ -1331,7 +1338,7 @@ function explodeDxfInserts(
     const out: DxfEntity[] = [];
     for (const item of block.items) {
       if (item.kind === "entity") out.push(item.entity);
-      else out.push(...explodeOne(item.insert, next));
+      else officialAppendItems(out, explodeOne(item.insert, next));
     }
     return out;
   };
@@ -2033,7 +2040,7 @@ export function parseDxfEntities(text: string): DxfEntity[] {
     }
   }
 
-  if (modelInserts.length) entities.push(...explodeDxfInserts(modelInserts, blocks));
+  if (modelInserts.length) officialAppendItems(entities, explodeDxfInserts(modelInserts, blocks));
   return entities;
 }
 
@@ -2059,4 +2066,87 @@ export function dxfBounds(entities: DxfEntity[]): {
   }
   if (!any) return null;
   return { minX, minY, maxX, maxY };
+}
+
+function officialPercentileSorted(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0;
+  const i = (sorted.length - 1) * p;
+  const lo = Math.floor(i);
+  const hi = Math.ceil(i);
+  if (lo === hi) return sorted[lo]!;
+  return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (i - lo);
+}
+
+function officialMinMaxPointsBounds(points: ReadonlyArray<Vec2>): {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+} | null {
+  if (points.length === 0) return null;
+  let minX = points[0]!.x,
+    minY = points[0]!.y,
+    maxX = points[0]!.x,
+    maxY = points[0]!.y;
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i]!;
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+/**
+ * Bounds of the main point cluster, ignoring far outliers that would ruin
+ * plan framing (stray points, title blocks far from the floor plate, or
+ * leaked block-definition geometry). Uses a Tukey fence (1.5 × IQR) on X and
+ * Y; falls back to the full min/max when fewer than 8 points remain, or when
+ * the kept set is under half the points.
+ */
+export function officialRobustPointsBounds(points: ReadonlyArray<Vec2>): {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+} | null {
+  const full = officialMinMaxPointsBounds(points);
+  if (!full || points.length < 8) return full;
+  const xs = points.map((p) => p.x).sort((a, b) => a - b);
+  const ys = points.map((p) => p.y).sort((a, b) => a - b);
+  const x1 = officialPercentileSorted(xs, 0.25);
+  const x3 = officialPercentileSorted(xs, 0.75);
+  const y1 = officialPercentileSorted(ys, 0.25);
+  const y3 = officialPercentileSorted(ys, 0.75);
+  const xi = Math.max(x3 - x1, 1e-9);
+  const yi = Math.max(y3 - y1, 1e-9);
+  const loX = x1 - 1.5 * xi;
+  const hiX = x3 + 1.5 * xi;
+  const loY = y1 - 1.5 * yi;
+  const hiY = y3 + 1.5 * yi;
+  const kept = points.filter(
+    (p) => p.x >= loX && p.x <= hiX && p.y >= loY && p.y <= hiY
+  );
+  if (kept.length < Math.max(8, points.length * 0.5)) return full;
+  return officialMinMaxPointsBounds(kept);
+}
+
+/**
+ * Display / persist bounds for CAD linework. Full `dxfBounds` still includes
+ * every point for callers that need the true extents; this variant keeps the
+ * main cluster so a few garbage coordinates cannot zoom the plan to a speck.
+ * Full entity geometry remains available for snap, calibrate, and analysis.
+ */
+export function officialRobustDxfBounds(entities: ReadonlyArray<DxfEntity>): {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+} | null {
+  const points: Vec2[] = [];
+  for (const e of entities) {
+    for (const p of e.points) points.push(p);
+  }
+  return officialRobustPointsBounds(points);
 }

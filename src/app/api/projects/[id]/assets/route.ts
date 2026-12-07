@@ -10,6 +10,9 @@ import {
   officialCadAssetMetaWithoutSourceEntities,
   officialEnsureCadLayerTable,
   dxfBounds,
+  officialRobustDxfBounds,
+  officialCadDefaultHiddenLayerNames,
+  officialCadDisplayEntities,
   importIfcText,
   projectAssetKindAllowed,
 } from "@luxsim/project-io";
@@ -98,7 +101,7 @@ export async function POST(req: Request, { params }: Params) {
         const entities = parseDxfEntities(text);
         const insunits = parseDxfInsUnits(text);
         meta.entities = entities;
-        meta.bounds = dxfBounds(entities);
+        meta.bounds = officialRobustDxfBounds(entities) ?? dxfBounds(entities);
         meta.insunits = insunits;
         meta.metersPerUnit = officialMetersPerUnitFromInsUnits(insunits);
         meta.layers = officialEnsureCadLayerTable(parseDxfLayers(text), entities);
@@ -189,10 +192,26 @@ export async function POST(req: Request, { params }: Params) {
       }
     }
 
+    const responseMeta = { ...meta };
+    if (
+      (kind === "dxf" || kind === "dwg") &&
+      Array.isArray(meta.entities) &&
+      meta.entities.length > 0
+    ) {
+      const defaultHiddenLayers = officialCadDefaultHiddenLayerNames(meta.entities);
+      const displayEntities = officialCadDisplayEntities(meta.entities, {
+        hiddenLayers: defaultHiddenLayers,
+      });
+      responseMeta.entities = displayEntities;
+      responseMeta.displayOnlyEntities = true;
+      responseMeta.sourceEntityCount = meta.entities.length;
+      responseMeta.defaultHiddenLayers = defaultHiddenLayers;
+    }
+
     return NextResponse.json({
       asset: {
         ...asset,
-        metaJson: JSON.stringify(meta),
+        metaJson: JSON.stringify(responseMeta),
       },
       rasterAsset,
       raster: rasterInfo,

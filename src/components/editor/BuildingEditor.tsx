@@ -3538,7 +3538,11 @@ export function BuildingEditor({
         metersPerUnit?: number;
         insunits?: number | null;
       };
-      if (Array.isArray(meta.entities) && meta.entities.length) {
+      if (
+        Array.isArray(meta.entities) &&
+        meta.entities.length &&
+        (meta as { displayOnlyEntities?: boolean }).displayOnlyEntities !== true
+      ) {
         cadSourceEntitiesByAssetRef.current.set(asset.id, meta.entities);
       }
       setAssets((a) => [
@@ -3564,11 +3568,18 @@ export function BuildingEditor({
             sourceHeightPx,
             dxfEntities: meta.entities
               ? officialCompressCadEntities(
-                  officialExtractVisibleCadEntities(meta.entities, [])
+                  officialExtractVisibleCadEntities(
+                    meta.entities,
+                    Array.isArray((meta as { defaultHiddenLayers?: string[] }).defaultHiddenLayers)
+                      ? (meta as { defaultHiddenLayers: string[] }).defaultHiddenLayers
+                      : []
+                  )
                 )
               : meta.entities,
             metersPerUnit: officialMetersPerUnitFromAssetMeta(meta) ?? meta.metersPerUnit,
-            hiddenLayers: [],
+            hiddenLayers: Array.isArray((meta as { defaultHiddenLayers?: string[] }).defaultHiddenLayers)
+              ? (meta as { defaultHiddenLayers: string[] }).defaultHiddenLayers
+              : [],
             dxfLayers: meta.layers,
             pageIndex: raster?.pageIndex ?? 0,
             pageRasterAssetId: rasterAsset?.id,
@@ -3755,13 +3766,37 @@ export function BuildingEditor({
           return;
         }
         const asset = data.asset;
-        let nextMeta: { entities?: DxfEntity[]; layers?: OfficialDxfLayer[] } = {};
+        let nextMeta: {
+          entities?: DxfEntity[];
+          layers?: OfficialDxfLayer[];
+          displayOnlyEntities?: boolean;
+          defaultHiddenLayers?: string[];
+        } = {};
         try {
           nextMeta = JSON.parse(asset.metaJson || "{}") as typeof nextMeta;
         } catch {
           nextMeta = {};
         }
-        if (Array.isArray(nextMeta.entities) && nextMeta.entities.length) {
+        const displayEntities =
+          Array.isArray((data as { displayEntities?: DxfEntity[] }).displayEntities) &&
+          (data as { displayEntities?: DxfEntity[] }).displayEntities!.length
+            ? (data as { displayEntities: DxfEntity[] }).displayEntities
+            : Array.isArray(nextMeta.entities)
+              ? nextMeta.entities
+              : [];
+        const defaultHidden =
+          Array.isArray((data as { defaultHiddenLayers?: string[] }).defaultHiddenLayers)
+            ? (data as { defaultHiddenLayers: string[] }).defaultHiddenLayers
+            : Array.isArray(nextMeta.defaultHiddenLayers)
+              ? nextMeta.defaultHiddenLayers
+              : null;
+        // Display-only linework must not be cached as the full CAD source.
+        if (
+          Array.isArray(nextMeta.entities) &&
+          nextMeta.entities.length &&
+          nextMeta.displayOnlyEntities !== true &&
+          !(data as { displayEntities?: DxfEntity[] }).displayEntities
+        ) {
           cadSourceEntitiesByAssetRef.current.set(asset.id, nextMeta.entities);
         }
         setAssets((rows) =>
@@ -3772,19 +3807,20 @@ export function BuildingEditor({
             ...s,
             underlays: s.underlays.map((u) => {
               if (u.id !== underlayId) return u;
+              const hiddenLayers = defaultHidden ?? u.hiddenLayers ?? [];
               const patched = {
                 ...u,
                 dxfLayers: Array.isArray(nextMeta.layers) ? nextMeta.layers : u.dxfLayers,
+                hiddenLayers,
               };
               if (
-                officialCadEntitiesLackLayerNames(u.dxfEntities) &&
-                Array.isArray(nextMeta.entities)
+                displayEntities.length > 0 &&
+                (officialCadEntitiesLackLayerNames(u.dxfEntities) ||
+                  nextMeta.displayOnlyEntities === true ||
+                  Array.isArray((data as { displayEntities?: DxfEntity[] }).displayEntities))
               ) {
                 patched.dxfEntities = officialCompressCadEntities(
-                  officialExtractVisibleCadEntities(
-                    nextMeta.entities,
-                    u.hiddenLayers ?? []
-                  )
+                  officialExtractVisibleCadEntities(displayEntities, hiddenLayers)
                 );
               }
               return patched;
@@ -3804,19 +3840,35 @@ export function BuildingEditor({
     setUploading(true);
     try {
       await officialWait.run(OFFICIAL_WAIT_COPY.applyingPlanLayers, async () => {
-        let source: DxfEntity[];
+        let compressed: DxfEntity[] = [];
         try {
-          source = await ensureCadSourceEntities(underlay);
+          if (!underlay.assetId) {
+            setStatus("Could not update plan layers / 無法更新圖則圖層");
+            return;
+          }
+          const res = await fetch(
+            `/api/projects/${projectId}/assets/${underlay.assetId}/cad-visible-entities`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ hiddenLayers: hidden }),
+            }
+          );
+          let payload: { entities?: DxfEntity[]; error?: string } = {};
+          try {
+            payload = (await res.json()) as { entities?: DxfEntity[]; error?: string };
+          } catch {
+            /* fallback below */
+          }
+          if (!res.ok || !Array.isArray(payload.entities)) {
+            setStatus(payload.error || "Could not update plan layers / 無法更新圖則圖層");
+            return;
+          }
+          compressed = officialCompressCadEntities(payload.entities);
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Could not update plan layers / 無法更新圖則圖層");
           return;
         }
-        if (!source.length) {
-          setStatus("Could not update plan layers / 無法更新圖則圖層");
-          return;
-        }
-        const extracted = officialExtractVisibleCadEntities(source, hidden);
-        const compressed = officialCompressCadEntities(extracted);
         patchScene((s) => ({
           ...s,
           underlays: s.underlays.map((u) =>

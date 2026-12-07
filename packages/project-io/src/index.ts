@@ -369,6 +369,8 @@ export {
   DXF_INSUNITS_METERS_PER_UNIT,
   isDxfLayoutBlockName,
   dxfBounds,
+  officialRobustDxfBounds,
+  officialRobustPointsBounds,
   DXF_CURVE_SEGMENTS_PER_TURN,
   dxfCurveSegmentCount,
   dxfCcwSweepRad,
@@ -1008,6 +1010,13 @@ export {
   officialCadEntityPointCount,
   officialCompressCadEntities,
 } from "./official-cad-compress";
+
+export {
+  OFFICIAL_CAD_DISPLAY_MAX_ENTITIES,
+  officialCadDefaultHiddenLayerNames,
+  officialCadDisplayEntities,
+} from "./official-cad-display";
+export type { OfficialCadDisplayOptions } from "./official-cad-display";
 
 export {
   officialMetersPerUnitFromAssetMeta,

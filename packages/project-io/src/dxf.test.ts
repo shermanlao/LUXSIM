@@ -6,6 +6,7 @@ import {
   parseDxfInsUnits,
   officialMetersPerUnitFromInsUnits,
   dxfBounds,
+  officialRobustDxfBounds,
   DXF_CURVE_SEGMENTS_PER_TURN,
   DXF_SPLINE_MAX_SEGMENTS,
   dxfCurveSegmentCount,
@@ -1466,5 +1467,49 @@ describe("parseDxfEntities INSERT and BLOCKS", () => {
     const entities = parseDxfEntities(text);
     expect(entities).toHaveLength(1);
     expect(entities[0]!.points[0]).toEqual({ x: 5, y: 5 });
+  });
+
+  it("does not overflow the call stack when exploding many INSERT entities", () => {
+    const block =
+      "  0\nBLOCK\n  2\nMARK\n 10\n0\n 20\n0\n" +
+      "  0\nLINE\n  8\nWALL\n 10\n0\n 20\n0\n 11\n1\n 21\n0\n" +
+      "  0\nENDBLK\n";
+    let inserts = "";
+    for (let i = 0; i < 80_000; i++) {
+      inserts += `  0\nINSERT\n  2\nMARK\n 10\n${i}\n 20\n0\n`;
+    }
+    const text =
+      "  0\nSECTION\n  2\nBLOCKS\n" +
+      block +
+      "  0\nENDSEC\n" +
+      "  0\nSECTION\n  2\nENTITIES\n" +
+      inserts +
+      "  0\nENDSEC\n";
+    const entities = parseDxfEntities(text);
+    expect(entities.length).toBe(80_000);
+    expect(entities[0]?.layer).toBe("WALL");
+    expect(entities[79_999]?.points[0]?.x).toBe(79_999);
+  });
+});
+
+
+describe("officialRobustDxfBounds", () => {
+  it("ignores far outlier coordinates for display bounds", () => {
+    const entities = [
+      { type: "line", points: [{ x: 0, y: 0 }, { x: 10, y: 0 }] },
+      { type: "line", points: [{ x: 0, y: 1 }, { x: 10, y: 1 }] },
+      { type: "line", points: [{ x: 0, y: 2 }, { x: 10, y: 2 }] },
+      { type: "line", points: [{ x: 0, y: 3 }, { x: 10, y: 3 }] },
+      { type: "line", points: [{ x: 1, y: 0 }, { x: 1, y: 3 }] },
+      { type: "line", points: [{ x: 2, y: 0 }, { x: 2, y: 3 }] },
+      { type: "line", points: [{ x: 3, y: 0 }, { x: 3, y: 3 }] },
+      { type: "line", points: [{ x: 4, y: 0 }, { x: 4, y: 3 }] },
+      { type: "line", points: [{ x: 1e9, y: -1e9 }, { x: 1e9 + 1, y: -1e9 }] },
+    ] as const;
+    const full = dxfBounds(entities as any)!;
+    const robust = officialRobustDxfBounds(entities as any)!;
+    expect(full.maxX).toBeGreaterThan(1e8);
+    expect(robust.maxX).toBeLessThan(100);
+    expect(robust.minX).toBeGreaterThan(-1);
   });
 });

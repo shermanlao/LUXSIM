@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import fs from "fs/promises";
+import {
+  officialCadAssetMetaWithoutSourceEntities,
+  officialCadDefaultHiddenLayerNames,
+  officialCadDisplayEntities,
+  type DxfEntity,
+} from "@luxsim/project-io";
 import { prisma } from "@/lib/prisma";
 import { apiErrorResponse } from "@/lib/api-error";
 import { requireProjectAccess } from "@/lib/session";
 import { absolutePath } from "@/lib/storage";
-import { officialCadAssetMetaWithoutSourceEntities } from "@luxsim/project-io";
 import {
   OfficialCadLayerBackfillError,
   officialBackfillStoredCadLayerMeta,
@@ -51,8 +56,22 @@ export async function POST(_req: Request, { params }: Params) {
       metaJson: asset.metaJson,
     });
 
+    const sourceEntities = Array.isArray(loaded.meta.entities)
+      ? (loaded.meta.entities as DxfEntity[])
+      : [];
+    const defaultHiddenLayers = officialCadDefaultHiddenLayerNames(sourceEntities);
+    const displayEntities = officialCadDisplayEntities(sourceEntities, {
+      hiddenLayers: defaultHiddenLayers,
+    });
+
     if (!loaded.changed) {
-      return NextResponse.json({ asset });
+      return NextResponse.json({
+        asset,
+        defaultHiddenLayers,
+        // One-shot display linework only (not the full source).
+        displayEntities,
+        sourceEntityCount: sourceEntities.length,
+      });
     }
 
     const persistable = officialCadAssetMetaWithoutSourceEntities(loaded.meta);
@@ -64,10 +83,19 @@ export async function POST(_req: Request, { params }: Params) {
     return NextResponse.json({
       asset: {
         ...updated,
-        // One-time response still includes source entities so the editor can
-        // rebuild visible linework after backfill. They are not persisted.
-        metaJson: JSON.stringify(loaded.meta),
+        // One-time response includes density-limited linework so the editor can
+        // paint the plan. Full source stays on the stored DXF/DWG file.
+        metaJson: JSON.stringify({
+          ...persistable,
+          entities: displayEntities,
+          displayOnlyEntities: true,
+          sourceEntityCount: sourceEntities.length,
+          defaultHiddenLayers,
+        }),
       },
+      defaultHiddenLayers,
+      displayEntities,
+      sourceEntityCount: sourceEntities.length,
     });
   } catch (e) {
     const authRes = apiErrorResponse(e);

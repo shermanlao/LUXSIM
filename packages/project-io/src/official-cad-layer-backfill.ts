@@ -1,5 +1,6 @@
 import {
   dxfBounds,
+  officialRobustDxfBounds,
   officialMetersPerUnitFromInsUnits,
   parseDxfEntities,
   parseDxfInsUnits,
@@ -66,7 +67,7 @@ export function officialBackfillCadLayerMetaFromDxf(
   return {
     ...current,
     entities,
-    bounds: dxfBounds(entities),
+    bounds: officialRobustDxfBounds(entities) ?? dxfBounds(entities),
     insunits,
     metersPerUnit: officialMetersPerUnitFromInsUnits(insunits),
     layers,

@@ -155,6 +155,12 @@ function applyDxfInsertTransform(
   return { x: ox + dx * cos - dy * sin, y: oy + dx * sin + dy * cos };
 }
 
+
+function officialAppendTextItems<T>(target: T[], items: ReadonlyArray<T>): T[] {
+  for (let i = 0; i < items.length; i++) target.push(items[i]!);
+  return target;
+}
+
 function explodeDxfTextInserts(
   inserts: OfficialDxfInsert[],
   blocks: Map<string, OfficialDxfBlockDef>
@@ -168,7 +174,7 @@ function explodeDxfTextInserts(
     const out: OfficialDxfTextLabel[] = [];
     for (const item of block.items) {
       if (item.kind === "label") out.push(item.label);
-      else out.push(...explodeOne(item.insert, next));
+      else officialAppendTextItems(out, explodeOne(item.insert, next));
     }
     return out;
   };
@@ -583,7 +589,10 @@ export function parseDxfTextLabels(text: string): OfficialDxfTextLabel[] {
     readGroups(() => {});
   }
 
-  return [...labels, ...explodeDxfTextInserts(modelInserts, blocks)];
+  if (modelInserts.length) {
+    officialAppendTextItems(labels, explodeDxfTextInserts(modelInserts, blocks));
+  }
+  return labels;
 }
 
 export function officialDxfTextLabelsToWorld(

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   dxfBounds,
+  officialRobustDxfBounds,
   officialMetersPerUnitFromInsUnits,
   parseDxfEntities,
   parseDxfInsUnits,
@@ -130,7 +131,7 @@ export async function officialParseDwgPlan(
   return {
     dxfText,
     entities,
-    bounds: dxfBounds(entities),
+    bounds: officialRobustDxfBounds(entities) ?? dxfBounds(entities),
     insunits,
     metersPerUnit: officialMetersPerUnitFromInsUnits(insunits),
     layers: parseDxfLayers(dxfText),
