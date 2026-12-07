@@ -1,4 +1,4 @@
-import { pointInPolygon, roomBounds, type RoomV2, type Vec2 } from "@luxsim/project-io";
+import { pointInOrOnPolygon, pointInPolygon, roomBounds, type RoomV2, type Vec2 } from "@luxsim/project-io";
 import type { Camera3dView } from "@luxsim/project-io";
 
 /** Visible plan rectangle in world metres (Top / Bottom). */
@@ -180,8 +180,8 @@ export function roomIntersectsElevationRange(
   return rangesOverlap(a0, a1, range.aMin, range.aMax) && rangesOverlap(z0, z1, range.zMin, range.zMax);
 }
 
-type Vec3 = { x: number; y: number; z: number };
-type Plane = { nx: number; ny: number; nz: number; d: number };
+export type Vec3 = { x: number; y: number; z: number };
+export type Plane = { nx: number; ny: number; nz: number; d: number };
 
 function sub(a: Vec3, b: Vec3): Vec3 {
   return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
@@ -213,8 +213,26 @@ function planeFromPointNormal(p: Vec3, n: Vec3): Plane {
   return { nx: nn.x, ny: nn.y, nz: nn.z, d: -dot(nn, p) };
 }
 
-/** Build six frustum planes (inward normals) from an orbit camera look-at pose. */
-export function frustumPlanesFromOrbitCamera(frustum: Persp3dFrustumQuery): Plane[] {
+/** Near/far corner order used by official frustum helpers. */
+export type FrustumCorners = {
+  ntl: Vec3;
+  ntr: Vec3;
+  nbl: Vec3;
+  nbr: Vec3;
+  ftl: Vec3;
+  ftr: Vec3;
+  fbl: Vec3;
+  fbr: Vec3;
+};
+
+export type FrustumGeometry = {
+  planes: Plane[];
+  corners: FrustumCorners;
+  eye: Vec3;
+};
+
+/** Build frustum planes + corners from an orbit camera look-at pose. */
+export function frustumGeometryFromOrbitCamera(frustum: Persp3dFrustumQuery): FrustumGeometry {
   const eye: Vec3 = { x: frustum.position[0], y: frustum.position[1], z: frustum.position[2] };
   const target: Vec3 = { x: frustum.target[0], y: frustum.target[1], z: frustum.target[2] };
   const worldUp: Vec3 = { x: 0, y: 1, z: 0 };
@@ -247,7 +265,7 @@ export function frustumPlanesFromOrbitCamera(frustum: Persp3dFrustumQuery): Plan
   const fbl = add(add(farC, scale(up, -farH)), scale(right, -farW));
   const fbr = add(add(farC, scale(up, -farH)), scale(right, farW));
 
-  return [
+  const planes = [
     planeFromPointNormal(nearC, forward), // near
     planeFromPointNormal(farC, scale(forward, -1)), // far
     planeFromPointNormal(ntl, cross(sub(nbl, ntl), sub(ftl, ntl))), // left
@@ -255,6 +273,16 @@ export function frustumPlanesFromOrbitCamera(frustum: Persp3dFrustumQuery): Plan
     planeFromPointNormal(ntl, cross(sub(ftr, ntl), sub(ntr, ntl))), // top
     planeFromPointNormal(nbl, cross(sub(nbr, nbl), sub(fbl, nbl))), // bottom
   ];
+  return {
+    planes,
+    corners: { ntl, ntr, nbl, nbr, ftl, ftr, fbl, fbr },
+    eye,
+  };
+}
+
+/** Build six frustum planes (inward normals) from an orbit camera look-at pose. */
+export function frustumPlanesFromOrbitCamera(frustum: Persp3dFrustumQuery): Plane[] {
+  return frustumGeometryFromOrbitCamera(frustum).planes;
 }
 
 function aabbOutsidePlane(
@@ -287,8 +315,181 @@ export function planPointToMirroredThree(
   };
 }
 
-/** True when the extruded room volume intersects the camera frustum (partial counts). */
-export function roomIntersectsFrustum(
+function planeDistance(p: Vec3, plane: Plane): number {
+  return plane.nx * p.x + plane.ny * p.y + plane.nz * p.z + plane.d;
+}
+
+function pointInsideFrustum(p: Vec3, planes: Plane[]): boolean {
+  for (const plane of planes) {
+    if (planeDistance(p, plane) < -1e-7) return false;
+  }
+  return true;
+}
+
+/** Clip a segment against inward half-spaces; true when any portion remains. */
+export function segmentIntersectsFrustum(a: Vec3, b: Vec3, planes: Plane[]): boolean {
+  let tEnter = 0;
+  let tLeave = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dz = b.z - a.z;
+  for (const plane of planes) {
+    const distA = planeDistance(a, plane);
+    const den = plane.nx * dx + plane.ny * dy + plane.nz * dz;
+    if (Math.abs(den) < 1e-12) {
+      if (distA < -1e-7) return false;
+      continue;
+    }
+    const t = -distA / den;
+    if (den > 0) {
+      if (t > tEnter) tEnter = t;
+    } else if (t < tLeave) {
+      tLeave = t;
+    }
+    if (tEnter > tLeave + 1e-9) return false;
+  }
+  return tEnter <= tLeave + 1e-9;
+}
+
+/** Map mirrored Three world back to plan (x,y) and height z. */
+export function mirroredThreeToPlan(
+  p: Vec3,
+  mirrorPivotX: number
+): { x: number; y: number; z: number } {
+  return {
+    x: 2 * mirrorPivotX - p.x,
+    y: p.z,
+    z: p.y,
+  };
+}
+
+function pointInsideRoomPrism(
+  p: Vec3,
+  room: RoomV2,
+  elevationM: number,
+  mirrorPivotX: number
+): boolean {
+  const plan = mirroredThreeToPlan(p, mirrorPivotX);
+  const z0 = elevationM;
+  const z1 = elevationM + Math.max(0, room.heightM);
+  if (plan.z < z0 - 1e-7 || plan.z > z1 + 1e-7) return false;
+  if (room.polygon.length < 3) return false;
+  return pointInOrOnPolygon({ x: plan.x, y: plan.y }, room.polygon);
+}
+
+/** True when a Three-space segment intersects the extruded room prism. */
+export function segmentIntersectsRoomPrism(
+  a: Vec3,
+  b: Vec3,
+  room: RoomV2,
+  elevationM: number,
+  mirrorPivotX: number
+): boolean {
+  if (room.polygon.length < 3) return false;
+  const z0 = elevationM;
+  const z1 = elevationM + Math.max(0, room.heightM);
+  // Clip to the height slab (Three Y = plan Z).
+  let tEnter = 0;
+  let tLeave = 1;
+  const dy = b.y - a.y;
+  for (const [bound, sign] of [
+    [z0, 1],
+    [z1, -1],
+  ] as const) {
+    // sign>0 → inside when y >= z0; sign<0 → inside when y <= z1
+    const distA = sign > 0 ? a.y - bound : bound - a.y;
+    const den = sign > 0 ? dy : -dy;
+    if (Math.abs(den) < 1e-12) {
+      if (distA < -1e-7) return false;
+      continue;
+    }
+    const t = -distA / den;
+    if (den > 0) {
+      if (t > tEnter) tEnter = t;
+    } else if (t < tLeave) {
+      tLeave = t;
+    }
+    if (tEnter > tLeave + 1e-9) return false;
+  }
+  const lerp = (t: number): Vec3 => ({
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    z: a.z + (b.z - a.z) * t,
+  });
+  const aClipped = lerp(tEnter);
+  const bClipped = lerp(tLeave);
+  if (pointInsideRoomPrism(aClipped, room, elevationM, mirrorPivotX)) return true;
+  if (pointInsideRoomPrism(bClipped, room, elevationM, mirrorPivotX)) return true;
+  const pa = mirroredThreeToPlan(aClipped, mirrorPivotX);
+  const pb = mirroredThreeToPlan(bClipped, mirrorPivotX);
+  const poly = room.polygon;
+  for (let i = 0; i < poly.length; i += 1) {
+    const e0 = poly[i]!;
+    const e1 = poly[(i + 1) % poly.length]!;
+    if (segmentsIntersect({ x: pa.x, y: pa.y }, { x: pb.x, y: pb.y }, e0, e1)) return true;
+  }
+  return false;
+}
+
+function roomPrismVerticesMirrored(
+  room: RoomV2,
+  elevationM: number,
+  mirrorPivotX: number
+): Vec3[] {
+  const z0 = elevationM;
+  const z1 = elevationM + Math.max(0, room.heightM);
+  const out: Vec3[] = [];
+  for (const p of room.polygon) {
+    out.push(planPointToMirroredThree(p.x, p.y, z0, mirrorPivotX));
+    out.push(planPointToMirroredThree(p.x, p.y, z1, mirrorPivotX));
+  }
+  return out;
+}
+
+function roomPrismEdgesMirrored(
+  room: RoomV2,
+  elevationM: number,
+  mirrorPivotX: number
+): [Vec3, Vec3][] {
+  const z0 = elevationM;
+  const z1 = elevationM + Math.max(0, room.heightM);
+  const poly = room.polygon;
+  const edges: [Vec3, Vec3][] = [];
+  for (let i = 0; i < poly.length; i += 1) {
+    const a = poly[i]!;
+    const b = poly[(i + 1) % poly.length]!;
+    const a0 = planPointToMirroredThree(a.x, a.y, z0, mirrorPivotX);
+    const a1 = planPointToMirroredThree(a.x, a.y, z1, mirrorPivotX);
+    const b0 = planPointToMirroredThree(b.x, b.y, z0, mirrorPivotX);
+    const b1 = planPointToMirroredThree(b.x, b.y, z1, mirrorPivotX);
+    edges.push([a0, b0], [a1, b1], [a0, a1]);
+  }
+  return edges;
+}
+
+function frustumEdgeList(corners: FrustumCorners): [Vec3, Vec3][] {
+  const { ntl, ntr, nbl, nbr, ftl, ftr, fbl, fbr } = corners;
+  return [
+    [ntl, ntr],
+    [ntr, nbr],
+    [nbr, nbl],
+    [nbl, ntl],
+    [ftl, ftr],
+    [ftr, fbr],
+    [fbr, fbl],
+    [fbl, ftl],
+    [ntl, ftl],
+    [ntr, ftr],
+    [nbr, fbr],
+    [nbl, fbl],
+  ];
+}
+
+/**
+ * Legacy quick test: extruded axis-aligned room bounds vs frustum.
+ * Kept for comparison — official membership uses the polygonal prism.
+ */
+export function roomExtrudedAabbIntersectsFrustum(
   room: RoomV2,
   elevationM: number,
   frustum: Persp3dFrustumQuery
@@ -327,6 +528,53 @@ export function roomIntersectsFrustum(
     if (aabbOutsidePlane(min, max, plane)) return false;
   }
   return true;
+}
+
+/**
+ * True when the official extruded polygonal prism (room polygon × height)
+ * intersects the camera frustum in mirrored Three space (partial counts).
+ */
+export function roomIntersectsFrustum(
+  room: RoomV2,
+  elevationM: number,
+  frustum: Persp3dFrustumQuery
+): boolean {
+  if (room.polygon.length < 3) return false;
+  // Fast reject with the extruded AABB — if that misses, the prism misses too.
+  if (!roomExtrudedAabbIntersectsFrustum(room, elevationM, frustum)) return false;
+
+  const geom = frustumGeometryFromOrbitCamera(frustum);
+  const { planes, corners, eye } = geom;
+  const pivot = frustum.mirrorPivotX;
+  const prismVerts = roomPrismVerticesMirrored(room, elevationM, pivot);
+
+  // Separating frustum plane against prism vertices.
+  for (const plane of planes) {
+    let anyInside = false;
+    for (const v of prismVerts) {
+      if (planeDistance(v, plane) >= -1e-7) {
+        anyInside = true;
+        break;
+      }
+    }
+    if (!anyInside) return false;
+  }
+
+  for (const v of prismVerts) {
+    if (pointInsideFrustum(v, planes)) return true;
+  }
+  if (pointInsideRoomPrism(eye, room, elevationM, pivot)) return true;
+  for (const c of Object.values(corners)) {
+    if (pointInsideRoomPrism(c, room, elevationM, pivot)) return true;
+  }
+
+  for (const [a, b] of roomPrismEdgesMirrored(room, elevationM, pivot)) {
+    if (segmentIntersectsFrustum(a, b, planes)) return true;
+  }
+  for (const [a, b] of frustumEdgeList(corners)) {
+    if (segmentIntersectsRoomPrism(a, b, room, elevationM, pivot)) return true;
+  }
+  return false;
 }
 
 /** Rooms the current editor view actually displays (before geometry clipping). */

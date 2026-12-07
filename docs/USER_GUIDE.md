@@ -580,7 +580,7 @@ On the **Calculation** tab, with a room selected, use **Draw tilted calculation 
 
 1. 切換到要計算的視圖（俯視／底視、正視、側視或 3D），並平移／縮放／環繞到目標範圍。不必為此改選房間。
 2. 按 **Calc current view**。狀態列會顯示「Calculating current view…／正在計算目前視圖…」，並使用與其他 Calc 相同的載入對話框「Calculating…／正在計算…」。
-3. 只計算**目前視圖可見範圍**內、且該視圖實際顯示的房間。房間幾何與可見範圍有交集即算（部分可見也算）。俯視／底視使用平移縮放後的平面矩形（通常為目前樓層）；正視／側視使用立面可見範圍；3D 使用目前相機視錐對房間體積（平面多邊形上擠至房間高度）。3D 若已選房間而進入隔離顯示，則只考慮該房。
+3. 只計算**目前視圖可見範圍**內、且該視圖實際顯示的房間。房間幾何與可見範圍有交集即算（部分可見也算）。俯視／底視使用平移縮放後的平面矩形（通常為目前樓層）；正視／側視使用立面可見範圍；3D 使用目前相機視錐對房間實際上擠多邊形棱柱（平面多邊形按官方房間高度上擠，不是房間包圍盒）相交來判斷。3D 若已選房間而進入隔離顯示，則只考慮該房。
 4. 視圖外房間的既有結果會保留，不會被清掉或覆寫（與計算樓層保留其他樓層結果相同）。
 5. 沒有燈具的房間會略過；若已開啟官方日光且該房有窗或天窗，則仍會計算。缺配光的房間會像 **Calc storey**／**Calc all** 一樣略過並在狀態說明（可顯示燈具名稱），仍寫入視圖內可計算房間的結果。
 6. 若目前視圖沒有相交的房間，或以相交房間皆無可計算內容，會以雙語狀態拒絕，且不寫入新結果。
@@ -592,7 +592,7 @@ On the **Calculation** tab, with a room selected, use **Draw tilted calculation 
 
 1. Switch to the view you want to calculate (Top / Bottom, Front, Side, or 3D) and pan / zoom / orbit to the target region. You do not need to change the active room for this command.
 2. Click **Calc current view**. The status shows *Calculating current view…* / *正在計算目前視圖…*, and the same loading dialog used by the other Calc actions appears (*Calculating…* / *正在計算…*).
-3. Only rooms that are **displayed in the current view** and whose geometry intersects the visible region are calculated. Partial visibility counts. Top / Bottom use the visible plan rectangle after pan/zoom (typically the active storey). Front / Side use the visible elevation range. 3D uses the current camera frustum against the official room volume (plan polygon extruded to room height). When 3D is isolating a selected room, only that room is considered.
+3. Only rooms that are **displayed in the current view** and whose geometry intersects the visible region are calculated. Partial visibility counts. Top / Bottom use the visible plan rectangle after pan/zoom (typically the active storey). Front / Side use the visible elevation range. 3D uses the current camera frustum against the room’s actual extruded polygonal prism (the plan polygon extruded by the official room height — not the room’s axis-aligned bounding box). When 3D is isolating a selected room, only that room is considered.
 4. Existing results for rooms outside the view are kept and are not cleared or overwritten (the same idea as Calc storey keeping other storeys’ results).
 5. Rooms with no fixtures are skipped, unless official daylight is included and the room has windows and/or skylights. Rooms with missing photometry are skipped the same way as **Calc storey** / **Calc all**, with an explanation in the status (by luminaire name when that is the existing pattern), while results are still written for rooms in the view that can be calculated.
 6. If no rooms intersect the view, or nothing left in the view can be calculated, the command refuses with a clear bilingual status and writes nothing new.

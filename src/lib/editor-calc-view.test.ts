@@ -3,6 +3,7 @@ import { defaultSceneV2, rectPolygon } from "@luxsim/project-io";
 import type { ProjectSceneV2, RoomV2 } from "@luxsim/project-io";
 import {
   planPointToMirroredThree,
+  roomExtrudedAabbIntersectsFrustum,
   roomIntersectsElevationRange,
   roomIntersectsFrustum,
   roomIntersectsPlanAabb,
@@ -148,6 +149,70 @@ describe("roomIntersectsFrustum", () => {
   it("maps plan points through the official mirrored Three transform", () => {
     expect(planPointToMirroredThree(3, 5, 1.2, 3)).toEqual({ x: 3, y: 1.2, z: 5 });
     expect(planPointToMirroredThree(1, 5, 1.2, 3)).toEqual({ x: 5, y: 1.2, z: 5 });
+  });
+
+  it("rejects an L-notch that an extruded AABB would still count", () => {
+    // L-shape: 8×8 AABB with the north-east 4×4 cut out.
+    const lRoom: RoomV2 = {
+      id: "r_l",
+      storeyId: "s1",
+      name: "L",
+      polygon: [
+        { x: 0, y: 0 },
+        { x: 8, y: 0 },
+        { x: 8, y: 4 },
+        { x: 4, y: 4 },
+        { x: 4, y: 8 },
+        { x: 0, y: 8 },
+      ],
+      heightM: 2.8,
+      workplaneHeightM: 0.75,
+      reflectance: { floor: 0.2, ceiling: 0.7, walls: 0.5 },
+      calc: { gridSpacing: 0.5, interreflection: false, bounces: 0, computeUgr: false },
+    };
+    // Narrow top-down frustum aimed at the missing NE notch centre (6,6).
+    const frustum: Persp3dFrustumQuery = {
+      position: [6, 10, 6],
+      target: [6, 1.2, 6],
+      fovDeg: 18,
+      aspect: 1,
+      near: 0.1,
+      far: 20,
+      mirrorPivotX: 6,
+    };
+    expect(roomExtrudedAabbIntersectsFrustum(lRoom, 0, frustum)).toBe(true);
+    expect(roomIntersectsFrustum(lRoom, 0, frustum)).toBe(false);
+  });
+
+  it("still counts the L arm when the frustum looks at solid volume", () => {
+    const lRoom: RoomV2 = {
+      id: "r_l",
+      storeyId: "s1",
+      name: "L",
+      polygon: [
+        { x: 0, y: 0 },
+        { x: 8, y: 0 },
+        { x: 8, y: 4 },
+        { x: 4, y: 4 },
+        { x: 4, y: 8 },
+        { x: 0, y: 8 },
+      ],
+      heightM: 2.8,
+      workplaneHeightM: 0.75,
+      reflectance: { floor: 0.2, ceiling: 0.7, walls: 0.5 },
+      calc: { gridSpacing: 0.5, interreflection: false, bounces: 0, computeUgr: false },
+    };
+    const frustum: Persp3dFrustumQuery = {
+      position: [2, 10, 2],
+      target: [2, 1.2, 2],
+      fovDeg: 25,
+      aspect: 1,
+      near: 0.1,
+      far: 20,
+      mirrorPivotX: 2,
+    };
+    expect(roomIntersectsFrustum(lRoom, 0, frustum)).toBe(true);
+    expect(roomExtrudedAabbIntersectsFrustum(lRoom, 0, frustum)).toBe(true);
   });
 });
 
