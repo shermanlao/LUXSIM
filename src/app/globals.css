@@ -19,7 +19,9 @@
      (101) so Calculation property clicks are not stolen. Floating HelpTips
      and the Account menu sit above the fullscreen plan (110). Official
      modal/wait backdrops stay at 200–210. Fullscreen also lifts .cad-body
-     so Exit fullscreen is not trapped under the site header. */
+     so Exit fullscreen is not trapped under the site header. Desktop
+     (≥1101px) keeps side gutters; narrow stacked layout (≤1100px) keeps
+     matching top/bottom gutters so stacked rails stay clickable. */
   --official-stack-editor: 0;
   --official-stack-chrome: 20;
   --official-stack-header: 40;
@@ -329,6 +331,24 @@ body.official-editor-fullscreen .cad-right {
   }
   body.official-editor-fullscreen .cad-body.cad-body--min-right .editor-fullscreen-viewport {
     right: 28px;
+  }
+}
+
+/* Narrow stacked layout (≤1100px): rails sit above/below the centre canvas.
+   Match those stacked row caps with top/bottom gutters so the fixed plan does
+   not cover Building / Calculation controls. Side gutters stay desktop-only. */
+@media (max-width: 1100px) {
+  body.official-editor-fullscreen .cad-body:not(.cad-body--no-left):not(.cad-body--min-left) .editor-fullscreen-viewport {
+    top: 11rem;
+  }
+  body.official-editor-fullscreen .cad-body.cad-body--min-left .editor-fullscreen-viewport {
+    top: 28px;
+  }
+  body.official-editor-fullscreen .cad-body:not(.cad-body--no-right):not(.cad-body--min-right) .editor-fullscreen-viewport {
+    bottom: 14rem;
+  }
+  body.official-editor-fullscreen .cad-body.cad-body--min-right .editor-fullscreen-viewport {
+    bottom: 28px;
   }
 }
 

@@ -287,16 +287,51 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
     // Desktop gutters keep the fixed plan inside the centre column so it does
     // not paint over Calculation property draw / name / height / tilt controls.
     expect(css).toMatch(
-      /body\.official-editor-fullscreen \.cad-body:not\(\.cad-body--no-right\):not\(\.cad-body--min-right\) \.editor-fullscreen-viewport\s*\{[^}]*right:\s*288px/s,
+      /@media\s*\(\s*min-width:\s*1101px\s*\)\s*\{[\s\S]*?body\.official-editor-fullscreen \.cad-body:not\(\.cad-body--no-right\):not\(\.cad-body--min-right\) \.editor-fullscreen-viewport\s*\{[^}]*right:\s*288px/s,
     );
     expect(css).toMatch(
-      /body\.official-editor-fullscreen \.cad-body:not\(\.cad-body--no-left\):not\(\.cad-body--min-left\) \.editor-fullscreen-viewport\s*\{[^}]*left:\s*248px/s,
+      /@media\s*\(\s*min-width:\s*1101px\s*\)\s*\{[\s\S]*?body\.official-editor-fullscreen \.cad-body:not\(\.cad-body--no-left\):not\(\.cad-body--min-left\) \.editor-fullscreen-viewport\s*\{[^}]*left:\s*248px/s,
     );
     expect(css).toMatch(
-      /body\.official-editor-fullscreen \.cad-body\.cad-body--min-right \.editor-fullscreen-viewport\s*\{[^}]*right:\s*28px/s,
+      /@media\s*\(\s*min-width:\s*1101px\s*\)\s*\{[\s\S]*?body\.official-editor-fullscreen \.cad-body\.cad-body--min-right \.editor-fullscreen-viewport\s*\{[^}]*right:\s*28px/s,
     );
     expect(css).toMatch(
-      /body\.official-editor-fullscreen \.cad-body\.cad-body--min-left \.editor-fullscreen-viewport\s*\{[^}]*left:\s*28px/s,
+      /@media\s*\(\s*min-width:\s*1101px\s*\)\s*\{[\s\S]*?body\.official-editor-fullscreen \.cad-body\.cad-body--min-left \.editor-fullscreen-viewport\s*\{[^}]*left:\s*28px/s,
+    );
+
+    // Narrow stacked layout: top/bottom gutters match stacked rail row caps so
+    // Building / Calculation controls receive clicks (not covered by inset:0).
+    expect(css).toMatch(
+      /@media\s*\(\s*max-width:\s*1100px\s*\)\s*\{[\s\S]*?body\.official-editor-fullscreen \.cad-body:not\(\.cad-body--no-left\):not\(\.cad-body--min-left\) \.editor-fullscreen-viewport\s*\{[^}]*top:\s*11rem/s,
+    );
+    expect(css).toMatch(
+      /@media\s*\(\s*max-width:\s*1100px\s*\)\s*\{[\s\S]*?body\.official-editor-fullscreen \.cad-body\.cad-body--min-left \.editor-fullscreen-viewport\s*\{[^}]*top:\s*28px/s,
+    );
+    expect(css).toMatch(
+      /@media\s*\(\s*max-width:\s*1100px\s*\)\s*\{[\s\S]*?body\.official-editor-fullscreen \.cad-body:not\(\.cad-body--no-right\):not\(\.cad-body--min-right\) \.editor-fullscreen-viewport\s*\{[^}]*bottom:\s*14rem/s,
+    );
+    expect(css).toMatch(
+      /@media\s*\(\s*max-width:\s*1100px\s*\)\s*\{[\s\S]*?body\.official-editor-fullscreen \.cad-body\.cad-body--min-right \.editor-fullscreen-viewport\s*\{[^}]*bottom:\s*28px/s,
+    );
+    // Isolate the narrow fullscreen gutter @media block and confirm it uses
+    // top/bottom, not the desktop left/right gutters.
+    const stackedMarker = "Narrow stacked layout";
+    const stackedIdx = css.indexOf(stackedMarker);
+    expect(stackedIdx).toBeGreaterThanOrEqual(0);
+    const stackedMediaIdx = css.indexOf("@media", stackedIdx);
+    expect(stackedMediaIdx).toBeGreaterThan(stackedIdx);
+    const stackedOpen = css.indexOf("{", stackedMediaIdx);
+    const stackedClose = skipBlock(css, stackedOpen);
+    const stackedFsBody = css.slice(stackedOpen + 1, stackedClose);
+    expect(stackedFsBody).toContain(".editor-fullscreen-viewport");
+    expect(stackedFsBody).toMatch(
+      /body\.official-editor-fullscreen[\s\S]*\.editor-fullscreen-viewport\s*\{[^}]*top:\s*11rem/s,
+    );
+    expect(stackedFsBody).toMatch(
+      /body\.official-editor-fullscreen[\s\S]*\.editor-fullscreen-viewport\s*\{[^}]*bottom:\s*14rem/s,
+    );
+    expect(stackedFsBody).not.toMatch(
+      /body\.official-editor-fullscreen[\s\S]*\.editor-fullscreen-viewport\s*\{[^}]*(?:left:\s*248px|right:\s*288px)/s,
     );
 
     // HelpTips / Account stay above the fullscreen plan so rail tips are not covered.
