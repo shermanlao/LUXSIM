@@ -54,3 +54,30 @@ describe("official Show plan control", () => {
     expect(imported.visible).toBeUndefined();
   });
 });
+
+describe("official Underlay opacity on Top-view CAD", () => {
+  it("fades raster and DWG/DXF polylines with the same underlay opacity", () => {
+    const paint = read("src/lib/plan-static-raster.ts");
+    const top = read("src/components/editor/TopView2D.tsx");
+    expect(paint).toContain("function resolveUnderlayOpacity");
+    expect(paint).toContain("underlayOpacity?: number");
+    expect(paint).toContain("const planOpacity = resolveUnderlayOpacity(input)");
+    expect(paint).toContain("ctx.globalAlpha *= planOpacity");
+    expect(paint).toContain("ctx.stroke(path)");
+    // Opacity wraps the CAD stroke; room fills and false colour stay independent.
+    const strokeSave = paint.indexOf("if (any) {\n    ctx.save();");
+    const strokeRestore = paint.indexOf("ctx.restore();", strokeSave);
+    const strokePath = paint.indexOf("ctx.stroke(path)", strokeSave);
+    expect(strokeSave).toBeGreaterThan(-1);
+    expect(strokePath).toBeGreaterThan(strokeSave);
+    expect(strokeRestore).toBeGreaterThan(strokePath);
+    const strokeBlock = paint.slice(strokeSave, strokeRestore);
+    expect(strokeBlock).toContain("resolveUnderlayOpacity(input)");
+    expect(strokeBlock).toContain("ctx.globalAlpha *= planOpacity");
+    const roomsIdx = paint.indexOf("const rooms = input.roomFills");
+    expect(roomsIdx).toBeGreaterThan(strokeRestore);
+    expect(paint.indexOf("input.falseColorOpacity", roomsIdx)).toBeGreaterThan(roomsIdx);
+    expect(top).toContain("underlayOpacity: showPlan && underlay ? underlay.opacity : undefined");
+    expect(top).toContain("opacity: underlay.opacity");
+  });
+});

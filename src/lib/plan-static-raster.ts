@@ -110,6 +110,16 @@ function clipCtxToWorldPolygon(
   return true;
 }
 
+
+function resolveUnderlayOpacity(input: {
+  underlay?: PlanStaticUnderlay | null;
+  underlayOpacity?: number;
+}): number | null {
+  const raw = input.underlayOpacity ?? input.underlay?.opacity;
+  if (raw == null || !Number.isFinite(raw)) return null;
+  return Math.max(0, Math.min(1, raw));
+}
+
 /**
  * Paint the static plan into a viewport-sized canvas. Callers must keep this
  * content out of the live SVG tree.
@@ -123,6 +133,12 @@ export function paintStaticPlanLayer(
     viewH: number;
     background?: string;
     underlay?: PlanStaticUnderlay | null;
+    /**
+     * Plan underlay opacity (0–1). Applied to raster and CAD polylines.
+     * Prefer this when CAD-only underlays have no raster image payload.
+     * Falls back to underlay.opacity when omitted.
+     */
+    underlayOpacity?: number;
     polylines: ReadonlyArray<ReadonlyArray<PlanWorldPoint>>;
     toScreen: (x: number, y: number) => PlanWorldPoint;
     /**
@@ -173,9 +189,9 @@ export function paintStaticPlanLayer(
     ctx.save();
     ctx.translate(tx, ty);
     ctx.scale(fx, fy);
-    const opacity = underlay.opacity;
-    if (opacity != null && Number.isFinite(opacity)) {
-      ctx.globalAlpha *= Math.max(0, Math.min(1, opacity));
+    const opacity = resolveUnderlayOpacity(input);
+    if (opacity != null) {
+      ctx.globalAlpha *= opacity;
     }
     try {
       ctx.drawImage(underlay.image, 0, 0, underlay.width, underlay.height);
@@ -199,12 +215,18 @@ export function paintStaticPlanLayer(
     any = true;
   }
   if (any) {
+    ctx.save();
+    const planOpacity = resolveUnderlayOpacity(input);
+    if (planOpacity != null) {
+      ctx.globalAlpha *= planOpacity;
+    }
     ctx.strokeStyle = input.stroke ?? PLAN_DXF_STROKE;
     ctx.lineWidth = input.strokeWidth ?? PLAN_DXF_STROKE_WIDTH;
     ctx.lineJoin = "miter";
     ctx.lineCap = "butt";
     ctx.miterLimit = 10;
     ctx.stroke(path);
+    ctx.restore();
   }
 
   const rooms = input.roomFills;

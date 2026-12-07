@@ -1391,6 +1391,8 @@ export function TopView2D({
       viewH,
       background: "#0f1c24",
       underlay: underlayReady,
+      // CAD-only DWG/DXF has no raster payload; still fade linework with the slider.
+      underlayOpacity: showPlan && underlay ? underlay.opacity : undefined,
       polylines: showPlan ? dxfStrokePolylines : [],
       toScreen,
       roomFills: roomFillLayers,
