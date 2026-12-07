@@ -177,6 +177,29 @@ describe("official popovers and dialogs stack above the plan and canvas", () => 
     expect(shell).toMatch(/<header[\s\S]*<NavAuth/);
   });
 
+  it("signed-in header opens Account settings from the email control only", () => {
+    const navAuth = read("src/components/NavAuth.tsx");
+    // One .nav-account-btn: the email. No separate Account / 帳戶 header button.
+    expect(navAuth).toContain('className="nav-account-btn"');
+    expect(navAuth).not.toContain("hidden sm:inline-flex");
+    expect(navAuth).not.toContain("sm:hidden");
+    expect(navAuth).not.toMatch(
+      /className="nav-account-btn[^"]*"\s*[\s\S]*?\{\s*tx\("Account \/ 帳戶"\)\s*\}/,
+    );
+    expect(navAuth).toContain("{email}");
+    expect(navAuth).toContain('tx("Sign out / 登出")');
+    expect(navAuth).toContain('tx("Sign in / 登入")');
+    expect(navAuth).toContain('tx("Get started / 開始使用")');
+    // Placement still anchors on .nav-account-btn (single control is fine).
+    expect(navAuth).toContain("officialVisibleAccountButton");
+    expect(navAuth).toContain('.nav-account-btn');
+
+    const guide = read("docs/USER_GUIDE.md");
+    expect(guide).toMatch(/按你的電郵開啟 \*\*Account settings\*\*/);
+    expect(guide).toMatch(/click your email in the header to open \*\*Account settings\*\*/);
+    expect(guide).not.toMatch(/DIALux/i);
+  });
+
   it("keeps editor chrome popovers above the plan and traps canvas z-index in the editor body", () => {
     const chrome = mergedDecls(rules, ".cad-chrome");
     expect(chrome.position).toBe("relative");

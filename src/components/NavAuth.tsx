@@ -113,21 +113,12 @@ export function NavAuth() {
       <div className="relative" ref={rootRef}>
         <button
           type="button"
-          className="nav-account-btn hidden sm:inline-flex"
+          className="nav-account-btn"
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={() => setOpen((v) => !v)}
         >
           {email}
-        </button>
-        <button
-          type="button"
-          className="nav-account-btn sm:hidden"
-          aria-expanded={open}
-          aria-haspopup="dialog"
-          onClick={() => setOpen((v) => !v)}
-        >
-          {tx("Account / 帳戶")}
         </button>
         {open && (
           <OfficialFloating>
