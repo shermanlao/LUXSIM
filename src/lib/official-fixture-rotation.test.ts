@@ -48,10 +48,25 @@ describe("official fixture rotation wrap and write paths", () => {
     expect(editor).toContain("onBeginRotateInstance={beginRotateInstance}");
   });
 
+  it("rotates the Top-view fixture body with the C0 heading (not arrow-only)", () => {
+    expect(top).toContain("symbolRotate");
+    expect(top).toMatch(/transform=\{`rotate\(\$\{symbolRotate\}\)`\}/);
+    expect(top).toContain("const symbolRotate = -headingDeg");
+    expect(guide).toMatch(/燈具符號.*一起旋轉|fixture symbol.*rotates together/s);
+  });
+
   it("normalizes rotation on place / import write paths", () => {
     expect(writeInstances).toContain("normalizeRotationDeg(d.rotationDeg)");
     expect(schedule).toContain("normalizeRotationDeg(rotationDeg)");
     expect(planCode).toContain("normalizeRotationDeg(");
+  });
+
+  it("normalizes rotationDeg on persistableScene / sync apply so −105 and 254.97 match", () => {
+    const autosave = read("src/lib/project-autosave.ts");
+    const sync = read("src/lib/official-scene-sync.ts");
+    expect(autosave).toContain("normalizeRotationDeg(inst.rotationDeg)");
+    expect(autosave).toContain("persistableScene(scene).instances");
+    expect(sync).toContain("normalizeRotationDeg(inst.rotationDeg)");
   });
 
   it("documents wrap and Top-view arrow rotate in the user guide (EN+ZH)", () => {

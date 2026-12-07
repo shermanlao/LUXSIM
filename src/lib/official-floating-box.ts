@@ -69,9 +69,11 @@ export function officialAnchorIntersectsViewport(
 /**
  * Place a floating box relative to an anchor. Prefers below and right-aligned
  * (the previous HelpTip / Account menu). Flips above when it would overflow
- * the viewport bottom and there is more room above. Returns maxHeight equal to
- * the remaining space in the chosen direction so tall panels can scroll inside
- * the viewport instead of being clipped.
+ * the viewport bottom and there is more room above. Flips to left-align when
+ * right-align would start past the left margin (left-side toolbar HelpTips).
+ * Always clamps into the official edge margin. Returns maxHeight equal to the
+ * remaining space in the chosen vertical direction so tall panels can scroll
+ * inside the viewport instead of being clipped.
  */
 export function officialPlaceFloatingBox(
   anchor: OfficialAnchorRect,
@@ -110,7 +112,19 @@ export function officialPlaceFloatingBox(
   const maxTop = Math.max(margin, vh - margin - Math.min(height, maxHeight));
   if (top > maxTop) top = maxTop;
 
-  let left = anchor.right - width;
+  // Prefer right-align (legacy HelpTip / Account menu). If that would start
+  // past the left margin, flip to left-align so left-side toolbar tips stay
+  // fully on screen instead of opening off the left edge.
+  const rightAligned = anchor.right - width;
+  const leftAligned = anchor.left;
+  let left: number;
+  if (rightAligned >= margin) {
+    left = rightAligned;
+  } else if (leftAligned + width <= vw - margin) {
+    left = leftAligned;
+  } else {
+    left = margin;
+  }
   if (vw - 2 * margin >= width) {
     const maxLeft = Math.max(margin, vw - margin - width);
     left = Math.min(Math.max(left, margin), maxLeft);

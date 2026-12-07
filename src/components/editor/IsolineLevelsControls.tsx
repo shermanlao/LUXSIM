@@ -174,7 +174,7 @@ export function IsolineLevelsControls({
             {presets.map((preset) => (
               <option key={preset.id} value={preset.id}>
                 {preset.name}
-                {preset.id.startsWith("builtin:") ? tx(" (built-in / 內建)") : ""}
+                {preset.id.startsWith("builtin:") ? ` (${tx("built-in / 內建")})` : ""}
               </option>
             ))}
           </select>

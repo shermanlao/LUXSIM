@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultSceneV2 } from "@luxsim/project-io";
-import { projectPatchDiff, snapshotProject } from "./project-autosave";
+import { persistableScene, projectPatchDiff, snapshotProject } from "./project-autosave";
+import { normalizeRotationDeg } from "./fixture-rotation";
 import { DEFAULT_AUTOSAVE_MS } from "./account-settings";
 
 describe("projectPatchDiff", () => {
@@ -53,6 +54,32 @@ describe("projectPatchDiff", () => {
     };
     const cur = snapshotProject("A", nextScene, results);
     expect(projectPatchDiff(cur, last, nextScene, results)).toBeNull();
+  });
+
+
+  it("normalizes out-of-range fixture rotationDeg on persist and patch", () => {
+    const last = snapshotProject("A", scene, results);
+    const dirty = {
+      ...scene,
+      instances: [
+        {
+          instanceId: "inst_rot",
+          luminaireId: "lum_1",
+          storeyId: scene.ui.activeStoreyId,
+          roomId: null,
+          name: "R",
+          position: { x: 1, y: 1, z: 2.5 },
+          rotationDeg: -105.02873682926082,
+        },
+      ],
+      fixtureLibraryIds: [...scene.fixtureLibraryIds, "lum_rot"],
+    };
+    const persisted = persistableScene(dirty);
+    expect(persisted.instances[0]?.rotationDeg).toBe(normalizeRotationDeg(-105.02873682926082));
+    expect(persisted.instances[0]?.rotationDeg).toBeCloseTo(254.97126317073918, 10);
+    const cur = snapshotProject("A", dirty, results);
+    const diff = projectPatchDiff(cur, last, dirty, results);
+    expect(diff?.scene?.instances[0]?.rotationDeg).toBeCloseTo(254.97126317073918, 10);
   });
 
   it("includes current UI/camera on the full scene when a real change is saved", () => {

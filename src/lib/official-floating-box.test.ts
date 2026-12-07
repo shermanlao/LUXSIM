@@ -59,6 +59,28 @@ describe("official floating box placement", () => {
     expect(placed.left).toBe(1024 - margin - 224);
   });
 
+  it("flips to left-align when right-align would overflow the left edge", () => {
+    // Calc-storey HelpTip: ? button near the left of the calc toolbar.
+    const placed = officialPlaceFloatingBox(
+      anchor(90, 48, 28, 24),
+      { width: 224, height: 140 },
+      { width: 1400, height: 900 },
+    );
+    expect(placed.placed).toBe("below");
+    expect(placed.left).toBe(90);
+    expect(placed.left).toBeGreaterThanOrEqual(margin);
+    expect(placed.left + 224).toBeLessThanOrEqual(1400 - margin);
+  });
+
+  it("clamps a left-edge tip into the margin when neither alignment fits cleanly", () => {
+    const placed = officialPlaceFloatingBox(
+      anchor(4, 40, 20, 24),
+      { width: 224, height: 80 },
+      { width: 240, height: 768 },
+    );
+    expect(placed.left).toBe(margin);
+  });
+
   it("limits a menu taller than the remaining space below and leaves it scrollable via maxHeight", () => {
     const a = anchor(800, 40, 40, 24);
     const belowTop = a.bottom + gap;

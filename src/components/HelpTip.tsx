@@ -92,8 +92,9 @@ export function HelpTip({ helpKey }: { helpKey: string }) {
             role="tooltip"
             className="official-help-tip panel p-2 text-xs shadow-none"
             style={{
-              top: placement?.top ?? 0,
-              left: placement?.left ?? 0,
+              top: placement ? `${placement.top}px` : 0,
+              left: placement ? `${placement.left}px` : 0,
+              right: "auto",
               maxHeight: placement?.maxHeight,
               visibility: placement ? "visible" : "hidden",
             }}

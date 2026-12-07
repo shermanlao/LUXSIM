@@ -2728,33 +2728,31 @@ export function TopView2D({
 
         {arrayPreview.map((ghost, idx) => {
           const s = toScreen(ghost.x, ghost.y);
-          const rad = (ghost.rotationDeg * Math.PI) / 180;
+          const heading = normalizeRotationDeg(ghost.rotationDeg);
           const len = 10;
-          const x2 = Math.cos(rad) * len;
-          const y2 = -Math.sin(rad) * len;
           return (
             <g key={`ghost_${idx}`} transform={`translate(${s.x},${s.y})`} pointerEvents="none">
-              <rect
-                x={-7}
-                y={-7}
-                width={14}
-                height={14}
-                fill="none"
-                stroke="#7ec8e3"
-                strokeWidth={1.5}
-                strokeDasharray="3 2"
-                opacity={0.85}
-              />
-              <line
-                x1={0}
-                y1={0}
-                x2={x2}
-                y2={y2}
-                stroke="#7ec8e3"
-                strokeWidth={1.2}
-                strokeDasharray="2 2"
-                opacity={0.85}
-              />
+              <g transform={`rotate(${-heading})`} opacity={0.85}>
+                <rect
+                  x={-7}
+                  y={-7}
+                  width={14}
+                  height={14}
+                  fill="none"
+                  stroke="#7ec8e3"
+                  strokeWidth={1.5}
+                  strokeDasharray="3 2"
+                />
+                <line
+                  x1={0}
+                  y1={0}
+                  x2={len}
+                  y2={0}
+                  stroke="#7ec8e3"
+                  strokeWidth={1.2}
+                  strokeDasharray="2 2"
+                />
+              </g>
             </g>
           );
         })}
@@ -2833,92 +2831,93 @@ export function TopView2D({
                 const { body, rx, ry, hitR } = planSymbolGeom(photometry?.[inst.luminaireId], scale);
                 const fill = selected ? "#c45c26" : body.housing === "black" ? "#2a2a2c" : "#d8d4cc";
                 const len = selected ? Math.max(14, rx + 6) : Math.max(10, rx + 4);
-                const rad = (headingDeg * Math.PI) / 180;
-                const x2 = Math.cos(rad) * len;
-                const y2 = -Math.sin(rad) * len;
+                // SVG Y is down: negate plan heading so local +X follows C0 (cos θ, −sin θ).
+                const symbolRotate = -headingDeg;
                 const canRotate = Boolean(onRotateInstance) && !readOnly;
                 return (
                   <>
                     <circle r={hitR} fill="transparent" />
-                    {body.isCircular ? (
-                      <>
-                        <circle r={rx} fill={fill} stroke="#fff" strokeWidth={0.8} />
-                        <circle r={rx * 0.62} fill="#f3e2b0" />
-                      </>
-                    ) : (
-                      <rect
-                        x={-rx}
-                        y={-ry}
-                        width={rx * 2}
-                        height={ry * 2}
-                        fill={fill}
-                        stroke="#fff"
-                        strokeWidth={0.8}
-                      />
-                    )}
-                    <g
-                      style={{ cursor: canRotate ? (rotatingId === inst.instanceId ? "grabbing" : "crosshair") : undefined }}
-                      onMouseDown={(e) => {
-                        if (!canRotate || e.button !== 0 || panningRef.current) return;
-                        e.stopPropagation();
-                        if (linePickActive || circlePickActive || polygonPickActive || anyFilletPickActive) {
-                          return;
-                        }
-                        onSelect(inst.instanceId);
-                        if (onBeginRotateInstance && !onBeginRotateInstance(inst.instanceId)) return;
-                        setRotatingId(inst.instanceId);
-                        const rotate = (ev: MouseEvent) => {
-                          const w = toWorld(ev.clientX, ev.clientY);
-                          onRotateInstance!(
-                            inst.instanceId,
-                            rotationDegFromPlanDelta(w.x - inst.position.x, w.y - inst.position.y)
-                          );
-                        };
-                        rotate(e.nativeEvent);
-                        const up = () => {
-                          setRotatingId(null);
-                          window.removeEventListener("mousemove", rotate);
-                          window.removeEventListener("mouseup", up);
-                        };
-                        window.addEventListener("mousemove", rotate);
-                        window.addEventListener("mouseup", up);
-                      }}
-                    >
-                      <line
-                        x1={0}
-                        y1={0}
-                        x2={x2}
-                        y2={y2}
-                        stroke={selected ? "#fff" : "#1f6f8b"}
-                        strokeWidth={selected ? 2 : 1.5}
-                        strokeLinecap="round"
-                        style={{ pointerEvents: "none" }}
-                      />
-                      {/* Hit only the outer shaft + tip so the fixture body still starts a move. */}
-                      <line
-                        x1={Math.cos(rad) * len * 0.45}
-                        y1={-Math.sin(rad) * len * 0.45}
-                        x2={x2}
-                        y2={y2}
-                        stroke="transparent"
-                        strokeWidth={12}
-                        strokeLinecap="round"
-                      />
-                      <circle cx={x2} cy={y2} r={selected ? 4 : 2} fill={selected ? "#fff" : "#1f6f8b"} />
-                      <circle cx={x2} cy={y2} r={10} fill="transparent" />
-                      {selected && (
-                        <text
-                          x={x2 + 4}
-                          y={y2 - 4}
-                          fill="#fff"
-                          fontSize={9}
-                          fontFamily="system-ui,sans-serif"
-                          style={{ pointerEvents: "none" }}
-                        >
-                          {Math.round(headingDeg)}°
-                        </text>
+                    <g transform={`rotate(${symbolRotate})`}>
+                      {body.isCircular ? (
+                        <>
+                          <circle r={rx} fill={fill} stroke="#fff" strokeWidth={0.8} />
+                          <circle r={rx * 0.62} fill="#f3e2b0" />
+                        </>
+                      ) : (
+                        <rect
+                          x={-rx}
+                          y={-ry}
+                          width={rx * 2}
+                          height={ry * 2}
+                          fill={fill}
+                          stroke="#fff"
+                          strokeWidth={0.8}
+                        />
                       )}
+                      <g
+                        style={{ cursor: canRotate ? (rotatingId === inst.instanceId ? "grabbing" : "crosshair") : undefined }}
+                        onMouseDown={(e) => {
+                          if (!canRotate || e.button !== 0 || panningRef.current) return;
+                          e.stopPropagation();
+                          if (linePickActive || circlePickActive || polygonPickActive || anyFilletPickActive) {
+                            return;
+                          }
+                          onSelect(inst.instanceId);
+                          if (onBeginRotateInstance && !onBeginRotateInstance(inst.instanceId)) return;
+                          setRotatingId(inst.instanceId);
+                          const rotate = (ev: MouseEvent) => {
+                            const w = toWorld(ev.clientX, ev.clientY);
+                            onRotateInstance!(
+                              inst.instanceId,
+                              rotationDegFromPlanDelta(w.x - inst.position.x, w.y - inst.position.y)
+                            );
+                          };
+                          rotate(e.nativeEvent);
+                          const up = () => {
+                            setRotatingId(null);
+                            window.removeEventListener("mousemove", rotate);
+                            window.removeEventListener("mouseup", up);
+                          };
+                          window.addEventListener("mousemove", rotate);
+                          window.addEventListener("mouseup", up);
+                        }}
+                      >
+                        <line
+                          x1={0}
+                          y1={0}
+                          x2={len}
+                          y2={0}
+                          stroke={selected ? "#fff" : "#1f6f8b"}
+                          strokeWidth={selected ? 2 : 1.5}
+                          strokeLinecap="round"
+                          style={{ pointerEvents: "none" }}
+                        />
+                        {/* Hit only the outer shaft + tip so the fixture body still starts a move. */}
+                        <line
+                          x1={len * 0.45}
+                          y1={0}
+                          x2={len}
+                          y2={0}
+                          stroke="transparent"
+                          strokeWidth={12}
+                          strokeLinecap="round"
+                        />
+                        <circle cx={len} cy={0} r={selected ? 4 : 2} fill={selected ? "#fff" : "#1f6f8b"} />
+                        <circle cx={len} cy={0} r={10} fill="transparent" />
+                      </g>
                     </g>
+                    {selected && (
+                      <text
+                        x={Math.cos((headingDeg * Math.PI) / 180) * len + 4}
+                        y={-Math.sin((headingDeg * Math.PI) / 180) * len - 4}
+                        fill="#fff"
+                        fontSize={9}
+                        fontFamily="system-ui,sans-serif"
+                        style={{ pointerEvents: "none" }}
+                      >
+                        {Math.round(headingDeg)}°
+                      </text>
+                    )}
                   </>
                 );
               })()}

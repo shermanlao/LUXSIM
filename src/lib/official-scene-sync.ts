@@ -23,6 +23,7 @@ import type {
   WallSurfaceResult,
 } from "@luxsim/project-io";
 import { persistableScene } from "@/lib/project-autosave";
+import { normalizeRotationDeg } from "@/lib/fixture-rotation";
 import type { OfficialEditorAssetRow } from "@/lib/official-project-editor-state";
 
 export const OFFICIAL_SYNC_THROTTLE_MS = 300;
@@ -192,7 +193,10 @@ export function officialApplySyncDocumentToScene(
     version: 2,
     storeys: doc.storeys,
     rooms: doc.rooms,
-    instances: doc.instances,
+    instances: doc.instances.map((inst) => {
+      const rotationDeg = normalizeRotationDeg(inst.rotationDeg);
+      return rotationDeg === inst.rotationDeg ? inst : { ...inst, rotationDeg };
+    }),
     windows: doc.windows,
     doors: doc.doors,
     skylights: doc.skylights,

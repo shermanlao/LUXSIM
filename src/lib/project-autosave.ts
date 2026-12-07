@@ -1,4 +1,5 @@
 import type { ProjectSceneV2, ResultsV2 } from "@luxsim/project-io";
+import { normalizeRotationDeg } from "@/lib/fixture-rotation";
 
 export type ProjectPatchBody = {
   name?: string;
@@ -16,6 +17,12 @@ export type ProjectSnapshot = {
 export function persistableScene(scene: ProjectSceneV2): ProjectSceneV2 {
   return {
     ...scene,
+    // Keep fixture headings in [0, 360) on every save/sync so overlap compare
+    // does not treat 254.97° and −105.03° as different edits.
+    instances: scene.instances.map((inst) => {
+      const rotationDeg = normalizeRotationDeg(inst.rotationDeg);
+      return rotationDeg === inst.rotationDeg ? inst : { ...inst, rotationDeg };
+    }),
     ui: {
       ...scene.ui,
       activeStoreyId: "",
@@ -50,7 +57,12 @@ export function projectPatchDiff(
 ): ProjectPatchBody | null {
   const body: ProjectPatchBody = {};
   if (current.name !== last.name) body.name = current.name;
-  if (current.sceneJson !== last.sceneJson) body.scene = scene;
+  if (current.sceneJson !== last.sceneJson) {
+    // Keep the live UI on the wire; only normalize fixture headings for sync equality.
+    const instances = persistableScene(scene).instances;
+    body.scene =
+      instances === scene.instances ? scene : { ...scene, instances };
+  }
   if (current.resultsJson !== last.resultsJson) body.results = results;
   return Object.keys(body).length ? body : null;
 }
