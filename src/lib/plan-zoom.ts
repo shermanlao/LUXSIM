@@ -225,3 +225,99 @@ export function livePlanNavCssTransform(
   return `translate3d(${x}px, ${y}px, 0) scale(${k})`;
 }
 
+
+export type PlanFitBase = {
+  fitOx: number;
+  fitOy: number;
+  fitScale: number;
+  viewW: number;
+  viewH: number;
+};
+
+export type PlanWorldAnchor = {
+  minX: number;
+  minY: number;
+  depth: number;
+};
+
+function samePlanFitBase(a: PlanFitBase, b: PlanFitBase): boolean {
+  return (
+    a.fitOx === b.fitOx &&
+    a.fitOy === b.fitOy &&
+    a.fitScale === b.fitScale &&
+    a.viewW === b.viewW &&
+    a.viewH === b.viewH
+  );
+}
+
+function samePlanWorldAnchor(a: PlanWorldAnchor, b: PlanWorldAnchor): boolean {
+  return a.minX === b.minX && a.minY === b.minY && a.depth === b.depth;
+}
+
+/**
+ * When the official fit box or world bounds change (for example switching
+ * Construction ↔ Calculation changes the viewport size), keep the same world
+ * point under the view centre so a zoomed Top view does not jump away.
+ * Zoom is unchanged; only pan is rewritten. Returns the same object when
+ * nothing needs to change.
+ */
+export function reanchorPlanViewAfterFitChange(
+  view: PlanZoom,
+  prevFit: PlanFitBase,
+  prevWorld: PlanWorldAnchor,
+  nextFit: PlanFitBase,
+  nextWorld: PlanWorldAnchor
+): PlanZoom {
+  if (
+    samePlanFitBase(prevFit, nextFit) &&
+    samePlanWorldAnchor(prevWorld, nextWorld)
+  ) {
+    return view;
+  }
+  if (
+    !(prevFit.viewW > 0) ||
+    !(prevFit.viewH > 0) ||
+    !(nextFit.viewW > 0) ||
+    !(nextFit.viewH > 0) ||
+    !(prevFit.fitScale > 0) ||
+    !(nextFit.fitScale > 0) ||
+    !Number.isFinite(prevWorld.depth) ||
+    !Number.isFinite(nextWorld.depth)
+  ) {
+    return view;
+  }
+
+  const prevT = planViewTransform(
+    prevFit.fitOx,
+    prevFit.fitOy,
+    prevFit.fitScale,
+    prevFit.viewW,
+    prevFit.viewH,
+    view
+  );
+  if (!(prevT.scale > 0) || !Number.isFinite(prevT.scale)) return view;
+
+  const anchorX = prevFit.viewW / 2;
+  const anchorY = prevFit.viewH / 2;
+  const worldX = prevWorld.minX + (anchorX - prevT.ox) / prevT.scale;
+  const worldY = prevWorld.minY + prevWorld.depth - (anchorY - prevT.oy) / prevT.scale;
+  if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) return view;
+
+  const nextT0 = planViewTransform(
+    nextFit.fitOx,
+    nextFit.fitOy,
+    nextFit.fitScale,
+    nextFit.viewW,
+    nextFit.viewH,
+    { zoom: view.zoom, panX: 0, panY: 0 }
+  );
+  if (!(nextT0.scale > 0) || !Number.isFinite(nextT0.scale)) return view;
+
+  const contentX = worldX - nextWorld.minX;
+  const contentY = nextWorld.minY + nextWorld.depth - worldY;
+  const panX = nextFit.viewW / 2 - (nextT0.ox + nextT0.scale * contentX);
+  const panY = nextFit.viewH / 2 - (nextT0.oy + nextT0.scale * contentY);
+  if (!Number.isFinite(panX) || !Number.isFinite(panY)) return view;
+  if (panX === view.panX && panY === view.panY) return view;
+  return { zoom: view.zoom, panX, panY };
+}

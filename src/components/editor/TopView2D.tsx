@@ -101,6 +101,9 @@ import {
   DEFAULT_PLAN_ZOOM,
   PLAN_PAN_BUTTON,
   planViewTransform,
+  reanchorPlanViewAfterFitChange,
+  type PlanFitBase,
+  type PlanWorldAnchor,
 } from "@/lib/plan-zoom";
 import {
   visibleWorldAabbFromPlanScreen,
@@ -448,8 +451,14 @@ export function TopView2D({
     if (!polygonPickActive) setPolygonCursor(null);
   }, [polygonPickActive]);
 
+  const fitAnchorRef = useRef<{
+    fit: PlanFitBase;
+    world: PlanWorldAnchor;
+  } | null>(null);
+
   useEffect(() => {
     setPlanView(DEFAULT_PLAN_ZOOM);
+    fitAnchorRef.current = null;
   }, [storeyId]);
 
   useEffect(() => {
@@ -524,6 +533,31 @@ export function TopView2D({
     OFFICIAL_PLAN_VIEW_H
   );
   const { scale: fitScale, ox: fitOx, oy: fitOy } = officialPlanFitTransform(world, viewW, viewH);
+
+  useLayoutEffect(() => {
+    const nextFit: PlanFitBase = { fitOx, fitOy, fitScale, viewW, viewH };
+    const nextWorld: PlanWorldAnchor = {
+      minX: world.minX,
+      minY: world.minY,
+      depth: world.depth,
+    };
+    const prev = fitAnchorRef.current;
+    fitAnchorRef.current = { fit: nextFit, world: nextWorld };
+    if (!prev) return;
+    const live = liveViewRef.current;
+    const next = reanchorPlanViewAfterFitChange(
+      live,
+      prev.fit,
+      prev.world,
+      nextFit,
+      nextWorld
+    );
+    if (next === live) return;
+    liveViewRef.current = next;
+    committedViewRef.current = next;
+    setPlanView(next);
+  }, [fitOx, fitOy, fitScale, viewW, viewH, world.minX, world.minY, world.depth]);
+
   const { scale, ox, oy } = planViewTransform(fitOx, fitOy, fitScale, viewW, viewH, planView);
   /**
    * Look-down plan: +X right, +Y up (north), matching world coordinates,

@@ -23,6 +23,7 @@ import {
   livePlanNavTransformAttr,
   planViewTransform,
   pointerDeltaToView,
+  reanchorPlanViewAfterFitChange,
   wheelZoomFactor,
   zoomPlanToward,
 } from "./plan-zoom";
@@ -229,5 +230,115 @@ describe("TopView2D wheel-zoom wiring", () => {
     expect(src).toContain("double-click empty area to reset");
     expect(src).toContain("setPlanView(DEFAULT_PLAN_ZOOM)");
     expect(src).toMatch(/if \(drawing \|\| linePickActive \|\| circlePickActive\) return/);
+  });
+});
+
+
+describe("reanchorPlanViewAfterFitChange", () => {
+  it("keeps the centred world point when the viewport size changes under a zoomed view", () => {
+    const world = { minX: 0, minY: -600, depth: 1000 };
+    const room = { x: 280, y: -304 };
+    const prevFit = {
+      fitOx: 40,
+      fitOy: 30,
+      fitScale: 0.46,
+      viewW: 920,
+      viewH: 500,
+    };
+    // Zoom toward the room, then change the fit box like a Construction ↔ Calculation reflow.
+    let view = DEFAULT_PLAN_ZOOM;
+    const prevT0 = planViewTransform(
+      prevFit.fitOx,
+      prevFit.fitOy,
+      prevFit.fitScale,
+      prevFit.viewW,
+      prevFit.viewH,
+      view
+    );
+    const cursorX = prevT0.ox + (room.x - world.minX) * prevT0.scale;
+    const cursorY = prevT0.oy + (world.minY + world.depth - room.y) * prevT0.scale;
+    view = zoomPlanToward(view, {
+      factor: 16,
+      cursorX,
+      cursorY,
+      viewW: prevFit.viewW,
+      viewH: prevFit.viewH,
+      fitOx: prevFit.fitOx,
+      fitOy: prevFit.fitOy,
+      fitScale: prevFit.fitScale,
+    });
+    const before = planViewTransform(
+      prevFit.fitOx,
+      prevFit.fitOy,
+      prevFit.fitScale,
+      prevFit.viewW,
+      prevFit.viewH,
+      view
+    );
+    const worldBeforeX = world.minX + (prevFit.viewW / 2 - before.ox) / before.scale;
+    const worldBeforeY =
+      world.minY + world.depth - (prevFit.viewH / 2 - before.oy) / before.scale;
+
+    const nextFit = {
+      fitOx: 50,
+      fitOy: 40,
+      fitScale: 0.64,
+      viewW: 820,
+      viewH: 700,
+    };
+    const naive = planViewTransform(
+      nextFit.fitOx,
+      nextFit.fitOy,
+      nextFit.fitScale,
+      nextFit.viewW,
+      nextFit.viewH,
+      view
+    );
+    const naiveRoomX = naive.ox + (room.x - world.minX) * naive.scale;
+    const naiveRoomY = naive.oy + (world.minY + world.depth - room.y) * naive.scale;
+    // Without re-anchor the room leaves the new viewport (the live Construction bug).
+    expect(
+      naiveRoomX < 0 ||
+        naiveRoomX > nextFit.viewW ||
+        naiveRoomY < 0 ||
+        naiveRoomY > nextFit.viewH
+    ).toBe(true);
+
+    const next = reanchorPlanViewAfterFitChange(view, prevFit, world, nextFit, world);
+    expect(next.zoom).toBe(view.zoom);
+    const after = planViewTransform(
+      nextFit.fitOx,
+      nextFit.fitOy,
+      nextFit.fitScale,
+      nextFit.viewW,
+      nextFit.viewH,
+      next
+    );
+    const worldAfterX = world.minX + (nextFit.viewW / 2 - after.ox) / after.scale;
+    const worldAfterY =
+      world.minY + world.depth - (nextFit.viewH / 2 - after.oy) / after.scale;
+    expect(worldAfterX).toBeCloseTo(worldBeforeX, 6);
+    expect(worldAfterY).toBeCloseTo(worldBeforeY, 6);
+
+    const roomX = after.ox + (room.x - world.minX) * after.scale;
+    const roomY = after.oy + (world.minY + world.depth - room.y) * after.scale;
+    expect(roomX).toBeGreaterThan(0);
+    expect(roomX).toBeLessThan(nextFit.viewW);
+    expect(roomY).toBeGreaterThan(0);
+    expect(roomY).toBeLessThan(nextFit.viewH);
+  });
+
+  it("returns the same view when the fit and world are unchanged", () => {
+    const fit = { fitOx: 10, fitOy: 12, fitScale: 20, viewW: 640, viewH: 480 };
+    const world = { minX: 0, minY: 0, depth: 10 };
+    const view = { zoom: 4, panX: 30, panY: -12 };
+    expect(reanchorPlanViewAfterFitChange(view, fit, world, fit, world)).toBe(view);
+  });
+
+  it("wires Top view to re-anchor when the fit box changes and clears the anchor on storey reset", () => {
+    const src = topViewSrc();
+    expect(src).toContain("reanchorPlanViewAfterFitChange");
+    expect(src).toContain("fitAnchorRef.current = null");
+    expect(src).toContain("setPlanView(DEFAULT_PLAN_ZOOM)");
   });
 });
