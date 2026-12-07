@@ -454,6 +454,7 @@ import type { OfficialFullPdfSelection } from "@luxsim/project-io";
 import { officialFormatPlanUploadAt } from "@/lib/official-plan-upload-label";
 import { officialPlanAssetFileUrl } from "@/lib/official-content-disposition";
 import { OfficialMaybeInput, OfficialMaybeSelect } from "@/components/editor/OfficialViewField";
+import { formatRotationDegDisplay, normalizeRotationDeg } from "@/lib/fixture-rotation";
 import { OfficialEnergyClampInput } from "@/components/editor/OfficialEnergyClampInput";
 import { officialViewSwitchReady, shouldWaitForOfficialViewSwitch } from "@/lib/official-view-switch";
 import { falseColorScalesEqual, shouldApplyViewFalseColorScale } from "@/lib/false-color-scale-commit";
@@ -3349,15 +3350,45 @@ export function BuildingEditor({
 
   function updateInstanceRotation(instanceId: string, rotationDeg: number) {
     if (readOnly) return;
+    const nextDeg = normalizeRotationDeg(rotationDeg);
     const inst = latestRef.current.scene.instances.find((i) => i.instanceId === instanceId);
     requestFixtureWrite(inst?.roomId ? [inst.roomId] : [], () => {
       patchScene((s) => ({
         ...s,
         instances: s.instances.map((i) =>
-          i.instanceId === instanceId ? { ...i, rotationDeg } : i
+          i.instanceId === instanceId ? { ...i, rotationDeg: nextDeg } : i
         ),
       }));
     });
+  }
+
+  function beginRotateInstance(instanceId: string): boolean {
+    return beginMoveInstance(instanceId);
+  }
+
+  /** Continuous Top-view arrow drag after beginRotateInstance has cleared the results gate. */
+  function rotateInstance(instanceId: string, rotationDeg: number) {
+    if (readOnly) return;
+    const nextDeg = normalizeRotationDeg(rotationDeg);
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    const current = latestRef.current.scene.instances.find((i) => i.instanceId === instanceId);
+    const clearIds = [current?.roomId].filter((id): id is string => Boolean(id));
+    if (clearIds.length) {
+      setResults((r) => clearResultsForRooms(r, clearIds));
+    }
+    patchScene((s) => ({
+      ...s,
+      instances: s.instances.map((i) =>
+        i.instanceId === instanceId ? { ...i, rotationDeg: nextDeg } : i
+      ),
+    }));
   }
 
   function updateInstancePosition(instanceId: string, axis: "x" | "y" | "z", value: number) {
@@ -5369,6 +5400,8 @@ export function BuildingEditor({
           onDropLuminaire={(id, x, y) => placeAt(id, x, y)}
           onMoveInstance={(id, x, y) => moveInstance(id, x, y)}
           onBeginMoveInstance={beginMoveInstance}
+          onRotateInstance={(id, deg) => rotateInstance(id, deg)}
+          onBeginRotateInstance={beginRotateInstance}
           onDrawRoomPolygon={drawRoomPolygon}
           onDrawTaskAreaPolygon={drawTaskAreaPolygon}
           onDrawCalcSurfacePolygon={drawCalcSurfacePolygon}
@@ -7823,7 +7856,9 @@ export function BuildingEditor({
                     className="input flex-1"
                     type="number"
                     step={1}
-                    value={selected.rotationDeg}
+                    min={0}
+                    max={359.999999}
+                    value={formatRotationDegDisplay(selected.rotationDeg)}
                     onChange={(e) => {
                       const v = Number(e.target.value);
                       if (!Number.isFinite(v)) return;
@@ -7836,7 +7871,10 @@ export function BuildingEditor({
                         type="button"
                         className="btn btn-secondary !px-2 !text-xs"
                         onClick={() =>
-                          updateInstanceRotation(selected.instanceId, selected.rotationDeg - 90)
+                          updateInstanceRotation(
+                            selected.instanceId,
+                            formatRotationDegDisplay(selected.rotationDeg) - 90
+                          )
                         }
                       >
                         −90°
@@ -7845,7 +7883,10 @@ export function BuildingEditor({
                         type="button"
                         className="btn btn-secondary !px-2 !text-xs"
                         onClick={() =>
-                          updateInstanceRotation(selected.instanceId, selected.rotationDeg + 90)
+                          updateInstanceRotation(
+                            selected.instanceId,
+                            formatRotationDegDisplay(selected.rotationDeg) + 90
+                          )
                         }
                       >
                         +90°
@@ -7855,7 +7896,7 @@ export function BuildingEditor({
                 </div>
                 <p className="text-[10px] text-[var(--muted)] mt-1">
                   {tx(
-                    "Arrow on Top view shows photometric rotation (IES C0 = +X at 0°). / 俯視圖上的箭頭表示配光旋轉（IES C0 = 0° 時為 +X）。"
+                    "Heading stays in 0–360°. Drag the Top-view C0 arrow to rotate; drag the fixture body to move. / 角度保持在 0–360°。拖曳俯視圖 C0 箭頭旋轉；拖曳燈具本體移動。"
                   )}
                 </p>
               </div>

@@ -21,6 +21,7 @@ import type { CalcResults } from "@luxsim/solver";
 import { runSolverClient } from "@/lib/run-solver";
 import { runPostPlaceCalcForRooms } from "@/lib/post-place-calc";
 import { prefixedId } from "@/lib/random-id";
+import { normalizeRotationDeg } from "@/lib/fixture-rotation";
 
 export type FixtureInstanceDraft = {
   instanceId?: string;
@@ -143,7 +144,7 @@ export function mergeInstanceDrafts(
       roomId: d.roomId,
       name: d.name,
       position: d.position,
-      rotationDeg: d.rotationDeg,
+      rotationDeg: normalizeRotationDeg(d.rotationDeg),
       ...(d.rcpProposalId ? { rcpProposalId: d.rcpProposalId } : {}),
       ...(d.planCodeId ? { planCodeId: d.planCodeId } : {}),
     };

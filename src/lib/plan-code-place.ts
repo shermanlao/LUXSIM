@@ -14,6 +14,7 @@ import {
   focusActiveRoomAfterPlacement,
   runPostPlaceCalcForRooms,
 } from "@/lib/post-place-calc";
+import { normalizeRotationDeg } from "@/lib/fixture-rotation";
 import {
   type FixtureInstanceDraft,
   type WriteInstancesCalcDeps,
@@ -115,7 +116,7 @@ export function enrichPlanCodeLabels(
       codeRaw: label.text,
       x: label.x,
       y: label.y,
-      rotationDeg: Number.isFinite(label.rotationDeg) ? label.rotationDeg : 0,
+      rotationDeg: normalizeRotationDeg(Number.isFinite(label.rotationDeg) ? label.rotationDeg : 0),
       layer: label.layer,
       kind: label.kind,
       reviewStatus: mapped && room ? ("accepted" as const) : ("pending" as const),

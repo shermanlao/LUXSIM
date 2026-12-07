@@ -647,6 +647,16 @@ On **Calculation**, with a room selected, **UGR viewing** sets how this room’s
 If a room has calculation results, moving, rotating, editing the position, removing, or placing a fixture, or applying an array, RCP, schedule, or plan-code commit, first shows a confirmation dialog: changing lighting fixtures will discard the current calculation results for the affected room(s), including false colour, isolines, value labels, and the results strip. **Confirm** applies the change and discards those results. **Cancel**, Esc, or clicking the backdrop leaves the fixture and the results unchanged. If there are no results, the change is applied immediately and the dialog is not shown. When dragging a fixture, you are asked once at the start of the drag; after you confirm, the results are already cleared, so later moves in that gesture do not re-prompt.
 
 
+## 燈具旋轉 / Fixture rotation
+
+在 **LIGHT** 工作分頁選取一盞燈具後，右側 **Properties** 的 **Rotation (°)** 顯示並寫入平面配光朝向（IES C0 = 0° 時為 +X）。角度一律保持在 **[0, 360)**：360° 與 720° 會寫成 0°，−90° 寫成 270°；超過一圈的數值（例如連續按 +90° 累加後的 794.97°）會折回同一配光朝向（74.97°）。可用數字欄直接輸入，或按 **−90°**／**+90°** 以直角步進；每次寫入都會折回該範圍。
+
+在平面 **Top** 視圖，拖曳選取燈具的 **C0 箭頭**（箭線或箭頭端點）可旋轉朝向；拖曳燈具**本體**仍是移動位置，兩者不會互相搶手勢。箭頭旁的度數標籤同樣顯示折回後的角度。若該房已有計算結果，旋轉（含 Properties、±90° 與平面拖曳開始）會先出現官方捨棄結果確認，與移動燈具相同；確認後才套用，取消則不變更。
+
+After you select a fixture on the **LIGHT** tab, **Properties → Rotation (°)** shows and writes the plan photometric heading (IES C0 = +X at 0°). Headings always stay in **[0, 360)**: 360° and 720° become 0°, −90° becomes 270°, and a value past one turn (for example 794.97° after repeated +90°) wraps to the same photometric heading (74.97°). Type a value in the field, or use **−90°** / **+90°** for right-angle steps; every write wraps into that range.
+
+On the plan **Top** view, drag the selected fixture’s **C0 arrow** (the shaft or the tip) to rotate the heading. Dragging the fixture **body** still moves it; the arrow handle does not start a move. The degree label next to the arrow also shows the wrapped heading. If that room already has calculation results, rotating (Properties, ±90°, or the start of a plan arrow drag) first shows the official discard-results confirmation, the same as moving a fixture; **Confirm** applies the change, and **Cancel** leaves the fixture unchanged.
+
 ## 3D 發射方向與光束錐 / Emission direction and light cone in 3D
 
 在 **3D** 視圖選取一盞燈具時，會從發光開口沿光學軸（本地向下，即 −Y）顯示發射方向箭頭，以及按光度檔 50%（半峰值／FWHM）光束角張開的半透明光束錐。錐長延伸到該燈所屬房間的工作面；若尚未歸屬房間，則延伸到該樓層地面。細長或明顯不對稱的開口，會依 C0／C90 光束角畫成橢圓錐，而不是錯誤的圓錐。未選取的燈具不顯示箭頭或光錐。箭頭與光錐不會擋住點選。平面 **Top** 上選取時的 C0 旋轉箭頭維持不變。燈具沒有俯仰／瞄準欄位，不會發明傾角。若無法從光度資料量得光束角，會使用保守的預設半角 30°（全角 60°），仍會顯示光錐。

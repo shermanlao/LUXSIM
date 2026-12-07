@@ -10,6 +10,7 @@ import {
   focusActiveRoomAfterPlacement,
   runPostPlaceCalcForRooms,
 } from "@/lib/post-place-calc";
+import { normalizeRotationDeg } from "@/lib/fixture-rotation";
 import {
   type FixtureInstanceDraft,
   type WriteInstancesCalcDeps,
@@ -185,7 +186,7 @@ export function parseScheduleCsv(text: string): {
       x,
       y,
       z,
-      rotationDeg,
+      rotationDeg: normalizeRotationDeg(rotationDeg),
     });
   }
 

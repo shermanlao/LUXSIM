@@ -122,6 +122,7 @@ import {
 } from "@/lib/plan-shared-footprint-display";
 import type { PhotometricData } from "@luxsim/photometry";
 import { planSymbolGeom } from "./LuminaireBody";
+import { normalizeRotationDeg, rotationDegFromPlanDelta } from "@/lib/fixture-rotation";
 
 type Props = {
   scene: ProjectSceneV2;
@@ -134,6 +135,9 @@ type Props = {
   onDropLuminaire: (luminaireId: string, x: number, y: number) => void;
   onMoveInstance: (instanceId: string, x: number, y: number) => void;
   onBeginMoveInstance?: (instanceId: string) => boolean;
+  /** Top-view C0 arrow drag — heading in degrees, wrapped by the editor. */
+  onRotateInstance?: (instanceId: string, rotationDeg: number) => void;
+  onBeginRotateInstance?: (instanceId: string) => boolean;
   onDrawRoomPolygon: (points: Vec2[]) => void;
   onDrawStoreyContour?: (points: Vec2[]) => void;
   onDrawTaskAreaPolygon?: (points: Vec2[]) => void;
@@ -261,6 +265,8 @@ export function TopView2D({
   onDropLuminaire,
   onMoveInstance,
   onBeginMoveInstance,
+  onRotateInstance,
+  onBeginRotateInstance,
   onDrawRoomPolygon,
   onDrawStoreyContour,
   onDrawTaskAreaPolygon,
@@ -373,6 +379,7 @@ export function TopView2D({
   const [lengthBuf, setLengthBuf] = useState("");
   const [ortho, setOrtho] = useState(false);
   const [movingId, setMovingId] = useState<string | null>(null);
+  const [rotatingId, setRotatingId] = useState<string | null>(null);
   const [movingRoomId, setMovingRoomId] = useState<string | null>(null);
   const [movingStoreyId, setMovingStoreyId] = useState<string | null>(null);
   const [stretchingVertex, setStretchingVertex] = useState<{ roomId: string; index: number } | null>(
@@ -2755,11 +2762,20 @@ export function TopView2D({
         {showFixtures && instances.map((inst) => {
           const s = toScreen(inst.position.x, inst.position.y);
           const selected = inst.instanceId === selectedId;
+          const headingDeg = normalizeRotationDeg(inst.rotationDeg);
           return (
             <g
               key={inst.instanceId}
               transform={`translate(${s.x},${s.y})`}
-              style={{ cursor: readOnly ? "pointer" : movingId === inst.instanceId ? "grabbing" : "grab" }}
+              style={{
+                cursor: readOnly
+                  ? "pointer"
+                  : rotatingId === inst.instanceId
+                    ? "grabbing"
+                    : movingId === inst.instanceId
+                      ? "grabbing"
+                      : "grab",
+              }}
               onMouseDown={(e) => {
                 if (e.button !== 0 || panningRef.current) return;
                 e.stopPropagation();
@@ -2817,9 +2833,10 @@ export function TopView2D({
                 const { body, rx, ry, hitR } = planSymbolGeom(photometry?.[inst.luminaireId], scale);
                 const fill = selected ? "#c45c26" : body.housing === "black" ? "#2a2a2c" : "#d8d4cc";
                 const len = selected ? Math.max(14, rx + 6) : Math.max(10, rx + 4);
-                const rad = (inst.rotationDeg * Math.PI) / 180;
+                const rad = (headingDeg * Math.PI) / 180;
                 const x2 = Math.cos(rad) * len;
                 const y2 = -Math.sin(rad) * len;
+                const canRotate = Boolean(onRotateInstance) && !readOnly;
                 return (
                   <>
                     <circle r={hitR} fill="transparent" />
@@ -2839,27 +2856,69 @@ export function TopView2D({
                         strokeWidth={0.8}
                       />
                     )}
-                    <line
-                      x1={0}
-                      y1={0}
-                      x2={x2}
-                      y2={y2}
-                      stroke={selected ? "#fff" : "#1f6f8b"}
-                      strokeWidth={selected ? 2 : 1.5}
-                      strokeLinecap="round"
-                    />
-                    <circle cx={x2} cy={y2} r={2} fill={selected ? "#fff" : "#1f6f8b"} />
-                    {selected && (
-                      <text
-                        x={x2 + 4}
-                        y={y2 - 4}
-                        fill="#fff"
-                        fontSize={9}
-                        fontFamily="system-ui,sans-serif"
-                      >
-                        {Math.round(inst.rotationDeg)}°
-                      </text>
-                    )}
+                    <g
+                      style={{ cursor: canRotate ? (rotatingId === inst.instanceId ? "grabbing" : "crosshair") : undefined }}
+                      onMouseDown={(e) => {
+                        if (!canRotate || e.button !== 0 || panningRef.current) return;
+                        e.stopPropagation();
+                        if (linePickActive || circlePickActive || polygonPickActive || anyFilletPickActive) {
+                          return;
+                        }
+                        onSelect(inst.instanceId);
+                        if (onBeginRotateInstance && !onBeginRotateInstance(inst.instanceId)) return;
+                        setRotatingId(inst.instanceId);
+                        const rotate = (ev: MouseEvent) => {
+                          const w = toWorld(ev.clientX, ev.clientY);
+                          onRotateInstance!(
+                            inst.instanceId,
+                            rotationDegFromPlanDelta(w.x - inst.position.x, w.y - inst.position.y)
+                          );
+                        };
+                        rotate(e.nativeEvent);
+                        const up = () => {
+                          setRotatingId(null);
+                          window.removeEventListener("mousemove", rotate);
+                          window.removeEventListener("mouseup", up);
+                        };
+                        window.addEventListener("mousemove", rotate);
+                        window.addEventListener("mouseup", up);
+                      }}
+                    >
+                      <line
+                        x1={0}
+                        y1={0}
+                        x2={x2}
+                        y2={y2}
+                        stroke={selected ? "#fff" : "#1f6f8b"}
+                        strokeWidth={selected ? 2 : 1.5}
+                        strokeLinecap="round"
+                        style={{ pointerEvents: "none" }}
+                      />
+                      {/* Hit only the outer shaft + tip so the fixture body still starts a move. */}
+                      <line
+                        x1={Math.cos(rad) * len * 0.45}
+                        y1={-Math.sin(rad) * len * 0.45}
+                        x2={x2}
+                        y2={y2}
+                        stroke="transparent"
+                        strokeWidth={12}
+                        strokeLinecap="round"
+                      />
+                      <circle cx={x2} cy={y2} r={selected ? 4 : 2} fill={selected ? "#fff" : "#1f6f8b"} />
+                      <circle cx={x2} cy={y2} r={10} fill="transparent" />
+                      {selected && (
+                        <text
+                          x={x2 + 4}
+                          y={y2 - 4}
+                          fill="#fff"
+                          fontSize={9}
+                          fontFamily="system-ui,sans-serif"
+                          style={{ pointerEvents: "none" }}
+                        >
+                          {Math.round(headingDeg)}°
+                        </text>
+                      )}
+                    </g>
                   </>
                 );
               })()}
