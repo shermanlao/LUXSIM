@@ -2764,6 +2764,33 @@ body:has(.cad-editor-root) header nav {
 }
 
 
+/* Official dark dialogs: default .btn-secondary uses --ink (#12202a),
+   which is nearly invisible on the #0a1218 panel. Light-page secondary
+   buttons are unchanged. */
+.save-reminder-dialog .btn-secondary,
+.build-model-first-dialog .btn-secondary,
+.official-wait-dialog .btn-secondary,
+.official-pdf-export-dialog .btn-secondary,
+.discard-results-dialog .btn-secondary,
+.falsecolor-template-dialog .btn-secondary,
+.library-import-dialog .btn-secondary,
+.generate-ldt-dialog .btn-secondary {
+  background: #162630;
+  border-color: #8aa0ab;
+  color: #e8eef2;
+}
+.save-reminder-dialog .btn-secondary:hover,
+.build-model-first-dialog .btn-secondary:hover,
+.official-wait-dialog .btn-secondary:hover,
+.official-pdf-export-dialog .btn-secondary:hover,
+.discard-results-dialog .btn-secondary:hover,
+.falsecolor-template-dialog .btn-secondary:hover,
+.library-import-dialog .btn-secondary:hover,
+.generate-ldt-dialog .btn-secondary:hover {
+  background: #1f3542;
+}
+
+
 /* Build-model-first dialog (3D gated until a storey and room exist) */
 .build-model-first-backdrop {
   position: fixed;
