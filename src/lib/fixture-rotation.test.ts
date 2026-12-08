@@ -43,11 +43,27 @@ describe("formatRotationDegDisplay", () => {
 });
 
 describe("rotationDegFromPlanDelta", () => {
-  it("matches Top-view C0 arrow convention (+X at 0°, +Y world is 270°; −Y world is 90°)", () => {
+  it("aims the C0 arrow at the plan delta (+X at 0°, +Y at 90°, −X at 180°, −Y at 270°)", () => {
     expect(rotationDegFromPlanDelta(1, 0)).toBe(0);
-    expect(rotationDegFromPlanDelta(0, -1)).toBe(90);
+    expect(rotationDegFromPlanDelta(0, 1)).toBe(90);
     expect(rotationDegFromPlanDelta(-1, 0)).toBe(180);
-    expect(rotationDegFromPlanDelta(0, 1)).toBe(270);
+    expect(rotationDegFromPlanDelta(0, -1)).toBe(270);
+  });
+
+  it("plan +Y (positive dy) gives 90°, so a drag toward screen-up aims the arrow at the cursor", () => {
+    expect(rotationDegFromPlanDelta(0, 5)).toBe(90);
+    // Diagonals: screen-up-right → 45°, screen-up-left → 135°, screen-down → 270°.
+    expect(rotationDegFromPlanDelta(1, 1)).toBeCloseTo(45, 10);
+    expect(rotationDegFromPlanDelta(-1, 1)).toBeCloseTo(135, 10);
+    expect(rotationDegFromPlanDelta(1, -1)).toBeCloseTo(315, 10);
+  });
+
+  it("a counter-clockwise cursor orbit increases the heading (same sense, not mirrored)", () => {
+    const orbit = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((a) => {
+      const r = (a * Math.PI) / 180;
+      return rotationDegFromPlanDelta(Math.cos(r), Math.sin(r));
+    });
+    orbit.forEach((h, i) => expect(h).toBeCloseTo(i * 30, 8));
   });
 
   it("returns 0 for a zero-length delta", () => {
