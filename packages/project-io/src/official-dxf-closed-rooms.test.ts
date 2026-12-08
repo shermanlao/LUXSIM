@@ -721,12 +721,14 @@ describe("official editor Create rooms from DXF wiring", () => {
       path.join(process.cwd(), "src/components/editor/BuildingEditor.tsx"),
       "utf8"
     );
-    expect(src).toContain("officialAppendRoomsFromDxfClosedPolylines");
     expect(src).toContain("officialCanCreateRoomsFromDxf");
     expect(src).toContain("Create rooms from DXF");
     expect(src).toContain("function createRoomsFromDxf");
     expect(src).toContain("disabled={!officialCanCreateRoomsFromDxf(underlay)}");
-    expect(src).toContain("resolveNewRoomHeightM()");
+    expect(src).toContain("runOfficialBuildFromPlan");
+    expect(src).toContain("/build-from-plan");
+    expect(src).toContain("OFFICIAL_BUILD_FROM_PLAN_NETWORK_FAILED_STATUS");
+    expect(src).toContain("existingOutline");
     const fnStart = src.indexOf("function createRoomsFromDxf");
     const unionStart = src.indexOf("function startUnionRooms");
     const uploadStart = src.indexOf("async function onUploadPhotometry");
@@ -734,8 +736,7 @@ describe("official editor Create rooms from DXF wiring", () => {
     expect(unionStart).toBeGreaterThan(fnStart);
     expect(uploadStart).toBeGreaterThan(unionStart);
     const fn = src.slice(fnStart, unionStart);
-    expect(fn).toContain("officialAppendRoomsFromDxfClosedPolylines");
-    expect(fn).toContain("resolveNewRoomHeightM");
+    expect(fn).toContain("runOfficialBuildFromPlan");
     expect(fn).not.toMatch(/activeRoom/);
     expect(fn).not.toMatch(/maintenanceFactor/);
     expect(fn).not.toMatch(/en12464TemplateId/);

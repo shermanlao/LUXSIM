@@ -428,13 +428,19 @@ describe("user guide", () => {
   });
 
   it("documents Create rooms from DXF on closed polylines, simple line loops, and wall networks", () => {
-    expect(guide).toMatch(/Create rooms from DXF\*\* first builds the storey contour from the outer boundary of the main visible linework cluster/);
+    expect(guide).toMatch(/Create rooms from DXF\*\* first builds or updates the storey contour from the outer floor-plate boundary of the full imported drawing/);
+    expect(guide).toMatch(/existing contour is kept/);
+    expect(guide).toMatch(/Furniture, planting, people/);
+    expect(guide).toMatch(/copy near that saved contour is used/);
     expect(guide).toMatch(/Auto-created rooms must be at least 1 m²/);
     expect(guide).toMatch(/A large regular grid of similar small rectangles is skipped entirely/);
     expect(guide).toMatch(/Admin → Settings/);
     expect(guide).toMatch(/Analysing rooms…/);
     expect(guide).toMatch(/正在辨認房間…/);
-    expect(guide).toMatch(/工具列的 \*\*Create rooms from DXF\*\* 會先以主要可見描線叢集的外輪廓建立樓層輪廓/);
+    expect(guide).toMatch(/工具列的 \*\*Create rooms from DXF\*\* 會先以完整匯入圖則/);
+    expect(guide).toMatch(/保留原有輪廓/);
+    expect(guide).toMatch(/傢俬、綠化、人物/);
+    expect(guide).toMatch(/靠近該已存輪廓的那一份/);
     expect(guide).toMatch(/自動建立的房間面積須至少 1 m²/);
     expect(guide).toMatch(/若線條是大量相近的小矩形格網，會整組略過/);
     expect(guide).toMatch(/Admin → Settings/);

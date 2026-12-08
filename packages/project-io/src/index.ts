@@ -427,6 +427,7 @@ export type {
 export {
   officialBuildStoreyAndRoomsFromPlan,
   officialBuildFromPlanGeometry,
+  officialNewOutlineIsOversizedFrame,
   officialApplyFromPlanGeometry,
   officialEnsureActiveStoreyForPlanBuild,
   officialSuggestStoreyOutlineFromPlan,
@@ -435,6 +436,7 @@ export type {
   OfficialBuildFromPlanInput,
   OfficialBuildFromPlanResult,
   OfficialFromPlanGeometryResult,
+  OfficialBuildFromPlanGeometryOptions,
   OfficialApplyFromPlanGeometryInput,
   OfficialApplyFromPlanGeometryResult,
 } from "./official-build-from-plan";
@@ -457,6 +459,11 @@ export {
   officialDropRoomsOverlappingAccepted,
   officialArchitecturalLayersHidden,
   formatOfficialFromPlanStatus,
+  OFFICIAL_BUILD_FROM_PLAN_PROCESSING_FAILED_STATUS,
+  OFFICIAL_BUILD_FROM_PLAN_NETWORK_FAILED_STATUS,
+  officialDropNonArchitecturalBlockLinework,
+  officialIsNonArchitecturalBlockLayer,
+  officialClipEntitiesNearContour,
 } from "./official-layout-plan";
 export type {
   OfficialRoomAnalysisSummary,

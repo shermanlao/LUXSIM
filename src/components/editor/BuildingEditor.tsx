@@ -16,6 +16,8 @@ import {
   officialDrawRoomBlockedReason,
   officialAppendDrawnRoom,
   officialApplyFromPlanGeometry,
+  OFFICIAL_BUILD_FROM_PLAN_NETWORK_FAILED_STATUS,
+  OFFICIAL_BUILD_FROM_PLAN_PROCESSING_FAILED_STATUS,
   officialCanCreateRoomsFromDxf,
   officialCanShowCreateStoreyContourFromPlan,
   officialRasterStoreyContourBlockedReason,
@@ -2274,30 +2276,38 @@ export function BuildingEditor({
           ? storey.outline
           : null;
 
-      const res = await fetch(`/api/projects/${projectId}/build-from-plan`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          assetId: underlay?.assetId ?? null,
-          hiddenLayers: underlay?.hiddenLayers ?? [],
-          underlay: underlay
-            ? {
-                kind: underlay.kind,
-                dxfEntities: underlay.dxfEntities ?? [],
-                metersPerUnit: underlay.metersPerUnit,
-                offsetX: underlay.offsetX,
-                offsetY: underlay.offsetY,
-              }
-            : null,
-          replaceExistingOutline: true,
-        }),
-      });
+      let res: Response;
+      try {
+        res = await fetch(`/api/projects/${projectId}/build-from-plan`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            assetId: underlay?.assetId ?? null,
+            hiddenLayers: underlay?.hiddenLayers ?? [],
+            underlay: underlay
+              ? {
+                  kind: underlay.kind,
+                  dxfEntities: underlay.dxfEntities ?? [],
+                  metersPerUnit: underlay.metersPerUnit,
+                  offsetX: underlay.offsetX,
+                  offsetY: underlay.offsetY,
+                }
+              : null,
+            existingOutline,
+            replaceExistingOutline: true,
+          }),
+        });
+      } catch {
+        setStatus(OFFICIAL_BUILD_FROM_PLAN_NETWORK_FAILED_STATUS);
+        return;
+      }
       const local = (await res.json().catch(() => ({}))) as {
         error?: string;
         outline?: { x: number; y: number }[] | null;
         outlineCreated?: boolean;
         outlineExisting?: boolean;
         outlineFailed?: boolean;
+        outlineKeptOversized?: boolean;
         layoutFound?: boolean;
         rooms?: { x: number; y: number }[][];
         analysis?: unknown;
@@ -2306,7 +2316,11 @@ export function BuildingEditor({
         architecturalLayersHidden?: boolean;
       };
       if (!res.ok) {
-        setStatus(local.error || "Could not build the storey and rooms from the plan. / 無法從圖則建立樓層與房間。");
+        setStatus(
+          local.error && local.error !== "Build from plan failed"
+            ? local.error
+            : OFFICIAL_BUILD_FROM_PLAN_PROCESSING_FAILED_STATUS
+        );
         return;
       }
 
@@ -2314,6 +2328,8 @@ export function BuildingEditor({
       let created = 0;
       let outlineCreated = false;
       let outlineReplaced = false;
+      let outlineKeptOversized = Boolean(local.outlineKeptOversized);
+      const keepOutline = outlineKeptOversized;
       const apply = (outline: { x: number; y: number }[] | null | undefined, rooms: { x: number; y: number }[][]) => {
         const storeyId = next.ui.activeStoreyId;
         const prevOutline = next.storeys.find((storey) => storey.id === storeyId)?.outline;
@@ -2322,10 +2338,10 @@ export function BuildingEditor({
           rooms,
           heightM,
           nextRoomId: () => nid("room"),
-          keepExistingOutline: false,
+          keepExistingOutline: keepOutline,
         });
         next =
-          outline && outline.length >= 3
+          outline && outline.length >= 3 && !applied.outlineKeptOversized
             ? officialRebindOpeningsOnHost(
                 applied.scene,
                 { hostKind: "storey", hostId: storeyId },
@@ -2336,6 +2352,7 @@ export function BuildingEditor({
         created += applied.created;
         outlineCreated = outlineCreated || applied.outlineCreated;
         outlineReplaced = outlineReplaced || applied.outlineReplaced;
+        outlineKeptOversized = outlineKeptOversized || applied.outlineKeptOversized;
       };
 
       const usedFullSource = local.sourceUsed === "full";
@@ -2344,6 +2361,7 @@ export function BuildingEditor({
         outlineCreated,
         outlineExisting: Boolean(existingOutline) && !outlineReplaced && !outlineCreated,
         outlineReplaced,
+        outlineKeptOversized,
         outlineFailed: Boolean(local.outlineFailed),
         usedFullSource,
         architecturalLayersHidden,
@@ -2508,6 +2526,7 @@ export function BuildingEditor({
       let created = 0;
       let outlineCreated = false;
       let outlineReplaced = false;
+      let outlineKeptOversized = false;
       const apply = (
         outline: { x: number; y: number }[] | null | undefined,
         rooms: { x: number; y: number }[][]
@@ -2522,7 +2541,7 @@ export function BuildingEditor({
           keepExistingOutline: false,
         });
         next =
-          outline && outline.length >= 3
+          outline && outline.length >= 3 && !applied.outlineKeptOversized
             ? officialRebindOpeningsOnHost(
                 applied.scene,
                 { hostKind: "storey", hostId: storeyId },
@@ -2533,6 +2552,7 @@ export function BuildingEditor({
         created += applied.created;
         outlineCreated = outlineCreated || applied.outlineCreated;
         outlineReplaced = outlineReplaced || applied.outlineReplaced;
+        outlineKeptOversized = outlineKeptOversized || applied.outlineKeptOversized;
       };
 
       const localRooms = local.layoutFound ? (local.rooms ?? []) : [];
@@ -2543,6 +2563,7 @@ export function BuildingEditor({
         outlineCreated,
         outlineExisting: Boolean(existingOutline) && !outlineReplaced && !outlineCreated,
         outlineReplaced,
+        outlineKeptOversized,
         outlineFailed: false,
         usedFullSource: true,
       });

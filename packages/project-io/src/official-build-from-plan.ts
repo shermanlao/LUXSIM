@@ -7,12 +7,18 @@ import {
   officialCheapStoreyOutlineFromLinework,
   officialConvexHullRing,
   officialFilterFromPlanRoomRings,
+  officialClipEntitiesNearContour,
+  officialDropNonArchitecturalBlockLinework,
   officialFindLayoutRoomsFromPlan,
   officialRoomRingsSubstantiallyOverlap,
   officialValidateFromPlanRoomRing,
   type OfficialRoomAnalysisSummary,
 } from "./official-layout-plan";
-import { officialDxfRingsMatch } from "./official-dxf-network-rooms";
+import {
+  officialDxfRingsMatch,
+  officialDxfRingFullyContains,
+} from "./official-dxf-network-rooms";
+import { roomAreaM2 } from "./geometry";
 import {
   DXF_CLOSED_VERTEX_EPS_M,
   officialDxfPointsCoincide,
@@ -104,42 +110,79 @@ export type OfficialFromPlanGeometryResult = {
   outlineCreated: boolean;
   outlineExisting: boolean;
   outlineFailed: boolean;
+  /** Existing contour kept because the computed outline was a much larger frame around it. */
+  outlineKeptOversized: boolean;
   layoutFound: boolean;
   rooms: Vec2[][];
   status: string;
   analysis: OfficialRoomAnalysisSummary;
 };
 
+export type OfficialBuildFromPlanGeometryOptions = {
+  /** When true, compute a new outline even if one exists. Default false. */
+  replaceExistingOutline?: boolean;
+};
+
 /**
  * Compute the storey contour first (cheap outer boundary), then search for a
  * room layout on architectural layers. Does not invent a contour or rooms when
  * none can be made. Existing rooms are not returned — only new layout rooms.
+ *
+ * When a saved official contour is provided, linework is clipped to that
+ * contour's vicinity so a DWG with several plan copies uses the copy on the
+ * saved plate. Furniture / planting / people layers are skipped. If an
+ * explicit replace finds a much larger frame around the saved contour, the
+ * saved contour is kept and rooms are sought only inside it.
  */
 export function officialBuildFromPlanGeometry(
   worldEntities: ReadonlyArray<DxfEntity>,
-  existingOutline?: Vec2[] | null
+  existingOutline?: Vec2[] | null,
+  options?: OfficialBuildFromPlanGeometryOptions
 ): OfficialFromPlanGeometryResult {
   const hasExisting =
     Array.isArray(existingOutline) && existingOutline.length >= 3;
-  let outline: Vec2[] | null = hasExisting ? existingOutline!.map((p) => ({ x: p.x, y: p.y })) : null;
+  const saved = hasExisting
+    ? existingOutline!.map((p) => ({ x: p.x, y: p.y }))
+    : null;
+  const replace = options?.replaceExistingOutline === true;
+
+  // Prefer the plan copy near the saved storey contour when one exists.
+  const architectural = officialDropNonArchitecturalBlockLinework(worldEntities);
+  const anchored = saved
+    ? officialClipEntitiesNearContour(architectural, saved)
+    : architectural;
+
+  let outline: Vec2[] | null = null;
   let outlineCreated = false;
   let outlineFailed = false;
+  let outlineKeptOversized = false;
+  let outlineExisting = false;
 
-  if (!hasExisting) {
-    const computed = officialCheapStoreyOutlineFromLinework(worldEntities);
+  if (hasExisting && !replace) {
+    outline = saved;
+    outlineExisting = true;
+  } else {
+    const computed = officialCheapStoreyOutlineFromLinework(anchored);
     if (computed) {
-      outline = computed;
-      outlineCreated = true;
+      if (saved && officialNewOutlineIsOversizedFrame(computed, saved)) {
+        // Contour safety: keep the saved plate; do not adopt a huge frame.
+        outline = saved;
+        outlineExisting = true;
+        outlineKeptOversized = true;
+      } else {
+        outline = computed;
+        outlineCreated = !hasExisting;
+        outlineExisting = false;
+      }
+    } else if (saved) {
+      outline = saved;
+      outlineExisting = true;
     } else {
       outlineFailed = true;
     }
   }
 
-  const emptyAnalysis = officialBuildRoomAnalysisSummary(
-    worldEntities,
-    outline,
-    []
-  );
+  const emptyAnalysis = officialBuildRoomAnalysisSummary(anchored, outline, []);
 
   if (!outline) {
     return {
@@ -147,6 +190,7 @@ export function officialBuildFromPlanGeometry(
       outlineCreated: false,
       outlineExisting: false,
       outlineFailed,
+      outlineKeptOversized: false,
       layoutFound: false,
       rooms: [],
       status: formatOfficialFromPlanStatus({
@@ -160,17 +204,21 @@ export function officialBuildFromPlanGeometry(
     };
   }
 
-  const found = officialFindLayoutRoomsFromPlan(worldEntities, outline);
+  // Rooms are filtered against the outline that will be kept (saved when
+  // contour safety applies), so wrong-copy rooms outside that plate are dropped.
+  const found = officialFindLayoutRoomsFromPlan(anchored, outline);
   return {
     outline,
     outlineCreated,
-    outlineExisting: hasExisting,
+    outlineExisting,
     outlineFailed: false,
+    outlineKeptOversized,
     layoutFound: found.layoutFound,
     rooms: found.rooms,
     status: formatOfficialFromPlanStatus({
       outlineCreated,
-      outlineExisting: hasExisting,
+      outlineExisting,
+      outlineKeptOversized,
       outlineFailed: false,
       created: found.rooms.length,
       roomSource: found.layoutFound ? "layout" : "none",
@@ -193,7 +241,35 @@ export type OfficialApplyFromPlanGeometryResult = {
   created: number;
   outlineCreated: boolean;
   outlineReplaced: boolean;
+  /** True when an existing contour was kept because the new outline was a much larger frame around it. */
+  outlineKeptOversized: boolean;
 };
+
+/** Area ratio above which a new outline around the saved contour counts as an oversized frame. */
+export const OFFICIAL_OVERSIZED_CONTOUR_AREA_RATIO = 5;
+
+function ringAreaAbsM2(ring: ReadonlyArray<Vec2>): number {
+  return Math.abs(roomAreaM2({ polygon: ring as Vec2[] } as RoomV2));
+}
+
+/**
+ * True when `computed` is a valid ring more than 5x the area of the saved
+ * official contour and fully contains that saved contour.
+ */
+export function officialNewOutlineIsOversizedFrame(
+  computed: ReadonlyArray<Vec2>,
+  saved: ReadonlyArray<Vec2>
+): boolean {
+  if (computed.length < 3 || saved.length < 3) return false;
+  const savedArea = ringAreaAbsM2(saved);
+  const computedArea = ringAreaAbsM2(computed);
+  if (!(savedArea > 0) || !(computedArea > 0)) return false;
+  if (computedArea <= savedArea * OFFICIAL_OVERSIZED_CONTOUR_AREA_RATIO) return false;
+  return officialDxfRingFullyContains(
+    computed.map((p) => ({ x: p.x, y: p.y })),
+    saved.map((p) => ({ x: p.x, y: p.y }))
+  );
+}
 
 /**
  * Apply a computed contour and new room rings to the scene as one write.
@@ -209,8 +285,27 @@ export function officialApplyFromPlanGeometry(
   let next = scene;
   let outlineCreated = false;
   let outlineReplaced = false;
+  let outlineKeptOversized = false;
   const keepExisting = input.keepExistingOutline !== false;
-  if (input.outline && input.outline.length >= 3 && (!existing || !keepExisting)) {
+  // Contour safety: an explicit run may replace a previous official contour,
+  // but a noisy full drawing can yield a huge frame. If the storey already has
+  // a valid contour and the new outline is more than 5x its area while still
+  // containing it, keep the saved contour.
+  if (
+    existing &&
+    input.outline &&
+    input.outline.length >= 3 &&
+    !keepExisting &&
+    officialNewOutlineIsOversizedFrame(input.outline, existing)
+  ) {
+    outlineKeptOversized = true;
+  }
+  if (
+    input.outline &&
+    input.outline.length >= 3 &&
+    (!existing || !keepExisting) &&
+    !outlineKeptOversized
+  ) {
     const set = officialSetStoreyOutline(next, storeyId, input.outline);
     if (set.ok) {
       next = set.scene;
@@ -246,7 +341,7 @@ export function officialApplyFromPlanGeometry(
     created += 1;
   }
 
-  return { scene: next, created, outlineCreated, outlineReplaced };
+  return { scene: next, created, outlineCreated, outlineReplaced, outlineKeptOversized };
 }
 
 export type OfficialBuildFromPlanInput = {
@@ -285,14 +380,16 @@ export function officialBuildStoreyAndRoomsFromPlan(
   const underlay = nextBase.underlays.find((u) => u.storeyId === storeyId);
   const world = officialDxfWorldEntitiesForRooms(underlay);
   const replace = input.replaceExistingOutline !== false;
-  const existing = replace ? null : storeyOutline(nextBase, storeyId);
-  const geometry = officialBuildFromPlanGeometry(world, existing);
+  const existing = storeyOutline(nextBase, storeyId);
+  const geometry = officialBuildFromPlanGeometry(world, existing, {
+    replaceExistingOutline: replace,
+  });
   const applied = officialApplyFromPlanGeometry(nextBase, {
     outline: geometry.outline,
     rooms: geometry.rooms,
     heightM: input.heightM,
     nextRoomId: input.nextRoomId,
-    keepExistingOutline: !replace,
+    keepExistingOutline: !replace || geometry.outlineKeptOversized,
   });
   return {
     scene: applied.scene,

@@ -19,6 +19,7 @@ import {
   officialDxfPolylineClosed,
 } from "./official-dxf-polyline";
 import { officialValidateSimplePolygon } from "./official-storey-outline";
+import { officialRobustDxfBounds } from "./dxf";
 import type { DxfEntity, Vec2, RoomV2 } from "./types";
 
 /**
@@ -231,6 +232,18 @@ function mainBuildingCluster(clusters: Cluster[]): Cluster | null {
   return best;
 }
 
+/** Outlier pad: at least this many metres beyond the robust drawing bounds. */
+const OUTLIER_MIN_PAD_M = 50;
+
+/** Outlier pad as a fraction of the robust drawing span. */
+const OUTLIER_PAD_FRACTION = 1;
+
+/** Minimum pad around a saved storey contour when picking which plan copy to use. */
+const CONTOUR_ANCHOR_MIN_PAD_M = 12;
+
+/** Pad as a fraction of the saved contour's longer span. */
+const CONTOUR_ANCHOR_PAD_FRACTION = 0.5;
+
 /** Minimum gap for merging endpoint-disconnected islands of the same plate. */
 const SPATIAL_MERGE_MIN_GAP_M = 2;
 
@@ -300,8 +313,35 @@ function mergeSpatiallyNearbyClusters(clusters: Cluster[]): Cluster[] {
     }
   });
 
-  const seen = new Set<string>();
-  for (const bucket of buckets.values()) {
+  // Visit each unordered pair at most once without a pair-key Set: a pair is
+  // checked in the bucket of the cell that contains the lower corner of the
+  // overlap of the two clusters' gap-expanded boxes. Dense exploded drawings
+  // (hundreds of thousands of entities, tens of thousands of disconnected
+  // clusters) used to overflow the Set ("Set maximum size exceeded").
+  const pairOwnerCell = (
+    ia: number,
+    ib: number,
+    ba: { minX: number; minY: number; maxX: number; maxY: number },
+    bb: { minX: number; minY: number; maxX: number; maxY: number },
+    cx: number,
+    cy: number
+  ): boolean => {
+    const lo = ia < ib ? ba : bb;
+    const hi = ia < ib ? bb : ba;
+    const ox = Math.max(
+      Math.floor((lo.minX - gap) / cell),
+      Math.floor((hi.minX - gap) / cell)
+    );
+    const oy = Math.max(
+      Math.floor((lo.minY - gap) / cell),
+      Math.floor((hi.minY - gap) / cell)
+    );
+    return ox === cx && oy === cy;
+  };
+  for (const [bucketKey, bucket] of buckets) {
+    const comma = bucketKey.indexOf(",");
+    const bcx = Number(bucketKey.slice(0, comma));
+    const bcy = Number(bucketKey.slice(comma + 1));
     for (let i = 0; i < bucket.length; i++) {
       const ia = bucket[i]!;
       const ba = boxes[ia];
@@ -309,11 +349,10 @@ function mergeSpatiallyNearbyClusters(clusters: Cluster[]): Cluster[] {
       for (let j = i + 1; j < bucket.length; j++) {
         const ib = bucket[j]!;
         if (ia === ib) continue;
-        const pair = ia < ib ? `${ia}:${ib}` : `${ib}:${ia}`;
-        if (seen.has(pair)) continue;
-        seen.add(pair);
+        if (find(ia) === find(ib)) continue;
         const bb = boxes[ib];
         if (!bb) continue;
+        if (!pairOwnerCell(ia, ib, ba, bb, bcx, bcy)) continue;
         if (bboxSeparation(ba, bb) <= gap) unite(ia, ib);
       }
     }
@@ -770,9 +809,94 @@ function largestContainingClosedRing(
  * courtyard). Otherwise a coarse occupancy-grid outer ring, otherwise a
  * convex hull. Does not enumerate inner network faces.
  */
+/**
+ * Non-architectural block layers (furniture, planting, people, sanitary
+ * symbols). Their exploded block linework must not form the storey contour or
+ * be turned into rooms. Matches the room-analysis rule "do not treat furniture
+ * … as rooms". Hidden architectural layers are still used.
+ */
+const NON_ARCHITECTURAL_BLOCK_LAYER_RE =
+  /f\s*-?\s*fur|furn|plant|people|human|chair|naughtone|locker|sofa|table(?!t)|sanitary|fitment/i;
+
+export function officialIsNonArchitecturalBlockLayer(layerName: string): boolean {
+  return NON_ARCHITECTURAL_BLOCK_LAYER_RE.test(layerName.trim());
+}
+
+/** Drop furniture / planting / people / sanitary block linework. */
+export function officialDropNonArchitecturalBlockLinework<T extends Pick<DxfEntity, "layer">>(
+  entities: ReadonlyArray<T>
+): T[] {
+  return entities.filter(
+    (entity) => !officialIsNonArchitecturalBlockLayer(officialEntityLayer(entity))
+  );
+}
+
+/**
+ * Keep linework near a saved official storey contour so a DWG with several
+ * stacked or side-by-side plan copies uses the copy on that contour — not the
+ * longest cluster elsewhere. Margin is large enough for walls/doors around the
+ * plate, but not so large that a distant stacked copy is included. When no
+ * contour is given, the entities are left unchanged.
+ */
+export function officialClipEntitiesNearContour(
+  entities: ReadonlyArray<DxfEntity>,
+  contour: ReadonlyArray<Vec2> | null | undefined
+): DxfEntity[] {
+  if (!contour || contour.length < 3) return entities.slice() as DxfEntity[];
+  const bounds = boundsOfPoints(contour);
+  if (!bounds) return entities.slice() as DxfEntity[];
+  const span = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, 1);
+  const pad = Math.max(CONTOUR_ANCHOR_MIN_PAD_M, span * CONTOUR_ANCHOR_PAD_FRACTION);
+  const loX = bounds.minX - pad;
+  const hiX = bounds.maxX + pad;
+  const loY = bounds.minY - pad;
+  const hiY = bounds.maxY + pad;
+  const kept = entities.filter((entity) => {
+    const pts = entity.points;
+    if (!pts || pts.length === 0) return true;
+    let cx = 0;
+    let cy = 0;
+    for (const p of pts) {
+      if (p.x >= loX && p.x <= hiX && p.y >= loY && p.y <= hiY) return true;
+      cx += p.x;
+      cy += p.y;
+    }
+    cx /= pts.length;
+    cy /= pts.length;
+    return cx >= loX && cx <= hiX && cy >= loY && cy <= hiY;
+  });
+  return kept.length > 0 ? kept : (entities.slice() as DxfEntity[]);
+}
+
+/**
+ * Drop CAD scraps that sit far outside the main drawing (for example a stray
+ * furniture line thousands of kilometres away). Those scraps otherwise become
+ * the "longest" cluster, inflate the spatial-merge gap, and make the storey
+ * contour fail. Uses the same robust (quartile) bounds as the Top-view underlay.
+ */
+function dropFarOutlierLinework(entities: ReadonlyArray<DxfEntity>): DxfEntity[] {
+  const robust = officialRobustDxfBounds(entities);
+  if (!robust) return entities.slice();
+  const span = Math.max(robust.maxX - robust.minX, robust.maxY - robust.minY, 1);
+  const pad = Math.max(OUTLIER_MIN_PAD_M, span * OUTLIER_PAD_FRACTION);
+  const loX = robust.minX - pad;
+  const hiX = robust.maxX + pad;
+  const loY = robust.minY - pad;
+  const hiY = robust.maxY + pad;
+  const kept = entities.filter((entity) => {
+    const pts = entity.points;
+    if (!pts || pts.length === 0) return true;
+    return pts.every((p) => p.x >= loX && p.x <= hiX && p.y >= loY && p.y <= hiY);
+  });
+  return kept.length > 0 ? kept : entities.slice();
+}
+
 export function officialCheapStoreyOutlineFromLinework(
-  entities: ReadonlyArray<DxfEntity>
+  allEntities: ReadonlyArray<DxfEntity>
 ): Vec2[] | null {
+  const entities = dropFarOutlierLinework(
+    officialDropNonArchitecturalBlockLinework(allEntities)
+  );
   const clusters = mergeSpatiallyNearbyClusters(clusterVisibleLinework(entities));
   const main = mainBuildingCluster(clusters);
   if (!main) return null;
@@ -1090,6 +1214,8 @@ export type OfficialFromPlanStatusFlags = {
   outlineCreated: boolean;
   outlineExisting: boolean;
   outlineReplaced?: boolean;
+  /** Existing contour kept because the computed outline was a much larger frame around it. */
+  outlineKeptOversized?: boolean;
   outlineFailed: boolean;
   created: number;
   roomSource: "layout" | "ai" | "none";
@@ -1163,12 +1289,25 @@ function aiFailPhrase(reason: OfficialFromPlanAiFailReason | undefined, leftover
   };
 }
 
+/**
+ * Server-side failure while computing the storey and rooms from the plan
+ * (Create rooms from DXF / Create from plan). Nothing is written.
+ */
+export const OFFICIAL_BUILD_FROM_PLAN_PROCESSING_FAILED_STATUS =
+  "Could not finish creating the storey and rooms from the plan because the drawing could not be processed. Nothing was changed; try again, or draw the rooms yourself. / 無法完成從圖則建立樓層與房間，因為未能處理此圖則。沒有作出任何更改；請再試一次，或自行描繪房間。";
+
+/** The editor could not reach the server for Create rooms from DXF / Create from plan. */
+export const OFFICIAL_BUILD_FROM_PLAN_NETWORK_FAILED_STATUS =
+  "Could not reach the server to create the storey and rooms from the plan. Nothing was changed; check the connection and try again. / 無法連接伺服器以從圖則建立樓層與房間。沒有作出任何更改；請檢查連線後再試一次。";
+
 export function formatOfficialFromPlanStatus(flags: OfficialFromPlanStatusFlags): string {
   const contourEn = flags.outlineCreated
     ? "Storey contour created."
     : flags.outlineReplaced
       ? "Storey contour updated."
-      : flags.outlineExisting
+      : flags.outlineKeptOversized
+        ? "Existing storey contour kept: the outline found on the plan was a much larger frame around it."
+        : flags.outlineExisting
         ? "Storey contour left unchanged."
         : flags.outlineFailed
           ? "A storey contour could not be created from the plan."
@@ -1177,7 +1316,9 @@ export function formatOfficialFromPlanStatus(flags: OfficialFromPlanStatusFlags)
     ? "已建立樓層輪廓。"
     : flags.outlineReplaced
       ? "已更新樓層輪廓。"
-      : flags.outlineExisting
+      : flags.outlineKeptOversized
+        ? "保留原有樓層輪廓：圖則上找到的外廓是包圍它的更大外框。"
+        : flags.outlineExisting
         ? "樓層輪廓維持不變。"
         : flags.outlineFailed
           ? "無法從圖則建立樓層輪廓。"

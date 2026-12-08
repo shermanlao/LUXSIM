@@ -7,6 +7,9 @@ import {
   officialShouldAnalyseLeftoverSpace,
   type OfficialDxfRoomsUnderlay,
   type Vec2,
+  OFFICIAL_BUILD_FROM_PLAN_PROCESSING_FAILED_STATUS,
+  officialDropNonArchitecturalBlockLinework,
+  officialClipEntitiesNearContour,
 } from "@luxsim/project-io";
 import { apiErrorResponse } from "@/lib/api-error";
 import { officialLoadPlanEntitiesForBuildFromPlan } from "@/lib/official-plan-full-source";
@@ -37,12 +40,21 @@ export async function POST(req: Request, { params }: Params) {
       underlay: body.underlay ?? null,
     });
     const replace = body.replaceExistingOutline === true;
+    const existingOutline = body.existingOutline ?? null;
     const result = officialBuildFromPlanGeometry(
       source.worldEntities,
-      replace ? null : (body.existingOutline ?? null)
+      existingOutline,
+      { replaceExistingOutline: replace }
     );
+    const analysisSource =
+      existingOutline && Array.isArray(existingOutline) && existingOutline.length >= 3
+        ? officialClipEntitiesNearContour(
+            officialDropNonArchitecturalBlockLinework(source.worldEntities),
+            existingOutline
+          )
+        : officialDropNonArchitecturalBlockLinework(source.worldEntities);
     const analysis = officialBuildRoomAnalysisSummary(
-      source.worldEntities,
+      analysisSource,
       result.outline,
       result.analysis.candidateRings,
       {
@@ -82,6 +94,7 @@ export async function POST(req: Request, { params }: Params) {
       outlineCreated: result.outlineCreated,
       outlineExisting: result.outlineExisting,
       outlineFailed: result.outlineFailed,
+      outlineKeptOversized: result.outlineKeptOversized,
       layoutFound: result.layoutFound,
       rooms: result.rooms,
       status: result.status,
@@ -94,6 +107,9 @@ export async function POST(req: Request, { params }: Params) {
     const authRes = apiErrorResponse(e, "Build from plan failed");
     if (authRes.status !== 500) return authRes;
     console.error(e);
-    return NextResponse.json({ error: "Build from plan failed" }, { status: 500 });
+    return NextResponse.json(
+      { error: OFFICIAL_BUILD_FROM_PLAN_PROCESSING_FAILED_STATUS },
+      { status: 500 }
+    );
   }
 }

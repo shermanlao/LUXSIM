@@ -28,11 +28,39 @@ export function officialDxfOpenPathSegments(
   return segs;
 }
 
-function vertexIndex(vertices: Vec2[], point: Vec2, epsM: number): number {
-  const found = vertices.findIndex((q) => officialDxfPointsCoincide(point, q, epsM));
-  if (found >= 0) return found;
-  vertices.push({ x: point.x, y: point.y });
-  return vertices.length - 1;
+/**
+ * Vertex lookup with a uniform grid (cell = coincidence tolerance) so dense
+ * exploded drawings do not pay a linear scan per endpoint. Returns the first
+ * stored vertex within epsM, matching the previous findIndex order.
+ */
+function makeVertexIndex(vertices: Vec2[], epsM: number) {
+  const cell = epsM > 0 ? epsM : 1e-9;
+  const grid = new Map<string, number[]>();
+  const cellOf = (v: number) => Math.floor(v / cell);
+  return (point: Vec2): number => {
+    const cx = cellOf(point.x);
+    const cy = cellOf(point.y);
+    let best = -1;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const bucket = grid.get(`${cx + dx},${cy + dy}`);
+        if (!bucket) continue;
+        for (const i of bucket) {
+          if (i < best || best < 0) {
+            if (officialDxfPointsCoincide(vertices[i]!, point, epsM)) best = i;
+          }
+        }
+      }
+    }
+    if (best >= 0) return best;
+    const i = vertices.length;
+    vertices.push({ x: point.x, y: point.y });
+    const key = `${cx},${cy}`;
+    const bucket = grid.get(key);
+    if (bucket) bucket.push(i);
+    else grid.set(key, [i]);
+    return i;
+  };
 }
 
 function nextAlongDegree2(adj: number[][], cur: number, prev: number): number | null {
@@ -58,10 +86,11 @@ export function officialDxfSimpleLineLoopRings(
   const segs = officialDxfOpenPathSegments(entities);
   const vertices: Vec2[] = [];
   const adj: number[][] = [];
+  const vertexIndex = makeVertexIndex(vertices, epsM);
 
   for (const [p, q] of segs) {
-    const a = vertexIndex(vertices, p, epsM);
-    const b = vertexIndex(vertices, q, epsM);
+    const a = vertexIndex(p);
+    const b = vertexIndex(q);
     if (a === b) continue;
     while (adj.length <= Math.max(a, b)) adj.push([]);
     adj[a]!.push(b);
