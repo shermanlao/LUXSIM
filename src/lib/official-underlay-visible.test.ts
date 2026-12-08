@@ -33,12 +33,39 @@ describe("official Show plan control", () => {
     expect(top).not.toMatch(/officialDxfSnapEntities\([^)]*showPlan/);
   });
 
-  it("hides the 3D raster plan underlay when the plan is off", () => {
+  it("shows the 3D plan underlay for raster or CAD when Show plan is on, including while a room is isolated", () => {
     const scene3d = read("src/components/editor/BuildingScene3D.tsx");
     expect(scene3d).toContain("officialUnderlayDisplayVisible(underlay)");
     expect(scene3d).toContain(
-      "{underlay && underlayUrl && officialUnderlayDisplayVisible(underlay) && ("
+      "officialUnderlayDisplayVisible(underlay) &&\n          (Boolean(underlayUrl) || dxfEntities.length > 0) && ("
     );
+    // Show plan wins over room isolate — do not strip the storey underlay solely for isolateId.
+    expect(scene3d).not.toContain("isolateId ? undefined : scene.underlays.find");
+    expect(scene3d).toContain("const underlay = scene.underlays.find((u) => u.storeyId === storeyId);");
+  });
+
+  it("keeps 3D plan above floors, batches CAD lines, follows opacity, and ignores pointer hits", () => {
+    const underlay3d = read("src/components/editor/PlanUnderlay3D.tsx");
+    expect(underlay3d).toContain("PLAN_RASTER_Y_OFFSET_M = 0.004");
+    expect(underlay3d).toContain("PLAN_CAD_Y_OFFSET_M = 0.005");
+    expect(underlay3d).toContain("<lineSegments");
+    expect(underlay3d).toContain("Float32BufferAttribute");
+    expect(underlay3d).not.toContain('from "@react-three/drei"');
+    expect(underlay3d).not.toMatch(/Math\.min\(1,\s*underlay\.opacity\s*\+\s*0\.1\)/);
+    expect(underlay3d).toContain("opacity={planOpacity}");
+    expect(underlay3d).toContain("raycast={noRaycast}");
+    expect(underlay3d).toContain("underlayUrl?: string | null");
+    expect(underlay3d).toContain("if (!underlayUrl || !isDisplayableRasterUnderlay(underlay))");
+  });
+
+  it("documents Show plan for Top and 3D in CN and EN", () => {
+    const guide = read("docs/USER_GUIDE.md");
+    expect(guide).toContain("在俯視與 3D 視圖顯示或隱藏目前樓層已匯入的整張圖則");
+    expect(guide).toContain("俯視與 3D 視圖中的圖則底圖與 CAD 描線");
+    expect(guide).toContain("shows or hides the active storey’s uploaded plan as a whole in Top and 3D");
+    expect(guide).toContain("the Top and 3D plan underlays are hidden");
+    expect(guide).not.toContain("3D 中如有顯示的光柵底圖");
+    expect(guide).not.toContain("any 3D raster plan underlay");
   });
 
   it("defaults a new import to shown", () => {

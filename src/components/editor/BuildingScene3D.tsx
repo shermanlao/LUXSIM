@@ -329,7 +329,9 @@ export function BuildingScene3D({
     if (i.storeyId !== storeyId) return false;
     return isolateId ? i.roomId === isolateId : true;
   });
-  const underlay = isolateId ? undefined : scene.underlays.find((u) => u.storeyId === storeyId);
+  // Show plan wins over room-isolate: keep the storey underlay when the plan is shown,
+  // even if only one room is isolated. Isolate still filters rooms / fixtures / outline.
+  const underlay = scene.underlays.find((u) => u.storeyId === storeyId);
   const tiltedSurfaces = officialTiltedCalcSurfacesOf(scene).filter((s) => {
     if (s.storeyId !== storeyId) return false;
     return isolateId ? s.roomId === isolateId : true;
@@ -400,7 +402,9 @@ export function BuildingScene3D({
         <directionalLight position={[20, 30, -10]} intensity={0.85} />
         <directionalLight position={[-16, 10, 14]} intensity={0.22} />
 
-        {underlay && underlayUrl && officialUnderlayDisplayVisible(underlay) && (
+        {underlay &&
+          officialUnderlayDisplayVisible(underlay) &&
+          (Boolean(underlayUrl) || dxfEntities.length > 0) && (
           <PlanUnderlay3D
             underlay={underlay}
             underlayUrl={underlayUrl}
