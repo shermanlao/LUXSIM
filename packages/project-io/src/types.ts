@@ -614,6 +614,15 @@ export interface ProjectSceneV2 {
      * Absent or invalid on older projects, treated as 1 m. Clamped to 10 mm … 10000 mm.
      */
     gridSnapSpacingM?: number;
+    /**
+     * Official Top-view polar tracking toggle. Absent on older projects, treated as off.
+     */
+    polarTrackingEnabled?: boolean;
+    /**
+     * Official Top-view polar tracking angle increment in degrees.
+     * Absent or invalid on older projects, treated as 45°. Clamped to 1° … 90°.
+     */
+    polarTrackingIncrementDeg?: number;
   };
 }
 

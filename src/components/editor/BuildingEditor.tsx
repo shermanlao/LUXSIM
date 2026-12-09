@@ -391,6 +391,11 @@ import { Display3dToggle } from "./Display3dToggle";
 import { IsolineLevelsControls } from "./IsolineLevelsControls";
 import { PlanIsoluxToggle } from "./PlanIsoluxToggle";
 import { GridSnapControl } from "./GridSnapControl";
+import { PolarTrackingControl } from "./PolarTrackingControl";
+import {
+  officialPolarTrackingEnabled,
+  officialPolarTrackingIncrementDeg,
+} from "@/lib/official-top-polar-tracking";
 import {
   officialGridSnapEnabled,
   officialGridSnapSpacingM,
@@ -5273,6 +5278,25 @@ export function BuildingEditor({
               patchSceneUi((s) => ({
                 ...s,
                 ui: { ...s.ui, gridSnapSpacingM: spacingM },
+              }))
+            }
+          />
+        )}
+        {viewMode === "top" && !mobileReview && (
+          <PolarTrackingControl
+            enabled={officialPolarTrackingEnabled(scene.ui)}
+            incrementDeg={officialPolarTrackingIncrementDeg(scene.ui)}
+            readOnly={readOnly}
+            onEnabledChange={(enabled) =>
+              patchSceneUi((s) => ({
+                ...s,
+                ui: { ...s.ui, polarTrackingEnabled: enabled },
+              }))
+            }
+            onIncrementChange={(incrementDeg) =>
+              patchSceneUi((s) => ({
+                ...s,
+                ui: { ...s.ui, polarTrackingIncrementDeg: incrementDeg },
               }))
             }
           />
