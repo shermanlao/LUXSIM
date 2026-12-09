@@ -6,7 +6,13 @@ import { useLocalizedText } from "@/components/AppLangProvider";
 import { officialPlanToolPair } from "@/lib/official-plan-chrome-lang";
 import { usePlanPointerNav } from "./usePlanPointerNav";
 import type { DxfEntity, FalseColorScale, ProjectSceneV2, ResultsV2, RoomV2, RcpDetectionProposal, Vec2 } from "@luxsim/project-io";
-import { DxfSnapMarkerLayer, type DxfSnapMarkerApi } from "./DxfSnapMarkerLayer";
+import { DxfSnapMarkerLayer, type DxfSnapMarkerApi, type PlanSnapMarkerHit } from "./DxfSnapMarkerLayer";
+import {
+  gridSnapDisplayLines,
+  nearestGridSnapIntersection,
+  officialGridSnapEnabled,
+  officialGridSnapSpacingM,
+} from "@/lib/official-top-grid-snap";
 import {
   findRoomAt,
   draftCloseSnapM,
@@ -417,6 +423,8 @@ export function TopView2D({
     [scene.instances, storeyId]
   );
   const underlay = scene.underlays.find((u) => u.storeyId === storeyId);
+  const gridSnapEnabled = variant === "top" && officialGridSnapEnabled(scene.ui);
+  const gridSnapSpacingM = officialGridSnapSpacingM(scene.ui);
   const drawingContour = scene.ui.tool === "drawStoreyContour";
   const drawingTaskArea = scene.ui.tool === "drawTaskArea";
   const drawingCalcSurface = scene.ui.tool === "drawCalcSurface";
@@ -566,6 +574,21 @@ export function TopView2D({
   }, [fitOx, fitOy, fitScale, viewW, viewH, world.minX, world.minY, world.depth]);
 
   const { scale, ox, oy } = planViewTransform(fitOx, fitOy, fitScale, viewW, viewH, planView);
+  const gridLines = useMemo(() => {
+    if (!gridSnapEnabled || !(scale > 0)) return null;
+    const box = visibleWorldAabbFromPlanScreen(world, { scale, ox, oy }, viewW, viewH);
+    const marginM = Math.max(box.maxX - box.minX, box.maxY - box.minY) * 0.25;
+    const lines = gridSnapDisplayLines(box, gridSnapSpacingM, scale, marginM);
+    return {
+      ...lines,
+      box: {
+        minX: box.minX - marginM,
+        maxX: box.maxX + marginM,
+        minY: box.minY - marginM,
+        maxY: box.maxY + marginM,
+      },
+    };
+  }, [gridSnapEnabled, gridSnapSpacingM, world, scale, ox, oy, viewW, viewH]);
   /**
    * Look-down plan: +X right, +Y up (north), matching world coordinates,
    * the 3D view, and a typical CAD / lighting-plan top view.
@@ -655,12 +678,51 @@ export function TopView2D({
   );
   const snapEntities = officialDxfSnapEntities(underlay, dxfWorldEntities);
 
-  function snappedWorldAt(clientX: number, clientY: number): { x: number; y: number; hit: DxfSnapHit | null } {
+  function snappedWorldAt(
+    clientX: number,
+    clientY: number
+  ): { x: number; y: number; hit: DxfSnapHit | null; grid: boolean } {
     const raw = toWorld(clientX, clientY);
-    if (snapEntities.length === 0) return { ...raw, hit: null };
-    const radiusM = dxfObjectSnapRadiusM(worldMetresPerCssPixel(toWorld, clientX, clientY));
-    const hit = pickDxfObjectSnap(raw, snapEntities, radiusM);
-    return hit ? { x: hit.point.x, y: hit.point.y, hit } : { ...raw, hit: null };
+    if (snapEntities.length > 0) {
+      const radiusM = dxfObjectSnapRadiusM(worldMetresPerCssPixel(toWorld, clientX, clientY));
+      const hit = pickDxfObjectSnap(raw, snapEntities, radiusM);
+      // DXF object snap inside the 8 CSS px aperture wins over grid snap.
+      if (hit) return { x: hit.point.x, y: hit.point.y, hit, grid: false };
+    }
+    if (gridSnapEnabled) {
+      const g = nearestGridSnapIntersection(raw, gridSnapSpacingM);
+      return { x: g.x, y: g.y, hit: null, grid: true };
+    }
+    return { ...raw, hit: null, grid: false };
+  }
+
+  /** Marker for a snapped Top pick: object-snap kind, or the distinct grid-snap marker. */
+  function snapMarkerFor(snapped: { x: number; y: number; hit: DxfSnapHit | null; grid: boolean }): PlanSnapMarkerHit | null {
+    if (snapped.hit) return snapped.hit;
+    if (snapped.grid) return { kind: "grid", point: { x: snapped.x, y: snapped.y } };
+    return null;
+  }
+
+  /**
+   * Draft (Draw room / contour / task area / calc surface) hover marker.
+   * A typed length locks the point off the grid, so no grid marker. Otherwise
+   * a grid hit is marked at the point that will be committed, i.e. after
+   * Shift ortho projects it onto the horizontal / vertical line from the last
+   * corner (which stays on the nearest grid line of the free axis).
+   */
+  function draftMarkerFor(
+    snapped: { x: number; y: number; hit: DxfSnapHit | null; grid: boolean },
+    lastPoint: Vec2 | null,
+    shiftKey: boolean
+  ): PlanSnapMarkerHit | null {
+    if (snapped.hit) return snapped.hit;
+    if (!snapped.grid) return null;
+    const locked = parseLengthToM(lengthBuf);
+    if (locked != null && locked > 0) return null;
+    const point = lastPoint
+      ? resolveDraftPoint(lastPoint, { x: snapped.x, y: snapped.y }, null, shiftKey || ortho)
+      : { x: snapped.x, y: snapped.y };
+    return { kind: "grid", point };
   }
 
   const radiusM = parseLengthToM(lengthBuf);
@@ -676,10 +738,14 @@ export function TopView2D({
     draft.length,
     closeSnapM
   );
+  // A typed length locks the distance; its direction comes from the unsnapped
+  // pointer so neither grid snap nor object snap steers a typed-length point.
+  const typedLengthLocked = radiusM != null && radiusM > 0;
+  const previewDirection = typedLengthLocked && lastPointer ? lastPointer.world : cursor;
   const preview = prefersClose
     ? draft[0]!
-    : last && cursor
-      ? resolveDraftPoint(last, cursor, radiusM, ortho)
+    : last && previewDirection
+      ? resolveDraftPoint(last, previewDirection, radiusM, ortho)
       : cursor;
 
   const willClose = Boolean(
@@ -1238,7 +1304,7 @@ export function TopView2D({
     if (!selectOnClick) setStretchingVertex({ roomId, index });
     const applyAt = (clientX: number, clientY: number, commit: boolean) => {
       const snapped = snappedWorldAt(clientX, clientY);
-      snapMarkerRef.current?.setHit(snapped.hit);
+      snapMarkerRef.current?.setHit(snapMarkerFor(snapped));
       const next = moveRoomVertex(source, index, { x: snapped.x, y: snapped.y });
       if (commit) {
         const result = commitStretchedRoomPolygon(original, next);
@@ -1284,6 +1350,7 @@ export function TopView2D({
     clientY: number
   ) {
     const snapped = snappedWorldAt(clientX, clientY);
+    // Mid-edge insert without an object snap stays on the edge, so no grid marker here.
     snapMarkerRef.current?.setHit(snapped.hit);
     const resolved = resolveOfficialEdgeInsert(
       original,
@@ -1519,7 +1586,7 @@ export function TopView2D({
           if (e.button === PLAN_PAN_BUTTON || e.button !== 0 || panningRef.current) return;
           const snapped = snappedWorldAt(e.clientX, e.clientY);
           const w = { x: snapped.x, y: snapped.y };
-          snapMarkerRef.current?.setHit(snapped.hit);
+          snapMarkerRef.current?.setHit(snapMarkerFor(snapped));
           if (scene.ui.tool === "calibrate" && onCalibratePoints) {
             if (!calib.current) calib.current = w;
             else {
@@ -1602,6 +1669,9 @@ export function TopView2D({
             drawing ||
             scene.ui.tool === "calibrate" ||
             scene.ui.tool === "placeUgrObserver" ||
+            scene.ui.tool === "addWindow" ||
+            scene.ui.tool === "addDoor" ||
+            scene.ui.tool === "addSkylight" ||
             linePickActive ||
             circlePickActive ||
             polygonPickActive ||
@@ -1620,11 +1690,14 @@ export function TopView2D({
           }
           const snapped = snappedWorldAt(e.clientX, e.clientY);
           const w = { x: snapped.x, y: snapped.y };
-          snapMarkerRef.current?.setHit(snapped.hit);
           if (drawing) {
+            snapMarkerRef.current?.setHit(
+              draftMarkerFor(snapped, draft[draft.length - 1] ?? null, e.shiftKey)
+            );
             setCursor(w);
             return;
           }
+          snapMarkerRef.current?.setHit(snapMarkerFor(snapped));
           if (linePickActive) {
             setLineCursor(w);
             return;
@@ -1637,6 +1710,20 @@ export function TopView2D({
       >
         <rect data-plan-bg="true" width={viewW} height={viewH} fill="transparent" />
         <g ref={navGroupRef} data-plan-nav-layer="">
+        {gridLines && (gridLines.xs.length > 0 || gridLines.ys.length > 0) && (
+          <g data-top-grid-snap="" pointerEvents="none" stroke="#9fc4d6" strokeOpacity={0.22} strokeWidth={1}>
+            {gridLines.xs.map((x) => {
+              const a = toScreen(x, gridLines.box.minY);
+              const b = toScreen(x, gridLines.box.maxY);
+              return <line key={`gx${x}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} vectorEffect="non-scaling-stroke" />;
+            })}
+            {gridLines.ys.map((y) => {
+              const a = toScreen(gridLines.box.minX, y);
+              const b = toScreen(gridLines.box.maxX, y);
+              return <line key={`gy${y}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} vectorEffect="non-scaling-stroke" />;
+            })}
+          </g>
+        )}
 
         {rooms.map((room) => {
           const active = room.id === scene.ui.activeRoomId;

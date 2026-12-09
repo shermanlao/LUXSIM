@@ -390,6 +390,11 @@ import { FixtureCodeMapPanel } from "./FixtureCodeMapPanel";
 import { Display3dToggle } from "./Display3dToggle";
 import { IsolineLevelsControls } from "./IsolineLevelsControls";
 import { PlanIsoluxToggle } from "./PlanIsoluxToggle";
+import { GridSnapControl } from "./GridSnapControl";
+import {
+  officialGridSnapEnabled,
+  officialGridSnapSpacingM,
+} from "@/lib/official-top-grid-snap";
 import {
   planIsoluxControlState,
   planShowFalseColorFromUi,
@@ -5251,6 +5256,25 @@ export function BuildingEditor({
             }
             enabled={planIsoluxControls.enabled}
             reason={planIsoluxControls.reason}
+          />
+        )}
+        {viewMode === "top" && !mobileReview && (
+          <GridSnapControl
+            enabled={officialGridSnapEnabled(scene.ui)}
+            spacingM={officialGridSnapSpacingM(scene.ui)}
+            readOnly={readOnly}
+            onEnabledChange={(enabled) =>
+              patchSceneUi((s) => ({
+                ...s,
+                ui: { ...s.ui, gridSnapEnabled: enabled },
+              }))
+            }
+            onSpacingChange={(spacingM) =>
+              patchSceneUi((s) => ({
+                ...s,
+                ui: { ...s.ui, gridSnapSpacingM: spacingM },
+              }))
+            }
           />
         )}
       </div>

@@ -605,6 +605,15 @@ export interface ProjectSceneV2 {
     };
     /** Workspace template in use when the snapshot was remembered; omitted if none. */
     falseColorScaleTemplateId?: string | null;
+    /**
+     * Official Top-view grid snap toggle. Absent on older projects, treated as off.
+     */
+    gridSnapEnabled?: boolean;
+    /**
+     * Official Top-view grid snap spacing in metres (lattice aligned to world origin).
+     * Absent or invalid on older projects, treated as 1 m. Clamped to 10 mm … 10000 mm.
+     */
+    gridSnapSpacingM?: number;
   };
 }
 
