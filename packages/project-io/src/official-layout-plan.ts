@@ -45,10 +45,18 @@ const LAYOUT_ROOM_COUNT_CAP = 400;
 const CLUSTER_SNAP_M = 1e-3;
 
 const LAYOUT_LAYER_RE =
-  /WALL|DOOR|WINDOW|\bWIN\b|PARTITION|ROOM|\bAREA\b|FFL|FLOOR|LAYOUT|\bPLAN\b|ARCH|牆|房間|隔斷|隔牆|平面|門窗/i;
+  /WALL|WINDOW|\bWIN\b|PARTITION|ROOM|\bAREA\b|FFL|FLOOR|LAYOUT|\bPLAN\b|ARCH|牆|房間|隔斷|隔牆|平面|門窗/i;
 
 const RCP_LAYER_RE =
   /CEILING|\bCLG\b|\bRCP\b|C-LIGHT|EL-LIGHT|LIGHTING|\bLTG\b|\bLIGHT\b|FIXTURE|LUMINAIRE|\bLAMP\b|\bTILE\b|\bGRID\b|T-?BAR|天花|燈具|燈盤|\b燈\b/i;
+
+/** Door leaves / swings / opening symbols — not occupiable rooms. */
+const DOOR_SYMBOL_LAYER_RE =
+  /\bDOOR\b|DOOR[_-]|[_-]DOOR\b|門扇|門洞|door\s*swing|開門弧/i;
+
+/** Wall-finish / cladding boundaries often match "WALL" but are not rooms. */
+const WALL_FINISH_LAYER_RE =
+  /wall\s*finish|finishes|飾面|饰面|cladding|skin\b/i;
 
 export type OfficialPlanLayerRole = "layout" | "rcp" | "other";
 
@@ -139,6 +147,9 @@ function pointInOrOnRing(point: Vec2, ring: Vec2[], epsM: number): boolean {
 export function officialPlanLayerRole(layerName: string): OfficialPlanLayerRole {
   const name = layerName.trim();
   if (!name) return "other";
+  // Finishes and door symbols before WALL/DOOR substring matches.
+  if (WALL_FINISH_LAYER_RE.test(name)) return "other";
+  if (DOOR_SYMBOL_LAYER_RE.test(name)) return "other";
   if (RCP_LAYER_RE.test(name)) return "rcp";
   if (LAYOUT_LAYER_RE.test(name)) return "layout";
   return "other";
@@ -150,6 +161,29 @@ export function officialIsLayoutPlanLayer(layerName: string): boolean {
 
 export function officialIsRcpOrLightingLayer(layerName: string): boolean {
   return officialPlanLayerRole(layerName) === "rcp";
+}
+
+/** Door-swing / door-leaf layers: skip when turning closed shapes into rooms. */
+export function officialIsDoorSymbolLayer(layerName: string): boolean {
+  return DOOR_SYMBOL_LAYER_RE.test(layerName.trim());
+}
+
+/** Ceiling / lighting grid layers (same role as RCP). */
+export function officialIsCeilingGridLayer(layerName: string): boolean {
+  return officialIsRcpOrLightingLayer(layerName);
+}
+
+/**
+ * Closed shapes on these layers are door/ceiling/finish symbols, not rooms.
+ * Wall and floor layout layers stay eligible.
+ */
+export function officialIsNonRoomSymbolLayer(layerName: string): boolean {
+  const name = layerName.trim();
+  if (!name) return false;
+  if (WALL_FINISH_LAYER_RE.test(name)) return true;
+  if (DOOR_SYMBOL_LAYER_RE.test(name)) return true;
+  if (RCP_LAYER_RE.test(name)) return true;
+  return false;
 }
 
 function entitySegments(
@@ -816,7 +850,7 @@ function largestContainingClosedRing(
  * … as rooms". Hidden architectural layers are still used.
  */
 const NON_ARCHITECTURAL_BLOCK_LAYER_RE =
-  /f\s*-?\s*fur|furn|plant|people|human|chair|naughtone|locker|sofa|table(?!t)|sanitary|fitment/i;
+  /f\s*-?\s*fur|furn|plant|people|human|chair|naughtone|locker|sofa|table(?!t)|sanitary|fitment|HWAP|\bLEGS?\b/i;
 
 export function officialIsNonArchitecturalBlockLayer(layerName: string): boolean {
   return NON_ARCHITECTURAL_BLOCK_LAYER_RE.test(layerName.trim());
@@ -962,12 +996,16 @@ export function officialDropRegularSmallGridRings(rings: ReadonlyArray<Vec2[]>):
 
 function collectClosedAndLoopRings(entities: ReadonlyArray<DxfEntity>): Vec2[][] {
   const closedRings: Vec2[][] = [];
+  const loopEntities: DxfEntity[] = [];
   for (const entity of entities) {
+    const layer = officialEntityLayer(entity);
+    if (officialIsNonRoomSymbolLayer(layer)) continue;
+    loopEntities.push(entity as DxfEntity);
     if (!officialDxfPolylineClosed(entity)) continue;
     const ring = officialDxfClosedRingVertices(entity);
     if (ring) closedRings.push(ring);
   }
-  return [...closedRings, ...officialDxfSimpleLineLoopRings(entities)];
+  return [...closedRings, ...officialDxfSimpleLineLoopRings(loopEntities)];
 }
 
 function collectLayoutNetworkFaces(entities: ReadonlyArray<DxfEntity>): Vec2[][] {
@@ -990,11 +1028,49 @@ function looksLikeUniformGridEntities(entities: ReadonlyArray<DxfEntity>): boole
   return false;
 }
 
+/**
+ * Door leaf / wall-thickness slots and tessellated door-swing arcs that meet
+ * the 1 m² auto-room floor but are not occupiable rooms.
+ */
+export function officialLooksLikeDoorSwingOrWallSlot(ring: ReadonlyArray<Vec2>): boolean {
+  const a = ringAreaM2(ring as Vec2[]);
+  if (!(a > 0) || a >= 12) return false;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let peri = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]!;
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+    const q = ring[(i + 1) % ring.length]!;
+    peri += Math.hypot(q.x - p.x, q.y - p.y);
+  }
+  const w = maxX - minX;
+  const h = maxY - minY;
+  const minSide = Math.min(w, h);
+  const maxSide = Math.max(w, h);
+  // Thin door leaf / wall cavity rectangle (corridor min side stays > ~0.5 m).
+  if (minSide > 0 && minSide <= 0.45 && maxSide / minSide >= 6 && a < 8) return true;
+  const circ = peri > 0 ? (4 * Math.PI * a) / (peri * peri) : 0;
+  const bboxArea = Math.max(w * h, 1e-12);
+  const fill = a / bboxArea;
+  // Arc door-swing stroke (many verts, hollow/low-fill or very non-compact).
+  if (ring.length >= 12 && a < 6 && (circ < 0.25 || fill < 0.35)) return true;
+  // Needle / nearly-collinear closed scrap (door cut or wall tick).
+  if (a < 8 && peri / a >= 6 && (fill < 0.4 || circ < 0.2)) return true;
+  return false;
+}
+
 export function officialValidateFromPlanRoomRing(ring: Vec2[]): Vec2[] | null {
   if (uniqueVertexCount(ring, DXF_CLOSED_VERTEX_EPS_M) < 3) return null;
   const valid = officialValidateSimplePolygon(ring);
   if (!valid.ok) return null;
   if (ringAreaM2(valid.ring) < DXF_FROM_PLAN_ROOM_MIN_AREA_M2) return null;
+  if (officialLooksLikeDoorSwingOrWallSlot(valid.ring)) return null;
   return valid.ring;
 }
 
@@ -1145,8 +1221,9 @@ export type OfficialFindLayoutRoomsResult = {
 /**
  * Search the imported plan for a room / architectural layout, never a lighting
  * RCP grid. Layout-like layers may use closed polylines, simple loops, and
- * network faces. If those layers are absent, only room-sized closed shapes that
- * are not a uniform small grid are considered (no full-network face walk).
+ * network faces. Door-swing, ceiling-grid, and wall-finish closed shapes are
+ * skipped. If those layers are absent, only room-sized closed shapes that are
+ * not a uniform small grid are considered (no full-network face walk).
  */
 export function officialFindLayoutRoomsFromPlan(
   entities: ReadonlyArray<DxfEntity>,

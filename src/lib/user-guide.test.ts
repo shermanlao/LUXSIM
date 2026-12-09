@@ -399,10 +399,10 @@ describe("user guide", () => {
     expect(guide).toMatch(/snap to endpoints, midpoints, intersections of displayed segments, and the nearest point on a segment within 8 CSS pixels/i);
     expect(guide).toMatch(/吸附到線段端點、中點、顯示描線的交點，或線段上最近的一點/);
     expect(guide).toMatch(/8 個 CSS 像素/);
-    expect(guide).toMatch(/Create rooms from DXF\*\* first builds the storey contour from the outer boundary of the main visible linework cluster/);
+    expect(guide).toMatch(/Create rooms from DXF\*\* first builds or updates the storey contour from the outer floor-plate boundary of the full imported drawing/);
     expect(guide).toMatch(/creates rooms of at least 1 m² from closed polylines, simple closed loops, or wall-network faces on layout layers/);
     expect(guide).toMatch(/or from room-sized closed shapes that are not a uniform small grid/);
-    expect(guide).toMatch(/Create rooms from DXF\*\* 先以主要可見描線叢集的外輪廓建立樓層輪廓/);
+    expect(guide).toMatch(/Create rooms from DXF\*\* 先以完整匯入圖則/);
     expect(guide).toMatch(/建立面積不少於 1 m² 的房間/);
     expect(guide).toMatch(/if one room lies fully inside another with no connecting wall, only the inner room is kept/);
     expect(guide).toMatch(/若一間房完全落在另一間之內且沒有連牆，只保留內房/);
@@ -431,6 +431,8 @@ describe("user guide", () => {
     expect(guide).toMatch(/Create rooms from DXF\*\* first builds or updates the storey contour from the outer floor-plate boundary of the full imported drawing/);
     expect(guide).toMatch(/existing contour is kept/);
     expect(guide).toMatch(/Furniture, planting, people/);
+    expect(guide).toMatch(/Closed door swings, door-leaf symbols, ceiling-grid cells, and wall-finish boundaries/);
+    expect(guide).toMatch(/門扇／開門弧、天花格網單元，以及牆身飾面邊界/);
     expect(guide).toMatch(/copy near that saved contour is used/);
     expect(guide).toMatch(/Auto-created rooms must be at least 1 m²/);
     expect(guide).toMatch(/A large regular grid of similar small rectangles is skipped entirely/);
