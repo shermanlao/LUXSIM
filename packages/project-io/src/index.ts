@@ -1245,3 +1245,9 @@ export {
 } from "./tilted-calc-surface-calc";
 export type { CalculateTiltedCalcSurfacesInput } from "./tilted-calc-surface-calc";
 
+
+export {
+  officialGridSnapUiFields,
+  OFFICIAL_GRID_SNAP_MIN_SPACING_M,
+  OFFICIAL_GRID_SNAP_MAX_SPACING_M,
+} from "./official-grid-snap-ui";

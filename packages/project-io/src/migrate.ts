@@ -2,6 +2,7 @@ import { defaultMaintenanceFactor, normalizeMfBreakdown } from "./maintenance-fa
 import { normalizeWorkflowMode } from "./editor-workflow";
 import { isolineSettingsFromUi, isolineSettingsToUi } from "./isoline-presets";
 import { falseColorScaleMemoryToUi } from "./isolux-map";
+import { officialGridSnapUiFields } from "./official-grid-snap-ui";
 import type {
   FixtureCodeMapRule,
   ProjectSceneV2,
@@ -291,6 +292,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         lightingStandard: scene.ui?.lightingStandard,
         ...isolineSettingsToUi(isolineSettingsFromUi(scene.ui)),
         ...falseColorScaleMemoryToUi(scene.ui ?? {}),
+        ...officialGridSnapUiFields(scene.ui),
       },
     };
     next.windows = officialNormalizeWindows(scene.windows, next);
