@@ -1008,11 +1008,56 @@ function collectClosedAndLoopRings(entities: ReadonlyArray<DxfEntity>): Vec2[][]
   return [...closedRings, ...officialDxfSimpleLineLoopRings(loopEntities)];
 }
 
+/**
+ * A layout layer that is mostly tiny segments (hatch-like partition or finish
+ * linework) is not wall linework for room tracing. When such a layer pushes the
+ * layout segment count over the network cap, it is left out of the network walk
+ * so the real wall faces can still be traced.
+ */
+const DENSE_LAYOUT_LAYER_MIN_SEGMENTS = 1000;
+const DENSE_LAYOUT_LAYER_SHORT_SEGMENT_M = 0.3;
+const DENSE_LAYOUT_LAYER_SHORT_FRACTION = 0.9;
+
+function officialDropDenseTinySegmentLayoutLayers(
+  entities: ReadonlyArray<DxfEntity>
+): DxfEntity[] {
+  const stats = new Map<string, { segs: number; short: number }>();
+  for (const entity of entities) {
+    const layer = officialEntityLayer(entity);
+    const row = stats.get(layer) ?? { segs: 0, short: 0 };
+    for (const [a, b] of entitySegments(entity)) {
+      row.segs += 1;
+      if (Math.hypot(b.x - a.x, b.y - a.y) < DENSE_LAYOUT_LAYER_SHORT_SEGMENT_M) {
+        row.short += 1;
+      }
+    }
+    stats.set(layer, row);
+  }
+  const dense = new Set<string>();
+  for (const [layer, row] of stats) {
+    if (
+      row.segs >= DENSE_LAYOUT_LAYER_MIN_SEGMENTS &&
+      row.short / row.segs >= DENSE_LAYOUT_LAYER_SHORT_FRACTION
+    ) {
+      dense.add(layer);
+    }
+  }
+  if (dense.size === 0) return entities.slice();
+  return entities.filter((entity) => !dense.has(officialEntityLayer(entity)));
+}
+
 function collectLayoutNetworkFaces(entities: ReadonlyArray<DxfEntity>): Vec2[][] {
+  let source = entities;
   let segs = 0;
-  for (const entity of entities) segs += entitySegments(entity).length;
-  if (segs === 0 || segs > NETWORK_FACE_MAX_SEGMENTS) return [];
-  return officialDxfNetworkFaceRings(entities);
+  for (const entity of source) segs += entitySegments(entity).length;
+  if (segs === 0) return [];
+  if (segs > NETWORK_FACE_MAX_SEGMENTS) {
+    source = officialDropDenseTinySegmentLayoutLayers(source);
+    segs = 0;
+    for (const entity of source) segs += entitySegments(entity).length;
+    if (segs === 0 || segs > NETWORK_FACE_MAX_SEGMENTS) return [];
+  }
+  return officialDxfNetworkFaceRings(source);
 }
 
 function looksLikeUniformGridEntities(entities: ReadonlyArray<DxfEntity>): boolean {
@@ -1074,6 +1119,115 @@ export function officialValidateFromPlanRoomRing(ring: Vec2[]): Vec2[] | null {
   return valid.ring;
 }
 
+/**
+ * Share of a room ring's area that lies inside the storey contour, estimated on
+ * a grid over the ring's bounding box. A vertex-average centroid can sit inside
+ * a narrow diagonal contour while most of a large outer outline lies outside.
+ */
+const CONTOUR_AREA_SAMPLE_GRID = 48;
+const MIN_ROOM_AREA_INSIDE_CONTOUR_FRACTION = 0.4;
+
+function officialRingAreaFractionInsideOutline(ring: Vec2[], outline: Vec2[]): number {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of ring) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  const n = CONTOUR_AREA_SAMPLE_GRID;
+  let inRing = 0;
+  let inBoth = 0;
+  for (let i = 0; i < n; i++) {
+    const x = minX + ((i + 0.5) / n) * (maxX - minX);
+    for (let j = 0; j < n; j++) {
+      const y = minY + ((j + 0.5) / n) * (maxY - minY);
+      const q = { x, y };
+      if (!pointInPolygon(q, ring)) continue;
+      inRing += 1;
+      if (pointInPolygon(q, outline)) inBoth += 1;
+    }
+  }
+  if (inRing === 0) {
+    const c = ringCentroid(ring);
+    return pointInPolygon(c, outline) ? 1 : 0;
+  }
+  return inBoth / inRing;
+}
+
+/**
+ * Thin elongated wall-network faces (counter or cabinet strips along a wall,
+ * wall bands) are not occupiable rooms. Uses the minimum-area bounding
+ * rectangle so a diagonal strip is measured across its short side.
+ */
+const THIN_STRIP_MAX_WIDTH_M = 0.8;
+const THIN_STRIP_MIN_ASPECT = 4;
+
+function convexHull(points: ReadonlyArray<Vec2>): Vec2[] {
+  const pts = points
+    .map((p) => ({ x: p.x, y: p.y }))
+    .sort((a, b) => a.x - b.x || a.y - b.y);
+  if (pts.length < 3) return pts;
+  const cross = (o: Vec2, a: Vec2, b: Vec2) =>
+    (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower: Vec2[] = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, p) <= 0) {
+      lower.pop();
+    }
+    lower.push(p);
+  }
+  const upper: Vec2[] = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i]!;
+    while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, p) <= 0) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
+function officialMinBoundingRectSides(ring: Vec2[]): { short: number; long: number } {
+  const hull = convexHull(ring);
+  let best = { short: 0, long: 0, area: Infinity };
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i]!;
+    const b = hull[(i + 1) % hull.length]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len === 0) continue;
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    let minU = Infinity;
+    let maxU = -Infinity;
+    let minV = Infinity;
+    let maxV = -Infinity;
+    for (const p of hull) {
+      const du = (p.x - a.x) * ux + (p.y - a.y) * uy;
+      const dv = -(p.x - a.x) * uy + (p.y - a.y) * ux;
+      minU = Math.min(minU, du);
+      maxU = Math.max(maxU, du);
+      minV = Math.min(minV, dv);
+      maxV = Math.max(maxV, dv);
+    }
+    const w = maxU - minU;
+    const h = maxV - minV;
+    if (w * h < best.area) best = { short: Math.min(w, h), long: Math.max(w, h), area: w * h };
+  }
+  return { short: best.short, long: best.long };
+}
+
+export function officialLooksLikeThinWallStrip(ring: Vec2[]): boolean {
+  const { short, long } = officialMinBoundingRectSides(ring);
+  if (!(short > 0)) return false;
+  return short <= THIN_STRIP_MAX_WIDTH_M && long / short >= THIN_STRIP_MIN_ASPECT;
+}
+
 export function officialFilterFromPlanRoomRings(
   rings: ReadonlyArray<Vec2[]>,
   outline?: Vec2[] | null
@@ -1090,7 +1244,16 @@ export function officialFilterFromPlanRoomRings(
         const containedVerts = ok.filter((p) => pointInOrOnRing(p, outline, eps)).length;
         if (containedVerts < ok.length * 0.6) continue;
       }
+      // A centroid inside the contour is not enough when most of the ring's
+      // area lies outside it (large outer outline traced by the wall network).
+      if (
+        officialRingAreaFractionInsideOutline(ok, outline) <
+        MIN_ROOM_AREA_INSIDE_CONTOUR_FRACTION
+      ) {
+        continue;
+      }
     }
+    if (officialLooksLikeThinWallStrip(ok)) continue;
     if (valid.some((other) => officialDxfRingsMatch(ok, other, eps))) continue;
     valid.push(ok);
   }
