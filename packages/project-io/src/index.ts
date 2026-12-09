@@ -1251,3 +1251,10 @@ export {
   OFFICIAL_GRID_SNAP_MIN_SPACING_M,
   OFFICIAL_GRID_SNAP_MAX_SPACING_M,
 } from "./official-grid-snap-ui";
+
+export {
+  officialPolarTrackingUiFields,
+  OFFICIAL_POLAR_TRACKING_DEFAULT_INCREMENT_DEG,
+  OFFICIAL_POLAR_TRACKING_MIN_INCREMENT_DEG,
+  OFFICIAL_POLAR_TRACKING_MAX_INCREMENT_DEG,
+} from "./official-polar-tracking-ui";

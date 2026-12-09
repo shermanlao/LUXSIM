@@ -3,6 +3,7 @@ import { normalizeWorkflowMode } from "./editor-workflow";
 import { isolineSettingsFromUi, isolineSettingsToUi } from "./isoline-presets";
 import { falseColorScaleMemoryToUi } from "./isolux-map";
 import { officialGridSnapUiFields } from "./official-grid-snap-ui";
+import { officialPolarTrackingUiFields } from "./official-polar-tracking-ui";
 import type {
   FixtureCodeMapRule,
   ProjectSceneV2,
@@ -293,6 +294,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         ...isolineSettingsToUi(isolineSettingsFromUi(scene.ui)),
         ...falseColorScaleMemoryToUi(scene.ui ?? {}),
         ...officialGridSnapUiFields(scene.ui),
+        ...officialPolarTrackingUiFields(scene.ui),
       },
     };
     next.windows = officialNormalizeWindows(scene.windows, next);

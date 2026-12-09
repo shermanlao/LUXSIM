@@ -14,6 +14,13 @@ import {
   officialGridSnapSpacingM,
 } from "@/lib/official-top-grid-snap";
 import {
+  officialPolarTrackingEnabled,
+  officialPolarTrackingIncrementDeg,
+  polarTrackingAngleLabel,
+  polarTrackingLock,
+  type PolarTrackingLock,
+} from "@/lib/official-top-polar-tracking";
+import {
   findRoomAt,
   draftCloseSnapM,
   legacyScaleToMetersPerPixel,
@@ -425,6 +432,8 @@ export function TopView2D({
   const underlay = scene.underlays.find((u) => u.storeyId === storeyId);
   const gridSnapEnabled = variant === "top" && officialGridSnapEnabled(scene.ui);
   const gridSnapSpacingM = officialGridSnapSpacingM(scene.ui);
+  const polarTrackingEnabled = variant === "top" && officialPolarTrackingEnabled(scene.ui);
+  const polarTrackingIncrementDeg = officialPolarTrackingIncrementDeg(scene.ui);
   const drawingContour = scene.ui.tool === "drawStoreyContour";
   const drawingTaskArea = scene.ui.tool === "drawTaskArea";
   const drawingCalcSurface = scene.ui.tool === "drawCalcSurface";
@@ -719,10 +728,37 @@ export function TopView2D({
     if (!snapped.grid) return null;
     const locked = parseLengthToM(lengthBuf);
     if (locked != null && locked > 0) return null;
+    if (polarOwnsDraftPoint(lastPoint, shiftKey)) return null;
     const point = lastPoint
       ? resolveDraftPoint(lastPoint, { x: snapped.x, y: snapped.y }, null, shiftKey || ortho)
       : { x: snapped.x, y: snapped.y };
     return { kind: "grid", point };
+  }
+
+  /**
+   * True when official polar tracking (not object snap / Shift ortho / close)
+   * would lock the draft point for the current pointer. Used to hide the grid
+   * marker so only the polar guide marks the point.
+   */
+  function polarOwnsDraftPoint(lastPoint: Vec2 | null, shiftKey: boolean): boolean {
+    const lp = lastPointerRef.current;
+    if (!polarTrackingEnabled || !drawing || !lastPoint || !lp) return false;
+    if (shiftKey || ortho) return false;
+    if (
+      !drawingVerticalCalcSurface &&
+      pointerPrefersDraftClose(lp.world, draft[0], draft.length, draftCloseSnapM(worldMetresPerCssPixel(toWorld, lp.clientX, lp.clientY)))
+    ) {
+      return false;
+    }
+    if (snappedWorldAt(lp.clientX, lp.clientY).hit) return false;
+    return (
+      polarTrackingLock(
+        lastPoint,
+        lp.world,
+        polarTrackingIncrementDeg,
+        worldMetresPerCssPixel(toWorld, lp.clientX, lp.clientY)
+      ) != null
+    );
   }
 
   const radiusM = parseLengthToM(lengthBuf);
@@ -742,11 +778,35 @@ export function TopView2D({
   // snap in range (as before grid snap). Grid snap must not steer that direction,
   // so a grid hit falls back to the unsnapped pointer.
   const typedLengthLocked = radiusM != null && radiusM > 0;
+  let pointerSnap: { x: number; y: number; hit: DxfSnapHit | null; grid: boolean } | null = null;
   let previewDirection = cursor;
   if (typedLengthLocked && lastPointer) {
-    const dirSnap = snappedWorldAt(lastPointer.clientX, lastPointer.clientY);
-    previewDirection = dirSnap.hit ? { x: dirSnap.x, y: dirSnap.y } : lastPointer.world;
+    pointerSnap = snappedWorldAt(lastPointer.clientX, lastPointer.clientY);
+    previewDirection = pointerSnap.hit ? { x: pointerSnap.x, y: pointerSnap.y } : lastPointer.world;
   }
+  // Official polar tracking (drafts only, needs a previous point). Priority after
+  // closing on the start: DXF object snap in range > Shift ortho > polar > grid > raw.
+  // A typed-length direction may follow a polar lock, but never grid snap.
+  let polarLock: PolarTrackingLock | null = null;
+  if (
+    polarTrackingEnabled &&
+    drawing &&
+    last &&
+    lastPointer &&
+    !prefersClose &&
+    !ortho
+  ) {
+    if (!pointerSnap) pointerSnap = snappedWorldAt(lastPointer.clientX, lastPointer.clientY);
+    if (!pointerSnap.hit) {
+      polarLock = polarTrackingLock(
+        last,
+        lastPointer.world,
+        polarTrackingIncrementDeg,
+        worldMetresPerCssPixel(toWorld, lastPointer.clientX, lastPointer.clientY)
+      );
+    }
+  }
+  if (polarLock) previewDirection = polarLock.point;
   const preview = prefersClose
     ? draft[0]!
     : last && previewDirection
@@ -2695,6 +2755,55 @@ export function TopView2D({
             />
           );
         })}
+
+        {polarLock && last && preview && drawing && (() => {
+          // Dashed polar guide from the last draft point along the locked ray,
+          // extended past the next point, plus a violet diamond marker and angle label.
+          const a = toScreen(last.x, last.y);
+          const p = toScreen(preview.x, preview.y);
+          const sdx = polarLock.dir.x;
+          const sdy = -polarLock.dir.y;
+          const alongPx = (p.x - a.x) * sdx + (p.y - a.y) * sdy;
+          const endLen = Math.max(alongPx, 0) + 40;
+          const end = { x: a.x + sdx * endLen, y: a.y + sdy * endLen };
+          const labelAt = {
+            x: p.x + sdx * 18 - sdy * 14,
+            y: p.y + sdy * 18 + sdx * 14,
+          };
+          const r = 6;
+          const colour = "#c792ea";
+          return (
+            <g data-polar-tracking-guide="" pointerEvents="none">
+              <line
+                x1={a.x}
+                y1={a.y}
+                x2={end.x}
+                y2={end.y}
+                stroke={colour}
+                strokeWidth={1}
+                strokeDasharray="6 4"
+                vectorEffect="non-scaling-stroke"
+              />
+              <polygon
+                points={`${p.x},${p.y - r} ${p.x + r},${p.y} ${p.x},${p.y + r} ${p.x - r},${p.y}`}
+                fill="none"
+                stroke={colour}
+                strokeWidth={1.5}
+              />
+              <text
+                x={labelAt.x}
+                y={labelAt.y}
+                fill={colour}
+                fontSize={11}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                style={{ paintOrder: "stroke", stroke: "#0f1c24", strokeWidth: 3 }}
+              >
+                {polarTrackingAngleLabel(polarLock.angleDeg)}
+              </text>
+            </g>
+          );
+        })()}
 
         {preview && last && (
           <circle
