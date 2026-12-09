@@ -738,10 +738,15 @@ export function TopView2D({
     draft.length,
     closeSnapM
   );
-  // A typed length locks the distance; its direction comes from the unsnapped
-  // pointer so neither grid snap nor object snap steers a typed-length point.
+  // A typed length locks the distance. Its direction still follows a DXF object
+  // snap in range (as before grid snap). Grid snap must not steer that direction,
+  // so a grid hit falls back to the unsnapped pointer.
   const typedLengthLocked = radiusM != null && radiusM > 0;
-  const previewDirection = typedLengthLocked && lastPointer ? lastPointer.world : cursor;
+  let previewDirection = cursor;
+  if (typedLengthLocked && lastPointer) {
+    const dirSnap = snappedWorldAt(lastPointer.clientX, lastPointer.clientY);
+    previewDirection = dirSnap.hit ? { x: dirSnap.x, y: dirSnap.y } : lastPointer.world;
+  }
   const preview = prefersClose
     ? draft[0]!
     : last && previewDirection
