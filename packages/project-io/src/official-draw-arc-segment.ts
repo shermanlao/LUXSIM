@@ -7,10 +7,12 @@ import type { Vec2 } from "./types";
  * Official rooms stay plain polygons (no stored bulge). The arc is tessellated
  * with the same 48-segments-per-turn rule as DXF curves / Fillet corner.
  *
- * Side choice: the minor arc bulges toward the side of the chord that the
- * pointer (sideHint) is on. Cross(chord, sideHint - start) > 0 means the left
- * side of the directed chord start→end (CCW from the chord). For a minor arc,
- * the circle centre sits on the opposite side of the chord from the bulge.
+ * Side choice: the editor passes an explicit `side` from the Bulge left /
+ * Bulge right choice (+1 = left of the directed chord start→end, CCW; -1 = right).
+ * The pointer is not used: while drawing it normally lies on the chord, so it
+ * cannot choose a side. `sideHint` is only a legacy fallback when no explicit
+ * side is given (cross >= 0 → left). For a minor arc, the circle centre sits on
+ * the opposite side of the chord from the bulge.
  */
 
 export const DRAW_CURVE_WALL_RADIUS_TOO_SMALL_STATUS =
@@ -49,8 +51,9 @@ function chordSideSign(start: Vec2, end: Vec2, hint: Vec2): 1 | -1 {
 
 /**
  * Build a circular arc from start→end with the given radius.
- * Prefer the minor arc on the side of `sideHint` relative to the chord.
- * When `side` is provided, that sign is used instead of recomputing from the hint.
+ * Prefer the minor arc on the chosen side of the chord.
+ * When `side` is provided (the explicit Bulge left / Bulge right choice), that sign
+ * is used; otherwise falls back to the side of `sideHint`.
  */
 export function buildChordRadiusArcSegment(
   start: Vec2,
@@ -144,7 +147,7 @@ export function buildChordRadiusArcSegment(
   };
 }
 
-/** Chord side from a pointer hint (+1 left / CCW of start→end). */
+/** Legacy chord side from a hint (+1 left / CCW of start→end). Not used by the editor. */
 export function drawArcSegmentSideFromHint(start: Vec2, end: Vec2, hint: Vec2): 1 | -1 {
   return chordSideSign(start, end, hint);
 }
@@ -205,9 +208,10 @@ export function previewArcIntermediates(
   start: Vec2,
   end: Vec2,
   radiusM: number | null | undefined,
-  sideHint: Vec2
+  sideHint: Vec2,
+  sideOverride?: 1 | -1
 ): Vec2[] {
   if (!(typeof radiusM === "number" && radiusM > 0)) return [];
-  const built = buildChordRadiusArcSegment(start, end, radiusM, sideHint);
+  const built = buildChordRadiusArcSegment(start, end, radiusM, sideHint, sideOverride);
   return built.ok ? built.intermediates : [];
 }

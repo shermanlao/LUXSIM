@@ -161,6 +161,8 @@ type Props = {
   onDrawStoreyContour?: (points: Vec2[]) => void;
   /** Curve-wall radius field (mm text) while Draw room / storey contour is active. */
   wallCurveRadiusMm?: string;
+  /** Explicit curve-wall bulge side: +1 = left of previous→next (default), -1 = right. */
+  wallCurveBulgeSide?: 1 | -1;
   /** Reports draft corner count so the parent can show the radius field only mid-draw. */
   onDrawingDraftCornerCountChange?: (count: number) => void;
   onDrawTaskAreaPolygon?: (points: Vec2[]) => void;
@@ -293,6 +295,7 @@ export function TopView2D({
   onDrawRoomPolygon,
   onDrawStoreyContour,
   wallCurveRadiusMm = "",
+  wallCurveBulgeSide = 1,
   onDrawingDraftCornerCountChange,
   onDrawTaskAreaPolygon,
   onDrawCalcSurfacePolygon,
@@ -843,6 +846,9 @@ export function TopView2D({
   const curveWallDrawing =
     (scene.ui.tool === "drawRoom" || drawingContour) && officialDrawRoomAllowed(underlay);
   const wallCurveRadiusM = curveWallDrawing ? parseLengthToM(wallCurveRadiusMm) : null;
+  // The bulge side comes only from the explicit Bulge left / Bulge right choice,
+  // never from the pointer (the pointer usually lies on the chord).
+  const wallCurveSide: 1 | -1 = wallCurveBulgeSide === -1 ? -1 : 1;
 
   function clearDraftState() {
     setDraft([]);
@@ -873,11 +879,7 @@ export function TopView2D({
     ) {
       const a = corners[corners.length - 1]!;
       const b = corners[0]!;
-      const hint = rawPointer ?? cursor ?? {
-        x: (a.x + b.x) / 2,
-        y: (a.y + b.y) / 2 + 1,
-      };
-      const built = buildChordRadiusArcSegment(a, b, wallCurveRadiusM, hint);
+      const built = buildChordRadiusArcSegment(a, b, wallCurveRadiusM, a, wallCurveSide);
       if (!built.ok) {
         onVertexStretchStatus?.(built.status);
         return;
@@ -903,8 +905,7 @@ export function TopView2D({
     }
     const last = draft[draft.length - 1];
     if (curveWallDrawing && last && wallCurveRadiusM != null && wallCurveRadiusM > 0) {
-      const hint = pointer;
-      const built = buildChordRadiusArcSegment(last, raw, wallCurveRadiusM, hint);
+      const built = buildChordRadiusArcSegment(last, raw, wallCurveRadiusM, last, wallCurveSide);
       if (!built.ok) {
         onVertexStretchStatus?.(built.status);
         return;
@@ -2786,13 +2787,12 @@ export function TopView2D({
 
         {draft.length > 0 && (() => {
           const end = preview ?? draft[draft.length - 1]!;
-          const hint = rawPointer ?? cursor ?? end;
           let pts: Vec2[] = curveWallDrawing
             ? expandDraftCornersWithArcs(draft, draftSegMeta, null)
             : [...draft];
           if (preview && last) {
             const arcMid = curveWallDrawing
-              ? previewArcIntermediates(last, end, wallCurveRadiusM, hint)
+              ? previewArcIntermediates(last, end, wallCurveRadiusM, last, wallCurveSide)
               : [];
             // Avoid duplicating the last committed corner when appending preview.
             pts = [...pts, ...arcMid, end];

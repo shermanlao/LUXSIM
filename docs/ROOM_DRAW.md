@@ -4,7 +4,7 @@ Rooms are stored as `RoomV2.polygon` in **metres**. Draw inputs are **millimetre
 
 ## Draw room (CAD) — primary
 
-After the first draft corner, **Curve radius (mm)** draws the next wall as a circular arc (pointer side = bulge; empty = straight). Tessellated at 48 segments/turn; arc interiors hide corner handles. Not Fillet corner.
+After the first draft corner, **Curve radius (mm)** draws the next wall as a circular arc (empty = straight). Once a radius > 0 is entered, **Bulge left / 向左凸** / **Bulge right / 向右凸** appear under the field and choose the bulge side relative to previous→next point (default left); the pointer does not choose the side. Tessellated at 48 segments/turn; arc interiors hide corner handles. Not Fillet corner.
 
 Tool **Draw room** on **Top** or **Bottom**.
 
