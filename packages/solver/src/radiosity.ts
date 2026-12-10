@@ -5,8 +5,10 @@
  * extruded polygon. Design-assist only — not a certified radiosity kernel,
  * not light exchange between rooms.
  *
- * Electric workplane only (this slice). Daylight IRC and wall/ceiling calc
- * surfaces still use the older uniform boost helpers in interreflect.ts.
+ * Electric workplane, automatic wall / user vertical calc surfaces, and
+ * ceiling calc surfaces gather from this one enclosure mesh. Daylight IRC and
+ * tilted calc surfaces still use the older uniform boost helpers in
+ * interreflect.ts.
  */
 import { totalDirectIlluminance } from "./direct";
 import type { LuminaireInstance, RoomSpec } from "./types";
@@ -522,14 +524,21 @@ export function solvePatchRadiosity(
   return B;
 }
 
-/** Gather indirect illuminance at a workplane point (upward normal). */
+const UPWARD_NORMAL: Vec3 = { x: 0, y: 0, z: 1 };
+
+/**
+ * Gather indirect illuminance at a receiver point with an arbitrary receiver
+ * normal (upward workplane when omitted). E_indirect = Σ F(receiver → patch) · B_patch,
+ * skipping patches whose plan segment to the receiver leaves the room polygon.
+ */
 export function gatherIndirectAtPoint(
   point: Vec3,
   patches: RadiosityPatch[],
   B: number[],
-  polygon: PlanPoint[]
+  polygon: PlanPoint[],
+  receiverNormal: Vec3 = UPWARD_NORMAL
 ): number {
-  const normal: Vec3 = { x: 0, y: 0, z: 1 };
+  const normal: Vec3 = receiverNormal;
   let e = 0;
   for (let j = 0; j < patches.length; j += 1) {
     const patch = patches[j]!;
@@ -552,6 +561,76 @@ export function gatherIndirectAtPoint(
   return Number.isFinite(e) && e > 0 ? e : 0;
 }
 
+export interface EnclosureRadiosity {
+  polygon: PlanPoint[];
+  patches: RadiosityPatch[];
+  /** Patch radiosities B (reflected exitance, design-assist). */
+  B: number[];
+}
+
+/**
+ * Solve the one enclosure radiosity mesh for a room (floor + ceiling + walls).
+ * Shared by the electric workplane and the wall / ceiling calc surfaces so
+ * they all gather from the same patches, form factors, and bounce count.
+ * Returns null when every reflectance is 0 or no patches can be built.
+ */
+export function solveEnclosureRadiosity(input: {
+  room: RoomSpec;
+  luminaires: LuminaireInstance[];
+  bounces: number;
+  polygon?: PlanPoint[] | null;
+}): EnclosureRadiosity | null {
+  const { room, luminaires, bounces } = input;
+  const allRhoZero =
+    clamp01(room.reflectance.floor) <= 0 &&
+    clamp01(room.reflectance.ceiling) <= 0 &&
+    clamp01(room.reflectance.walls) <= 0;
+  if (allRhoZero) return null;
+
+  const polygon = resolveRoomPolygon(room, input.polygon);
+  const patches = buildEnclosurePatches(room, polygon);
+  if (!patches.length) return null;
+
+  const eDirect = patches.map((p) => sampleDirectOnPatch(p, luminaires));
+  const F = buildFormFactorMatrix(patches, polygon);
+  const B = solvePatchRadiosity(patches, F, eDirect, bounces);
+  return { polygon, patches, B };
+}
+
+export interface CalcSurfaceReceiver {
+  point: Vec3;
+  /** Receiver normal (inward wall normal, or downward on the ceiling). */
+  normal: Vec3;
+}
+
+/**
+ * Per-receiver indirect illuminance on wall / ceiling calculation surfaces
+ * from the same enclosure radiosity mesh as the electric workplane.
+ */
+export function interreflectedSurfaceField(input: {
+  room: RoomSpec;
+  luminaires: LuminaireInstance[];
+  receivers: CalcSurfaceReceiver[];
+  bounces: number;
+  polygon?: PlanPoint[] | null;
+}): number[] {
+  const out = new Array(input.receivers.length).fill(0);
+  if (!input.receivers.length) return out;
+  const solved = solveEnclosureRadiosity(input);
+  if (!solved) return out;
+  for (let i = 0; i < input.receivers.length; i += 1) {
+    const r = input.receivers[i]!;
+    out[i] = gatherIndirectAtPoint(
+      r.point,
+      solved.patches,
+      solved.B,
+      solved.polygon,
+      r.normal
+    );
+  }
+  return out;
+}
+
 export interface WorkplaneRadiosityInput {
   room: RoomSpec;
   luminaires: LuminaireInstance[];
@@ -569,26 +648,15 @@ export interface WorkplaneRadiosityInput {
 export function interreflectedWorkplaneField(
   input: WorkplaneRadiosityInput
 ): number[] {
-  const { room, luminaires, points, bounces } = input;
+  const { points } = input;
   const out = new Array(points.length).fill(0);
   if (!points.length) return out;
 
-  const allRhoZero =
-    clamp01(room.reflectance.floor) <= 0 &&
-    clamp01(room.reflectance.ceiling) <= 0 &&
-    clamp01(room.reflectance.walls) <= 0;
-  if (allRhoZero) return out;
-
-  const polygon = resolveRoomPolygon(room, input.polygon);
-  const patches = buildEnclosurePatches(room, polygon);
-  if (!patches.length) return out;
-
-  const eDirect = patches.map((p) => sampleDirectOnPatch(p, luminaires));
-  const F = buildFormFactorMatrix(patches, polygon);
-  const B = solvePatchRadiosity(patches, F, eDirect, bounces);
+  const solved = solveEnclosureRadiosity(input);
+  if (!solved) return out;
 
   for (let i = 0; i < points.length; i += 1) {
-    out[i] = gatherIndirectAtPoint(points[i]!, patches, B, polygon);
+    out[i] = gatherIndirectAtPoint(points[i]!, solved.patches, solved.B, solved.polygon);
   }
   return out;
 }

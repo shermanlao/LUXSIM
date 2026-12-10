@@ -11,10 +11,14 @@
  */
 import { totalDirectIlluminance } from "../../solver/src/direct";
 import { clampGridSpacingM } from "../../solver/src/grid-spacing";
-import { interreflectedWallBoost } from "../../solver/src/interreflect";
+import {
+  gatherIndirectAtPoint,
+  solveEnclosureRadiosity,
+  type EnclosureRadiosity,
+} from "../../solver/src/radiosity";
 import type { LuminaireInstance } from "../../solver/src/types";
 import type { PhotometricData } from "../../photometry/src/types";
-import { pointInPolygon, roomAreaM2 } from "./geometry";
+import { pointInPolygon, roomBounds } from "./geometry";
 import { wallZoneM } from "./report-model";
 import type { FixtureInstance, RoomV2, Vec2, WallSurfaceResult } from "./types";
 
@@ -247,6 +251,57 @@ function meanVector(vectors: Vec2[]): Vec2 {
   return { x: x / n / L, y: y / n / L };
 }
 
+/**
+ * Enclosure radiosity for the automatic wall, user vertical, and ceiling
+ * calculation surfaces, in the same AABB-local frame the electric workplane
+ * uses (room-adapter shifts world − AABB min). Receivers must be shifted by
+ * the returned origin. Null when the room's interreflection flag is off or
+ * every reflectance is 0 (results then stay direct-only).
+ */
+export function buildRoomCalcSurfaceRadiosity(
+  room: RoomV2,
+  luminaires: LuminaireInstance[]
+): { enclosure: EnclosureRadiosity; originX: number; originY: number } | null {
+  if (!room.calc.interreflection) return null;
+  const b = roomBounds(room);
+  const localPolygon = room.polygon.map((p) => ({ x: p.x - b.minX, y: p.y - b.minY }));
+  const localLuminaires = luminaires.map((l) => ({
+    ...l,
+    position: { x: l.position.x - b.minX, y: l.position.y - b.minY, z: l.position.z },
+  }));
+  const enclosure = solveEnclosureRadiosity({
+    room: {
+      width: b.width,
+      depth: b.depth,
+      height: room.heightM,
+      reflectance: room.reflectance,
+      workplaneHeight: room.workplaneHeightM,
+    },
+    luminaires: localLuminaires,
+    bounces: room.calc.bounces ?? 2,
+    polygon: localPolygon,
+  });
+  if (!enclosure) return null;
+  return { enclosure, originX: b.minX, originY: b.minY };
+}
+
+/** Gather at one world-frame receiver (point + receiver normal). */
+export function gatherRoomCalcSurfaceIndirect(
+  radiosity: { enclosure: EnclosureRadiosity; originX: number; originY: number } | null,
+  point: { x: number; y: number; z: number },
+  normal: { x: number; y: number; z: number }
+): number {
+  if (!radiosity) return 0;
+  const { enclosure } = radiosity;
+  return gatherIndirectAtPoint(
+    { x: point.x - radiosity.originX, y: point.y - radiosity.originY, z: point.z },
+    enclosure.patches,
+    enclosure.B,
+    enclosure.polygon,
+    normal
+  );
+}
+
 export interface CalculateWallsInput {
   room: RoomV2;
   instances: FixtureInstance[];
@@ -280,30 +335,8 @@ export function calculateRoomWalls(input: CalculateWallsInput): WallSurfaceResul
     });
   }
 
-  const roomSpec = {
-    width: 1,
-    depth: 1,
-    height: room.heightM,
-    reflectance: room.reflectance,
-    workplaneHeight: room.workplaneHeightM,
-  };
-  // Approximate plan dimensions for the area-weighted reflectance in the boost.
-  // Use polygon area + perimeter-derived equivalent box.
-  const area = Math.max(roomAreaM2(room), 0.1);
-  const perim = chains.reduce((s, c) => s + c.lengthM, 0);
-  // width*depth = area, 2*(w+d) ≈ perim → w+d = perim/2, wd = area
-  const sum = perim / 2;
-  const disc = Math.max(0, sum * sum - 4 * area);
-  const wEq = (sum + Math.sqrt(disc)) / 2;
-  const dEq = area / Math.max(wEq, 0.1);
-  roomSpec.width = wEq;
-  roomSpec.depth = dEq;
-
-  let wpDirect = input.workplaneDirectMean;
-  if (wpDirect == null && luminaires.length) {
-    wpDirect = estimateWorkplaneDirectMean(room, luminaires, spacing);
-  }
-  wpDirect = wpDirect ?? 0;
+  // One enclosure mesh per room, shared by every wall surface.
+  const radiosity = buildRoomCalcSurfaceRadiosity(room, luminaires);
 
   const out: WallSurfaceResult[] = [];
   let index = 0;
@@ -316,20 +349,21 @@ export function calculateRoomWalls(input: CalculateWallsInput): WallSurfaceResul
     const nu = us.length;
     const nv = vs.length;
     const direct = new Array(nu * nv).fill(0);
-    let sumD = 0;
     for (const s of samples) {
       const i = us.indexOf(s.u);
       const j = vs.indexOf(s.v);
       const e = totalDirectIlluminance(s.point, s.normal, luminaires);
       direct[j * nu + i] = e;
-      sumD += e;
     }
-    const eDirectMean = direct.length ? sumD / direct.length : 0;
-    let indirect = 0;
-    if (room.calc.interreflection) {
-      indirect = interreflectedWallBoost(roomSpec, wpDirect, eDirectMean, room.calc.bounces ?? 2);
+    const lux = direct.slice();
+    if (radiosity) {
+      for (const smp of samples) {
+        const i = us.indexOf(smp.u);
+        const j = vs.indexOf(smp.v);
+        const idx = j * nu + i;
+        lux[idx] = direct[idx]! + gatherRoomCalcSurfaceIndirect(radiosity, smp.point, smp.normal);
+      }
     }
-    const lux = direct.map((e) => e + indirect);
     let sumE = 0;
     let emin = Infinity;
     let emax = -Infinity;

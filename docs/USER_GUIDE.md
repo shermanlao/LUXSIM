@@ -688,9 +688,9 @@ When a fixture is selected, **Properties** also shows a **Light cone** side-elev
 
 ## 電燈互相反射 / Electric interreflection
 
-開啟房間計算的 **Interreflection／互相反射** 後，電燈**工作面**的間接照度改為該房間自身圍護（地板多邊形、天花多邊形、沿多邊形邊的豎直牆）的**漫射放射度**計算：間接分量可隨位置變化，不再是整房同一加值。反射次數沿用房間已有的 bounce 設定（1–5）。仍為設計輔助，不是認證計算，亦不會在房間與房間之間交換光線。牆面／天花計算面與日光 IRC 暫時仍用先前的均勻加成，稍後再接上同一網格。
+開啟房間計算的 **Interreflection／互相反射** 後，電燈**工作面**的間接照度改為該房間自身圍護（地板多邊形、天花多邊形、沿多邊形邊的豎直牆）的**漫射放射度**計算：間接分量可隨位置變化，不再是整房同一加值。反射次數沿用房間已有的 bounce 設定（1–5）。仍為設計輔助，不是認證計算，亦不會在房間與房間之間交換光線。自動牆面、使用者繪製的垂直計算面與天花計算網格的間接照度，亦從同一個圍護放射度網格收集：牆面／垂直面用該點已用於直接照度的朝內法線，天花用朝下（天花底面）法線，間接分量同樣可隨位置變化；關閉 **Interreflection** 時這些結果只計直接照度。日光 IRC 與傾斜計算面暫時仍用先前的均勻加成，稍後再接上同一網格。
 
-With **Interreflection** on for a room calculation, the electric **workplane** indirect component is **diffuse radiosity** of that room’s own enclosure (floor polygon, ceiling polygon, and vertical walls on the polygon edges). The indirect field can vary across the room; it is no longer one uniform boost. Bounce count uses the room’s existing setting (1–5). Still design-assist — not certified — and there is no light exchange between rooms. Wall / ceiling calculation surfaces and daylight IRC still use the previous uniform boost until a later slice.
+With **Interreflection** on for a room calculation, the electric **workplane** indirect component is **diffuse radiosity** of that room’s own enclosure (floor polygon, ceiling polygon, and vertical walls on the polygon edges). The indirect field can vary across the room; it is no longer one uniform boost. Bounce count uses the room’s existing setting (1–5). Still design-assist — not certified — and there is no light exchange between rooms. Automatic wall surfaces, user-drawn vertical calculation surfaces, and the ceiling calculation grid also gather their indirect illuminance from that same enclosure radiosity mesh: wall / vertical points use the inward normal already used for their direct illuminance, and ceiling points use the downward (underside) normal, so their indirect component can vary across the surface too. With **Interreflection** off, these results stay direct-only. Daylight IRC and tilted calculation surfaces still use the previous uniform boost until a later slice.
 
 ## 照明能源評估 / Lighting energy assessment
 

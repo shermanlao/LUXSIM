@@ -9,13 +9,16 @@
  */
 import { totalDirectIlluminance } from "../../solver/src/direct";
 import { clampGridSpacingM } from "../../solver/src/grid-spacing";
-import { interreflectedCeilingBoost } from "../../solver/src/interreflect";
 import type { LuminaireInstance } from "../../solver/src/types";
 import type { PhotometricData } from "../../photometry/src/types";
 import { pointInOrOnPolygon, roomAreaM2, roomBounds } from "./geometry";
 import { wallZoneM } from "./report-model";
 import type { CeilingSurfaceResult, FixtureInstance, RoomV2 } from "./types";
-import { WALL_SURFACE_OFFSET_M, estimateWorkplaneDirectMean } from "./wall-surfaces";
+import {
+  WALL_SURFACE_OFFSET_M,
+  buildRoomCalcSurfaceRadiosity,
+  gatherRoomCalcSurfaceIndirect,
+} from "./wall-surfaces";
 
 /** Tiny inward offset from the geometric ceiling plane (same magnitude as walls). */
 export const CEILING_SURFACE_OFFSET_M = WALL_SURFACE_OFFSET_M;
@@ -82,7 +85,6 @@ export function calculateRoomCeiling(input: CalculateCeilingInput): CeilingSurfa
   const down = { x: 0, y: 0, z: -1 };
   const inside: boolean[] = new Array(nx * ny).fill(false);
   const direct = new Array(nx * ny).fill(0);
-  let sumDInside = 0;
   let nInside = 0;
 
   for (let j = 0; j < ny; j += 1) {
@@ -94,35 +96,13 @@ export function calculateRoomCeiling(input: CalculateCeilingInput): CeilingSurfa
       inside[idx] = true;
       const e = totalDirectIlluminance({ x, y, z }, down, luminaires);
       direct[idx] = e;
-      sumDInside += e;
       nInside += 1;
     }
   }
   if (!nInside) return null;
 
-  const eDirectMean = sumDInside / nInside;
-  const b = roomBounds(room);
-  const roomSpec = {
-    width: b.width,
-    depth: b.depth,
-    height: room.heightM,
-    reflectance: room.reflectance,
-    workplaneHeight: room.workplaneHeightM,
-  };
-
-  let wpDirect = input.workplaneDirectMean;
-  if (wpDirect == null) {
-    wpDirect = estimateWorkplaneDirectMean(room, luminaires, spacing);
-  }
-  let indirect = 0;
-  if (room.calc.interreflection) {
-    indirect = interreflectedCeilingBoost(
-      roomSpec,
-      wpDirect ?? 0,
-      eDirectMean,
-      room.calc.bounces ?? 2
-    );
-  }
+  // Same enclosure radiosity mesh as the electric workplane and the walls.
+  const radiosity = buildRoomCalcSurfaceRadiosity(room, luminaires);
 
   const lux = new Array(nx * ny).fill(0);
   let sumE = 0;
@@ -130,6 +110,13 @@ export function calculateRoomCeiling(input: CalculateCeilingInput): CeilingSurfa
   let emax = -Infinity;
   for (let idx = 0; idx < lux.length; idx += 1) {
     if (!inside[idx]) continue;
+    const i = idx % nx;
+    const j = Math.floor(idx / nx);
+    const indirect = gatherRoomCalcSurfaceIndirect(
+      radiosity,
+      { x: xs[i]!, y: ys[j]!, z },
+      down
+    );
     const e = direct[idx]! + indirect;
     lux[idx] = e;
     sumE += e;
