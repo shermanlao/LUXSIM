@@ -289,6 +289,45 @@ a {
   background: rgba(255, 255, 255, 0.18);
 }
 
+.editor-view-cluster .editor-viewbar {
+  flex-wrap: nowrap;
+}
+
+.editor-viewbar__pop-triggers {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.15rem;
+}
+
+.editor-viewbar__pop-btn.is-draft-cue {
+  border-style: dashed;
+}
+
+.editor-view-popover {
+  position: fixed;
+  z-index: var(--official-stack-popover);
+  width: min(22rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.65rem;
+  background: rgba(15, 23, 29, 0.96);
+  color: #e8eef2;
+  border: 1px solid #2a3842;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.calc-props-group > summary {
+  list-style: disclosure-closed;
+}
+
+.calc-props-group[open] > summary {
+  list-style: disclosure-open;
+}
+
 /* Lift the editor body stacking context above the site header while the
    official fullscreen viewport is open, so Exit fullscreen receives clicks.
    Docked rails sit above the fixed plan; HelpTips/Account (popover) sit above
