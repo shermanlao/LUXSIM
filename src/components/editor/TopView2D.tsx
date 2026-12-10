@@ -55,6 +55,12 @@ import {
   officialTiltedCalcSurfacesOf,
   officialUgrUserObserversOf,
   pointInOrOnPolygon,
+  buildChordRadiusArcSegment,
+  expandDraftCornersWithArcs,
+  previewArcIntermediates,
+  officialArcInteriorVertexIndices,
+  isOfficialCircularArcChordEdge,
+  type DrawArcSegmentMeta,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
 import { applyRoomDrag, ROOM_TRANSLATE_ENABLED, shouldBeginRoomDrag } from "@/lib/room-drag";
@@ -153,6 +159,10 @@ type Props = {
   onBeginRotateInstance?: (instanceId: string) => boolean;
   onDrawRoomPolygon: (points: Vec2[]) => void;
   onDrawStoreyContour?: (points: Vec2[]) => void;
+  /** Curve-wall radius field (mm text) while Draw room / storey contour is active. */
+  wallCurveRadiusMm?: string;
+  /** Reports draft corner count so the parent can show the radius field only mid-draw. */
+  onDrawingDraftCornerCountChange?: (count: number) => void;
   onDrawTaskAreaPolygon?: (points: Vec2[]) => void;
   onDrawCalcSurfacePolygon?: (points: Vec2[]) => void;
   onDrawVerticalCalcSurfacePolyline?: (points: Vec2[]) => void;
@@ -282,6 +292,8 @@ export function TopView2D({
   onBeginRotateInstance,
   onDrawRoomPolygon,
   onDrawStoreyContour,
+  wallCurveRadiusMm = "",
+  onDrawingDraftCornerCountChange,
   onDrawTaskAreaPolygon,
   onDrawCalcSurfacePolygon,
   onDrawVerticalCalcSurfacePolyline,
@@ -388,6 +400,7 @@ export function TopView2D({
   const liveViewRef = useRef(planView);
   const committedViewRef = useRef(planView);
   const [draft, setDraft] = useState<Vec2[]>([]);
+  const [draftSegMeta, setDraftSegMeta] = useState<Array<DrawArcSegmentMeta | null>>([]);
   const [cursor, setCursor] = useState<Vec2 | null>(null);
   const [lengthBuf, setLengthBuf] = useState("");
   const [ortho, setOrtho] = useState(false);
@@ -462,10 +475,15 @@ export function TopView2D({
   useEffect(() => {
     if (!drawing) {
       setDraft([]);
+      setDraftSegMeta([]);
       setCursor(null);
       setLengthBuf("");
     }
   }, [drawing]);
+
+  useEffect(() => {
+    onDrawingDraftCornerCountChange?.(drawing ? draft.length : 0);
+  }, [drawing, draft.length, onDrawingDraftCornerCountChange]);
 
   useEffect(() => {
     if (!linePickActive) setLineCursor(null);
@@ -822,6 +840,17 @@ export function TopView2D({
       preview
   );
 
+  const curveWallDrawing =
+    (scene.ui.tool === "drawRoom" || drawingContour) && officialDrawRoomAllowed(underlay);
+  const wallCurveRadiusM = curveWallDrawing ? parseLengthToM(wallCurveRadiusMm) : null;
+
+  function clearDraftState() {
+    setDraft([]);
+    setDraftSegMeta([]);
+    setCursor(null);
+    setLengthBuf("");
+  }
+
   function finishDraft(points: Vec2[]) {
     if (drawingContour && onDrawStoreyContour) onDrawStoreyContour(points);
     else if (drawingTaskArea && onDrawTaskAreaPolygon) onDrawTaskAreaPolygon(points);
@@ -831,9 +860,34 @@ export function TopView2D({
     } else if (drawingVerticalCalcSurface && onDrawVerticalCalcSurfacePolyline) {
       onDrawVerticalCalcSurfacePolyline(points);
     } else onDrawRoomPolygon(points);
-    setDraft([]);
-    setCursor(null);
-    setLengthBuf("");
+    clearDraftState();
+  }
+
+  function finishClosedDraft(corners: Vec2[], openMeta: Array<DrawArcSegmentMeta | null>) {
+    let closing: DrawArcSegmentMeta | null = null;
+    if (
+      curveWallDrawing &&
+      wallCurveRadiusM != null &&
+      wallCurveRadiusM > 0 &&
+      corners.length >= 3
+    ) {
+      const a = corners[corners.length - 1]!;
+      const b = corners[0]!;
+      const hint = rawPointer ?? cursor ?? {
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2 + 1,
+      };
+      const built = buildChordRadiusArcSegment(a, b, wallCurveRadiusM, hint);
+      if (!built.ok) {
+        onVertexStretchStatus?.(built.status);
+        return;
+      }
+      closing = { radiusM: wallCurveRadiusM, side: built.side };
+    }
+    const expanded = curveWallDrawing
+      ? expandDraftCornersWithArcs(corners, openMeta, closing)
+      : corners;
+    finishDraft(expanded);
   }
 
   function commitPoint(raw: Vec2) {
@@ -844,8 +898,20 @@ export function TopView2D({
       start &&
       pointerPrefersDraftClose(pointer, start, draft.length, closeSnapM)
     ) {
-      finishDraft(draft);
+      finishClosedDraft(draft, draftSegMeta);
       return;
+    }
+    const last = draft[draft.length - 1];
+    if (curveWallDrawing && last && wallCurveRadiusM != null && wallCurveRadiusM > 0) {
+      const hint = pointer;
+      const built = buildChordRadiusArcSegment(last, raw, wallCurveRadiusM, hint);
+      if (!built.ok) {
+        onVertexStretchStatus?.(built.status);
+        return;
+      }
+      setDraftSegMeta((m) => [...m, { radiusM: wallCurveRadiusM, side: built.side }]);
+    } else if (curveWallDrawing && last) {
+      setDraftSegMeta((m) => [...m, null]);
     }
     setDraft((pts) => [...pts, raw]);
     setLengthBuf("");
@@ -863,15 +929,16 @@ export function TopView2D({
         if (drawRoomEscapeAction(lengthBuf, draft.length) === "pass") return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        setDraft([]);
-        setCursor(null);
-        setLengthBuf("");
+        clearDraftState();
         return;
       }
       if (e.key === "Backspace") {
         e.preventDefault();
         const next = applyDrawRoomBackspace(lengthBuf, draft);
         setLengthBuf(next.lengthBuf);
+        if (next.draft.length < draft.length) {
+          setDraftSegMeta((m) => m.slice(0, Math.max(0, next.draft.length - 1)));
+        }
         setDraft(next.draft);
         return;
       }
@@ -882,7 +949,7 @@ export function TopView2D({
           return;
         }
         if (willClose && draft.length >= 3) {
-          finishDraft(draft);
+          finishClosedDraft(draft, draftSegMeta);
           return;
         }
         if (last && preview) commitPoint(preview);
@@ -1667,11 +1734,12 @@ export function TopView2D({
               !drawingVerticalCalcSurface &&
               pointerPrefersDraftClose(raw, draft[0], draft.length, snapM)
             ) {
-              finishDraft(draft);
+              finishClosedDraft(draft, draftSegMeta);
               return;
             }
             if (draft.length === 0) {
               setDraft([w]);
+              setDraftSegMeta([]);
               setCursor(w);
               setLengthBuf("");
               return;
@@ -2088,7 +2156,9 @@ export function TopView2D({
             .map((room) => {
               const ring = officialRoomRingVertices(room.polygon);
               const hitR = handleRadiusSvg();
+              const arcInteriors = officialArcInteriorVertexIndices(room.polygon);
               return ring.map((p, index) => {
+                if (arcInteriors.has(index)) return null;
                 const s = toScreen(p.x, p.y);
                 const stretching =
                   stretchingVertex?.roomId === room.id && stretchingVertex.index === index;
@@ -2714,19 +2784,33 @@ export function TopView2D({
           );
         })}
 
-        {draft.length > 0 && (
+        {draft.length > 0 && (() => {
+          const end = preview ?? draft[draft.length - 1]!;
+          const hint = rawPointer ?? cursor ?? end;
+          let pts: Vec2[] = curveWallDrawing
+            ? expandDraftCornersWithArcs(draft, draftSegMeta, null)
+            : [...draft];
+          if (preview && last) {
+            const arcMid = curveWallDrawing
+              ? previewArcIntermediates(last, end, wallCurveRadiusM, hint)
+              : [];
+            // Avoid duplicating the last committed corner when appending preview.
+            pts = [...pts, ...arcMid, end];
+          }
+          return (
           <polyline
             fill="none"
             stroke={drawingContour ? "#2aa8a0" : "#c45c26"}
             strokeWidth={2}
-            points={[...draft, preview ?? draft[draft.length - 1]!]
+            points={pts
               .map((p) => {
                 const s = toScreen(p.x, p.y);
                 return `${s.x},${s.y}`;
               })
               .join(" ")}
           />
-        )}
+          );
+        })()}
 
         {last && radiusM != null && radiusM > 0 && (
           <circle
@@ -3207,6 +3291,14 @@ export function TopView2D({
             {" "}
             {tx("· click corners · type mm to lock length / · 點選角點 · 輸入毫米鎖定長度")}
             {drawingContour ? tx(" · storey contour / · 樓層輪廓") : ""}
+            {curveWallDrawing && draft.length >= 1
+              ? tx(
+                  " · enter Curve radius (mm) for an arc wall (empty = straight) / · 輸入曲線半徑（毫米）畫弧牆（空白＝直線）",
+                )
+              : ""}
+            {curveWallDrawing && wallCurveRadiusM != null && wallCurveRadiusM > 0
+              ? ` · R ${Math.round(wallCurveRadiusM * 1000)} mm`
+              : ""}
             {lengthBuf ? ` · ${lengthBuf} mm` : ""}
             {liveMm != null ? ` · ${liveMm} mm` : ""}
             {ortho ? tx(" · ortho / · 正交") : ""}

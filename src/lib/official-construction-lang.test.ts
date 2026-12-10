@@ -28,6 +28,7 @@ describe("Construction, room properties, beam hints, and colour-quality labels f
       ["Apply / 套用", "Apply", "套用"],
       ["Download / 下載", "Download", "下載"],
       ["Radius (mm) / 半徑（毫米）", "Radius (mm)", "半徑（毫米）"],
+      ["Curve radius (mm) / 曲線半徑（毫米）", "Curve radius (mm)", "曲線半徑（毫米）"],
       ["Left / 左", "Left", "左"],
       ["Horizontal / 水平", "Horizontal", "水平"],
     ];
