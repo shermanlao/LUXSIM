@@ -384,6 +384,7 @@ export {
   drawArcSegmentSideFromHint,
   expandDraftCornersWithArcs,
   previewArcIntermediates,
+  previewCurveWallRefusalStatus,
 } from "./official-draw-arc-segment";
 export type {
   DrawArcSegmentMeta,

@@ -17,6 +17,7 @@ import {
   collectPerpendicularSnapSegments,
   officialDraftSnapOwner,
   officialPerpendicularSnapEnabled,
+  perpendicularRightAngleMarkerPoints,
   perpendicularSnapLock,
   perpendicularSnapRadiusM,
   type PerpendicularSnapHit,
@@ -66,6 +67,7 @@ import {
   buildChordRadiusArcSegment,
   expandDraftCornersWithArcs,
   previewArcIntermediates,
+  previewCurveWallRefusalStatus,
   officialArcInteriorVertexIndices,
   isOfficialCircularArcChordEdge,
   type DrawArcSegmentMeta,
@@ -943,6 +945,50 @@ export function TopView2D({
   // The bulge side comes only from the explicit Bulge left / Bulge right choice,
   // never from the pointer (the pointer usually lies on the chord).
   const wallCurveSide: 1 | -1 = wallCurveBulgeSide === -1 ? -1 : 1;
+
+  // Live preview: when a curve radius is set but the rubber-band (or closing)
+  // chord is too long, show the same refusal as commit — and clear it again
+  // when the radius is valid or blank so the normal drawing hint returns.
+  const curvePreviewEnd =
+    willClose && draft[0] ? draft[0] : preview;
+  const curvePreviewRefusal =
+    curveWallDrawing &&
+    last &&
+    curvePreviewEnd &&
+    wallCurveRadiusM != null &&
+    wallCurveRadiusM > 0
+      ? previewCurveWallRefusalStatus(
+          last,
+          curvePreviewEnd,
+          wallCurveRadiusM,
+          last,
+          wallCurveSide
+        )
+      : null;
+  const curveRefusalPostedRef = useRef(false);
+  useEffect(() => {
+    if (!drawing || !curveWallDrawing) {
+      if (curveRefusalPostedRef.current) {
+        onVertexStretchStatus?.("");
+        curveRefusalPostedRef.current = false;
+      }
+      return;
+    }
+    if (curvePreviewRefusal) {
+      onVertexStretchStatus?.(curvePreviewRefusal);
+      curveRefusalPostedRef.current = true;
+      return;
+    }
+    if (curveRefusalPostedRef.current) {
+      onVertexStretchStatus?.("");
+      curveRefusalPostedRef.current = false;
+    }
+  }, [
+    drawing,
+    curveWallDrawing,
+    curvePreviewRefusal,
+    onVertexStretchStatus,
+  ]);
 
   function clearDraftState() {
     setDraft([]);
@@ -2997,22 +3043,30 @@ export function TopView2D({
           const len = Math.hypot(f.x - a.x, f.y - a.y);
           const ux = len > 1e-9 ? (f.x - a.x) / len : 1;
           const uy = len > 1e-9 ? (f.y - a.y) / len : 0;
+          // Wall direction = rotate guide 90° (u is already normal to the wall).
           const nx = -uy;
           const ny = ux;
-          const k = 7;
           const alongPrev = (p.x - a.x) * ux + (p.y - a.y) * uy;
           const endLen = Math.max(len, alongPrev);
           const end = { x: a.x + ux * endLen, y: a.y + uy * endLen };
           const colour = "#6ee7b7";
-          const rightAngle = (c: { x: number; y: number }, key: string) => (
-            <polyline
-              key={key}
-              points={`${c.x - ux * k + nx * k},${c.y - uy * k + ny * k} ${c.x + nx * k},${c.y + ny * k} ${c.x + ux * k + nx * k},${c.y + uy * k + ny * k}`}
-              fill="none"
-              stroke={colour}
-              strokeWidth={1.5}
-            />
-          );
+          const rightAngle = (c: { x: number; y: number }, key: string) => {
+            const [p0, p1, p2] = perpendicularRightAngleMarkerPoints(
+              c,
+              { x: ux, y: uy },
+              { x: nx, y: ny },
+              7
+            );
+            return (
+              <polyline
+                key={key}
+                points={`${p0.x},${p0.y} ${p1.x},${p1.y} ${p2.x},${p2.y}`}
+                fill="none"
+                stroke={colour}
+                strokeWidth={1.5}
+              />
+            );
+          };
           const previewApart = Math.hypot(p.x - f.x, p.y - f.y) > 1;
           return (
             <g data-perpendicular-snap-guide="" pointerEvents="none">

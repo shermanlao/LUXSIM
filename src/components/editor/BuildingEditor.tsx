@@ -2300,6 +2300,9 @@ export function BuildingEditor({
           ? storey.outline
           : null;
 
+      // Product rule: Create rooms from DXF must not rewrite a saved official
+      // storey contour (pick the plan copy near it; drop rooms outside it).
+      const hasSavedOutline = Boolean(existingOutline && existingOutline.length >= 3);
       let res: Response;
       try {
         res = await fetch(`/api/projects/${projectId}/build-from-plan`, {
@@ -2318,7 +2321,7 @@ export function BuildingEditor({
                 }
               : null,
             existingOutline,
-            replaceExistingOutline: true,
+            replaceExistingOutline: !hasSavedOutline,
           }),
         });
       } catch {
@@ -2353,7 +2356,9 @@ export function BuildingEditor({
       let outlineCreated = false;
       let outlineReplaced = false;
       let outlineKeptOversized = Boolean(local.outlineKeptOversized);
-      const keepOutline = outlineKeptOversized;
+      // Keep a saved contour even when the response outline differs (not only
+      // the oversized-frame safety path).
+      const keepOutline = hasSavedOutline || outlineKeptOversized;
       const apply = (outline: { x: number; y: number }[] | null | undefined, rooms: { x: number; y: number }[][]) => {
         const storeyId = next.ui.activeStoreyId;
         const prevOutline = next.storeys.find((storey) => storey.id === storeyId)?.outline;
@@ -2365,7 +2370,7 @@ export function BuildingEditor({
           keepExistingOutline: keepOutline,
         });
         next =
-          outline && outline.length >= 3 && !applied.outlineKeptOversized
+          outline && outline.length >= 3 && !applied.outlineKeptOversized && !keepOutline
             ? officialRebindOpeningsOnHost(
                 applied.scene,
                 { hostKind: "storey", hostId: storeyId },

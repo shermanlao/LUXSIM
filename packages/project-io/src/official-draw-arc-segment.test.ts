@@ -5,6 +5,7 @@ import {
   DRAW_CURVE_WALL_RADIUS_TOO_SMALL_STATUS,
   expandDraftCornersWithArcs,
   previewArcIntermediates,
+  previewCurveWallRefusalStatus,
 } from "./official-draw-arc-segment";
 import {
   findOfficialCircularArcRuns,
@@ -142,5 +143,24 @@ describe("officialArcInteriorVertexIndices", () => {
     expect(isOfficialCircularArcChordEdge(polygon, 1)).toBe(true);
     // Edge from origin to a is a straight wall.
     expect(isOfficialCircularArcChordEdge(polygon, 0)).toBe(false);
+  });
+});
+
+describe("previewCurveWallRefusalStatus", () => {
+  it("returns the too-small status while the live preview cannot be an arc", () => {
+    const a = { x: 0, y: 0 };
+    const b = { x: 2.873, y: 0 }; // half-chord ~1.4365 m; R=0.2 m too small
+    expect(previewCurveWallRefusalStatus(a, b, 0.2, a, 1)).toBe(
+      DRAW_CURVE_WALL_RADIUS_TOO_SMALL_STATUS
+    );
+    expect(previewArcIntermediates(a, b, 0.2, a, 1)).toEqual([]);
+  });
+
+  it("clears when the radius is blank or becomes valid again", () => {
+    const a = { x: 0, y: 0 };
+    const b = { x: 2, y: 0 };
+    expect(previewCurveWallRefusalStatus(a, b, null, a, 1)).toBeNull();
+    expect(previewCurveWallRefusalStatus(a, b, 0, a, 1)).toBeNull();
+    expect(previewCurveWallRefusalStatus(a, b, 2, a, 1)).toBeNull();
   });
 });

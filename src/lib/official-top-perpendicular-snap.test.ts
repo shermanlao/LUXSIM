@@ -5,8 +5,11 @@ import {
   officialDraftSnapOwner,
   officialPerpendicularSnapEnabled,
   perpendicularFootOnSegment,
+  perpendicularRightAngleMarkerPoints,
   perpendicularSnapLock,
+  perpendicularSnapLockByDistance,
   perpendicularSnapRadiusM,
+  PERPENDICULAR_SNAP_CSS_PX,
 } from "./official-top-perpendicular-snap";
 
 const seg = (ax: number, ay: number, bx: number, by: number) => ({
@@ -151,5 +154,69 @@ describe("perpendicular snap setting", () => {
   it("is saved with the project when set", () => {
     const scene = normalizeScene({ version: 2, storeys: [], ui: { perpendicularSnapEnabled: true } });
     expect(scene.ui.perpendicularSnapEnabled).toBe(true);
+  });
+});
+
+describe("perpendicular aperture is at the foot, not its mirror", () => {
+  const segments = [seg(0, 0, 10, 0), seg(0, 6, 10, 6)];
+  const P = { x: 4, y: 5 }; // 1 m below the top wall
+  const topFoot = { x: 4, y: 6 };
+  const mirror = { x: 4, y: 4 }; // mirror of top foot through P
+
+  it("locks when the cursor is within 8 CSS px of the real foot", () => {
+    const hit = perpendicularSnapLock(P, { x: 4.02, y: 6.01 }, segments, 0.08);
+    expect(hit).not.toBeNull();
+    expect(hit!.point.y).toBeCloseTo(6, 9);
+  });
+
+  it("does not lock at the mirror of the foot through P unless a real foot is there", () => {
+    // Mirror is inside the room, not on a wall — must not lock to the top foot.
+    expect(perpendicularSnapLock(P, mirror, segments, 0.08)).toBeNull();
+    // Screen-space aperture: cursor at the mirror screen point, foot at top.
+    // 100 CSS px per world metre (typical plan zoom): mirror is 200 px from the foot.
+    const mPerCss = 0.01;
+    const hit = perpendicularSnapLockByDistance(
+      P,
+      segments,
+      (foot) => {
+        const cursorScreen = { x: mirror.x / mPerCss, y: -mirror.y / mPerCss };
+        const footScreen = { x: foot.x / mPerCss, y: -foot.y / mPerCss };
+        return Math.hypot(footScreen.x - cursorScreen.x, footScreen.y - cursorScreen.y);
+      },
+      PERPENDICULAR_SNAP_CSS_PX
+    );
+    expect(hit).toBeNull();
+  });
+
+  it("still locks a real foot on the opposite side of P when the cursor is near that foot", () => {
+    const bottomP = { x: 4, y: 1 };
+    const hit = perpendicularSnapLock(bottomP, { x: 4.01, y: 0.02 }, segments, 0.08);
+    expect(hit).not.toBeNull();
+    expect(hit!.point.y).toBeCloseTo(0, 9);
+  });
+});
+
+describe("perpendicular right-angle marker", () => {
+  it("forms a 90° corner at the foot (guide leg + wall leg)", () => {
+    const foot = { x: 100, y: 50 };
+    const u = { x: 0, y: -1 }; // guide from previous (below) toward foot (up on screen)
+    const n = { x: 1, y: 0 }; // along the wall
+    const [a, b, c] = perpendicularRightAngleMarkerPoints(foot, u, n, 7);
+    expect(b.x).toBeCloseTo(100, 9);
+    expect(b.y).toBeCloseTo(50, 9);
+    // Back along guide toward previous: down on screen
+    expect(a.x).toBeCloseTo(100, 9);
+    expect(a.y).toBeCloseTo(57, 9);
+    // Along wall
+    expect(c.x).toBeCloseTo(107, 9);
+    expect(c.y).toBeCloseTo(50, 9);
+    const abx = a.x - b.x;
+    const aby = a.y - b.y;
+    const cbx = c.x - b.x;
+    const cby = c.y - b.y;
+    expect(abx * cbx + aby * cby).toBeCloseTo(0, 9);
+    // Not a colinear dash: the three points are not on one line
+    const cross = abx * cby - aby * cbx;
+    expect(Math.abs(cross)).toBeGreaterThan(1);
   });
 });

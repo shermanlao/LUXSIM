@@ -1482,3 +1482,17 @@ describe("officialAppendRoomsFromDxfClosedPolylines 3D extrusion", () => {
     expect(out.scene.rooms).toHaveLength(0);
   });
 });
+
+describe("Create rooms from DXF keeps a saved storey contour", () => {
+  it("posts replaceExistingOutline false when a saved outline exists and keeps it on apply", () => {
+    const src = readFileSync(
+      path.join(__dirname, "../../../src/components/editor/BuildingEditor.tsx"),
+      "utf8"
+    );
+    expect(src).toContain("hasSavedOutline");
+    expect(src).toContain("replaceExistingOutline: !hasSavedOutline");
+    expect(src).toContain("const keepOutline = hasSavedOutline || outlineKeptOversized");
+    // Separate create-storey-contour action may still replace.
+    expect(src).toMatch(/keepExistingOutline:\s*false/);
+  });
+});
