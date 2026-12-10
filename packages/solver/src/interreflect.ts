@@ -1,9 +1,10 @@
 import type { RoomSpec } from "./types";
 
 /**
- * Very lightweight box-room interreflection:
- * use average reflectance and a few luminous exits based on direct workplane mean.
- * Not a full radiosity mesh — suitable for design-assist only.
+ * Uniform box-room workplane boost (area-weighted mean ρ + bounce decay).
+ * Still used by daylight IRC and as a legacy helper. Electric workplane
+ * interreflection now uses enclosure radiosity in radiosity.ts instead.
+ * Design-assist only — not a full radiosity mesh.
  */
 export function interreflectedWorkplaneBoost(
   room: RoomSpec,
@@ -46,10 +47,9 @@ function clampTauWindow(v: number): number {
 /**
  * Indirect component for a vertical wall surface.
  *
- * The workplane uses a uniform box-room boost; that path is left untouched.
- * Walls use the same area-weighted mean reflectance and bounce decay, but a
- * wall-specific form factor: downlights light walls mainly via the ceiling
- * and floor (and other walls), not via the workplane form factor.
+ * Electric workplane radiosity is separate (radiosity.ts). Walls still use
+ * this uniform boost: same area-weighted mean reflectance and bounce decay,
+ * but a wall-specific form factor (ceiling / floor / other walls).
  *
  * `eDirectWorkplaneMean` is the room's characteristic direct irradiance
  * (same energy basis as the workplane model). `eDirectWallMean` is a small

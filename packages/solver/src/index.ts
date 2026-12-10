@@ -64,6 +64,20 @@ export {
   DEFAULT_GROUND_REFLECTANCE,
   ERC_FORM_TO_WORKPLANE,
 } from "./interreflect";
+
+export {
+  interreflectedWorkplaneField,
+  buildEnclosurePatches,
+  resolveRoomPolygon,
+  segmentVisibleInPolygon,
+  floorCeilingAreaSums,
+  mergeWallEdges,
+  polygonAreaAbs,
+  RADIOSITY_MAX_PATCHES,
+  RADIOSITY_TARGET_PATCH_M,
+} from "./radiosity";
+export type { RadiosityPatch, PlanPoint } from "./radiosity";
+
 export {
   GRID_SPACING_MIN_M,
   GRID_SPACING_MAX_M,

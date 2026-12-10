@@ -16,7 +16,10 @@ import { ugrAllObserverPositionsInRoom } from "./official-ugr-user-observers";
 
 /**
  * Build solver options for one room.
- * Uses AABB of polygon as RoomSpec; grid points outside polygon are zeroed after calc.
+ * Uses AABB of polygon as RoomSpec width/depth; luminaires and the optional
+ * floor polygon are shifted into AABB-local coordinates. Electric workplane
+ * interreflection uses that local polygon. Grid points outside the world
+ * polygon are still zeroed after calc via clipResultsToPolygon.
  */
 function resolveEnergyForCalc(
   energy?: number | Partial<OfficialEnergySettings>
@@ -64,12 +67,20 @@ export function roomToCalcOptions(
     });
   }
 
+  // Same AABB-local frame as luminaires (world − min). Radiosity uses this
+  // polygon rather than the bounding-box rectangle.
+  const localPolygon = room.polygon.map((p) => ({
+    x: p.x - b.minX,
+    y: p.y - b.minY,
+  }));
+
   return {
     room: roomSpecFromV2(room),
     luminaires,
     grid: { spacing: room.calc.gridSpacing },
     interreflection: room.calc.interreflection,
     bounces: room.calc.bounces,
+    polygon: localPolygon,
     computeUgr: room.calc.computeUgr,
     annualOperatingHours: energySettings.annualOperatingHours,
     occupancyFactor: energySettings.occupancyFactor,

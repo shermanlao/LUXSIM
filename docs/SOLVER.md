@@ -18,9 +18,19 @@ E = \frac{I \cos i}{r^2}
 
 Analytical self-checks: `packages/solver/src/cie171/direct-analytical.test.ts`.
 
-### Interreflection
+### Interreflection (electric workplane)
 
-Lightweight box-room boost from area-weighted mean reflectance and a few bounce energy decays. **Not** full mesh radiosity.
+Electric workplane interreflection is **diffuse radiosity** among that one room’s own enclosure: floor polygon, ceiling polygon, and vertical walls on the polygon edges.
+
+- Patches are coarse (~1 m target, hard-capped around 300) so the client worker stays usable. Nearly colinear wall segments merge (≤ 20°, same idea as wall-surface chains) so curved walls tessellated at 48 segments/turn do not explode the patch count.
+- Direct irradiance on each patch samples existing `totalDirectIlluminance` with the patch inward normal.
+- Form factors use the differential centroid approximation \(F_{ij} = (\cos\theta_i \cdot \cos\theta_j \cdot A_j) / (\pi r^2)\), with plan-projection visibility (the XY segment between centroids must stay inside the room polygon). Reciprocity \(A_i F_{ij} = A_j F_{ji}\) is enforced, then rows are scaled toward \(\sum_j F_{ij} = 1\). This is a **centroid approximation**, not a certified radiosity kernel.
+- Radiosity \(B_i = \rho_i \cdot (E_{\mathrm{direct},i} + \sum_j F_{ij} B_j)\) iterates the room’s bounce count (clamped 1–5).
+- Each workplane grid point gathers its own indirect component, so the indirect field can vary across the room. The old uniform box-room boost is **not** added on top.
+- Uses the actual room polygon (AABB-local), not the bounding box. No inter-room light exchange.
+- Still **design-assist only** — not tender-certified.
+
+Daylight IRC and wall / ceiling calculation surfaces still use the previous uniform boost helpers until a later slice.
 
 ### UGR (CIE 117 assist)
 
@@ -47,9 +57,11 @@ When a room is calculated, LUXSIM automatically builds one vertical calculation 
 - Surface normals point into the room. Direct illuminance uses the existing `directIlluminance` with that vertical normal.
 - Results are stored in `ResultsV2.wallsByRoomId` beside, not inside, the workplane `CalcResults`. Workplane statistics are never overwritten by the wall pass.
 
-### Wall interreflection
+### Wall / ceiling calculation-surface interreflection
 
-The workplane still uses the uniform box-room boost (`interreflectedWorkplaneBoost`); that path and its numbers are left untouched. Walls use `interreflectedWallBoost`: the same area-weighted mean reflectance and bounce decay, but a wall-specific form factor (ceiling / floor / other-wall weighted) plus a small contribution from light already arriving on that wall. The boost is uniform over the wall. This is design-assist, not radiosity, and is not a DIN 18599 or flux-balance calculation.
+Wall and ceiling **calculation surfaces** still use the previous uniform boosts (`interreflectedWallBoost` / `interreflectedCeilingBoost`): area-weighted mean reflectance and bounce decay with a surface-specific form factor. The boost is uniform over that surface. This slice does **not** yet gather from the electric workplane radiosity mesh onto those surfaces. Design-assist only — not radiosity on the calc surfaces, and not a DIN 18599 or flux-balance calculation.
+
+Daylight IRC still calls `interreflectedWorkplaneBoost` (uniform box-room) and is intentionally unchanged in this slice.
 
 ## Non-claims
 

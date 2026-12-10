@@ -31,10 +31,16 @@ export interface CalcOptions {
   room: RoomSpec;
   luminaires: LuminaireInstance[];
   grid: GridSettings;
-  /** Include simple interreflection */
+  /** Include electric workplane interreflection (enclosure radiosity) */
   interreflection: boolean;
-  /** Bounce count for gather (1–3 typical) */
+  /** Bounce count for gather (1–5; clamped in the solver) */
   bounces: number;
+  /**
+   * Optional floor polygon in the same AABB-local frame as luminaires
+   * (world XY minus roomBounds min). When omitted, the solver uses the
+   * rectangle [0, width] × [0, depth].
+   */
+  polygon?: Array<{ x: number; y: number }>;
   /** Compute basic UGR */
   computeUgr: boolean;
   /**
