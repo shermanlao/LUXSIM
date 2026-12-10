@@ -393,6 +393,10 @@ import { PlanIsoluxToggle } from "./PlanIsoluxToggle";
 import { GridSnapControl } from "./GridSnapControl";
 import { PolarTrackingControl } from "./PolarTrackingControl";
 import {
+  EditorDisplaySnapButtons,
+  type EditorViewPopoverKind,
+} from "./EditorDisplaySnapButtons";
+import {
   officialPolarTrackingEnabled,
   officialPolarTrackingIncrementDeg,
 } from "@/lib/official-top-polar-tracking";
@@ -701,6 +705,9 @@ export function BuildingEditor({
   const [filletPick, setFilletPick] = useState<RoomFilletPickState>(EMPTY_ROOM_FILLET_PICK);
   const [filletAllPick, setFilletAllPick] = useState<RoomFilletAllPickState>(EMPTY_ROOM_FILLET_ALL_PICK);
   const [filletRadiusMm, setFilletRadiusMm] = useState("500");
+  const [viewPopover, setViewPopover] = useState<EditorViewPopoverKind>(null);
+  const [moreRoomToolsOpen, setMoreRoomToolsOpen] = useState(false);
+  const [calcPropsOpen, setCalcPropsOpen] = useState<string | null>(null);
   const [scheduleRows, setScheduleRows] = useState<ScheduleImportRow[]>([]);
   const [scheduleParseErrors, setScheduleParseErrors] = useState<string[]>([]);
   const [scheduleCommitting, setScheduleCommitting] = useState(false);
@@ -5011,6 +5018,19 @@ export function BuildingEditor({
     if (viewMode === "top") setKeepTopViewForProjectId(projectId);
   }, [viewMode, projectId]);
 
+  useEffect(() => {
+    setViewPopover(null);
+  }, [viewMode]);
+
+  useEffect(() => {
+    const tool = scene.ui.tool;
+    if (tool === "drawTaskArea") setCalcPropsOpen("taskAreas");
+    else if (tool === "drawCalcSurface") setCalcPropsOpen("calcSurfaces");
+    else if (tool === "drawVerticalCalcSurface") setCalcPropsOpen("vertical");
+    else if (tool === "drawTiltedCalcSurface") setCalcPropsOpen("tilted");
+    else if (tool === "placeUgrObserver") setCalcPropsOpen("ugr");
+  }, [scene.ui.tool]);
+
   function markOfficialViewReady() {
     const resolve = viewReadyResolverRef.current;
     viewReadyResolverRef.current = null;
@@ -5170,137 +5190,155 @@ export function BuildingEditor({
               : tx("Fullscreen / 全螢幕")}
           </button>
           )}
+          {!mobileReview && (
+            <EditorDisplaySnapButtons
+              showDisplay={viewMode === "top" || viewMode === "persp3d"}
+              showSnap={viewMode === "top"}
+              snapDraftActive={
+                viewMode === "top" &&
+                (scene.ui.tool === "drawRoom" ||
+                  scene.ui.tool === "drawStoreyContour" ||
+                  scene.ui.tool === "drawTaskArea" ||
+                  scene.ui.tool === "drawCalcSurface" ||
+                  scene.ui.tool === "drawVerticalCalcSurface" ||
+                  scene.ui.tool === "drawTiltedCalcSurface")
+              }
+              open={viewPopover}
+              onOpenChange={setViewPopover}
+              displayContent={
+                viewMode === "persp3d" ? (
+                  <Display3dToggle
+                    value={display3d}
+                    onChange={(mode) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, display3d: mode === "greyscale" ? "greyscale" : "falsecolor" },
+                      }))
+                    }
+                    showIsolines
+                    isolinesOn={planShowIsolines}
+                    isolinesEnabled={planIsoluxControls.enabled}
+                    isolinesReason={planIsoluxControls.reason}
+                    onShowIsolinesChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: {
+                          ...s.ui,
+                          planShowIsolines: show,
+                          planIsoluxMode: show && !planShowFalseColorFromUi(s.ui) ? "isolines" : "falsecolor",
+                        },
+                      }))
+                    }
+                    showValueLabels={planValueLabels}
+                    onShowValueLabelsChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, planValueLabels: show },
+                      }))
+                    }
+                    showWorkplane={showWorkplane}
+                    onShowWorkplaneChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, showWorkplane: show },
+                      }))
+                    }
+                    showFixtures={showFixtures}
+                    onShowFixturesChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, showFixtures: show },
+                      }))
+                    }
+                  />
+                ) : (
+                  <PlanIsoluxToggle
+                    showFalseColor={planShowFalseColor}
+                    onShowFalseColorChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: {
+                          ...s.ui,
+                          planShowFalseColor: show,
+                          planIsoluxMode: !show && planShowIsolinesFromUi({ ...s.ui, planShowFalseColor: show })
+                            ? "isolines"
+                            : "falsecolor",
+                        },
+                      }))
+                    }
+                    showIsolines={planShowIsolines}
+                    onShowIsolinesChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: {
+                          ...s.ui,
+                          planShowIsolines: show,
+                          planIsoluxMode: show && !planShowFalseColorFromUi({ ...s.ui, planShowIsolines: show })
+                            ? "isolines"
+                            : "falsecolor",
+                        },
+                      }))
+                    }
+                    showValueLabels={planValueLabels}
+                    onShowValueLabelsChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, planValueLabels: show },
+                      }))
+                    }
+                    showFixtures={showFixtures}
+                    onShowFixturesChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, showFixtures: show },
+                      }))
+                    }
+                    enabled={planIsoluxControls.enabled}
+                    reason={planIsoluxControls.reason}
+                  />
+                )
+              }
+              snapContent={
+                <div className="flex flex-col gap-2">
+                  <GridSnapControl
+                    enabled={officialGridSnapEnabled(scene.ui)}
+                    spacingM={officialGridSnapSpacingM(scene.ui)}
+                    readOnly={readOnly}
+                    onEnabledChange={(enabled) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, gridSnapEnabled: enabled },
+                      }))
+                    }
+                    onSpacingChange={(spacingM) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, gridSnapSpacingM: spacingM },
+                      }))
+                    }
+                  />
+                  <PolarTrackingControl
+                    enabled={officialPolarTrackingEnabled(scene.ui)}
+                    incrementDeg={officialPolarTrackingIncrementDeg(scene.ui)}
+                    readOnly={readOnly}
+                    onEnabledChange={(enabled) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, polarTrackingEnabled: enabled },
+                      }))
+                    }
+                    onIncrementChange={(incrementDeg) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, polarTrackingIncrementDeg: incrementDeg },
+                      }))
+                    }
+                  />
+                </div>
+              }
+            />
+          )}
         </div>
-        {viewMode === "persp3d" && (
-          <Display3dToggle
-            value={display3d}
-            onChange={(mode) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: { ...s.ui, display3d: mode === "greyscale" ? "greyscale" : "falsecolor" },
-              }))
-            }
-            showIsolines
-            isolinesOn={planShowIsolines}
-            isolinesEnabled={planIsoluxControls.enabled}
-            isolinesReason={planIsoluxControls.reason}
-            onShowIsolinesChange={(show) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: {
-                  ...s.ui,
-                  planShowIsolines: show,
-                  planIsoluxMode: show && !planShowFalseColorFromUi(s.ui) ? "isolines" : "falsecolor",
-                },
-              }))
-            }
-            showValueLabels={planValueLabels}
-            onShowValueLabelsChange={(show) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: { ...s.ui, planValueLabels: show },
-              }))
-            }
-            showWorkplane={showWorkplane}
-            onShowWorkplaneChange={(show) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: { ...s.ui, showWorkplane: show },
-              }))
-            }
-            showFixtures={showFixtures}
-            onShowFixturesChange={(show) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: { ...s.ui, showFixtures: show },
-              }))
-            }
-          />
-        )}
-        {(viewMode === "top") && (
-          <PlanIsoluxToggle
-            showFalseColor={planShowFalseColor}
-            onShowFalseColorChange={(show) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: {
-                  ...s.ui,
-                  planShowFalseColor: show,
-                  planIsoluxMode: !show && planShowIsolinesFromUi({ ...s.ui, planShowFalseColor: show })
-                    ? "isolines"
-                    : "falsecolor",
-                },
-              }))
-            }
-            showIsolines={planShowIsolines}
-            onShowIsolinesChange={(show) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: {
-                  ...s.ui,
-                  planShowIsolines: show,
-                  planIsoluxMode: show && !planShowFalseColorFromUi({ ...s.ui, planShowIsolines: show })
-                    ? "isolines"
-                    : "falsecolor",
-                },
-              }))
-            }
-            showValueLabels={planValueLabels}
-            onShowValueLabelsChange={(show) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: { ...s.ui, planValueLabels: show },
-              }))
-            }
-            showFixtures={showFixtures}
-            onShowFixturesChange={(show) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: { ...s.ui, showFixtures: show },
-              }))
-            }
-            enabled={planIsoluxControls.enabled}
-            reason={planIsoluxControls.reason}
-          />
-        )}
-        {viewMode === "top" && !mobileReview && (
-          <GridSnapControl
-            enabled={officialGridSnapEnabled(scene.ui)}
-            spacingM={officialGridSnapSpacingM(scene.ui)}
-            readOnly={readOnly}
-            onEnabledChange={(enabled) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: { ...s.ui, gridSnapEnabled: enabled },
-              }))
-            }
-            onSpacingChange={(spacingM) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: { ...s.ui, gridSnapSpacingM: spacingM },
-              }))
-            }
-          />
-        )}
-        {viewMode === "top" && !mobileReview && (
-          <PolarTrackingControl
-            enabled={officialPolarTrackingEnabled(scene.ui)}
-            incrementDeg={officialPolarTrackingIncrementDeg(scene.ui)}
-            readOnly={readOnly}
-            onEnabledChange={(enabled) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: { ...s.ui, polarTrackingEnabled: enabled },
-              }))
-            }
-            onIncrementChange={(incrementDeg) =>
-              patchSceneUi((s) => ({
-                ...s,
-                ui: { ...s.ui, polarTrackingIncrementDeg: incrementDeg },
-              }))
-            }
-          />
-        )}
       </div>
       <div className="relative flex-1 min-h-0 bg-[#0a1218]">
       {/* Keep the static plan after the first Top visit so later switches do not rebuild it. */}
@@ -5766,6 +5804,8 @@ export function BuildingEditor({
           <button type="button" className="btn btn-secondary !text-xs" disabled={saving} onClick={() => void save()}>
             {saving ? tx("Saving… / 正在儲存…") : tx("Save / 儲存")}
           </button>
+          {workflow === "calculation" && (
+          <>
           <button
             type="button"
             className="btn btn-secondary !text-xs"
@@ -5812,6 +5852,8 @@ export function BuildingEditor({
             {tx("Discard results / 捨棄結果")}
           </button>
           <HelpTip helpKey="calc.discardResults" />
+          </>
+          )}
             </>
           )}
           {status && (
@@ -6263,7 +6305,16 @@ export function BuildingEditor({
                 </p>
               </div>
             )}
-            <div className="pt-2 space-y-2">
+            <details
+              className="pt-2 space-y-2"
+              data-more-room-tools=""
+              open={moreRoomToolsOpen || booleanPick.active || distributePick.active || filletPick.active || filletAllPick.active}
+              onToggle={(e) => setMoreRoomToolsOpen((e.target as HTMLDetailsElement).open)}
+            >
+              <summary className="cursor-pointer text-xs font-semibold text-white/95">
+                {tx("More room tools / 更多房間工具")}
+              </summary>
+              <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-sm">{tx("Rectangle L×W / 矩形長×寬")}</h3>
                 <HelpTip helpKey="tool.drawRect" />
@@ -6388,6 +6439,7 @@ export function BuildingEditor({
                 </button>
                 <HelpTip helpKey="tool.alignRooms" />
               </div>
+              {booleanPick.active && booleanPick.kind === "align" && (
               <div className="grid grid-cols-3 gap-1">
                 {OFFICIAL_ROOM_ALIGN_AXES.map((axis) => (
                   <button
@@ -6405,6 +6457,7 @@ export function BuildingEditor({
                   </button>
                 ))}
               </div>
+              )}
               <div className="flex items-center gap-1 pt-1">
                 <button
                   type="button"
@@ -6419,6 +6472,7 @@ export function BuildingEditor({
                 </button>
                 <HelpTip helpKey="tool.distributeRooms" />
               </div>
+              {distributePick.active && (
               <div className="grid grid-cols-2 gap-1">
                 {OFFICIAL_ROOM_DISTRIBUTE_AXES.map((axis) => (
                   <button
@@ -6436,6 +6490,7 @@ export function BuildingEditor({
                   </button>
                 ))}
               </div>
+              )}
               <div className="flex items-center gap-1 pt-1">
                 <button
                   type="button"
@@ -6464,6 +6519,8 @@ export function BuildingEditor({
                 </button>
                 <HelpTip helpKey="tool.filletAllCorners" />
               </div>
+              {(filletPick.active || filletAllPick.active) && (
+                <>
               <label className="label">{tx("Radius (mm) / 半徑（毫米）")}</label>
               <OfficialMaybeInput
                   readOnly={readOnly}
@@ -6471,7 +6528,10 @@ export function BuildingEditor({
                 value={filletRadiusMm}
                 onChange={(e) => setFilletRadiusMm(e.target.value)}
                />
-            </div>
+                </>
+              )}
+              </div>
+            </details>
           </div>
           )}
 
@@ -6703,7 +6763,22 @@ export function BuildingEditor({
             <div className="cad-props-card space-y-2" data-calculation-room-props="">
               <p className="text-xs font-semibold">{activeRoom.name}</p>
               {!readOnly && (
-                <div className="space-y-2 border-b border-[#3d5563] pb-2">
+                <>
+                <details
+                  className="calc-props-group space-y-2"
+                  data-calc-props-group="taskAreas"
+                  open={calcPropsOpen === "taskAreas"}
+                  onToggle={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const nextOpen = (e.target as HTMLDetailsElement).open;
+                    setCalcPropsOpen((prev) => {
+                      if (nextOpen) return "taskAreas";
+                      return prev === "taskAreas" ? null : prev;
+                    });
+                  }
+                >
+                  <summary className="cursor-pointer text-xs font-semibold">{tx("Task areas / 作業區")}</summary>
+                  <div className="space-y-2 pt-1">
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -6762,6 +6837,23 @@ export function BuildingEditor({
                       </button>
                     </div>
                   )}
+                  </div>
+                </details>
+                <details
+                  className="calc-props-group space-y-2"
+                  data-calc-props-group="calcSurfaces"
+                  open={calcPropsOpen === "calcSurfaces"}
+                  onToggle={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const nextOpen = (e.target as HTMLDetailsElement).open;
+                    setCalcPropsOpen((prev) => {
+                      if (nextOpen) return "calcSurfaces";
+                      return prev === "calcSurfaces" ? null : prev;
+                    });
+                  }
+                >
+                  <summary className="cursor-pointer text-xs font-semibold">{tx("Calculation surfaces / 計算面")}</summary>
+                  <div className="space-y-2 pt-1">
                   <div className="flex items-center gap-1 pt-1">
                     <button
                       type="button"
@@ -6843,6 +6935,23 @@ export function BuildingEditor({
                     </div>
                   )}
 
+                  </div>
+                </details>
+                <details
+                  className="calc-props-group space-y-2"
+                  data-calc-props-group="vertical"
+                  open={calcPropsOpen === "vertical"}
+                  onToggle={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const nextOpen = (e.target as HTMLDetailsElement).open;
+                    setCalcPropsOpen((prev) => {
+                      if (nextOpen) return "vertical";
+                      return prev === "vertical" ? null : prev;
+                    });
+                  }
+                >
+                  <summary className="cursor-pointer text-xs font-semibold">{tx("Vertical calculation surfaces / 垂直計算面")}</summary>
+                  <div className="space-y-2 pt-1">
                   <div className="flex items-center gap-1 pt-1">
                     <button
                       type="button"
@@ -6969,6 +7078,23 @@ export function BuildingEditor({
                     </div>
                   )}
 
+                  </div>
+                </details>
+                <details
+                  className="calc-props-group space-y-2"
+                  data-calc-props-group="tilted"
+                  open={calcPropsOpen === "tilted"}
+                  onToggle={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const nextOpen = (e.target as HTMLDetailsElement).open;
+                    setCalcPropsOpen((prev) => {
+                      if (nextOpen) return "tilted";
+                      return prev === "tilted" ? null : prev;
+                    });
+                  }
+                >
+                  <summary className="cursor-pointer text-xs font-semibold">{tx("Tilted calculation surfaces / 傾斜計算面")}</summary>
+                  <div className="space-y-2 pt-1">
                   <div className="flex items-center gap-1 pt-1">
                     <button
                       type="button"
@@ -7119,8 +7245,25 @@ export function BuildingEditor({
                       </button>
                     </div>
                   )}
-                </div>
+                  </div>
+                </details>
+                </>
               )}
+              <details
+                className="calc-props-group space-y-2"
+                data-calc-props-group="workplane"
+                open={calcPropsOpen === "workplane"}
+                onToggle={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const nextOpen = (e.target as HTMLDetailsElement).open;
+                  setCalcPropsOpen((prev) => {
+                    if (nextOpen) return "workplane";
+                    return prev === "workplane" ? null : prev;
+                  });
+                }
+              >
+                <summary className="cursor-pointer text-xs font-semibold">{tx("Workplane / 工作面")}</summary>
+                <div className="space-y-2 pt-1">
               <p className="label mb-0">{tx("Area / 面積")}</p>
               <p className="text-sm tabular-nums">{formatAreaM2(roomAreaM2(activeRoom))}</p>
               <div className="flex items-center justify-between gap-2">
@@ -7183,6 +7326,23 @@ export function BuildingEditor({
                   }));
                 }}
                />
+                </div>
+              </details>
+              <details
+                className="calc-props-group space-y-2"
+                data-calc-props-group="maintenance"
+                open={calcPropsOpen === "maintenance"}
+                onToggle={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const nextOpen = (e.target as HTMLDetailsElement).open;
+                  setCalcPropsOpen((prev) => {
+                    if (nextOpen) return "maintenance";
+                    return prev === "maintenance" ? null : prev;
+                  });
+                }
+              >
+                <summary className="cursor-pointer text-xs font-semibold">{tx("Maintenance factor / 維護係數")}</summary>
+                <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between gap-1">
                 <label className="label mb-0">{tx("Maintenance factor (CIE 97) / 維護係數（CIE 97）")}</label>
                 <HelpTip helpKey="room.maintenanceFactor" />
@@ -7261,6 +7421,23 @@ export function BuildingEditor({
                   }}
                  />
               </details>
+                </div>
+              </details>
+              <details
+                className="calc-props-group space-y-2"
+                data-calc-props-group="ugr"
+                open={calcPropsOpen === "ugr"}
+                onToggle={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const nextOpen = (e.target as HTMLDetailsElement).open;
+                  setCalcPropsOpen((prev) => {
+                    if (nextOpen) return "ugr";
+                    return prev === "ugr" ? null : prev;
+                  });
+                }
+              >
+                <summary className="cursor-pointer text-xs font-semibold">{tx("UGR / UGR")}</summary>
+                <div className="space-y-2 pt-1">
               <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-ugr-view-settings="">
                 <div className="flex items-center justify-between gap-1">
                   <p className="text-xs font-semibold mb-0">{tx("UGR viewing / UGR 視向")}</p>
@@ -7533,6 +7710,23 @@ export function BuildingEditor({
                   )}
                 </div>
               </div>
+                </div>
+              </details>
+              <details
+                className="calc-props-group space-y-2"
+                data-calc-props-group="energy"
+                open={calcPropsOpen === "energy"}
+                onToggle={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const nextOpen = (e.target as HTMLDetailsElement).open;
+                  setCalcPropsOpen((prev) => {
+                    if (nextOpen) return "energy";
+                    return prev === "energy" ? null : prev;
+                  });
+                }
+              >
+                <summary className="cursor-pointer text-xs font-semibold">{tx("Energy / 能源評估")}</summary>
+                <div className="space-y-2 pt-1">
               <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-energy-settings="">
                 <p className="text-xs font-semibold">{tx("Energy / 能源評估")}</p>
                 <label className="label" htmlFor="officialAnnualOperatingHours">
@@ -7653,6 +7847,23 @@ export function BuildingEditor({
                   )}
                 </p>
               </div>
+                </div>
+              </details>
+              <details
+                className="calc-props-group space-y-2"
+                data-calc-props-group="daylight"
+                open={calcPropsOpen === "daylight"}
+                onToggle={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const nextOpen = (e.target as HTMLDetailsElement).open;
+                  setCalcPropsOpen((prev) => {
+                    if (nextOpen) return "daylight";
+                    return prev === "daylight" ? null : prev;
+                  });
+                }
+              >
+                <summary className="cursor-pointer text-xs font-semibold">{tx("Daylight / 日光採光")}</summary>
+                <div className="space-y-2 pt-1">
               <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-daylight-settings="">
                 <p className="text-xs font-semibold">{tx("Daylight / 日光採光")}</p>
                 <label className="flex items-center gap-2 text-[11px]">
@@ -7831,6 +8042,8 @@ export function BuildingEditor({
                   )}
                 </p>
               </div>
+                </div>
+              </details>
               <div className="flex items-center justify-between gap-1">
                 <label className="label mb-0">
                   {tx(lightingStandardAssistHeading(lightingStandardFromUi(scene.ui)))}
@@ -8293,8 +8506,32 @@ export function BuildingEditor({
       <div className="cad-status-bar">
         {tx(
           pairOfficialEditorStatus(
-            status || (readOnly ? "View only · browse this project — editing is not allowed / 唯讀 · 可以瀏覽此專案，但不能編輯"
-                : "Click Save to keep your work · Undo / Redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) · Top view: drop fixtures into rooms / 按「儲存」保留工作 · 復原／重做（Ctrl+Z、Ctrl+Y 或 Ctrl+Shift+Z）· 俯視圖：把燈具放入房間")
+            status ||
+              (readOnly
+                ? "View only · browse this project — editing is not allowed / 唯讀 · 可以瀏覽此專案，但不能編輯"
+                : scene.ui.tool === "drawRoom"
+                  ? "Click corners to draw a room. Close on the start. Esc cancels. / 點選角點畫房。閉合起點。Esc 取消。"
+                  : scene.ui.tool === "drawStoreyContour"
+                    ? "Click corners to draw the storey contour. Close on the start. Esc cancels. / 點選角點畫樓層輪廓。閉合起點。Esc 取消。"
+                    : scene.ui.tool === "addWindow"
+                      ? ADD_WINDOW_HINT_STATUS
+                      : scene.ui.tool === "addDoor"
+                        ? ADD_DOOR_HINT_STATUS
+                        : scene.ui.tool === "addSkylight"
+                          ? ADD_SKYLIGHT_HINT_STATUS
+                          : scene.ui.tool === "calibrate"
+                            ? "Set real distance, then click two points on the plan. / 設定實際距離後，在圖則上點兩點。"
+                            : scene.ui.tool === "drawTaskArea"
+                              ? "Click corners to draw a task area. Close on the start. Esc cancels. / 點選角點畫作業區。閉合起點。Esc 取消。"
+                              : scene.ui.tool === "drawCalcSurface"
+                                ? "Click corners to draw a calculation surface. Close on the start. Esc cancels. / 點選角點畫計算面。閉合起點。Esc 取消。"
+                                : scene.ui.tool === "drawVerticalCalcSurface"
+                                  ? "Click an open plan line for a vertical calculation surface. Enter finishes. Esc cancels. / 點選開放平面線畫垂直計算面。Enter 完成。Esc 取消。"
+                                  : scene.ui.tool === "drawTiltedCalcSurface"
+                                    ? "Click corners to draw a tilted calculation surface. Close on the start. Esc cancels. / 點選角點畫傾斜計算面。閉合起點。Esc 取消。"
+                                    : scene.ui.tool === "placeUgrObserver"
+                                      ? "Click inside the room on the Top plan to place a UGR observer. Esc cancels. / 在俯視圖房間內點一下放置 UGR 觀測點。Esc 取消。"
+                                      : "Select a tool to begin. / 選取工具開始。")
           )
         )}
         {assets.length > 0 && (
