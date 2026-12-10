@@ -707,6 +707,8 @@ export function BuildingEditor({
   const [filletRadiusMm, setFilletRadiusMm] = useState("500");
   /** Curve-wall radius while Draw room / storey contour draft has ≥1 corner. */
   const [wallCurveRadiusMm, setWallCurveRadiusMm] = useState("");
+  /** Curve-wall bulge side, relative to previous draft point → next point. +1 = left (default). */
+  const [wallCurveBulgeSide, setWallCurveBulgeSide] = useState<1 | -1>(1);
   const [drawingDraftCornerCount, setDrawingDraftCornerCount] = useState(0);
   const [viewPopover, setViewPopover] = useState<EditorViewPopoverKind>(null);
   const [moreRoomToolsOpen, setMoreRoomToolsOpen] = useState(false);
@@ -5514,6 +5516,7 @@ export function BuildingEditor({
           onBeginRotateInstance={beginRotateInstance}
           onDrawRoomPolygon={drawRoomPolygon}
           wallCurveRadiusMm={wallCurveRadiusMm}
+          wallCurveBulgeSide={wallCurveBulgeSide}
           onDrawingDraftCornerCountChange={setDrawingDraftCornerCount}
           onDrawTaskAreaPolygon={drawTaskAreaPolygon}
           onDrawCalcSurfacePolygon={drawCalcSurfacePolygon}
@@ -6253,9 +6256,33 @@ export function BuildingEditor({
                   onChange={(e) => setWallCurveRadiusMm(e.target.value)}
                   placeholder={tx("empty = straight / 空白＝直線")}
                 />
+                {(parseLengthToM(wallCurveRadiusMm) ?? 0) > 0 && (
+                  <div
+                    className="grid grid-cols-2 gap-1"
+                    role="group"
+                    aria-label={tx("Bulge side / 凸向")}
+                  >
+                    {([1, -1] as const).map((side) => (
+                      <button
+                        key={side}
+                        type="button"
+                        className={`btn !text-[10px] !px-1 !py-1 ${
+                          wallCurveBulgeSide === side ? "btn-accent" : "btn-secondary"
+                        }`}
+                        aria-pressed={wallCurveBulgeSide === side}
+                        disabled={readOnly}
+                        onClick={() => setWallCurveBulgeSide(side)}
+                      >
+                        {side === 1
+                          ? tx("Bulge left / 向左凸")
+                          : tx("Bulge right / 向右凸")}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
-                    "While drawing: enter a radius to make the next wall an arc (pointer chooses the bulge side). Leave empty for a straight wall. This is not Fillet corner. / 畫圖時：輸入半徑可將下一邊畫成圓弧（游標決定凸向）。空白則為直線。這不是圓角工具。",
+                    "While drawing: enter a radius to make the next wall an arc, then choose Bulge left or Bulge right (relative to the direction from the previous point to the next point; default left). Leave empty for a straight wall. This is not Fillet corner. / 畫圖時：輸入半徑可將下一邊畫成圓弧，再選「向左凸」或「向右凸」（以由上一點指向下一點的方向為準；預設向左凸）。空白則為直線。這不是圓角工具。",
                   )}
                 </p>
               </div>
@@ -6800,7 +6827,7 @@ export function BuildingEditor({
                       if (nextOpen) return "taskAreas";
                       return prev === "taskAreas" ? null : prev;
                     });
-                  }
+                  }}
                 >
                   <summary className="cursor-pointer text-xs font-semibold">{tx("Task areas / 作業區")}</summary>
                   <div className="space-y-2 pt-1">
@@ -6875,7 +6902,7 @@ export function BuildingEditor({
                       if (nextOpen) return "calcSurfaces";
                       return prev === "calcSurfaces" ? null : prev;
                     });
-                  }
+                  }}
                 >
                   <summary className="cursor-pointer text-xs font-semibold">{tx("Calculation surfaces / 計算面")}</summary>
                   <div className="space-y-2 pt-1">
@@ -6973,7 +7000,7 @@ export function BuildingEditor({
                       if (nextOpen) return "vertical";
                       return prev === "vertical" ? null : prev;
                     });
-                  }
+                  }}
                 >
                   <summary className="cursor-pointer text-xs font-semibold">{tx("Vertical calculation surfaces / 垂直計算面")}</summary>
                   <div className="space-y-2 pt-1">
@@ -7116,7 +7143,7 @@ export function BuildingEditor({
                       if (nextOpen) return "tilted";
                       return prev === "tilted" ? null : prev;
                     });
-                  }
+                  }}
                 >
                   <summary className="cursor-pointer text-xs font-semibold">{tx("Tilted calculation surfaces / 傾斜計算面")}</summary>
                   <div className="space-y-2 pt-1">
@@ -7285,7 +7312,7 @@ export function BuildingEditor({
                     if (nextOpen) return "workplane";
                     return prev === "workplane" ? null : prev;
                   });
-                }
+                }}
               >
                 <summary className="cursor-pointer text-xs font-semibold">{tx("Workplane / 工作面")}</summary>
                 <div className="space-y-2 pt-1">
@@ -7364,7 +7391,7 @@ export function BuildingEditor({
                     if (nextOpen) return "maintenance";
                     return prev === "maintenance" ? null : prev;
                   });
-                }
+                }}
               >
                 <summary className="cursor-pointer text-xs font-semibold">{tx("Maintenance factor / 維護係數")}</summary>
                 <div className="space-y-2 pt-1">
@@ -7459,7 +7486,7 @@ export function BuildingEditor({
                     if (nextOpen) return "ugr";
                     return prev === "ugr" ? null : prev;
                   });
-                }
+                }}
               >
                 <summary className="cursor-pointer text-xs font-semibold">{tx("UGR / UGR")}</summary>
                 <div className="space-y-2 pt-1">
@@ -7748,7 +7775,7 @@ export function BuildingEditor({
                     if (nextOpen) return "energy";
                     return prev === "energy" ? null : prev;
                   });
-                }
+                }}
               >
                 <summary className="cursor-pointer text-xs font-semibold">{tx("Energy / 能源評估")}</summary>
                 <div className="space-y-2 pt-1">
@@ -7885,7 +7912,7 @@ export function BuildingEditor({
                     if (nextOpen) return "daylight";
                     return prev === "daylight" ? null : prev;
                   });
-                }
+                }}
               >
                 <summary className="cursor-pointer text-xs font-semibold">{tx("Daylight / 日光採光")}</summary>
                 <div className="space-y-2 pt-1">
