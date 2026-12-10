@@ -1,4 +1,6 @@
 import {
+  officialArcInteriorVertexIndices,
+  isOfficialCircularArcChordEdge,
   officialClosestPointOnSegment,
   officialDxfPointsCoincide,
   officialRoomEdges,
@@ -54,8 +56,10 @@ export function hitRoomVertexHandle(
 ): number | null {
   if (!(Number.isFinite(radiusM) && radiusM > 0)) return null;
   const ring = officialRoomRingVertices(polygon);
+  const hide = officialArcInteriorVertexIndices(polygon);
   let best: { index: number; distanceM: number } | null = null;
   for (let i = 0; i < ring.length; i++) {
+    if (hide.has(i)) continue;
     const p = ring[i]!;
     const distanceM = Math.hypot(p.x - pointer.x, p.y - pointer.y);
     if (distanceM > radiusM) continue;
@@ -78,6 +82,7 @@ export function hitRoomEdgeInsert(
   if (!(Number.isFinite(radiusM) && radiusM > 0)) return null;
   let best: { edgeIndex: number; point: Vec2; distanceM: number } | null = null;
   for (const edge of officialRoomEdges(polygon)) {
+    if (isOfficialCircularArcChordEdge(polygon, edge.edgeIndex)) continue;
     if (officialDxfPointsCoincide(edge.a, edge.b)) continue;
     const point = officialClosestPointOnSegment(edge.a, edge.b, pointer);
     if (officialDxfPointsCoincide(point, edge.a) || officialDxfPointsCoincide(point, edge.b)) {
@@ -118,6 +123,7 @@ export function roomEdgeInsertAffordances(
 ): Array<{ edgeIndex: number; a: Vec2; b: Vec2; mid: Vec2 }> {
   const out: Array<{ edgeIndex: number; a: Vec2; b: Vec2; mid: Vec2 }> = [];
   for (const edge of officialRoomEdges(polygon)) {
+    if (isOfficialCircularArcChordEdge(polygon, edge.edgeIndex)) continue;
     if (officialDxfPointsCoincide(edge.a, edge.b)) continue;
     const mid = {
       x: (edge.a.x + edge.b.x) / 2,

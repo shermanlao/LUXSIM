@@ -105,6 +105,7 @@ const OFFICIAL_EDITOR_STATUS_ZH: Record<string, string> = {
   "Fillet corner refused: the result would not be a single simple room.": "圓角被拒絕：結果不會是單一簡單房間。",
   "Fillet corner refused: a room is missing.": "圓角被拒絕：找不到房間。",
   "Fillet corner refused: enter a radius greater than 0.": "圓角被拒絕：請輸入大於 0 的半徑。",
+  "Curve wall refused: radius must be at least half the chord length.": "曲線牆被拒絕：半徑須至少為弦長的一半。",
   "Fillet corner refused: the room must be on the current storey.": "圓角被拒絕：房間必須在目前樓層。",
   "Fillet corner refused: that corner is already straight.": "圓角被拒絕：該角已經是直線。",
   "Fillet corner refused: the radius is too large for the adjacent edges or arcs.": "圓角被拒絕：半徑相對於相鄰邊或弧太大。",

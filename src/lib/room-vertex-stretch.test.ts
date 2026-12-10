@@ -17,6 +17,7 @@ import {
   shouldBeginVertexStretch,
   vertexHandleRadiusM,
 } from "@/lib/room-vertex-stretch";
+import { buildChordRadiusArcSegment } from "@luxsim/project-io";
 import type { Vec2 } from "@luxsim/project-io";
 
 const ready = {
@@ -293,5 +294,23 @@ describe("official vertex delete target and keys", () => {
       officialVertexDeleteKeyAction({ key: "Enter", tool: "select", drawing: false })
     ).toBe("pass");
     expect(officialVertexDeleteKeyAction({ key: "Delete", drawing: false })).toBe("pass");
+  });
+});
+
+describe("arc handle hiding", () => {
+  it("skips tessellated arc interior samples as vertex handles", () => {
+    const a = { x: 2, y: 0 };
+    const b = { x: 0, y: 2 };
+    const built = buildChordRadiusArcSegment(a, b, 2, { x: 2, y: 2 });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const polygon = [{ x: 0, y: 0 }, a, ...built.intermediates, b];
+    const radiusM = 0.08;
+    // Arc ends remain hittable.
+    expect(hitRoomVertexHandle(a, polygon, radiusM)).toBe(1);
+    expect(hitRoomVertexHandle(b, polygon, radiusM)).toBe(polygon.length - 1);
+    // An interior sample is not a handle.
+    const mid = built.intermediates[Math.floor(built.intermediates.length / 2)]!;
+    expect(hitRoomVertexHandle(mid, polygon, radiusM)).toBeNull();
   });
 });

@@ -379,6 +379,25 @@ export {
   tessellateCircularArcIntermediates,
 } from "./dxf";
 export {
+  DRAW_CURVE_WALL_RADIUS_TOO_SMALL_STATUS,
+  buildChordRadiusArcSegment,
+  drawArcSegmentSideFromHint,
+  expandDraftCornersWithArcs,
+  previewArcIntermediates,
+} from "./official-draw-arc-segment";
+export type {
+  DrawArcSegmentMeta,
+  DrawArcSegmentOk,
+  DrawArcSegmentRefuse,
+  DrawArcSegmentResult,
+} from "./official-draw-arc-segment";
+export {
+  findOfficialCircularArcRuns,
+  isOfficialCircularArcChordEdge,
+  officialArcInteriorVertexIndices,
+} from "./official-arc-vertex-handles";
+export type { OfficialCircularArcRun } from "./official-arc-vertex-handles";
+export {
   officialDxfMtextRotationDeg,
   officialDxfTextInsertionPoint,
   officialDxfTextLabelsToWorld,

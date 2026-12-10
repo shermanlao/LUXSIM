@@ -705,6 +705,9 @@ export function BuildingEditor({
   const [filletPick, setFilletPick] = useState<RoomFilletPickState>(EMPTY_ROOM_FILLET_PICK);
   const [filletAllPick, setFilletAllPick] = useState<RoomFilletAllPickState>(EMPTY_ROOM_FILLET_ALL_PICK);
   const [filletRadiusMm, setFilletRadiusMm] = useState("500");
+  /** Curve-wall radius while Draw room / storey contour draft has ≥1 corner. */
+  const [wallCurveRadiusMm, setWallCurveRadiusMm] = useState("");
+  const [drawingDraftCornerCount, setDrawingDraftCornerCount] = useState(0);
   const [viewPopover, setViewPopover] = useState<EditorViewPopoverKind>(null);
   const [moreRoomToolsOpen, setMoreRoomToolsOpen] = useState(false);
   const [calcPropsOpen, setCalcPropsOpen] = useState<string | null>(null);
@@ -5510,6 +5513,8 @@ export function BuildingEditor({
           onRotateInstance={(id, deg) => rotateInstance(id, deg)}
           onBeginRotateInstance={beginRotateInstance}
           onDrawRoomPolygon={drawRoomPolygon}
+          wallCurveRadiusMm={wallCurveRadiusMm}
+          onDrawingDraftCornerCountChange={setDrawingDraftCornerCount}
           onDrawTaskAreaPolygon={drawTaskAreaPolygon}
           onDrawCalcSurfacePolygon={drawCalcSurfacePolygon}
           onDrawStoreyContour={drawStoreyContour}
@@ -6234,6 +6239,26 @@ export function BuildingEditor({
               <p className="text-[10px] text-[var(--muted)]">
                 {tx(UNCALIBRATED_DRAW_ROOM_STATUS)}
               </p>
+            )}
+            {(scene.ui.tool === "drawRoom" || scene.ui.tool === "drawStoreyContour") &&
+              drawingDraftCornerCount >= 1 && (
+              <div className="space-y-1">
+                <label className="label">
+                  {tx("Curve radius (mm) / 曲線半徑（毫米）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={wallCurveRadiusMm}
+                  onChange={(e) => setWallCurveRadiusMm(e.target.value)}
+                  placeholder={tx("empty = straight / 空白＝直線")}
+                />
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "While drawing: enter a radius to make the next wall an arc (pointer chooses the bulge side). Leave empty for a straight wall. This is not Fillet corner. / 畫圖時：輸入半徑可將下一邊畫成圓弧（游標決定凸向）。空白則為直線。這不是圓角工具。",
+                  )}
+                </p>
+              </div>
             )}
             {scene.ui.tool === "calibrate" && (
               <div>
