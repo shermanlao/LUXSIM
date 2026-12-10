@@ -30,7 +30,7 @@ Electric workplane interreflection is **diffuse radiosity** among that one room�
 - Uses the actual room polygon (AABB-local), not the bounding box. No inter-room light exchange.
 - Still **design-assist only** — not tender-certified.
 
-Daylight IRC and tilted calculation surfaces still use the previous uniform boost helpers until a later slice.
+Daylight IRC still uses the previous uniform boost helper until a later slice.
 
 ### UGR (CIE 117 assist)
 
@@ -65,7 +65,8 @@ Wall and ceiling **calculation surfaces** now gather indirect illuminance from t
 - Ceiling calculation grid: each inside grid point uses the downward (underside) receiver normal, same gather.
 - The old uniform boosts (`interreflectedWallBoost` / `interreflectedCeilingBoost`) are **not** added on top; they remain exported only as legacy helpers.
 - If the room’s **Interreflection** flag is off, or all reflectances are 0, wall and ceiling results stay direct-only.
-- Tilted calculation surfaces still use the uniform `interreflectedWorkplaneBoost`.
+- User-drawn tilted calculation surfaces: each inside grid point on the tilted plane gathers from the same mesh with the tilted plane normal already used for that surface's direct illuminance (`officialTiltedCalcSurfaceNormal`, upward-biased, not flipped). The old uniform `interreflectedWorkplaneBoost` is **not** added on top.
+- If the room’s **Interreflection** flag is off, or all reflectances are 0, tilted results stay direct-only.
 
 Design-assist only — centroid-approximation radiosity, not certified, not a DIN 18599 or flux-balance calculation, and no inter-room light exchange.
 

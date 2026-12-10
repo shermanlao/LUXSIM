@@ -4,12 +4,15 @@
  * Samples a plan grid with the same spacing and first-point inset as the
  * workplane / horizontal calc surfaces, evaluates height on the tilted plane,
  * and uses the plane normal (into the useful lit volume) with
- * totalDirectIlluminance. Does not replace workplane, wall, ceiling, task-area,
- * horizontal, or vertical calc-surface results.
+ * totalDirectIlluminance. When the room's interreflection flag is on, each
+ * inside grid point adds indirect illuminance gathered from the same enclosure
+ * radiosity mesh as the electric workplane, walls, vertical calc surfaces and
+ * the ceiling grid, using this surface's own plane normal. Does not replace
+ * workplane, wall, ceiling, task-area, horizontal, or vertical calc-surface
+ * results.
  */
 import { totalDirectIlluminance } from "../../solver/src/direct";
 import { clampGridSpacingM } from "../../solver/src/grid-spacing";
-import { interreflectedWorkplaneBoost } from "../../solver/src/interreflect";
 import type { LuminaireInstance } from "../../solver/src/types";
 import type { PhotometricData } from "../../photometry/src/types";
 import { pointInOrOnPolygon, roomAreaM2, roomBounds } from "./geometry";
@@ -20,6 +23,10 @@ import {
   officialTiltedCalcSurfacesForRoom,
 } from "./official-tilted-calc-surfaces";
 import { wallZoneM } from "./report-model";
+import {
+  buildRoomCalcSurfaceRadiosity,
+  gatherRoomCalcSurfaceIndirect,
+} from "./wall-surfaces";
 import type {
   FixtureInstance,
   OfficialEnergySettings,
@@ -77,14 +84,11 @@ export function calculateRoomTiltedCalcSurfaces(
   }
   if (!luminaires.length) return [];
 
-  const b = roomBounds(room);
-  const roomSpec = {
-    width: b.width,
-    depth: b.depth,
-    height: room.heightM,
-    reflectance: room.reflectance,
-    workplaneHeight: room.workplaneHeightM,
-  };
+  // Same enclosure radiosity mesh as the electric workplane, automatic walls,
+  // user vertical calc surfaces, and the ceiling grid. Null when
+  // interreflection is off or all reflectances are 0 (results stay direct-only).
+  const radiosity = buildRoomCalcSurfaceRadiosity(room, luminaires);
+
   const out: TiltedCalcSurfaceResult[] = [];
   for (const surface of surfaces) {
     if (surface.roomId !== room.id) continue;
@@ -101,13 +105,11 @@ export function calculateRoomTiltedCalcSurfaces(
 
     const lux = new Array(nx * ny).fill(0);
     const zSamples = new Array(nx * ny).fill(0);
-    let sumD = 0;
     let nInside = 0;
     let emin = Infinity;
     let emax = -Infinity;
 
-    let indirect = 0;
-    // Precompute direct on inside cells first for mean, then apply IRC.
+    // Direct on inside cells; indirect is gathered per point below.
     const direct = new Array(nx * ny).fill(0);
     const inside = new Array(nx * ny).fill(false);
 
@@ -122,24 +124,27 @@ export function calculateRoomTiltedCalcSurfaces(
         zSamples[idx] = z;
         const e = totalDirectIlluminance({ x, y, z }, normal, luminaires);
         direct[idx] = e;
-        sumD += e;
         nInside += 1;
       }
     }
     if (!nInside) continue;
 
-    const eDirectMean = sumD / nInside;
-    if (room.calc.interreflection) {
-      indirect = interreflectedWorkplaneBoost(
-        roomSpec,
-        eDirectMean,
-        room.calc.bounces ?? 2
-      );
-    }
-
     let sumE = 0;
     for (let idx = 0; idx < nx * ny; idx += 1) {
       if (!inside[idx]) continue;
+      let indirect = 0;
+      if (radiosity) {
+        const i = idx % nx;
+        const j = Math.floor(idx / nx);
+        // World-frame receiver (same frame as walls); the gather shifts by the
+        // AABB origin. Receiver normal = the tilted plane normal already used
+        // for this surface's direct illuminance (not flipped).
+        indirect = gatherRoomCalcSurfaceIndirect(
+          radiosity,
+          { x: xs[i]!, y: ys[j]!, z: zSamples[idx]! },
+          normal
+        );
+      }
       const e = direct[idx]! + indirect;
       lux[idx] = e;
       sumE += e;
