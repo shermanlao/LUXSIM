@@ -1277,3 +1277,5 @@ export {
   OFFICIAL_POLAR_TRACKING_MIN_INCREMENT_DEG,
   OFFICIAL_POLAR_TRACKING_MAX_INCREMENT_DEG,
 } from "./official-polar-tracking-ui";
+
+export { officialPerpendicularSnapUiFields } from "./official-perpendicular-snap-ui";

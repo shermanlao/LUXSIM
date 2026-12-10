@@ -623,6 +623,11 @@ export interface ProjectSceneV2 {
      * Absent or invalid on older projects, treated as 45°. Clamped to 1° … 90°.
      */
     polarTrackingIncrementDeg?: number;
+    /**
+     * Official Top-view perpendicular snap toggle for drawing drafts.
+     * Absent on older projects, treated as off.
+     */
+    perpendicularSnapEnabled?: boolean;
   };
 }
 

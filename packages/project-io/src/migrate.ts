@@ -4,6 +4,7 @@ import { isolineSettingsFromUi, isolineSettingsToUi } from "./isoline-presets";
 import { falseColorScaleMemoryToUi } from "./isolux-map";
 import { officialGridSnapUiFields } from "./official-grid-snap-ui";
 import { officialPolarTrackingUiFields } from "./official-polar-tracking-ui";
+import { officialPerpendicularSnapUiFields } from "./official-perpendicular-snap-ui";
 import type {
   FixtureCodeMapRule,
   ProjectSceneV2,
@@ -295,6 +296,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         ...falseColorScaleMemoryToUi(scene.ui ?? {}),
         ...officialGridSnapUiFields(scene.ui),
         ...officialPolarTrackingUiFields(scene.ui),
+        ...officialPerpendicularSnapUiFields(scene.ui),
       },
     };
     next.windows = officialNormalizeWindows(scene.windows, next);

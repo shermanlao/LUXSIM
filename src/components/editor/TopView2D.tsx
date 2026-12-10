@@ -14,6 +14,14 @@ import {
   officialGridSnapSpacingM,
 } from "@/lib/official-top-grid-snap";
 import {
+  collectPerpendicularSnapSegments,
+  officialDraftSnapOwner,
+  officialPerpendicularSnapEnabled,
+  perpendicularSnapLock,
+  perpendicularSnapRadiusM,
+  type PerpendicularSnapHit,
+} from "@/lib/official-top-perpendicular-snap";
+import {
   officialPolarTrackingEnabled,
   officialPolarTrackingIncrementDeg,
   polarTrackingAngleLabel,
@@ -707,6 +715,35 @@ export function TopView2D({
     [dxfWorldEntities]
   );
   const snapEntities = officialDxfSnapEntities(underlay, dxfWorldEntities);
+  const perpendicularSnapEnabled =
+    variant === "top" && officialPerpendicularSnapEnabled(scene.ui);
+  // Full source linework, independent of the display-only Show plan toggle.
+  const perpendicularSnapSegments = useMemo(
+    () =>
+      perpendicularSnapEnabled && snapEntities.length > 0
+        ? collectPerpendicularSnapSegments(snapEntities)
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [perpendicularSnapEnabled, dxfWorldEntities, underlay]
+  );
+
+  /**
+   * Official perpendicular snap candidate for a draft pointer relative to the
+   * previous draft point, or null.
+   */
+  function perpendicularLockFor(
+    previousPoint: Vec2 | null,
+    lp: { clientX: number; clientY: number; world: Vec2 } | null
+  ): PerpendicularSnapHit | null {
+    if (!perpendicularSnapEnabled || !drawing || !previousPoint || !lp) return null;
+    if (perpendicularSnapSegments.length === 0) return null;
+    return perpendicularSnapLock(
+      previousPoint,
+      lp.world,
+      perpendicularSnapSegments,
+      perpendicularSnapRadiusM(worldMetresPerCssPixel(toWorld, lp.clientX, lp.clientY))
+    );
+  }
 
   function snappedWorldAt(
     clientX: number,
@@ -740,11 +777,44 @@ export function TopView2D({
    * Shift ortho projects it onto the horizontal / vertical line from the last
    * corner (which stays on the nearest grid line of the free axis).
    */
+  /**
+   * True when official perpendicular snap owns the draft point for the current
+   * pointer (no close, no discrete endpoint / midpoint / intersection in range).
+   * Used to hide the hover object / grid marker so only the perpendicular
+   * guide and marker are shown.
+   */
+  function perpendicularOwnsDraftPoint(lastPoint: Vec2 | null): boolean {
+    const lp = lastPointerRef.current;
+    if (!lp || !lastPoint) return false;
+    const candidate = perpendicularLockFor(lastPoint, lp);
+    if (!candidate) return false;
+    const closeNow =
+      drawing &&
+      !drawingVerticalCalcSurface &&
+      pointerPrefersDraftClose(
+        lp.world,
+        draft[0],
+        draft.length,
+        draftCloseSnapM(worldMetresPerCssPixel(toWorld, lp.clientX, lp.clientY))
+      );
+    return (
+      officialDraftSnapOwner({
+        prefersClose: closeNow,
+        objectSnapKind: snappedWorldAt(lp.clientX, lp.clientY).hit?.kind ?? null,
+        perpendicularLocked: true,
+        ortho: false,
+        polarLocked: false,
+        gridLocked: false,
+      }) === "perpendicular"
+    );
+  }
+
   function draftMarkerFor(
     snapped: { x: number; y: number; hit: DxfSnapHit | null; grid: boolean },
     lastPoint: Vec2 | null,
     shiftKey: boolean
   ): PlanSnapMarkerHit | null {
+    if (perpendicularOwnsDraftPoint(lastPoint)) return null;
     if (snapped.hit) return snapped.hit;
     if (!snapped.grid) return null;
     const locked = parseLengthToM(lengthBuf);
@@ -828,10 +898,34 @@ export function TopView2D({
     }
   }
   if (polarLock) previewDirection = polarLock.point;
+  // Official perpendicular snap (drafts only, needs a previous point). Inserted
+  // between discrete DXF snaps (endpoint / midpoint / intersection) and the
+  // nearest-on-segment object snap. Shift ortho is skipped only when
+  // perpendicular itself owns the point; nearest-vs-Shift is unchanged.
+  const perpendicularCandidate = perpendicularLockFor(last, lastPointer);
+  if (!pointerSnap && lastPointer && drawing && last) {
+    pointerSnap = snappedWorldAt(lastPointer.clientX, lastPointer.clientY);
+  }
+  const draftSnapOwner = officialDraftSnapOwner({
+    prefersClose: drawing && !drawingVerticalCalcSurface && prefersClose,
+    objectSnapKind: pointerSnap?.hit?.kind ?? null,
+    perpendicularLocked: perpendicularCandidate != null,
+    ortho,
+    polarLocked: polarLock != null,
+    gridLocked: Boolean(pointerSnap?.grid),
+  });
+  const perpendicularLock =
+    draftSnapOwner === "perpendicular" ? perpendicularCandidate : null;
+  if (perpendicularLock) {
+    previewDirection = perpendicularLock.point;
+    // Perpendicular is above polar: no polar guide when it owns the point.
+    polarLock = null;
+  }
+  const previewOrtho = ortho && !perpendicularLock;
   const preview = prefersClose
     ? draft[0]!
     : last && previewDirection
-      ? resolveDraftPoint(last, previewDirection, radiusM, ortho)
+      ? resolveDraftPoint(last, previewDirection, radiusM, previewOrtho)
       : cursor;
 
   const willClose = Boolean(
@@ -1719,7 +1813,11 @@ export function TopView2D({
           if (e.button === PLAN_PAN_BUTTON || e.button !== 0 || panningRef.current) return;
           const snapped = snappedWorldAt(e.clientX, e.clientY);
           const w = { x: snapped.x, y: snapped.y };
-          snapMarkerRef.current?.setHit(snapMarkerFor(snapped));
+          snapMarkerRef.current?.setHit(
+            drawing
+              ? draftMarkerFor(snapped, draft[draft.length - 1] ?? null, e.shiftKey)
+              : snapMarkerFor(snapped)
+          );
           if (scene.ui.tool === "calibrate" && onCalibratePoints) {
             if (!calib.current) calib.current = w;
             else {
@@ -2885,6 +2983,51 @@ export function TopView2D({
               >
                 {polarTrackingAngleLabel(polarLock.angleDeg)}
               </text>
+            </g>
+          );
+        })()}
+
+        {perpendicularLock && last && preview && drawing && (() => {
+          // Short guide from the previous draft point to the perpendicular foot,
+          // plus a green right-angle marker at the foot (and at the committed
+          // point when a typed length moves it along the same direction).
+          const a = toScreen(last.x, last.y);
+          const f = toScreen(perpendicularLock.point.x, perpendicularLock.point.y);
+          const p = toScreen(preview.x, preview.y);
+          const len = Math.hypot(f.x - a.x, f.y - a.y);
+          const ux = len > 1e-9 ? (f.x - a.x) / len : 1;
+          const uy = len > 1e-9 ? (f.y - a.y) / len : 0;
+          const nx = -uy;
+          const ny = ux;
+          const k = 7;
+          const alongPrev = (p.x - a.x) * ux + (p.y - a.y) * uy;
+          const endLen = Math.max(len, alongPrev);
+          const end = { x: a.x + ux * endLen, y: a.y + uy * endLen };
+          const colour = "#6ee7b7";
+          const rightAngle = (c: { x: number; y: number }, key: string) => (
+            <polyline
+              key={key}
+              points={`${c.x - ux * k + nx * k},${c.y - uy * k + ny * k} ${c.x + nx * k},${c.y + ny * k} ${c.x + ux * k + nx * k},${c.y + uy * k + ny * k}`}
+              fill="none"
+              stroke={colour}
+              strokeWidth={1.5}
+            />
+          );
+          const previewApart = Math.hypot(p.x - f.x, p.y - f.y) > 1;
+          return (
+            <g data-perpendicular-snap-guide="" pointerEvents="none">
+              <line
+                x1={a.x}
+                y1={a.y}
+                x2={end.x}
+                y2={end.y}
+                stroke={colour}
+                strokeWidth={1}
+                strokeDasharray="2 3"
+                vectorEffect="non-scaling-stroke"
+              />
+              {rightAngle(f, "foot")}
+              {previewApart && rightAngle(p, "preview")}
             </g>
           );
         })()}

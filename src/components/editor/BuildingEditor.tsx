@@ -392,6 +392,8 @@ import { IsolineLevelsControls } from "./IsolineLevelsControls";
 import { PlanIsoluxToggle } from "./PlanIsoluxToggle";
 import { GridSnapControl } from "./GridSnapControl";
 import { PolarTrackingControl } from "./PolarTrackingControl";
+import { PerpendicularSnapControl } from "./PerpendicularSnapControl";
+import { officialPerpendicularSnapEnabled } from "@/lib/official-top-perpendicular-snap";
 import {
   EditorDisplaySnapButtons,
   type EditorViewPopoverKind,
@@ -5336,6 +5338,16 @@ export function BuildingEditor({
                       patchSceneUi((s) => ({
                         ...s,
                         ui: { ...s.ui, polarTrackingIncrementDeg: incrementDeg },
+                      }))
+                    }
+                  />
+                  <PerpendicularSnapControl
+                    enabled={officialPerpendicularSnapEnabled(scene.ui)}
+                    readOnly={readOnly}
+                    onEnabledChange={(enabled) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, perpendicularSnapEnabled: enabled },
                       }))
                     }
                   />
