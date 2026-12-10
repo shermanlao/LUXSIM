@@ -215,3 +215,24 @@ export function previewArcIntermediates(
   const built = buildChordRadiusArcSegment(start, end, radiusM, sideHint, sideOverride);
   return built.ok ? built.intermediates : [];
 }
+
+/**
+ * Status for the live rubber-band (or closing) preview when a curve radius is
+ * set but the chord is too long for that radius. Null when the radius is unused
+ * or the arc can be built. Callers show this in the status bar during preview;
+ * commit still refuses separately via buildChordRadiusArcSegment.
+ */
+export function previewCurveWallRefusalStatus(
+  start: Vec2,
+  end: Vec2,
+  radiusM: number | null | undefined,
+  sideHint: Vec2,
+  sideOverride?: 1 | -1
+): string | null {
+  if (!(typeof radiusM === "number" && radiusM > 0)) return null;
+  const built = buildChordRadiusArcSegment(start, end, radiusM, sideHint, sideOverride);
+  if (built.ok) return null;
+  // Only the too-small radius case is a live-preview refusal. A zero-length
+  // chord (preview still on the previous point) is not.
+  return built.reason === "too-small" ? built.status : null;
+}

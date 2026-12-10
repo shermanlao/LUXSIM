@@ -101,24 +101,25 @@ export function perpendicularFootOnSegment(
 }
 
 /**
- * Perpendicular snap for the cursor relative to the previous draft point.
- * Closest foot to the cursor wins; ties (within 1e-9 m) keep the earlier
- * segment in source order.
+ * Pick the perpendicular foot whose caller-provided distance is within `radius`
+ * and smallest (ties keep earlier segment order). World-metre and screen/CSS
+ * apertures both use this so the Top view can measure 8 CSS px to the visible
+ * foot without a Y-up/Y-down mismatch.
  */
-export function perpendicularSnapLock(
+export function perpendicularSnapLockByDistance(
   previousPoint: Vec2,
-  cursor: Vec2,
   segments: PerpendicularSnapSegment[],
-  radiusM: number
+  distanceToFoot: (foot: Vec2) => number,
+  radius: number
 ): PerpendicularSnapHit | null {
-  if (!(Number.isFinite(radiusM) && radiusM > 0) || segments.length === 0) return null;
+  if (!(Number.isFinite(radius) && radius > 0) || segments.length === 0) return null;
   let best: PerpendicularSnapHit | null = null;
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i]!;
     const foot = perpendicularFootOnSegment(previousPoint, seg.a, seg.b);
     if (!foot) continue;
-    const distanceM = Math.hypot(foot.x - cursor.x, foot.y - cursor.y);
-    if (!(distanceM <= radiusM)) continue;
+    const distanceM = distanceToFoot(foot);
+    if (!(Number.isFinite(distanceM) && distanceM <= radius)) continue;
     if (!best || distanceM < best.distanceM - DXF_SNAP_TIE_EPS_M) {
       best = { point: foot, distanceM, segmentIndex: i };
     }
@@ -126,8 +127,68 @@ export function perpendicularSnapLock(
   return best;
 }
 
+/**
+ * Perpendicular snap for the cursor relative to the previous draft point.
+ * Closest foot to the cursor wins; ties (within 1e-9 m) keep the earlier
+ * segment in source order. Distance is |cursor − foot| in the same units as
+ * `radiusM` (world metres when used with perpendicularSnapRadiusM).
+ */
+export function perpendicularSnapLock(
+  previousPoint: Vec2,
+  cursor: Vec2,
+  segments: PerpendicularSnapSegment[],
+  radiusM: number
+): PerpendicularSnapHit | null {
+  return perpendicularSnapLockByDistance(
+    previousPoint,
+    segments,
+    (foot) => Math.hypot(foot.x - cursor.x, foot.y - cursor.y),
+    radiusM
+  );
+}
+
 export function perpendicularSnapRadiusM(metresPerCssPx: number): number {
   return dxfObjectSnapRadiusM(metresPerCssPx);
+}
+
+/**
+ * Screen-space right-angle marker at `corner` for the perpendicular guide.
+ * One leg goes back along the guide toward the previous draft point (`u` =
+ * unit from previous → foot); the other goes along the wall (`n`).
+ * Returns (corner − u·k) → corner → (corner + n·k).
+ */
+export function perpendicularRightAngleMarkerPoints(
+  corner: Vec2,
+  guideDirFromPrevToFoot: Vec2,
+  wallDir: Vec2,
+  legCssPx: number = 7
+): [Vec2, Vec2, Vec2] {
+  const k = Number.isFinite(legCssPx) && legCssPx > 0 ? legCssPx : 7;
+  let ux = guideDirFromPrevToFoot.x;
+  let uy = guideDirFromPrevToFoot.y;
+  const ul = Math.hypot(ux, uy);
+  if (ul > 1e-12) {
+    ux /= ul;
+    uy /= ul;
+  } else {
+    ux = 1;
+    uy = 0;
+  }
+  let nx = wallDir.x;
+  let ny = wallDir.y;
+  const nl = Math.hypot(nx, ny);
+  if (nl > 1e-12) {
+    nx /= nl;
+    ny /= nl;
+  } else {
+    nx = -uy;
+    ny = ux;
+  }
+  return [
+    { x: corner.x - ux * k, y: corner.y - uy * k },
+    { x: corner.x, y: corner.y },
+    { x: corner.x + nx * k, y: corner.y + ny * k },
+  ];
 }
 
 export type DraftSnapOwner =
