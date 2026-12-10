@@ -1,6 +1,6 @@
 import { estimateFlux, totalDirectIlluminance } from "./direct";
 import { WORKPLANE_CLEARANCE_M, clampGridSpacingM } from "./grid-spacing";
-import { interreflectedWorkplaneBoost } from "./interreflect";
+import { interreflectedWorkplaneField } from "./radiosity";
 import { computeUgr } from "./ugr";
 import type { CalcOptions, CalcResults } from "./types";
 
@@ -24,6 +24,7 @@ export function calculate(options: CalcOptions): CalcResults {
   const ny = ys.length;
   const normal = { x: 0, y: 0, z: 1 };
   const direct: number[] = new Array(nx * ny);
+  const points: { x: number; y: number; z: number }[] = new Array(nx * ny);
 
   let sum = 0;
   let emin = Infinity;
@@ -34,6 +35,7 @@ export function calculate(options: CalcOptions): CalcResults {
       const p = { x: xs[i]!, y: ys[j]!, z };
       const e = totalDirectIlluminance(p, normal, luminaires);
       const idx = j * nx + i;
+      points[idx] = p;
       direct[idx] = e;
       sum += e;
       emin = Math.min(emin, e);
@@ -41,13 +43,20 @@ export function calculate(options: CalcOptions): CalcResults {
     }
   }
 
-  const eDirectMean = sum / (nx * ny);
-  let indirect = 0;
+  let lux: number[];
   if (options.interreflection) {
-    indirect = interreflectedWorkplaneBoost(room, eDirectMean, options.bounces ?? 2);
+    const indirect = interreflectedWorkplaneField({
+      room,
+      luminaires,
+      points,
+      bounces: options.bounces ?? 2,
+      polygon: options.polygon,
+    });
+    lux = direct.map((e, idx) => e + (indirect[idx] ?? 0));
+  } else {
+    lux = direct.slice();
   }
 
-  const lux = direct.map((e) => e + indirect);
   sum = 0;
   emin = Infinity;
   emax = -Infinity;

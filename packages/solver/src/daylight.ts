@@ -394,7 +394,8 @@ function summarize(
 
 /**
  * Apply the simplified box-room IRC boost to direct daylight lux on the workplane.
- * Same approach as electric `interreflectedWorkplaneBoost`: uniform additive boost from
+ * Daylight IRC still uses uniform `interreflectedWorkplaneBoost` (electric workplane
+ * now uses enclosure radiosity). Uniform additive boost from
  * the masked direct mean and room surface reflectances. Does not alter the direct field
  * shape beyond the uniform add — no double-counting of the direct component.
  * Earlier official overcast daylight was direct-through-glazing only; DF now includes IRC
