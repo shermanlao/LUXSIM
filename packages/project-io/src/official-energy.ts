@@ -780,8 +780,11 @@ export type OfficialDaylightDependencySource =
  * Which daylight figure the derived Fd ratio γ is based on:
  * - "daylight-factor": average daylight factor DF_avg × design outdoor illuminance
  *   (an annual, overcast-based daylight basis; preferred whenever DF is available)
+ *   Clear / intermediate sky results use the energy-only overcast average DF
+ *   stored with the result when it is available.
  * - "daylight-mean": the calculated daylight mean illuminance (used only when no
- *   average daylight factor is available, e.g. clear / intermediate sky)
+ *   average daylight factor is available at all, e.g. a clear / intermediate
+ *   result calculated before the energy-only overcast DF existed)
  * - "mixed": aggregated rooms use both bases
  */
 export type OfficialDaylightDependencyBasis =
@@ -1305,7 +1308,14 @@ function finiteNonNeg(raw: unknown): number | null {
  * daylightRatio (annual daylight basis):
  *   DF_avg × E_design,outdoor / Em   when the daylight result has an average
  *                                   daylight factor (overcast DF)
- *   daylightMeanLux / Em             otherwise (no DF, e.g. clear / intermediate sky)
+ *   DF_energy × E_design,outdoor / Em
+ *                                   clear / intermediate sky result that
+ *                                   carries the energy-only overcast average
+ *                                   DF (energyOvercastDfAve), × its overcast
+ *                                   design outdoor illuminance
+ *   daylightMeanLux / Em             otherwise (no DF at all, e.g. a clear /
+ *                                   intermediate result calculated before the
+ *                                   energy-only overcast DF existed)
  * A sunny or clear-sky instantaneous mean therefore no longer raises the annual
  * daylight saving when an average daylight factor is available.
  * When automatic dimming is off, or when no usable daylight has been calculated,
@@ -1322,6 +1332,13 @@ export function officialResolveDaylightDependencyFactor(input: {
    * the average daylight factor. Missing → outdoorHorizontalLux.
    */
   designOutdoorHorizontalLux?: number | null;
+  /**
+   * Energy-only CIE overcast average DF stored on a clear / intermediate sky
+   * result. Used only when daylightFactorAve is null.
+   */
+  energyOvercastDfAve?: number | null;
+  /** Overcast design outdoor illuminance (lx) for energyOvercastDfAve. */
+  energyOvercastDesignOutdoorLux?: number | null;
   maintainedTargetLux?: number | null;
   /**
    * Daylight control type that selects the simplified FDC. Missing → automatic
@@ -1354,14 +1371,29 @@ export function officialResolveDaylightDependencyFactor(input: {
   // Only a real numeric DF counts; null (clear / intermediate sky) is not DF 0.
   const dfAve =
     typeof input.daylightFactorAve === "number" ? finiteNonNeg(input.daylightFactorAve) : null;
-  const designOutdoor =
+  let designOutdoor =
     positiveOrNull(input.designOutdoorHorizontalLux) ??
     positiveOrNull(input.outdoorHorizontalLux);
+  let dfForRatio = dfAve;
+  if (dfAve == null) {
+    // Clear / intermediate: DF display is null, but the result may carry the
+    // energy-only overcast DF. Its own design outdoor illuminance is the
+    // overcast design Eext; the clear-sky outdoor horizontal is not used.
+    const energyDf =
+      typeof input.energyOvercastDfAve === "number"
+        ? finiteNonNeg(input.energyOvercastDfAve)
+        : null;
+    const energyDesign = positiveOrNull(input.energyOvercastDesignOutdoorLux);
+    if (energyDf != null && energyDesign != null) {
+      dfForRatio = energyDf;
+      designOutdoor = energyDesign;
+    }
+  }
 
   let ratio: number | null = null;
   let basis: OfficialDaylightDependencyBasis | null = null;
-  if (dfAve != null && designOutdoor != null) {
-    ratio = (dfAve * designOutdoor) / maintained;
+  if (dfForRatio != null && designOutdoor != null) {
+    ratio = (dfForRatio * designOutdoor) / maintained;
     basis = "daylight-factor";
   } else if (meanLux != null) {
     ratio = meanLux / maintained;
@@ -1449,6 +1481,8 @@ export function officialResolveDaylightDependencyForRoom(
     userDaylightDependencyFactor: energy.daylightDependencyFactor,
     daylightMeanLux: daylight.summary?.eave,
     daylightFactorAve: daylight.summary?.dfAve,
+    energyOvercastDfAve: daylight.energyOvercastDfAve,
+    energyOvercastDesignOutdoorLux: daylight.energyOvercastDesignOutdoorLux,
     outdoorHorizontalLux: daylight.outdoorHorizontalLux,
     designOutdoorHorizontalLux: daylight.designOutdoorHorizontalLux,
     maintainedTargetLux,

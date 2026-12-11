@@ -256,6 +256,19 @@ export interface DaylightResults {
     dfMin: number | null;
     dfMax: number | null;
   };
+  /**
+   * Energy-only CIE overcast average daylight factor (fraction, DF including
+   * ERC + IRC), stored on clear / intermediate sky results so the annual
+   * energy daylight-linked Fd can use an overcast daylight-factor basis.
+   * Never displayed as the room DF; absent on overcast results and on
+   * clear / intermediate results calculated before this field existed.
+   */
+  energyOvercastDfAve?: number;
+  /**
+   * Design outdoor horizontal illuminance (lx) used for `energyOvercastDfAve`
+   * (the project's overcast design Eext, default 10000 lx).
+   */
+  energyOvercastDesignOutdoorLux?: number;
   meta: {
     method:
       | "direct_sky_cie_overcast"
