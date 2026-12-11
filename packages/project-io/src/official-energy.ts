@@ -1463,6 +1463,275 @@ export function officialDaylightDependencyBasisReportText(
   return lang === "zh" ? zh! : en!;
 }
 
+/**
+ * Display-only daylight supply class from zone daylight factor D (percent),
+ * matching EN 15193-1:2017 classification as summarised by Kamińska
+ * (Energies 2020, 13, 4916, Table 3). Does not change Fd, FDS, FDC, energy, or LENI.
+ * - Strong: D ≥ 3%
+ * - Medium: 3% > D ≥ 2%
+ * - Weak: 2% > D ≥ 1%
+ * - None: D < 1%
+ */
+export type OfficialDaylightSupplyClass = "strong" | "medium" | "weak" | "none";
+
+export type OfficialDaylightSupplyClassDisplay =
+  | { kind: "hidden" }
+  | { kind: "no-daylight" }
+  | { kind: "unavailable" }
+  | { kind: "mixed-classes" }
+  | { kind: "class"; supplyClass: OfficialDaylightSupplyClass; dfPercent: number };
+
+/** Strong-class threshold: D ≥ 3% (DF fraction 0.03). */
+export const DAYLIGHT_SUPPLY_STRONG_DF_PERCENT = 3;
+/** Medium-class lower bound: D ≥ 2%. */
+export const DAYLIGHT_SUPPLY_MEDIUM_DF_PERCENT = 2;
+/** Weak-class lower bound: D ≥ 1%. */
+export const DAYLIGHT_SUPPLY_WEAK_DF_PERCENT = 1;
+
+/**
+ * Overcast average DF (fraction) used as the annual Fd daylight-factor basis:
+ * summary.dfAve when present, else energyOvercastDfAve when that energy-only
+ * overcast DF is usable (same gate as officialResolveDaylightDependencyFactor).
+ * Null when the Fd path would fall back to daylight mean or no daylight.
+ */
+export function officialDaylightSupplyDfFraction(
+  daylight: DaylightResults | null | undefined
+): number | null {
+  if (!daylight) return null;
+  return officialDaylightSupplyDfFractionFromInputs({
+    daylightFactorAve: daylight.summary?.dfAve,
+    energyOvercastDfAve: daylight.energyOvercastDfAve,
+    energyOvercastDesignOutdoorLux: daylight.energyOvercastDesignOutdoorLux,
+    designOutdoorHorizontalLux: daylight.designOutdoorHorizontalLux,
+    outdoorHorizontalLux: daylight.outdoorHorizontalLux,
+  });
+}
+
+export function officialDaylightSupplyDfFractionFromInputs(input: {
+  daylightFactorAve?: number | null;
+  energyOvercastDfAve?: number | null;
+  energyOvercastDesignOutdoorLux?: number | null;
+  designOutdoorHorizontalLux?: number | null;
+  outdoorHorizontalLux?: number | null;
+}): number | null {
+  const dfAve =
+    typeof input.daylightFactorAve === "number" ? finiteNonNeg(input.daylightFactorAve) : null;
+  let designOutdoor =
+    positiveOrNull(input.designOutdoorHorizontalLux) ??
+    positiveOrNull(input.outdoorHorizontalLux);
+  let dfForRatio = dfAve;
+  if (dfAve == null) {
+    const energyDf =
+      typeof input.energyOvercastDfAve === "number"
+        ? finiteNonNeg(input.energyOvercastDfAve)
+        : null;
+    const energyDesign = positiveOrNull(input.energyOvercastDesignOutdoorLux);
+    if (energyDf != null && energyDesign != null) {
+      dfForRatio = energyDf;
+      designOutdoor = energyDesign;
+    }
+  }
+  if (dfForRatio != null && designOutdoor != null) return dfForRatio;
+  return null;
+}
+
+/** Classify zone daylight factor D (as a fraction, e.g. 0.034 = 3.4%). */
+export function officialClassifyDaylightSupplyClass(
+  dfFraction: number
+): OfficialDaylightSupplyClass {
+  const dPercent = dfFraction * 100;
+  if (dPercent >= DAYLIGHT_SUPPLY_STRONG_DF_PERCENT) return "strong";
+  if (dPercent >= DAYLIGHT_SUPPLY_MEDIUM_DF_PERCENT) return "medium";
+  if (dPercent >= DAYLIGHT_SUPPLY_WEAK_DF_PERCENT) return "weak";
+  return "none";
+}
+
+export function officialDaylightSupplyClassWord(
+  supplyClass: OfficialDaylightSupplyClass
+): string {
+  switch (supplyClass) {
+    case "strong":
+      return "strong / 強";
+    case "medium":
+      return "medium / 中";
+    case "weak":
+      return "weak / 弱";
+    case "none":
+      return "none / 無";
+  }
+}
+
+/**
+ * Resolve the display-only daylight supply class. Never changes calculated numbers.
+ * Hidden when automatic dimming is off; no-daylight keeps the existing labelling;
+ * unavailable when Fd used the daylight-mean basis (recalculate for DF).
+ */
+export function officialResolveDaylightSupplyClassDisplay(input: {
+  automaticDaylightDimming: boolean;
+  source: OfficialDaylightDependencySource;
+  daylightBasis: OfficialDaylightDependencyBasis | null;
+  dfFraction?: number | null;
+}): OfficialDaylightSupplyClassDisplay {
+  if (!input.automaticDaylightDimming) return { kind: "hidden" };
+  if (input.source === "user-fallback-no-daylight") return { kind: "no-daylight" };
+  if (input.source !== "automatic-daylight") return { kind: "hidden" };
+  if (input.daylightBasis === "daylight-mean" || input.daylightBasis === "mixed") {
+    return { kind: "unavailable" };
+  }
+  if (input.daylightBasis !== "daylight-factor") return { kind: "unavailable" };
+  const df =
+    typeof input.dfFraction === "number" && Number.isFinite(input.dfFraction)
+      ? input.dfFraction
+      : null;
+  if (df == null) return { kind: "unavailable" };
+  return {
+    kind: "class",
+    supplyClass: officialClassifyDaylightSupplyClass(df),
+    dfPercent: df * 100,
+  };
+}
+
+/** Bilingual label for the results strip (English / 中文). Empty when hidden or no-daylight. */
+export function officialDaylightSupplyClassDisplayLabel(
+  display: OfficialDaylightSupplyClassDisplay
+): string {
+  switch (display.kind) {
+    case "hidden":
+    case "no-daylight":
+      return "";
+    case "unavailable":
+      return "Daylight supply class unavailable (recalculate for DF) / 日光供應級別未能判定（重新計算以取得 DF）";
+    case "mixed-classes":
+      return "Daylight supply: mixed (by room) / 日光供應：混合（按房間）";
+    case "class": {
+      const word = officialDaylightSupplyClassWord(display.supplyClass);
+      const [enWord, zhWord] = word.split(" / ");
+      const df = display.dfPercent.toFixed(1);
+      return `Daylight supply: ${enWord} (DF ${df}%) / 日光供應：${zhWord}（DF ${df}%）`;
+    }
+  }
+}
+
+/** Single-language report text; empty when the class line should be omitted. */
+export function officialDaylightSupplyClassReportText(
+  display: OfficialDaylightSupplyClassDisplay,
+  lang: "zh" | "en" | undefined
+): string {
+  const label = officialDaylightSupplyClassDisplayLabel(display);
+  if (!label) return "";
+  const [en, zh] = label.split(" / ");
+  return lang === "zh" ? zh! : en!;
+}
+
+export function officialDaylightSupplyClassDisplayForRoom(
+  settings: OfficialEnergySettings,
+  room: RoomV2,
+  daylight: DaylightResults | null | undefined,
+  lightingStandardId?: string | null
+): OfficialDaylightSupplyClassDisplay {
+  const energy = officialNormalizeEnergySettings(settings);
+  const resolved = officialResolveDaylightDependencyForRoom(
+    energy,
+    room,
+    daylight,
+    lightingStandardId
+  );
+  return officialResolveDaylightSupplyClassDisplay({
+    automaticDaylightDimming: energy.automaticDaylightDimming,
+    source: resolved.source,
+    daylightBasis: resolved.daylightBasis,
+    dfFraction: officialDaylightSupplyDfFraction(daylight),
+  });
+}
+
+/**
+ * Storey / project display for the daylight supply class. Same class across all
+ * DF-based rooms → that class with power-weighted average DF%; mixed classes →
+ * mixed-classes; any daylight-mean basis → unavailable; only no-daylight rooms →
+ * no-daylight. Display only — does not change Fd or energy.
+ */
+export function officialDaylightSupplyClassDisplayForRooms(
+  rooms: RoomV2[],
+  results: ResultsV2,
+  settings: OfficialEnergySettings,
+  options?: { storeyId?: string; lightingStandardId?: string | null }
+): OfficialDaylightSupplyClassDisplay {
+  const energy = officialNormalizeEnergySettings(settings);
+  if (!energy.automaticDaylightDimming) return { kind: "hidden" };
+
+  let anyClass = false;
+  let anyUnavailable = false;
+  let anyNoDaylight = false;
+  let anyAuto = false;
+  const classes = new Set<OfficialDaylightSupplyClass>();
+  let wattsSum = 0;
+  let weightedDf = 0;
+
+  for (const room of rooms) {
+    if (options?.storeyId && room.storeyId !== options.storeyId) continue;
+    const calc = results.byRoomId[room.id];
+    if (!calc) continue;
+    const daylight = results.daylightByRoomId?.[room.id];
+    const display = officialDaylightSupplyClassDisplayForRoom(
+      energy,
+      room,
+      daylight,
+      options?.lightingStandardId
+    );
+    if (display.kind === "hidden") continue;
+    if (display.kind === "no-daylight") {
+      anyNoDaylight = true;
+      continue;
+    }
+    anyAuto = true;
+    if (display.kind === "unavailable" || display.kind === "mixed-classes") {
+      anyUnavailable = true;
+      continue;
+    }
+    anyClass = true;
+    classes.add(display.supplyClass);
+    const watts =
+      typeof calc.summary.totalWatts === "number" && Number.isFinite(calc.summary.totalWatts)
+        ? Math.max(0, calc.summary.totalWatts)
+        : 0;
+    if (watts > 0) {
+      wattsSum += watts;
+      weightedDf += watts * (display.dfPercent / 100);
+    } else {
+      // Still count the DF once so a zero-watt room can show a class alone.
+      wattsSum += 1;
+      weightedDf += display.dfPercent / 100;
+    }
+  }
+
+  if (anyUnavailable) return { kind: "unavailable" };
+  if (anyClass) {
+    if (classes.size > 1) return { kind: "mixed-classes" };
+    const supplyClass = [...classes][0]!;
+    const dfFraction = wattsSum > 0 ? weightedDf / wattsSum : null;
+    if (dfFraction == null) return { kind: "unavailable" };
+    return {
+      kind: "class",
+      supplyClass,
+      dfPercent: dfFraction * 100,
+    };
+  }
+  if (anyNoDaylight || anyAuto) return { kind: "no-daylight" };
+  return { kind: "hidden" };
+}
+
+export function officialProjectDaylightSupplyClassDisplay(
+  scene: ProjectSceneV2,
+  results: ResultsV2
+): OfficialDaylightSupplyClassDisplay {
+  return officialDaylightSupplyClassDisplayForRooms(
+    scene.rooms,
+    results,
+    officialEnergyOf(scene),
+    { lightingStandardId: scene.ui?.lightingStandard }
+  );
+}
+
 export function officialResolveDaylightDependencyForRoom(
   settings: OfficialEnergySettings,
   room: RoomV2,

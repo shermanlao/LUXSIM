@@ -180,6 +180,11 @@ export function reportEnergySettingsLines(
      */
     daylightControlType?: string;
     /**
+     * Display-only daylight supply class (strong/medium/weak/none or unavailable).
+     * Omitted when automatic dimming is off or the room has no daylight.
+     */
+    daylightSupplyClass?: string;
+    /**
      * Occupancy control text (type, and for automatic presence detection the
      * simplified FOC with user-set → effective Fo).
      */
@@ -213,6 +218,15 @@ export function reportEnergySettingsLines(
       `日光依存係數 Fd：${args.daylightDependencyFactor}`
     ),
   ];
+  if (args.daylightSupplyClass) {
+    lines.push(
+      reportText(
+        lang,
+        args.daylightSupplyClass,
+        args.daylightSupplyClass
+      )
+    );
+  }
   if (args.occupancyControl) {
     const idx = lines.findIndex((l) => /^(Occupancy factor Fo: |在室係數 Fo：)/.test(l));
     const occ = reportText(
@@ -343,6 +357,8 @@ export function reportProjectSummaryLines(
     hoursSplit?: string;
     /** Daylight control type text when automatic daylight-linked dimming is on. */
     daylightControlType?: string;
+    /** Display-only daylight supply class line when automatic dimming is on. */
+    daylightSupplyClass?: string;
     /** Occupancy control text. */
     occupancyControl?: string;
     /** Constant illuminance control text. */
@@ -389,6 +405,7 @@ export function reportProjectSummaryLines(
         daylightDependencyFactor: args.daylightDependencyFactor,
         hoursSplit: args.hoursSplit,
         daylightControlType: args.daylightControlType,
+        daylightSupplyClass: args.daylightSupplyClass,
         occupancyControl: args.occupancyControl,
         constantIlluminanceControl: args.constantIlluminanceControl,
       })
@@ -576,6 +593,8 @@ export function reportResultsRows(
     hoursSplit?: string;
     /** Daylight control type text when automatic daylight-linked dimming is on. */
     daylightControlType?: string;
+    /** Display-only daylight supply class line when automatic dimming is on. */
+    daylightSupplyClass?: string;
     /** Occupancy control text. */
     occupancyControl?: string;
     /** Constant illuminance control text. */
@@ -620,6 +639,7 @@ export function reportResultsRows(
         daylightDependencyFactor: args.daylightDependencyFactor,
         hoursSplit: args.hoursSplit,
         daylightControlType: args.daylightControlType,
+        daylightSupplyClass: args.daylightSupplyClass,
         occupancyControl: args.occupancyControl,
         constantIlluminanceControl: args.constantIlluminanceControl,
       })
