@@ -937,6 +937,11 @@ describe("official lighting energy guide", () => {
     expect(guide).toMatch(/automatic daylight-linked dimming/i);
     expect(guide).toMatch(/自動日光聯動調光/);
     expect(guide).toMatch(/user-settable only/i);
+    expect(guide).toMatch(/automaticDaylightDimming/);
+    expect(guide).toMatch(/FDS = γ × 0\.8|FDS = γ × 0.8/);
+    expect(guide).toMatch(/FDC = 0\.9|FDC = 0.9/);
+    expect(guide).toMatch(/no calculated daylight/i);
+    expect(guide).toMatch(/尚未計算日光/);
     expect(guide).toMatch(/project-summary chapter/i);
     expect(guide).toMatch(/專案摘要章節/);
     expect(guide).toMatch(/when no room is selected/i);
@@ -950,7 +955,9 @@ describe("official lighting energy guide", () => {
     expect(existsSync(path.join(process.cwd(), "public/docs/guide/lighting-energy.svg"))).toBe(true);
     const figure = read("public/docs/guide/lighting-energy.svg");
     expect(figure).toMatch(/Fo × Fc × Fd/);
-    expect(figure).toMatch(/no automatic daylight dimming/i);
+    expect(figure).toMatch(/Optional automatic daylight dimming/i);
+    expect(figure).toMatch(/Fd = 1 − FDS × FDC from daylight/i);
+    expect(figure).toMatch(/No daylight room keeps user-set Fd/i);
   });
 });
 

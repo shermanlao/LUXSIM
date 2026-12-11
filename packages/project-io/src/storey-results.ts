@@ -8,12 +8,20 @@ import {
   DEFAULT_OCCUPANCY_FACTOR,
   clampAnnualOperatingHours,
   clampOfficialEnergyFactor,
+  officialLightingEnergyMetrics,
+  officialNormalizeEnergySettings,
+  officialResolveDaylightDependencyForRoom,
 } from "./official-energy";
-import type { ResultsV2, RoomV2 } from "./types";
+import type { OfficialEnergySettings, ResultsV2, RoomV2 } from "./types";
 
 export type StoreyResultsAggregate = {
   results: CalcResults;
   maintenanceFactor: number;
+};
+
+export type AggregateStoreyEnergyContext = {
+  settings: OfficialEnergySettings;
+  lightingStandardId?: string | null;
 };
 
 /**
@@ -21,13 +29,18 @@ export type StoreyResultsAggregate = {
  * is selected. Ēm is area-weighted, Emin is the lowest room Emin, Uo is
  * Emin/Ēm, LPD is total watts over total area, and UGR is the highest
  * room UGR (assist only — UGR is not physically additive).
+ *
+ * When energyContext is supplied and automatic daylight-linked dimming is on,
+ * each room uses its derived Fd (or the user-set Fd when that room has no
+ * daylight). Otherwise the last room's meta Fd / the user-set project Fd is used.
  */
 export function aggregateStoreyResults(
   rooms: RoomV2[],
   results: ResultsV2,
-  storeyId: string
+  storeyId: string,
+  energyContext?: AggregateStoreyEnergyContext
 ): StoreyResultsAggregate | null {
-  const parts: { summary: CalcResults["summary"]; meta: CalcResults["meta"]; area: number; mf: number }[] = [];
+  const parts: { summary: CalcResults["summary"]; meta: CalcResults["meta"]; area: number; mf: number; room: RoomV2 }[] = [];
 
   for (const room of rooms) {
     if (room.storeyId !== storeyId) continue;
@@ -39,7 +52,7 @@ export function aggregateStoreyResults(
       maintenanceFactor: room.calc.maintenanceFactor,
       mfBreakdown: room.calc.mfBreakdown,
     }).mf;
-    parts.push({ summary: res.summary, meta: res.meta, area, mf });
+    parts.push({ summary: res.summary, meta: res.meta, area, mf, room });
   }
 
   if (!parts.length) return null;
@@ -55,36 +68,83 @@ export function aggregateStoreyResults(
   const hoursList = parts
     .map((p) => p.meta.annualOperatingHours)
     .filter((h): h is number => typeof h === "number" && Number.isFinite(h));
+  const energy = energyContext
+    ? officialNormalizeEnergySettings(energyContext.settings)
+    : null;
   const annualOperatingHours = clampAnnualOperatingHours(
-    hoursList.length ? hoursList[hoursList.length - 1]! : DEFAULT_ANNUAL_OPERATING_HOURS
+    energy?.annualOperatingHours ??
+      (hoursList.length ? hoursList[hoursList.length - 1]! : DEFAULT_ANNUAL_OPERATING_HOURS)
   );
   const foList = parts
     .map((p) => p.meta.occupancyFactor)
     .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
   const occupancyFactor = clampOfficialEnergyFactor(
-    foList.length ? foList[foList.length - 1]! : DEFAULT_OCCUPANCY_FACTOR,
+    energy?.occupancyFactor ??
+      (foList.length ? foList[foList.length - 1]! : DEFAULT_OCCUPANCY_FACTOR),
     DEFAULT_OCCUPANCY_FACTOR
   );
   const fcList = parts
     .map((p) => p.meta.constantIlluminanceFactor)
     .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
   const constantIlluminanceFactor = clampOfficialEnergyFactor(
-    fcList.length ? fcList[fcList.length - 1]! : DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+    energy?.constantIlluminanceFactor ??
+      (fcList.length ? fcList[fcList.length - 1]! : DEFAULT_CONSTANT_ILLUMINANCE_FACTOR),
     DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
   );
-  const fdList = parts
-    .map((p) => p.meta.daylightDependencyFactor)
-    .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
-  const daylightDependencyFactor = clampOfficialEnergyFactor(
-    fdList.length ? fdList[fdList.length - 1]! : DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
-    DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
-  );
-  const annualEnergyKwh =
-    totalWatts > 0
-      ? (totalWatts * annualOperatingHours * occupancyFactor * constantIlluminanceFactor * daylightDependencyFactor) / 1000
-      : null;
-  const leni =
-    annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
+
+  let daylightDependencyFactor: number;
+  let annualEnergyKwh: number | null;
+  let leni: number | null;
+
+  if (energy?.automaticDaylightDimming) {
+    let energySum = 0;
+    let wattsForFd = 0;
+    let weightedFd = 0;
+    for (const p of parts) {
+      const watts = p.summary.totalWatts;
+      const daylight = results.daylightByRoomId?.[p.room.id];
+      const resolved = officialResolveDaylightDependencyForRoom(
+        energy,
+        p.room,
+        daylight,
+        energyContext?.lightingStandardId
+      );
+      const m = officialLightingEnergyMetrics(
+        watts,
+        0,
+        annualOperatingHours,
+        occupancyFactor,
+        constantIlluminanceFactor,
+        resolved.daylightDependencyFactor
+      );
+      if (watts > 0) {
+        wattsForFd += watts;
+        weightedFd += watts * resolved.daylightDependencyFactor;
+        energySum += m.annualEnergyKwh ?? 0;
+      }
+    }
+    daylightDependencyFactor = clampOfficialEnergyFactor(
+      wattsForFd > 0 ? weightedFd / wattsForFd : energy.daylightDependencyFactor,
+      DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+    );
+    annualEnergyKwh = totalWatts > 0 ? energySum : null;
+    leni = annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
+  } else {
+    const fdList = parts
+      .map((p) => p.meta.daylightDependencyFactor)
+      .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
+    daylightDependencyFactor = clampOfficialEnergyFactor(
+      energy?.daylightDependencyFactor ??
+        (fdList.length ? fdList[fdList.length - 1]! : DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR),
+      DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+    );
+    annualEnergyKwh =
+      totalWatts > 0
+        ? (totalWatts * annualOperatingHours * occupancyFactor * constantIlluminanceFactor * daylightDependencyFactor) / 1000
+        : null;
+    leni =
+      annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
+  }
   const ugrs = parts
     .map((p) => p.summary.ugr)
     .filter((u): u is number => u != null && Number.isFinite(u));

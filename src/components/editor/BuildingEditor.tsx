@@ -37,10 +37,14 @@ import {
   officialClampWindowOffsetM,
   officialDaylightOf,
   officialEnergyOf,
+  officialResolveDaylightDependencyForRoom,
+  officialEffectiveDaylightDependencyFactorForRooms,
   DEFAULT_ANNUAL_OPERATING_HOURS,
+  DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING,
   DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
   DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   DEFAULT_OCCUPANCY_FACTOR,
+  formatOfficialDaylightDependencyFactor,
   parseOfficialAnnualOperatingHoursInput,
   parseOfficialEnergyFactorInput,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
@@ -802,13 +806,14 @@ export function BuildingEditor({
     ? officialTiltedCalcSurfacesForRoom(scene, activeRoom.id)
     : [];
   const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
-  const storeyAggregate = useMemo(
-    () =>
-      activeRoom
-        ? null
-        : aggregateStoreyResults(scene.rooms, results, scene.ui.activeStoreyId),
-    [activeRoom, scene.rooms, results, scene.ui.activeStoreyId]
-  );
+  const energySettings = officialEnergyOf(scene);
+  const storeyAggregate = useMemo(() => {
+    if (activeRoom) return null;
+    return aggregateStoreyResults(scene.rooms, results, scene.ui.activeStoreyId, {
+      settings: officialEnergyOf(scene),
+      lightingStandardId: scene.ui.lightingStandard,
+    });
+  }, [activeRoom, scene, results]);
   const activeResults = activeRoom ? results.byRoomId[activeRoom.id] ?? null : null;
   const activeDaylightResults = activeRoom
     ? results.daylightByRoomId?.[activeRoom.id] ?? null
@@ -818,7 +823,27 @@ export function BuildingEditor({
     : null;
   const stripResults = activeResults ?? storeyAggregate?.results ?? null;
   const daylightSettings = officialDaylightOf(scene);
-  const energySettings = officialEnergyOf(scene);
+  const stripFdResolution = useMemo(() => {
+    const energy = officialEnergyOf(scene);
+    if (activeRoom) {
+      return officialResolveDaylightDependencyForRoom(
+        energy,
+        activeRoom,
+        activeDaylightResults,
+        scene.ui.lightingStandard
+      );
+    }
+    return officialEffectiveDaylightDependencyFactorForRooms(
+      scene.rooms,
+      results,
+      energy,
+      {
+        storeyId: scene.ui.activeStoreyId,
+        lightingStandardId: scene.ui.lightingStandard,
+      }
+    );
+  }, [activeRoom, activeDaylightResults, results, scene]);
+  const stripDaylightDependencyFactor = stripFdResolution.daylightDependencyFactor;
   const en12464Check = useMemo(() => {
     if (!activeRoom || !activeResults) return null;
     return evaluateEn12464({
@@ -5138,7 +5163,10 @@ export function BuildingEditor({
     ? (scene.storeys.find((st) => st.id === reviewSelection.id) ?? null)
     : null;
   const reviewStoreyAggregate = mobileReview && reviewSelection?.scope === "storey"
-    ? aggregateStoreyResults(scene.rooms, results, reviewSelection.id)
+    ? aggregateStoreyResults(scene.rooms, results, reviewSelection.id, {
+        settings: energySettings,
+        lightingStandardId: scene.ui.lightingStandard,
+      })
     : null;
   const reviewStripResults = mobileReview
     ? (reviewStripRoom
@@ -7882,8 +7910,39 @@ export function BuildingEditor({
                   }}
                   data-energy-constant-illuminance-factor=""
                 />
+                <label className="flex items-center gap-2 text-xs" htmlFor="officialAutomaticDaylightDimming">
+                  <input
+                    id="officialAutomaticDaylightDimming"
+                    type="checkbox"
+                    className="accent-[var(--accent)]"
+                    disabled={readOnly}
+                    checked={
+                      energySettings.automaticDaylightDimming ?? DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING
+                    }
+                    onChange={(e) => {
+                      const automaticDaylightDimming = e.target.checked;
+                      patchScene((s) => ({
+                        ...s,
+                        energy: {
+                          ...officialEnergyOf(s),
+                          automaticDaylightDimming,
+                        },
+                      }));
+                    }}
+                    data-energy-automatic-daylight-dimming=""
+                  />
+                  <span>
+                    {tx(
+                      "Automatic daylight-linked dimming / 自動日光聯動調光"
+                    )}
+                  </span>
+                </label>
                 <label className="label" htmlFor="officialDaylightDependencyFactor">
-                  {tx("Daylight dependency factor Fd / 日光依存係數 Fd")}
+                  {tx(
+                    energySettings.automaticDaylightDimming
+                      ? "User-set Fd (fallback) / 使用者 Fd（後備）"
+                      : "Daylight dependency factor Fd / 日光依存係數 Fd"
+                  )}
                 </label>
                 <OfficialEnergyClampInput
                   readOnly={readOnly}
@@ -7913,9 +7972,23 @@ export function BuildingEditor({
                   }}
                   data-energy-daylight-dependency-factor=""
                 />
+                <p className="text-[10px] text-[var(--muted)]" data-energy-fd-effective="">
+                  {tx("Effective Fd / 有效 Fd")}
+                  {": "}
+                  {formatOfficialDaylightDependencyFactor(stripDaylightDependencyFactor)}
+                  {stripFdResolution.source === "automatic-daylight"
+                    ? tx(
+                        " (from daylight) / （由日光推導）"
+                      )
+                    : stripFdResolution.source === "user-fallback-no-daylight"
+                      ? tx(
+                          " (no daylight — user Fd) / （未有日光 — 用使用者 Fd）"
+                        )
+                      : tx(" (user-set) / （使用者設定）")}
+                </p>
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
-                    "Official defaults: 2500 h/a, Fo 1.0, Fc 1.0, Fd 1.0. Annual energy = installed power × hours × Fo × Fc × Fd ÷ 1000 (kWh/a). Simplified LENI = annual energy ÷ floor area (kWh/m²·a). Installed power and LPD are not multiplied by Fo/Fc/Fd. Fd is user-settable only; automatic daylight-linked dimming is not computed in this assessment. View-only cannot edit these fields. / 官方預設：2500 小時／年、Fo 1.0、Fc 1.0、Fd 1.0。年能耗＝裝置功率×時數×Fo×Fc×Fd÷1000（kWh／年）。簡化 LENI＝年能耗÷樓面面積（kWh／m²·年）。裝置功率與 LPD 不乘 Fo／Fc／Fd。Fd 只可由使用者設定；本評估不會自動計算日光聯動調光。唯讀不能改這些欄位。"
+                    "Official defaults: 2500 h/a, Fo 1.0, Fc 1.0, Fd 1.0; automatic daylight-linked dimming off. Annual energy = installed power × hours × Fo × Fc × Fd ÷ 1000 (kWh/a). Simplified LENI = annual energy ÷ floor area (kWh/m²·a). Installed power and LPD are not multiplied by Fo/Fc/Fd. When automatic daylight-linked dimming is on, Fd is derived from each room's calculated daylight (simplified EN 15193-style); rooms without daylight keep the user-set Fd. Not a full EN 15193 / DIN V 18599 model. View-only cannot edit these fields. / 官方預設：2500 小時／年、Fo 1.0、Fc 1.0、Fd 1.0；自動日光聯動調光關閉。年能耗＝裝置功率×時數×Fo×Fc×Fd÷1000（kWh／年）。簡化 LENI＝年能耗÷樓面面積（kWh／m²·年）。裝置功率與 LPD 不乘 Fo／Fc／Fd。開啟自動日光聯動調光時，Fd 由各房已計算日光以簡化 EN 15193 方式推導；未有日光的房間沿用使用者 Fd。不是完整 EN 15193／DIN V 18599 模型。唯讀不能改這些欄位。"
                   )}
                 </p>
               </div>
@@ -8484,7 +8557,8 @@ export function BuildingEditor({
         annualOperatingHours={energySettings.annualOperatingHours}
         occupancyFactor={energySettings.occupancyFactor}
         constantIlluminanceFactor={energySettings.constantIlluminanceFactor}
-        daylightDependencyFactor={energySettings.daylightDependencyFactor}
+        daylightDependencyFactor={stripDaylightDependencyFactor}
+        daylightDependencySource={stripFdResolution.source}
         maintenanceFactor={
           reviewSelectedRow?.mf
             ?? (stripRoomForDisplay
@@ -8519,7 +8593,8 @@ export function BuildingEditor({
         annualOperatingHours={energySettings.annualOperatingHours}
         occupancyFactor={energySettings.occupancyFactor}
         constantIlluminanceFactor={energySettings.constantIlluminanceFactor}
-        daylightDependencyFactor={energySettings.daylightDependencyFactor}
+        daylightDependencyFactor={stripDaylightDependencyFactor}
+        daylightDependencySource={stripFdResolution.source}
         maintenanceFactor={
           stripRoomForDisplay
             ? resolveMaintenanceFactor({

@@ -9,9 +9,11 @@ import {
   calculateSceneRoomTiltedCalcSurfaces,
   clipResultsToPolygon,
   combineElectricAndDaylight,
+  applyOfficialEnergyFactorsToCalcResults,
   findOfficialDoorRoomCouplings,
   officialEnergyOf,
   officialDaylightIncluded,
+  officialResolveDaylightDependencyForRoom,
   roomToCalcOptions,
   solveDoorCoupledRadiosityByRoom,
   worldLuminairesForRoom,
@@ -391,6 +393,23 @@ export async function runClientCalcForRooms(
     } else {
       delete nextDaylight[room.id];
       delete nextCombined[room.id];
+    }
+
+    // Re-apply energy after daylight so automatic daylight-linked dimming can
+    // use this pass's daylight. Rooms without daylight keep the user-set Fd.
+    if (nextByRoom[room.id]) {
+      const energySettings = officialEnergyOf(scene);
+      const resolved = officialResolveDaylightDependencyForRoom(
+        energySettings,
+        room,
+        nextDaylight[room.id],
+        scene.ui?.lightingStandard
+      );
+      nextByRoom[room.id] = applyOfficialEnergyFactorsToCalcResults(
+        nextByRoom[room.id]!,
+        energySettings,
+        resolved.daylightDependencyFactor
+      );
     }
   }
 

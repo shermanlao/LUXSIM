@@ -30,6 +30,8 @@ type Props = {
   constantIlluminanceFactor?: number;
   /** Official daylight dependency factor Fd (0–1). */
   daylightDependencyFactor?: number;
+  /** How the strip Fd was obtained (user-set, derived, or fallback). */
+  daylightDependencySource?: "user" | "automatic-daylight" | "user-fallback-no-daylight";
   /** When set, replaces the editor "run Calc" hint (used on the phone review path). */
   emptyHint?: string;
   /** Wall surface summaries for the active room (optional; workplane metrics stay). */
@@ -62,6 +64,7 @@ export function EditorResultsStrip({
   occupancyFactor = DEFAULT_OCCUPANCY_FACTOR,
   constantIlluminanceFactor = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
   daylightDependencyFactor = DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
+  daylightDependencySource = "user",
   emptyHint,
   wallResults = null,
   taskAreaResults = null,
@@ -151,6 +154,19 @@ export function EditorResultsStrip({
           label="LENI"
           value={s ? energyMetric.leni : "—"}
           sub={tx("simplified / 簡化")}
+        />
+        <Metric
+          label={tx("Fd / 日光依存")}
+          value={s ? daylightDependencyFactor.toFixed(2) : "—"}
+          sub={
+            !s
+              ? undefined
+              : daylightDependencySource === "automatic-daylight"
+                ? tx("from daylight / 由日光推導")
+                : daylightDependencySource === "user-fallback-no-daylight"
+                  ? tx("no daylight · user Fd / 未有日光 · 使用者 Fd")
+                  : tx("user-set / 使用者設定")
+          }
         />
         {en12464Check && (
           <Metric

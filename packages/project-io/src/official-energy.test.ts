@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  AUTOMATIC_DAYLIGHT_CONTROL_FACTOR,
+  AUTOMATIC_DAYLIGHT_SUPPLY_CAP,
   DEFAULT_ANNUAL_OPERATING_HOURS,
+  DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING,
   DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
   DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
+  DEFAULT_MAINTAINED_TARGET_LUX,
   DEFAULT_OCCUPANCY_FACTOR,
   clampAnnualOperatingHours,
   clampOfficialEnergyFactor,
@@ -13,6 +17,7 @@ import {
   formatLeni,
   officialLightingEnergyMetrics,
   officialNormalizeEnergySettings,
+  officialResolveDaylightDependencyFactor,
   resultsStripEnergyMetrics,
 } from "./official-energy";
 
@@ -22,28 +27,33 @@ describe("official lighting energy", () => {
     expect(DEFAULT_OCCUPANCY_FACTOR).toBe(1);
     expect(DEFAULT_CONSTANT_ILLUMINANCE_FACTOR).toBe(1);
     expect(DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR).toBe(1);
+    expect(DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING).toBe(false);
     const normalized = officialNormalizeEnergySettings(undefined);
     expect(normalized.annualOperatingHours).toBe(2500);
     expect(normalized.occupancyFactor).toBe(1);
     expect(normalized.constantIlluminanceFactor).toBe(1);
     expect(normalized.daylightDependencyFactor).toBe(1);
+    expect(normalized.automaticDaylightDimming).toBe(false);
     expect(officialNormalizeEnergySettings({}).occupancyFactor).toBe(1);
     expect(officialNormalizeEnergySettings({}).constantIlluminanceFactor).toBe(1);
     expect(officialNormalizeEnergySettings({}).daylightDependencyFactor).toBe(1);
+    expect(officialNormalizeEnergySettings({}).automaticDaylightDimming).toBe(false);
   });
 
-  it("persists occupancy, constant-illuminance, and daylight-dependency factors", () => {
+  it("persists occupancy, constant-illuminance, daylight-dependency, and auto-dimming", () => {
     const normalized = officialNormalizeEnergySettings({
       annualOperatingHours: 2000,
       occupancyFactor: 0.8,
       constantIlluminanceFactor: 0.9,
       daylightDependencyFactor: 0.7,
+      automaticDaylightDimming: true,
     });
     expect(normalized).toEqual({
       annualOperatingHours: 2000,
       occupancyFactor: 0.8,
       constantIlluminanceFactor: 0.9,
       daylightDependencyFactor: 0.7,
+      automaticDaylightDimming: true,
     });
   });
 
@@ -168,5 +178,61 @@ describe("official lighting energy", () => {
     expect(m.annualEnergyKwh).toBeCloseTo(100);
     expect(m.lpd).toBeNull();
     expect(m.leni).toBeNull();
+  });
+
+  it("keeps user-set Fd when automatic daylight-linked dimming is off", () => {
+    const r = officialResolveDaylightDependencyFactor({
+      automaticDaylightDimming: false,
+      userDaylightDependencyFactor: 0.7,
+      daylightMeanLux: 400,
+      maintainedTargetLux: 500,
+    });
+    expect(r.source).toBe("user");
+    expect(r.daylightDependencyFactor).toBe(0.7);
+    expect(r.daylightSupplyFactor).toBeNull();
+  });
+
+  it("falls back to user-set Fd when automatic dimming is on but daylight is missing", () => {
+    const r = officialResolveDaylightDependencyFactor({
+      automaticDaylightDimming: true,
+      userDaylightDependencyFactor: 0.85,
+      maintainedTargetLux: 500,
+    });
+    expect(r.source).toBe("user-fallback-no-daylight");
+    expect(r.daylightDependencyFactor).toBe(0.85);
+  });
+
+  it("derives Fd from daylight with simplified EN 15193-style FDS×FDC", () => {
+    expect(DEFAULT_MAINTAINED_TARGET_LUX).toBe(500);
+    expect(AUTOMATIC_DAYLIGHT_SUPPLY_CAP).toBe(0.8);
+    expect(AUTOMATIC_DAYLIGHT_CONTROL_FACTOR).toBe(0.9);
+    // Ēd = Em → γ = 1 → FDS = 0.8 → Fd = 1 − 0.72 = 0.28
+    const full = officialResolveDaylightDependencyFactor({
+      automaticDaylightDimming: true,
+      userDaylightDependencyFactor: 1,
+      daylightMeanLux: 500,
+      maintainedTargetLux: 500,
+    });
+    expect(full.source).toBe("automatic-daylight");
+    expect(full.daylightRatio).toBeCloseTo(1);
+    expect(full.daylightSupplyFactor).toBeCloseTo(0.8);
+    expect(full.daylightControlFactor).toBeCloseTo(0.9);
+    expect(full.daylightDependencyFactor).toBeCloseTo(0.28);
+    // Ēd = 0 → Fd = 1
+    const dark = officialResolveDaylightDependencyFactor({
+      automaticDaylightDimming: true,
+      userDaylightDependencyFactor: 0.5,
+      daylightMeanLux: 0,
+      maintainedTargetLux: 500,
+    });
+    expect(dark.daylightDependencyFactor).toBeCloseTo(1);
+    // half target → γ = 0.5 → FDS = 0.4 → Fd = 1 − 0.36 = 0.64
+    const half = officialResolveDaylightDependencyFactor({
+      automaticDaylightDimming: true,
+      userDaylightDependencyFactor: 1,
+      daylightMeanLux: 250,
+      maintainedTargetLux: 500,
+    });
+    expect(half.daylightDependencyFactor).toBeCloseTo(0.64);
   });
 });

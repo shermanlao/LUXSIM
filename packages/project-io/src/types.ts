@@ -171,10 +171,18 @@ export interface OfficialEnergySettings {
   /**
    * Daylight dependency factor Fd (0–1). Official default 1.0.
    * Multiplies annual energy and simplified LENI; not installed power or LPD.
-   * User-settable only — not computed from daylight results. Automatic
-   * daylight-linked dimming / control simulation is not in this increment.
+   * When automaticDaylightDimming is false, this user-set value is used for every room.
+   * When automaticDaylightDimming is true, rooms with calculated daylight derive Fd
+   * from that daylight (simplified EN 15193-style); rooms without daylight keep this
+   * user-set value as the fallback. Not a full EN 15193 / DIN V 18599 model.
    */
   daylightDependencyFactor: number;
+  /**
+   * When true, derive Fd from each room's already calculated daylight (daylight Em /
+   * DF relative to the maintained target) using the official simplified daylight-
+   * dependency method. Default false — keeps existing user-set Fd behaviour.
+   */
+  automaticDaylightDimming: boolean;
 }
 
 /**

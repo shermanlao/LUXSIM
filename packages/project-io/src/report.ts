@@ -10,6 +10,8 @@ import {
   formatLeni,
   officialEnergyOf,
   officialLightingEnergyMetrics,
+  officialProjectLightingEnergyMetrics,
+  officialResolveDaylightDependencyForRoom,
 } from "./official-energy";
 import { aggregateStoreyResults } from "./storey-results";
 import { falseColorBarTicks, luxToGrey, luxToRgb, normalizeFalseColorMapping, OFFICIAL_FALSE_COLOR_SCALE, type FalseColorScale } from "./isolux-map";
@@ -748,13 +750,11 @@ class ReportPdfBuilder {
     const agg = aggregateProjectLuminaires(scene, photometry, wattsById);
     const totals = projectTotals(agg);
     const energySettings = officialEnergyOf(scene);
-    const energy = officialLightingEnergyMetrics(
+    const energy = officialProjectLightingEnergyMetrics(
+      scene,
+      results,
       totals.totalWatts,
-      totalArea,
-      energySettings.annualOperatingHours,
-      energySettings.occupancyFactor,
-      energySettings.constantIlluminanceFactor,
-      energySettings.daylightDependencyFactor
+      totalArea
     );
     const lang = this.reportLang();
     const lines = reportProjectSummaryLines(lang, {
@@ -778,7 +778,10 @@ class ReportPdfBuilder {
     const storeyEnergy = reportStoreyEnergySectionLines(
       lang,
       scene.storeys.map((storey) => {
-        const storeyAgg = aggregateStoreyResults(scene.rooms, results, storey.id);
+        const storeyAgg = aggregateStoreyResults(scene.rooms, results, storey.id, {
+          settings: energySettings,
+          lightingStandardId: scene.ui?.lightingStandard,
+        });
         if (!storeyAgg) {
           return { storeyName: storey.name || reportStoreyFallback(lang), calculated: false };
         }
@@ -1445,13 +1448,19 @@ class ReportPdfBuilder {
       const lpd = summary.lpd;
       const mf = roomMaintenanceFactor(room);
       const energySettings = officialEnergyOf(this.input.scene);
+      const resolvedFd = officialResolveDaylightDependencyForRoom(
+        energySettings,
+        room,
+        daylight,
+        this.input.scene.ui?.lightingStandard
+      );
       const energy = officialLightingEnergyMetrics(
         summary.totalWatts,
         summary.areaM2,
         energySettings.annualOperatingHours,
         energySettings.occupancyFactor,
         energySettings.constantIlluminanceFactor,
-        energySettings.daylightDependencyFactor
+        resolvedFd.daylightDependencyFactor
       );
       rows.push(
         ...reportResultsRows(lang, {
