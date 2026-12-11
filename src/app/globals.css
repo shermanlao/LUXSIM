@@ -13,6 +13,21 @@
   --warn: #9a6b12;
   --font-display: "Fraunces", Georgia, serif;
   --font-body: "Source Sans 3", "Segoe UI", sans-serif;
+  /* Official chrome stacking (not a z-index arms race with modal layers).
+     Header and editor chrome sit above the plan/canvas; the fixed fullscreen
+     plan viewport is 100. Docked left/right rails sit above that viewport
+     (101) so Calculation property clicks are not stolen. Floating HelpTips
+     and the Account menu sit above the fullscreen plan (110). Official
+     modal/wait backdrops stay at 200–210. Fullscreen also lifts .cad-body
+     so Exit fullscreen is not trapped under the site header. Desktop
+     (≥1101px) keeps side gutters; narrow stacked layout (≤1100px) keeps
+     matching top/bottom gutters so stacked rails stay clickable. */
+  --official-stack-editor: 0;
+  --official-stack-chrome: 20;
+  --official-stack-header: 40;
+  --official-stack-fullscreen: 100;
+  --official-stack-fullscreen-rails: 101;
+  --official-stack-popover: 110;
 }
 
 @theme inline {
@@ -127,4 +142,2982 @@ a {
   color: #5c4710;
   padding: 0.75rem 0.9rem;
   font-size: 0.88rem;
+}
+
+/* Editor workspace chrome (LUXSIM-branded; not third-party CAD clone) */
+.editor-shell {
+  min-height: calc(100dvh - 7.5rem);
+}
+
+.editor-toolbar {
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 88%, white);
+  border-radius: 2px;
+  padding: 0.65rem 0.85rem;
+}
+
+.editor-workspace {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) minmax(260px, 300px);
+  gap: 0;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+@media (max-width: 1024px) {
+  .editor-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+.editor-rail {
+  background: var(--bg-deep);
+  color: #e8eef2;
+  border-right: 1px solid color-mix(in srgb, var(--bg-deep) 80%, var(--accent-2));
+  padding: 0.75rem;
+  overflow-y: auto;
+  max-height: calc(100dvh - 10rem);
+}
+
+.editor-rail .label {
+  color: #9fb0bb;
+}
+
+.editor-rail .btn-secondary {
+  border-color: #3d5563;
+  color: #e8eef2;
+  background: #162630;
+}
+
+.editor-rail .btn-secondary:hover {
+  background: #1f3542;
+}
+
+.editor-rail .btn-accent {
+  border-color: var(--accent);
+}
+
+.editor-rail .input {
+  background: #12202a;
+  border-color: #3d5563;
+  color: #f0f4f6;
+}
+
+.editor-center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #dfe8ed;
+}
+
+.editor-viewbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--ink) 92%, var(--accent-2));
+  color: #eef3f6;
+  flex-shrink: 0;
+}
+
+.editor-viewbar .view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.editor-viewbar .view-tab:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.editor-viewbar .view-tab.is-active {
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 70%, white);
+  color: #fff;
+}
+
+.editor-view-cluster {
+  position: absolute;
+  top: 0.55rem;
+  left: 0.55rem;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  pointer-events: none;
+  max-width: calc(100% - 1.1rem);
+}
+
+.editor-view-cluster > * {
+  pointer-events: auto;
+}
+
+.editor-view-cluster .editor-viewbar {
+  border: 1px solid #2a3842;
+  border-radius: 4px;
+  background: rgba(15, 23, 29, 0.92);
+  padding: 0.2rem 0.25rem;
+  gap: 0.2rem;
+  flex-wrap: wrap;
+}
+
+.editor-view-cluster .editor-viewbar__fullscreen {
+  margin-left: 0.15rem;
+  /* Light treatment on the dark floating viewbar; do not darken btn-secondary. */
+  color: #eef3f6;
+  border-color: rgba(238, 243, 246, 0.55);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.editor-view-cluster .editor-viewbar__fullscreen:hover {
+  color: #fff;
+  border-color: rgba(238, 243, 246, 0.75);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.editor-view-cluster .editor-viewbar {
+  flex-wrap: nowrap;
+}
+
+.editor-viewbar__pop-triggers {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.15rem;
+}
+
+.editor-viewbar__pop-btn.is-draft-cue {
+  border-style: dashed;
+}
+
+.editor-view-popover {
+  position: fixed;
+  z-index: var(--official-stack-popover);
+  width: min(22rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.65rem;
+  background: rgba(15, 23, 29, 0.96);
+  color: #e8eef2;
+  border: 1px solid #2a3842;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.calc-props-group > summary {
+  list-style: disclosure-closed;
+}
+
+.calc-props-group[open] > summary {
+  list-style: disclosure-open;
+}
+
+/* Lift the editor body stacking context above the site header while the
+   official fullscreen viewport is open, so Exit fullscreen receives clicks.
+   Docked rails sit above the fixed plan; HelpTips/Account (popover) sit above
+   the plan; official modal/wait backdrops (200–210) stay above those. */
+body.official-editor-fullscreen .cad-body {
+  z-index: var(--official-stack-fullscreen);
+}
+
+.editor-fullscreen-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: var(--official-stack-fullscreen);
+  background: #0f1c24;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Do not let the fixed plan cover the docked Building / Calculation rails.
+   Clicks on Calculation property controls must hit the rail, not the plan.
+   View-cluster (Exit fullscreen) stays in the centre column, still clickable. */
+body.official-editor-fullscreen .cad-left,
+body.official-editor-fullscreen .cad-right {
+  position: relative;
+  z-index: var(--official-stack-fullscreen-rails);
+  pointer-events: auto;
+}
+
+/* Desktop grid: keep the fixed viewport inside the centre column gutters so
+   it does not paint over the rails (z-index alone is not enough for hit tests
+   when the fixed box is inset:0). */
+@media (min-width: 1101px) {
+  body.official-editor-fullscreen .cad-body:not(.cad-body--no-left):not(.cad-body--min-left) .editor-fullscreen-viewport {
+    left: 248px;
+  }
+  body.official-editor-fullscreen .cad-body.cad-body--min-left .editor-fullscreen-viewport {
+    left: 28px;
+  }
+  body.official-editor-fullscreen .cad-body:not(.cad-body--no-right):not(.cad-body--min-right) .editor-fullscreen-viewport {
+    right: 288px;
+  }
+  body.official-editor-fullscreen .cad-body.cad-body--min-right .editor-fullscreen-viewport {
+    right: 28px;
+  }
+}
+
+/* Narrow stacked layout (≤1100px): rails sit above/below the centre canvas.
+   Match those stacked row caps with top/bottom gutters so the fixed plan does
+   not cover Building / Calculation controls. Side gutters stay desktop-only. */
+@media (max-width: 1100px) {
+  body.official-editor-fullscreen .cad-body:not(.cad-body--no-left):not(.cad-body--min-left) .editor-fullscreen-viewport {
+    top: 11rem;
+  }
+  body.official-editor-fullscreen .cad-body.cad-body--min-left .editor-fullscreen-viewport {
+    top: 28px;
+  }
+  body.official-editor-fullscreen .cad-body:not(.cad-body--no-right):not(.cad-body--min-right) .editor-fullscreen-viewport {
+    bottom: 14rem;
+  }
+  body.official-editor-fullscreen .cad-body.cad-body--min-right .editor-fullscreen-viewport {
+    bottom: 28px;
+  }
+}
+
+
+.falsecolor-scale-apply-prompt {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(34rem, calc(100% - 1.5rem));
+  padding: 1.35rem 1.8rem 1.45rem;
+  border: 1px solid #2a3842;
+  border-radius: 10px;
+  background: rgba(15, 23, 29, 0.94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  color: #e8eef2;
+  text-align: center;
+}
+
+.falsecolor-scale-apply-prompt__title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.falsecolor-scale-apply-prompt__title-zh {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  color: #c5d0d6;
+}
+
+.falsecolor-scale-apply-prompt__apply {
+  margin-top: 0.15rem;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.6rem 1.45rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+  background: #c45c26;
+  color: #f5f7f8;
+  cursor: pointer;
+}
+
+.falsecolor-scale-apply-prompt__apply:hover {
+  background: #d56a30;
+}
+
+.isoline-levels-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 22rem;
+  padding: 0.4rem 0.5rem 0.5rem;
+  border: 1px solid #2a3842;
+  border-radius: 4px;
+  background: rgba(15, 23, 29, 0.92);
+}
+
+.isoline-levels-controls__label {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: #c5d0d6;
+}
+
+.isoline-levels-controls__list,
+.isoline-levels-controls__presets {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.isoline-levels-controls__row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.isoline-levels-controls__row--wrap {
+  flex-wrap: wrap;
+}
+
+.isoline-levels-controls__input,
+.isoline-levels-controls__select {
+  min-width: 0;
+  flex: 1;
+  height: 1.7rem;
+  padding: 0 0.4rem;
+  font-size: 11px;
+  color: #e8eef2;
+  background: #12202a;
+  border: 1px solid #4a6270;
+  border-radius: 3px;
+}
+
+.isoline-levels-controls__input--name {
+  min-width: 7rem;
+}
+
+.isoline-levels-controls__unit {
+  font-size: 10px;
+  color: #8aa0ad;
+}
+
+.isoline-levels-controls__icon,
+.isoline-levels-controls__text-btn {
+  height: 1.7rem;
+  padding: 0 0.4rem;
+  font-size: 10px;
+  color: #e8eef2;
+  background: #162630;
+  border: 1px solid #4a6270;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.isoline-levels-controls__icon:disabled,
+.isoline-levels-controls__text-btn:disabled,
+.isoline-levels-controls__input:disabled,
+.isoline-levels-controls__select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.isoline-levels-controls__readonly {
+  margin: 0;
+  font-size: 11px;
+  color: #e8eef2;
+}
+
+.isoline-levels-panel > summary {
+  list-style: disclosure-closed;
+}
+
+.isoline-levels-panel[open] > summary {
+  list-style: disclosure-open;
+}
+
+.isoline-levels-panel .isoline-levels-controls {
+  max-width: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+
+.editor-props {
+  border-left: 1px solid var(--line);
+  padding: 0.75rem;
+  overflow-y: auto;
+  max-height: calc(100dvh - 10rem);
+  background: color-mix(in srgb, var(--panel) 95%, white);
+}
+
+.pass-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-radius: 2px;
+}
+
+.pass-badge.ok {
+  background: color-mix(in srgb, var(--ok) 18%, white);
+  color: var(--ok);
+}
+
+.pass-badge.fail {
+  background: #fde8e8;
+  color: #8b2e2e;
+}
+
+.editor-modebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.35rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 88%, var(--accent-2));
+  color: #eef3f6;
+}
+
+.editor-modebar .mode-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 2px;
+  text-align: left;
+}
+
+.editor-modebar .mode-step:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.editor-modebar .mode-step.is-active {
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 70%, white);
+}
+
+.editor-mode-hint {
+  flex: 1;
+  min-width: 180px;
+  font-size: 0.78rem;
+  color: #b8c8d0;
+  padding: 0.35rem 0.5rem;
+  align-self: center;
+}
+
+.editor-panel-dim {
+  opacity: 0.45;
+  pointer-events: none;
+  max-height: 12rem;
+  overflow: hidden;
+}
+
+.workflow-banner {
+  border-left: 3px solid var(--accent);
+  background: #2a3842;
+  color: #c5d4dc;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+
+/* App header (Account menu and other header popovers) sits above page
+   content and the official editor plan/canvas, without rising above
+   fullscreen (100) or official modal/wait backdrops (200–210). */
+.app-shell > header {
+  position: relative;
+  z-index: var(--official-stack-header);
+  overflow: visible;
+}
+
+/* ——— Dark CAD editor shell (project routes only) ——— */
+/* Keep the page behind the official CAD shell dark so the light office
+   gradient cannot peek at edges, overscroll, or around the editor root.
+   :has() applies as soon as CadEditorRoot is in the tree and drops on
+   leave, without a first-paint flash or a leftover root class. */
+html:has(.cad-editor-root),
+body:has(.cad-editor-root) {
+  background: #141e26;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+main:has(.cad-editor-root) {
+  padding: 0 !important;
+  max-width: none !important;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Pin the official editor workspace to the viewport so a tall
+   properties rail scrolls inside its column instead of growing the
+   page and hiding the 2D/3D canvas. Non-editor routes stay scrollable. */
+body:has(.cad-editor-root) .app-shell {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body:has(.cad-editor-root) footer {
+  display: none;
+}
+
+body:has(.cad-editor-root) header {
+  background: #121c24;
+  border-bottom-color: #2a3842;
+  color: #e8eef2;
+  flex-shrink: 0;
+  position: relative;
+  z-index: var(--official-stack-header);
+  overflow: visible;
+}
+
+body:has(.cad-editor-root) header > div {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+body:has(.cad-editor-root) header a.display {
+  color: #f0f4f6;
+  font-size: 1.35rem;
+}
+
+body:has(.cad-editor-root) header nav {
+  color: #b8c8d0;
+}
+
+/* The signed-in project list (/projects) uses the same light office tone
+   as Workspace members, Library, and other site pages. Do not restyle
+   html/body/header/footer from .projects-list-shell. The official CAD
+   editor shell below stays dark on /projects/[id] only. */
+
+.workspace-rename-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+.workspace-rename-btn:hover {
+  border-color: var(--accent-2);
+  color: var(--accent-2);
+}
+.workspace-rename-btn:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+.cad-editor-root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.cad-editor {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: #141e26;
+  color: #e8eef2;
+}
+
+.cad-chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  flex-shrink: 0;
+  position: relative;
+  z-index: var(--official-stack-chrome);
+  overflow: visible;
+  background: #0f171d;
+  border-bottom: 1px solid #2a3842;
+  min-height: 0;
+}
+
+.cad-file-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.55rem;
+  background: transparent;
+  border-bottom: none;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.cad-file-bar .cad-project-input {
+  flex: 1;
+  min-width: 180px;
+  max-width: 420px;
+  background: #1a2832;
+  border: 1px solid #3d5563;
+  color: #fff;
+  padding: 0.4rem 0.65rem;
+  font-size: 1.05rem;
+  font-family: var(--font-display);
+}
+
+
+.cad-file-bar .cad-project-name {
+  flex: 1;
+  min-width: 180px;
+  max-width: 420px;
+  padding: 0.4rem 0;
+  font-size: 1.05rem;
+  font-family: var(--font-display);
+  color: #fff;
+}
+
+.official-view-value {
+  display: inline-block;
+  min-height: 1.6em;
+  color: inherit;
+  font: inherit;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.cad-props-card .official-view-value {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: #f0f4f6;
+  padding: 0.2rem 0;
+}
+
+.cad-props-card .official-view-check {
+  display: block;
+  color: #9fb0bb;
+  font-size: 0.85rem;
+}
+
+.cad-file-bar .cad-disclaimer {
+  font-size: 0.72rem;
+  color: #8fa3ad;
+  max-width: 280px;
+}
+
+.cad-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0;
+  background: transparent;
+  border-bottom: none;
+  flex: 2 1 420px;
+  min-width: 0;
+}
+
+.cad-ribbon__mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: none;
+  border-right: 1px solid #2a3842;
+  background: transparent;
+  color: #b8c8d0;
+  cursor: pointer;
+}
+
+.cad-ribbon__mode:hover {
+  background: #243540;
+  color: #fff;
+}
+
+.cad-ribbon__mode.is-active {
+  background: linear-gradient(180deg, #c45c26 0%, #a34a1e 100%);
+  color: #fff;
+  box-shadow: inset 0 -2px 0 #ffd4b8;
+}
+
+.cad-ribbon__hint {
+  flex: 1;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.72rem;
+  color: #8fa3ad;
+  align-self: center;
+  min-width: 160px;
+}
+
+.cad-ribbon__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border-left: 1px solid #2a3842;
+}
+
+.cad-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) 288px;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  z-index: var(--official-stack-editor);
+}
+
+.cad-body.cad-body--no-left {
+  grid-template-columns: minmax(0, 1fr) 288px;
+}
+
+.cad-body.cad-body--no-right {
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+.cad-body.cad-body--no-left.cad-body--no-right {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cad-body.cad-body--min-left {
+  grid-template-columns: 28px minmax(0, 1fr) 288px;
+}
+
+.cad-body.cad-body--min-right {
+  grid-template-columns: 248px minmax(0, 1fr) 28px;
+}
+
+.cad-body.cad-body--min-left.cad-body--min-right {
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+}
+
+.cad-body.cad-body--no-left.cad-body--min-right {
+  grid-template-columns: minmax(0, 1fr) 28px;
+}
+
+.cad-body.cad-body--min-left.cad-body--no-right {
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+
+@media (max-width: 1100px) {
+  .cad-body {
+    grid-template-columns: 1fr;
+    /* Keep the centre canvas visible when the three columns stack.
+       Left/right rails cap their row and keep scrolling internally. */
+    grid-template-rows: minmax(0, 11rem) minmax(16rem, 1fr) minmax(0, 14rem);
+  }
+
+  .cad-body.cad-body--no-left {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(16rem, 1fr) minmax(0, 14rem);
+  }
+
+  .cad-body.cad-body--no-right {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 11rem) minmax(16rem, 1fr);
+  }
+
+  .cad-body.cad-body--no-left.cad-body--no-right {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(16rem, 1fr);
+  }
+
+  .cad-body.cad-body--min-left {
+    grid-template-columns: 1fr;
+    grid-template-rows: 28px minmax(16rem, 1fr) minmax(0, 14rem);
+  }
+
+  .cad-body.cad-body--min-right {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 11rem) minmax(16rem, 1fr) 28px;
+  }
+
+  .cad-body.cad-body--min-left.cad-body--min-right {
+    grid-template-columns: 1fr;
+    grid-template-rows: 28px minmax(16rem, 1fr) 28px;
+  }
+
+  .cad-body.cad-body--no-left.cad-body--min-right {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(16rem, 1fr) 28px;
+  }
+
+  .cad-body.cad-body--min-left.cad-body--no-right {
+    grid-template-columns: 1fr;
+    grid-template-rows: 28px minmax(16rem, 1fr);
+  }
+}
+
+.cad-left,
+.cad-right {
+  background: #17222b;
+  border-color: #2a3842;
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+
+.cad-left {
+  border-right: 1px solid #2a3842;
+  padding: 0.65rem;
+}
+
+.cad-right {
+  border-left: 1px solid #2a3842;
+  padding: 0.65rem;
+}
+
+.cad-left[data-minimized="true"],
+.cad-right[data-minimized="true"] {
+  padding: 0;
+  overflow: hidden;
+}
+
+.cad-chrome-panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  flex-shrink: 0;
+  min-height: 28px;
+  background: #17222b;
+}
+
+.cad-left[data-minimized="true"] .cad-chrome-panel-bar,
+.cad-right[data-minimized="true"] .cad-chrome-panel-bar {
+  flex: 1;
+  justify-content: center;
+  min-height: 28px;
+}
+
+.cad-chrome-panel-bar__label,
+.cad-chrome-panel-bar .cad-section-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0.45rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cad-chrome-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 2px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 1px solid #2a3842;
+  background: #17222b;
+  color: #c5d4dc;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.cad-chrome-toggle:hover {
+  background: #243540;
+  color: #fff;
+}
+
+.cad-chrome-toggle:focus-visible {
+  outline: 2px solid #8fa3ad;
+  outline-offset: 1px;
+}
+
+.cad-chrome-toggle__icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.cad-fixtures-panel {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #0a1218;
+  border-top: 1px solid #2a3842;
+}
+
+.cad-fixtures-panel--minimized {
+  height: 28px;
+  overflow: hidden;
+}
+
+.cad-results-chrome {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  background: #0f171d;
+}
+
+.cad-results-chrome .cad-results-strip {
+  flex: 1;
+  min-width: 0;
+}
+
+.cad-results-chrome--minimized {
+  height: 28px;
+  align-items: center;
+  border-top: 1px solid #2a3842;
+}
+
+.cad-center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #0a1218;
+}
+
+.cad-tree-btn {
+  width: 100%;
+  text-align: left;
+  padding: 0.25rem 0.45rem;
+  border-radius: 2px;
+  font-size: 0.82rem;
+  color: #c5d4dc;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.cad-tree-btn:hover {
+  background: #243540;
+}
+
+.cad-tree-btn.is-storey-active {
+  background: #2a3842;
+  font-weight: 600;
+  color: #fff;
+}
+
+.cad-tree-btn.is-room-active {
+  color: #ffb088;
+  font-weight: 600;
+}
+
+.cad-section-title {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8fa3ad;
+  margin: 0.65rem 0 0.35rem;
+}
+
+.cad-panel-hidden {
+  display: none !important;
+}
+
+.cad-props-card {
+  background: #1a2832;
+  border: 1px solid #3d5563;
+  padding: 0.65rem;
+  margin-bottom: 0.65rem;
+}
+
+.cad-props-card .input,
+.cad-props-card .select {
+  background: #12202a;
+  border-color: #3d5563;
+  color: #f0f4f6;
+}
+
+.cad-props-card .label {
+  color: #9fb0bb;
+}
+
+.fixture-light-cone-preview {
+  margin-top: 0.45rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid #3d5563;
+}
+
+.fixture-light-cone-preview .label {
+  margin-bottom: 0.25rem;
+}
+
+.fixture-light-cone-svg {
+  display: block;
+  background: #12202a;
+  border: 1px solid #3d5563;
+  border-radius: 4px;
+}
+
+.cad-fixtures-table {
+  width: 100%;
+  font-size: 0.78rem;
+  border-collapse: collapse;
+}
+
+.cad-fixtures-table th {
+  text-align: left;
+  color: #8fa3ad;
+  font-weight: 600;
+  padding: 0.35rem;
+  border-bottom: 1px solid #2a3842;
+}
+
+.cad-fixtures-table td {
+  padding: 0.35rem;
+  border-bottom: 1px solid #243540;
+}
+
+.cad-fixtures-table tr.is-selected {
+  background: #2a3842;
+}
+
+.cad-results-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.5rem 1.5rem;
+  padding: 0.55rem 0.85rem;
+  background: #0f171d;
+  border-top: 2px solid #c45c26;
+  min-height: 4.25rem;
+  flex-shrink: 0;
+}
+
+.cad-results-strip__room {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 140px;
+}
+
+.cad-results-strip__label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8fa3ad;
+}
+
+.cad-results-strip__room-name {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.cad-results-strip__muted {
+  font-size: 0.78rem;
+  color: #8fa3ad;
+}
+
+.cad-results-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.75rem;
+  flex: 1;
+  align-items: center;
+}
+
+.cad-metric__label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8fa3ad;
+}
+
+.cad-metric__assist {
+  margin-left: 0.35rem;
+  font-size: 0.6rem;
+  color: #6a858f;
+}
+
+.cad-metric__value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  line-height: 1.1;
+}
+
+.cad-metric__sub {
+  font-size: 0.68rem;
+  color: #8fa3ad;
+}
+
+.cad-status-bar {
+  padding: 0.25rem 0.65rem;
+  font-size: 0.72rem;
+  color: #8fa3ad;
+  background: #0a1014;
+  border-top: 1px solid #243540;
+  flex-shrink: 0;
+}
+
+.cad-file-bar__view-only {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8fa3ad;
+}
+
+.cad-presence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  min-width: 0;
+  flex: 1 1 180px;
+  margin-left: auto;
+}
+
+.cad-presence__title {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8fa3ad;
+}
+
+.cad-presence__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.cad-presence__person,
+.cad-presence__empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  color: #e8eef2;
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+.cad-presence__empty,
+.cad-presence__hint {
+  margin: 0;
+  color: #8fa3ad;
+  font-size: 0.72rem;
+}
+
+.cad-presence__avatar {
+  flex-shrink: 0;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #0f171d;
+}
+
+.cad-presence__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 9.5rem;
+}
+
+.cad-presence .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cad-editor--view-only .cad-presence,
+.cad-editor--embed .cad-presence,
+.cad-editor--review .cad-presence {
+  display: none !important;
+}
+
+.cad-sync-overlap {
+  flex-shrink: 0;
+  padding: 0.35rem 0.7rem 0.45rem;
+  background: #0f171d;
+  border-bottom: 1px solid #2a3842;
+}
+
+.cad-sync-overlap__title {
+  margin: 0 0 0.15rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #d4a45a;
+}
+
+.cad-sync-overlap__body {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #c5d0d6;
+}
+
+.cad-editor--view-only .cad-sync-overlap,
+.cad-editor--embed .cad-sync-overlap,
+.cad-editor--review .cad-sync-overlap {
+  display: none !important;
+}
+
+
+.cad-version-history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 18rem;
+  overflow: auto;
+}
+
+.cad-version-history__item {
+  border: 1px solid #2a3842;
+  border-radius: 4px;
+  padding: 0.4rem 0.45rem;
+  background: #0a1218;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cad-version-history__title {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #e8eef2;
+}
+
+.cad-version-history__label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.3rem;
+}
+
+.cad-version-history__label input {
+  min-width: 0;
+  font-size: 0.7rem;
+}
+
+.cad-version-restore-dialog {
+  width: min(28rem, 100%);
+}
+
+
+.cad-version-compare {
+  border: 1px solid #2a3842;
+  border-radius: 4px;
+  padding: 0.45rem;
+  background: #0a1218;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cad-version-compare__pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.7rem;
+  color: #c5d0d6;
+}
+
+.cad-version-compare__pick select {
+  font-size: 0.7rem;
+}
+
+.cad-version-compare__sub {
+  margin: 0.35rem 0 0.1rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #d4a45a;
+}
+
+.cad-version-compare__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  color: #e8eef2;
+}
+
+.cad-version-compare__tag {
+  display: inline-block;
+  padding: 0 0.25rem;
+  border-radius: 2px;
+  font-size: 0.62rem;
+}
+
+.cad-version-compare__tag--add {
+  background: #1d3a2a;
+  color: #8fbf7a;
+}
+
+.cad-version-compare__tag--rem {
+  background: #3a1d1d;
+  color: #e8a0a0;
+}
+
+.cad-version-compare__tag--chg {
+  background: #3a321d;
+  color: #d4a45a;
+}
+
+.cad-version-compare__table-wrap {
+  overflow: auto;
+  max-height: 12rem;
+}
+
+.cad-version-compare__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.65rem;
+  color: #c5d0d6;
+}
+
+.cad-version-compare__table th,
+.cad-version-compare__table td {
+  border-bottom: 1px solid #2a3842;
+  padding: 0.25rem 0.2rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.cad-version-compare__table th {
+  color: #d4a45a;
+  font-weight: 600;
+}
+
+.cad-editor--view-only .cad-version-history,
+.cad-editor--embed .cad-version-history,
+.cad-editor--review .cad-version-history {
+  display: none !important;
+}
+
+.cad-sync-overlap__actions {
+  margin-top: 0.35rem;
+}
+
+.cad-sync-conflict-dialog {
+  width: min(44rem, 100%);
+  max-height: min(40rem, calc(100vh - 2rem));
+  overflow: auto;
+}
+
+.cad-sync-conflict-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.cad-sync-conflict-item {
+  border: 1px solid #2a3842;
+  background: #0f171d;
+  padding: 0.7rem 0.75rem 0.65rem;
+  margin: 0 0 0.7rem;
+}
+
+.cad-sync-conflict-item__title {
+  margin: 0 0 0.2rem;
+  font-size: 0.85rem;
+  color: #f0f4f6;
+}
+
+.cad-sync-conflict-item__meta,
+.cad-sync-conflict-item__hint {
+  margin: 0 0 0.45rem;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #8aa0ad;
+}
+
+.cad-sync-conflict-item__hint {
+  margin: 0.45rem 0 0;
+}
+
+.cad-sync-conflict-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.cad-sync-conflict-side {
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  padding: 0.45rem 0.5rem 0.5rem;
+  min-width: 0;
+}
+
+.cad-sync-conflict-side__label {
+  margin: 0 0 0.3rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #d4a45a;
+}
+
+.cad-sync-conflict-side pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: #c5d0d6;
+  max-height: 10rem;
+  overflow: auto;
+}
+
+.cad-sync-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+
+.cad-sync-conflict-error {
+  margin: 0 0 0.4rem;
+  color: #e8b4b4;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 640px) {
+  .cad-sync-conflict-sides {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Phone review path for official view-only shares (/view/[token]).
+   Matches useMobileReviewLayout / MOBILE_REVIEW_MEDIA_QUERY so first paint
+   already hides editor rails before the hook hydrates. */
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  body:has(.cad-editor--view-only) header > div {
+    padding-top: 0.15rem;
+    padding-bottom: 0.15rem;
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+  body:has(.cad-editor--view-only) header a.display {
+    font-size: 1.15rem;
+  }
+  .cad-editor--view-only {
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  .cad-editor--view-only .cad-ribbon,
+  .cad-editor--view-only .cad-left,
+  .cad-editor--view-only .cad-right,
+  .cad-editor--view-only .cad-fixtures-panel,
+  .cad-editor--view-only .view-only-banner,
+  .cad-editor--view-only .workflow-banner,
+  .cad-editor--view-only .cad-status-bar,
+  .cad-editor--view-only .editor-viewbar__fullscreen,
+  .cad-editor--view-only .cad-disclaimer {
+    display: none !important;
+  }
+  .cad-editor--view-only .cad-body,
+  .cad-editor--view-only .cad-body.cad-body--no-left,
+  .cad-editor--view-only .cad-body.cad-body--no-right,
+  .cad-editor--view-only .cad-body.cad-body--no-left.cad-body--no-right,
+  .cad-editor--view-only .cad-body.cad-body--min-left,
+  .cad-editor--view-only .cad-body.cad-body--min-right,
+  .cad-editor--view-only .cad-body.cad-body--min-left.cad-body--min-right,
+  .cad-editor--view-only .cad-body.cad-body--no-left.cad-body--min-right,
+  .cad-editor--view-only .cad-body.cad-body--min-left.cad-body--no-right {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+  }
+  .cad-editor--view-only .cad-file-bar {
+    flex: 1 1 auto;
+    padding-top: 0.15rem;
+    padding-bottom: 0.15rem;
+  }
+  .cad-editor--view-only .cad-file-bar .cad-project-name {
+    min-width: 0;
+    max-width: none;
+    font-size: 0.98rem;
+    padding: 0.2rem 0;
+  }
+  .cad-editor--view-only .editor-view-cluster {
+    top: 0.35rem;
+    left: 0.35rem;
+    max-width: calc(100% - 0.7rem);
+  }
+  .cad-editor--view-only .editor-viewbar .view-tab {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.72rem;
+  }
+  .cad-editor--view-only .cad-results-chrome,
+  .cad-editor--view-only .cad-results-chrome--review {
+    max-height: none;
+    overflow: visible;
+    flex-shrink: 0;
+    flex-direction: column;
+  }
+  .cad-editor--view-only .cad-viewport-wrap,
+  .cad-editor--view-only .cad-viewport-wrap .panel,
+  .cad-editor--view-only .cad-viewport-wrap .panel > .relative {
+    touch-action: none;
+  }
+}
+
+/* Phone review results list / room picker (mounted only on the review path). */
+.review-results {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  background: #0f171d;
+  border-top: 2px solid #c45c26;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.review-results .cad-results-strip {
+  border-top: none;
+  min-height: 0;
+  padding-top: 0.35rem;
+}
+.review-results__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.85rem 0.15rem;
+}
+.review-results__heading {
+  margin: 0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8fa3ad;
+}
+.review-results__toggle {
+  appearance: none;
+  border: 1px solid #3d5563;
+  background: #1a2832;
+  color: #e8eef2;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.review-results__toggle:focus-visible {
+  outline: 2px solid #ffb088;
+  outline-offset: 2px;
+}
+.review-results__list {
+  max-height: min(42vh, 20rem);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.25rem 0.5rem 0.55rem;
+  overscroll-behavior: contain;
+}
+.review-results__empty {
+  margin: 0 0.35rem 0.4rem;
+  font-size: 0.78rem;
+  color: #8fa3ad;
+}
+.review-results__group + .review-results__group {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid #243540;
+}
+.review-results__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #e8eef2;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.review-results__option--storey {
+  background: #152028;
+}
+.review-results__option--room {
+  padding-left: 1.1rem;
+}
+.review-results__option.is-selected {
+  background: #2a3842;
+  border-color: color-mix(in srgb, #c45c26 50%, #2a3842);
+}
+.review-results__option:focus-visible {
+  outline: 2px solid #ffb088;
+  outline-offset: -2px;
+}
+.review-results__option-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.05rem;
+}
+.review-results__option-scope {
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8fa3ad;
+}
+.review-results__option-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-results__option-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem 0.65rem;
+  font-size: 0.72rem;
+  color: #c5d4dc;
+  flex-shrink: 0;
+}
+.review-results__sym {
+  color: #8fa3ad;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+@media (max-height: 500px) {
+  .review-results__list {
+    max-height: min(32vh, 9.5rem);
+  }
+  .review-results__option {
+    min-height: 2.5rem;
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+  }
+}
+
+.review-export {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  gap: 0.5rem;
+  padding: 0.4rem 0.7rem;
+  padding-left: max(0.7rem, env(safe-area-inset-left));
+  padding-right: max(0.7rem, env(safe-area-inset-right));
+  background: #0f171d;
+  border-bottom: 1px solid #2a3842;
+}
+.review-export__pdf {
+  appearance: none;
+  flex: 1;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #3d5563;
+  border-radius: 4px;
+  background: #1a2832;
+  color: #e8eef2;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.review-export__pdf:hover:not(:disabled),
+.review-export__pdf:focus-visible {
+  border-color: #c45c26;
+  outline: 2px solid #ffb088;
+  outline-offset: 2px;
+}
+.review-export__pdf:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.cad-scene-3d,
+.cad-scene-3d canvas {
+  touch-action: none;
+}
+
+.cad-editor .btn-secondary {
+  background: #243540;
+  border-color: #4a6270;
+  color: #e8eef2;
+}
+
+.cad-editor .btn-secondary:hover {
+  background: #2f4552;
+}
+
+.cad-editor .pass-badge.ok {
+  background: #1e3d2e;
+  color: #7dcea0;
+}
+
+.cad-editor .pass-badge.fail {
+  background: #4a2525;
+  color: #f5a5a5;
+}
+
+.cad-viewport-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.cad-viewport-wrap .panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-color: #2a3842;
+  background: #0a1218;
+}
+
+/* Dual-thumb false-colour scale under the 3D window: long, short, interactive. */
+.falsecolor-range {
+  position: absolute;
+  left: 0;
+  top: -10px;
+  width: 100%;
+  margin: 0;
+  height: 18px;
+  background: transparent;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.falsecolor-range::-webkit-slider-runnable-track {
+  height: 18px;
+  background: transparent;
+  border: none;
+}
+.falsecolor-range::-moz-range-track {
+  height: 18px;
+  background: transparent;
+  border: none;
+}
+.falsecolor-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: 12px;
+  height: 16px;
+  margin-top: 1px;
+  border-radius: 1px 1px 0 0;
+  background: #f5f7f8;
+  border: 1px solid #1b2a33;
+  clip-path: polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%);
+  box-shadow: 0 0 0 1px rgba(15, 28, 36, 0.35);
+  cursor: ew-resize;
+}
+.falsecolor-range::-moz-range-thumb {
+  pointer-events: auto;
+  width: 12px;
+  height: 16px;
+  border-radius: 1px 1px 0 0;
+  background: #f5f7f8;
+  border: 1px solid #1b2a33;
+  clip-path: polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%);
+  cursor: ew-resize;
+}
+.falsecolor-handle-input {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  width: 2.85rem;
+  height: 1.15rem;
+  padding: 0 0.12rem;
+  border: 1px solid #3a5160;
+  border-radius: 2px;
+  background: #12202a;
+  color: #f5a020;
+  font-size: 10px;
+  line-height: 1.15rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  box-shadow: 0 1px 2px rgba(8, 16, 22, 0.35);
+}
+.falsecolor-handle-input:focus {
+  outline: 1px solid #c45c26;
+  outline-offset: 0;
+}
+.falsecolor-handle-input::-webkit-outer-spin-button,
+.falsecolor-handle-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.falsecolor-handle-input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.falsecolor-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid #c45c26;
+  outline-offset: 1px;
+}
+.falsecolor-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid #c45c26;
+  outline-offset: 1px;
+}
+
+.falsecolor-template-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  margin: 0 0 0.35rem;
+}
+.falsecolor-template-select {
+  max-width: 11rem;
+  height: 1.35rem;
+  padding: 0 0.3rem;
+  border-radius: 2px;
+  border: 1px solid #3a5160;
+  background: #12202a;
+  color: #e8eef2;
+  font-size: 10px;
+}
+.falsecolor-template-btn {
+  font-size: 10px;
+  color: #c5d0d6;
+  text-underline-offset: 2px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.falsecolor-template-btn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.falsecolor-template-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.falsecolor-template-row-error {
+  font-size: 10px;
+  color: #e8a07a;
+}
+.falsecolor-template-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 28, 36, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.falsecolor-template-dialog {
+  width: min(26rem, 100%);
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  border-radius: 2px;
+  color: #e8eef2;
+  padding: 1.25rem 1.4rem 1.15rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.falsecolor-template-dialog h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.45rem;
+  color: #f0f4f6;
+}
+.falsecolor-template-dialog p,
+.falsecolor-template-dialog .label {
+  margin: 0 0 0.45rem;
+  color: #d5dee3;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.falsecolor-template-dialog .input {
+  width: 100%;
+  margin-bottom: 0.6rem;
+}
+.falsecolor-template-zh {
+  color: #b8c8d0 !important;
+}
+.falsecolor-template-hint {
+  font-size: 0.85rem !important;
+  color: #b8c8d0;
+  margin: 0 0 0.25rem !important;
+}
+.falsecolor-template-error {
+  color: #e8a07a !important;
+  font-size: 0.85rem !important;
+}
+.falsecolor-template-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+/* Header account / sign-out: visible on light marketing header and dark project header.
+   Uses currentColor + transparent fill so a dark header cannot produce a white pill
+   with light text (the earlier false-colour control contrast bug). */
+.nav-account-btn,
+.nav-signout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.nav-account-btn {
+  padding: 0.2rem 0.45rem;
+  font-size: 0.875rem;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-signout {
+  opacity: 0.95;
+}
+.nav-account-btn:hover,
+.nav-signout:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  transform: none;
+}
+.official-help-tip {
+  position: fixed;
+  z-index: var(--official-stack-popover);
+  width: 14rem;
+  box-sizing: border-box;
+  /* max-height from officialPlaceFloatingBox remaining space; scroll if taller. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.account-popover {
+  position: fixed;
+  /* top/left/max-height are set by officialPlaceFloatingBox from remaining viewport space. */
+  z-index: var(--official-stack-popover);
+  width: 17.5rem;
+  /* Fallback only before placement; JS sets remaining-space max-height. */
+  max-height: calc(100dvh - 16px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.85rem;
+  background: #f7fafb;
+  color: #12202a;
+  border: 1px solid #c5d0d6;
+  box-shadow: 0 8px 24px rgba(15, 28, 36, 0.28);
+  border-radius: 2px;
+}
+.account-popover__title {
+  margin: 0 0 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5a6b76;
+}
+.account-popover__email {
+  margin: 0 0 0.75rem;
+  font-size: 0.82rem;
+  word-break: break-all;
+}
+.account-popover__label {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #5a6b76;
+  margin-bottom: 0.3rem;
+}
+.account-popover__select {
+  width: 100%;
+  border: 1px solid #c5d0d6;
+  background: #fff;
+  color: #12202a;
+  padding: 0.4rem 0.5rem;
+  font: inherit;
+  margin-bottom: 0.35rem;
+}
+.account-popover__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.account-popover__check input {
+  margin-top: 0.15rem;
+}
+.view-only-banner {
+  margin: 0;
+  padding: 0.45rem 0.85rem;
+  background: color-mix(in srgb, var(--accent-2) 16%, white);
+  color: var(--ink);
+  font-size: 0.8rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-2) 30%, white);
+}
+.share-link-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.share-link-box input[type="text"],
+.share-link-box textarea,
+.share-link-box select {
+  width: 100%;
+  font-size: 11px;
+}
+.share-link-box select {
+  background: #0a1218;
+  border: 1px solid #3d5563;
+  color: #e8eef2;
+  padding: 0.35rem 0.4rem;
+}
+.share-link-box textarea {
+  min-height: 6.5rem;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.35;
+}
+.share-embed-size {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 11px;
+  color: #c5d0d6;
+}
+.official-embed-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.official-embed-preview__frame {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid #3d5563;
+  background: #0f1c24;
+}
+.official-embed-preview__frame .official-embed-cover {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
+.share-qr {
+  width: 128px;
+  height: 128px;
+  background: white;
+  padding: 4px;
+  align-self: center;
+}
+.account-popover__hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.72rem;
+  color: #5a6b76;
+  line-height: 1.35;
+}
+.account-popover .nav-signout {
+  color: #12202a;
+  border-color: #12202a;
+}
+
+.app-lang-switch {
+  margin: 0 0 0.75rem;
+}
+.app-lang-switch--compact {
+  margin: 0;
+}
+.app-lang-switch__group {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+.app-lang-switch__btn {
+  border: 1px solid #c5d0d6;
+  background: #fff;
+  color: #12202a;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  padding: 0.28rem 0.5rem;
+  cursor: pointer;
+}
+.app-lang-switch__btn.is-active {
+  border-color: var(--accent-2);
+  background: var(--accent-2);
+  color: #fff;
+}
+.account-popover .app-lang-switch__btn {
+  flex: 1;
+}
+.account-popover .app-lang-switch__group {
+  display: flex;
+  width: 100%;
+}
+
+.cad-file-bar__status {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #f0f4f6;
+  background: #1a2832;
+  border: 1px solid #4a6270;
+  padding: 0.28rem 0.55rem;
+  max-width: 28rem;
+  line-height: 1.3;
+}
+.cad-file-bar__status.is-busy {
+  border-color: #c45c26;
+  color: #ffd4b8;
+}
+.cad-file-bar__status.is-error {
+  border-color: #e07070;
+  color: #f5a5a5;
+  background: #4a2525;
+}
+.cad-file-bar__status.is-ok {
+  border-color: #2f6f4e;
+  color: #b7e0c8;
+}
+.cad-viewport-wrap .panel,
+.cad-viewport-wrap .panel > .relative {
+  background: #0a1218;
+}
+
+/* Admin console and workspace-members tables */
+.admin-shell {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (max-width: 800px) {
+  .admin-shell {
+    grid-template-columns: 1fr;
+  }
+}
+.admin-nav__title {
+  margin: 0 0 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.admin-nav__link {
+  display: block;
+  padding: 0.4rem 0.65rem;
+  border-radius: 2px;
+  color: inherit;
+}
+.admin-nav__link:hover,
+.admin-nav__link--active {
+  background: color-mix(in srgb, var(--accent-2) 12%, white);
+  color: var(--accent-2);
+}
+.admin-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 92%, white);
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.admin-table th {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--bg) 70%, white);
+}
+.admin-table__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.admin-sort-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin: 0;
+}
+.admin-sort-bar__label {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+  margin-right: 0.15rem;
+}
+.admin-sort-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 92%, white);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.3rem 0.55rem;
+  border-radius: 2px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.admin-sort-btn:hover {
+  background: color-mix(in srgb, var(--accent-2) 12%, white);
+  color: var(--accent-2);
+}
+.admin-sort-btn--active {
+  background: color-mix(in srgb, var(--accent-2) 12%, white);
+  color: var(--accent-2);
+  border-color: color-mix(in srgb, var(--accent-2) 40%, var(--line));
+}
+.admin-table th .admin-sort-btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  color: inherit;
+  justify-content: flex-start;
+}
+.admin-table th .admin-sort-btn--active,
+.admin-table th .admin-sort-btn:hover {
+  color: var(--accent-2);
+  background: transparent;
+}
+.admin-sort-btn__indicator {
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.admin-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(15, 28, 36, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.admin-modal {
+  width: min(28rem, 100%);
+  color: var(--ink);
+}
+.admin-one-time-secret {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.05rem;
+  word-break: break-all;
+  background: #fff;
+  border: 1px dashed var(--line);
+  padding: 0.7rem 0.8rem;
+  margin: 0 0 0.75rem;
+}
+
+/* Admin traffic figures */
+.traffic-period-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+@media (max-width: 800px) {
+  .traffic-period-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.traffic-period__title {
+  margin: 0 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.traffic-period__note {
+  margin: 0 0 1rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.traffic-metric {
+  margin-bottom: 0.85rem;
+}
+.traffic-metric:last-child {
+  margin-bottom: 0;
+}
+.traffic-metric__value {
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.traffic-metric__label {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.traffic-bar {
+  display: block;
+  height: 0.45rem;
+  max-width: 100%;
+  min-width: 0;
+  background: color-mix(in srgb, var(--accent-2) 60%, white);
+  border-radius: 1px;
+}
+
+
+/* Official project-open loading dialog (projects list, route fallback, editor gate) */
+/* Official wait dialog (project open and other slow operations). */
+.official-wait-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  background: rgba(15, 28, 36, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.official-wait-dialog {
+  width: min(22rem, 100%);
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  border-radius: 2px;
+  color: #e8eef2;
+  padding: 1.4rem 1.5rem 1.3rem;
+  text-align: center;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.official-wait-dialog h2 {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 1.55rem;
+  color: #f0f4f6;
+}
+.official-wait-dialog p {
+  margin: 0;
+  color: #b8c8d0;
+  font-size: 0.95rem;
+}
+.official-wait-spinner {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0 auto;
+  border: 2px solid #2a3842;
+  border-top-color: #c45c26;
+  border-radius: 50%;
+  animation: official-wait-spin 0.8s linear infinite;
+}
+@keyframes official-wait-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.official-wait-dialog--progress {
+  width: min(24rem, 100%);
+}
+.official-wait-stage {
+  margin: 0.15rem 0 0.7rem !important;
+}
+.official-wait-progress {
+  height: 0.45rem;
+  border-radius: 1px;
+  background: #1c2a32;
+  overflow: hidden;
+  border: 1px solid #2a3842;
+}
+.official-wait-progress__bar {
+  height: 100%;
+  background: #c45c26;
+  transition: width 0.16s linear;
+}
+.official-wait-percent {
+  margin: 0.45rem 0 0 !important;
+  font-variant-numeric: tabular-nums;
+  color: #e8eef2 !important;
+}
+
+.official-pdf-export-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 28, 36, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.official-pdf-export-dialog {
+  width: min(32rem, 100%);
+  max-height: min(42rem, calc(100vh - 2rem));
+  overflow: auto;
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  border-radius: 2px;
+  color: #e8eef2;
+  padding: 1.25rem 1.4rem 1.15rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.official-pdf-export-dialog h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.45rem;
+  color: #f0f4f6;
+}
+.official-pdf-export-dialog p {
+  margin: 0 0 0.75rem;
+  color: #d5dee3;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.official-pdf-export-set {
+  border: 1px solid #2a3842;
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.65rem 0.55rem;
+}
+.official-pdf-export-set legend {
+  padding: 0 0.3rem;
+  color: #b8c8d0;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.official-pdf-export-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.45rem 0.15rem;
+  color: #e8eef2;
+  font-size: 1rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.official-pdf-export-option input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.2rem 0 0;
+  flex: 0 0 auto;
+  accent-color: #c45c26;
+}
+.official-pdf-export-option--full {
+  font-weight: 600;
+  border-bottom: 1px solid #2a3842;
+  margin-bottom: 0.4rem;
+}
+.official-pdf-export-option--storey {
+  font-weight: 600;
+}
+.official-pdf-export-option--room {
+  padding-left: 1.4rem;
+}
+.official-pdf-export-storey + .official-pdf-export-storey {
+  border-top: 1px solid #2a3842;
+  margin-top: 0.2rem;
+  padding-top: 0.2rem;
+}
+.official-pdf-export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+@media (pointer: coarse) {
+  .official-pdf-export-option {
+    min-height: 2.85rem;
+  }
+  .official-pdf-export-actions .btn {
+    min-height: 2.85rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
+
+/* Discard-results confirmation (cancellable; fixture changes) */
+.discard-results-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 28, 36, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.discard-results-dialog {
+  width: min(26rem, 100%);
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  border-radius: 2px;
+  color: #e8eef2;
+  padding: 1.25rem 1.4rem 1.15rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.discard-results-dialog h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.45rem;
+  color: #f0f4f6;
+}
+.discard-results-dialog p {
+  margin: 0 0 0.65rem;
+  color: #d5dee3;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.discard-results-zh {
+  color: #b8c8d0 !important;
+}
+.discard-results-scopes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.15rem 0 0.25rem;
+}
+.discard-results-scope {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.35rem 0.2rem;
+  color: #e8eef2;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.discard-results-scope input {
+  margin: 0.2rem 0 0;
+  accent-color: #3d8bfd;
+}
+.discard-results-scope.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.discard-results-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+
+/* Save-reminder dialog (cancellable; unsaved persistable edits) */
+.save-reminder-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 28, 36, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.save-reminder-dialog {
+  width: min(26rem, 100%);
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  border-radius: 2px;
+  color: #e8eef2;
+  padding: 1.25rem 1.4rem 1.15rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.save-reminder-dialog h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.45rem;
+  color: #f0f4f6;
+}
+.save-reminder-dialog p {
+  margin: 0 0 0.65rem;
+  color: #d5dee3;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.save-reminder-zh {
+  color: #b8c8d0 !important;
+}
+.save-reminder-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+
+/* Official dark dialogs: default .btn-secondary uses --ink (#12202a),
+   which is nearly invisible on the #0a1218 panel. Light-page secondary
+   buttons are unchanged. */
+.save-reminder-dialog .btn-secondary,
+.build-model-first-dialog .btn-secondary,
+.official-wait-dialog .btn-secondary,
+.official-pdf-export-dialog .btn-secondary,
+.discard-results-dialog .btn-secondary,
+.falsecolor-template-dialog .btn-secondary,
+.library-import-dialog .btn-secondary,
+.generate-ldt-dialog .btn-secondary {
+  background: #162630;
+  border-color: #8aa0ab;
+  color: #e8eef2;
+}
+.save-reminder-dialog .btn-secondary:hover,
+.build-model-first-dialog .btn-secondary:hover,
+.official-wait-dialog .btn-secondary:hover,
+.official-pdf-export-dialog .btn-secondary:hover,
+.discard-results-dialog .btn-secondary:hover,
+.falsecolor-template-dialog .btn-secondary:hover,
+.library-import-dialog .btn-secondary:hover,
+.generate-ldt-dialog .btn-secondary:hover {
+  background: #1f3542;
+}
+
+
+/* Build-model-first dialog (3D gated until a storey and room exist) */
+.build-model-first-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 28, 36, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.build-model-first-dialog {
+  width: min(26rem, 100%);
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  border-radius: 2px;
+  color: #e8eef2;
+  padding: 1.25rem 1.4rem 1.15rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.build-model-first-dialog h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.45rem;
+  color: #f0f4f6;
+}
+.build-model-first-dialog p {
+  margin: 0 0 0.65rem;
+  color: #d5dee3;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.build-model-first-zh {
+  color: #b8c8d0 !important;
+}
+.build-model-first-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.library-preview-drop.is-dragover {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--accent-2) 12%, white);
+}
+
+/* Library photometry display-name prompt (cancellable; shown after drop or file pick) */
+.library-import-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 28, 36, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.library-import-dialog {
+  width: min(32rem, 100%);
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  border-radius: 2px;
+  color: #e8eef2;
+  padding: 1.25rem 1.4rem 1.15rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.library-import-dialog h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.45rem;
+  color: #f0f4f6;
+}
+.library-import-dialog p {
+  margin: 0 0 0.65rem;
+  color: #d5dee3;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.library-import-list {
+  display: grid;
+  gap: 0.85rem;
+  max-height: min(20rem, 60vh);
+  overflow: auto;
+  margin: 0.4rem 0 0;
+}
+.library-import-filename {
+  margin: 0 0 0.3rem !important;
+  color: #b8c8d0;
+  font-size: 0.85rem;
+  word-break: break-all;
+}
+.library-import-dialog .label {
+  color: #b8c8d0;
+}
+.library-import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.library-import-actions .btn-secondary {
+  color: #e8eef2;
+  border-color: #8aa0ab;
+}
+.library-import-actions .btn-secondary:hover {
+  background: #1c2830;
+}
+
+/* Editor Generate LDT dialog (Fixture library; cancellable) */
+.generate-ldt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(15, 28, 36, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.generate-ldt-dialog {
+  width: min(36rem, 100%);
+  max-height: min(90vh, 52rem);
+  display: flex;
+  flex-direction: column;
+  background: #0a1218;
+  border: 1px solid #2a3842;
+  border-radius: 2px;
+  color: #e8eef2;
+  padding: 1.1rem 1.25rem 1.05rem;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+.generate-ldt-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+  flex-shrink: 0;
+}
+.generate-ldt-dialog-header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: #f0f4f6;
+}
+.generate-ldt-dialog-body {
+  overflow: auto;
+  min-height: 0;
+  padding-right: 0.15rem;
+}
+.generate-ldt-dialog .label {
+  color: #b8c8d0;
+}
+
+/* Official embed view (/embed/[token]): compact chrome, no account/login,
+   fills the iframe. Site footer stays hidden via the CAD editor shell rules. */
+.app-shell--embed {
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.app-shell--embed > header {
+  flex-shrink: 0;
+}
+.app-shell--embed > main {
+  min-height: 0;
+  overflow: hidden;
+}
+.cad-editor--embed {
+  min-height: 0;
+}
+
+.official-embed-cover {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse at 50% 42%, #1c3a4a 0%, #0f1c24 58%, #0a1218 100%);
+  color: #e8eef2;
+}
+
+.official-embed-cover__chrome {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.65rem;
+  background: color-mix(in srgb, #0a1218 70%, transparent);
+  border-bottom: 1px solid #2a3842;
+}
+
+.official-embed-cover__wordmark {
+  font-size: 0.95rem;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.official-embed-cover__wordmark span {
+  color: var(--accent);
+}
+
+.official-embed-cover__view-only {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8aa0ad;
+}
+
+.official-embed-cover__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 1.1rem;
+  text-align: center;
+}
+
+.official-embed-cover__name {
+  margin: 0;
+  max-width: 100%;
+  font-size: clamp(1rem, 3.6vw, 1.55rem);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.official-embed-cover__play-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+}
+
+.official-embed-cover__play-wrap--button {
+  cursor: pointer;
+}
+
+.official-embed-cover__play-wrap--button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, white);
+  outline-offset: 4px;
+}
+
+.official-embed-cover__play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.official-embed-cover__play svg {
+  margin-left: 0.15rem;
+}
+
+.official-embed-preview__frame .official-embed-cover__play {
+  width: 2.4rem;
+  height: 2.4rem;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.official-embed-preview__frame .official-embed-cover__play svg {
+  width: 18px;
+  height: 18px;
+}
+
+.official-embed-cover__play-label {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: #c5d0d6;
+}
+
+.app-shell--embed .official-embed-cover {
+  min-height: 100%;
 }

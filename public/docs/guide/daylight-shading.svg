@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 280" role="img" aria-labelledby="t d">
+  <title id="t">Set exterior shading on official windows and skylights</title>
+  <desc id="d">In Construction, select a window or skylight and set overhang, side fins, or shade/reveal depth in millimetres. Depth 0 means no shading. Deeper shades reduce daylight through that opening.</desc>
+  <rect width="840" height="280" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="20" y="16" width="380" height="200" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <polyline points="60,180 60,70 300,70 300,180" fill="none" stroke="#c45c26" stroke-width="2"/>
+    <line x1="60" y1="110" x2="160" y2="110" stroke="#5cb8e6" stroke-width="4"/>
+    <polygon points="60,100 160,100 175,88 75,88" fill="rgba(92,184,230,0.18)" stroke="#5cb8e6" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <line x1="60" y1="110" x2="75" y2="95" stroke="#5cb8e6" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <line x1="160" y1="110" x2="175" y2="95" stroke="#5cb8e6" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <text x="110" y="130" text-anchor="middle" fill="#e8eef2" font-size="12">Window overhang + fins</text>
+    <text x="110" y="148" text-anchor="middle" fill="#8aa0ad" font-size="11">窗戶遮陽板＋側翼</text>
+    <rect x="210" y="90" width="70" height="50" fill="rgba(126,200,163,0.18)" stroke="#7ec8a3" stroke-width="2"/>
+    <rect x="210" y="90" width="70" height="50" fill="none" stroke="#7ec8a3" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="245" y="160" text-anchor="middle" fill="#e8eef2" font-size="12">Skylight reveal</text>
+    <text x="245" y="178" text-anchor="middle" fill="#8aa0ad" font-size="11">天窗井深</text>
+    <rect x="420" y="16" width="400" height="200" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="440" y="48" fill="#e8eef2" font-size="14">Exterior shading / 室外遮陽</text>
+    <text x="440" y="78" fill="#c5d0d6" font-size="12">1. Select window or skylight in Construction</text>
+    <text x="440" y="100" fill="#c5d0d6" font-size="12">2. Set overhang / fins or shade·reveal (mm)</text>
+    <text x="440" y="122" fill="#c5d0d6" font-size="12">3. 0 = no shade (matches unshaded result)</text>
+    <text x="440" y="144" fill="#c5d0d6" font-size="12">4. Deeper shade → less daylight on workplane</text>
+    <text x="440" y="166" fill="#c5d0d6" font-size="12">5. View-only cannot edit shading</text>
+    <text x="440" y="192" fill="#8aa0ad" font-size="11">1. 施工選窗戶或天窗　2. 設深度（毫米）　3. 0＝無遮陽</text>
+    <text x="20" y="242" fill="#e8eef2" font-size="13">Simple exterior shading only — no blind library, no adjacent-building model.</text>
+    <text x="20" y="262" fill="#8aa0ad" font-size="12">僅簡化室外遮陽 — 不含百葉庫，亦不模擬相鄰建築。</text>
+  </g>
+</svg>

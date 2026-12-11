@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 260" role="img" aria-labelledby="t d">
+  <title id="t">Invite someone to edit a project</title>
+  <desc id="d">In Documentation, invite by LUXSIM account email. The invitee signs in, accepts, and then opens the project for editing. A view-only or embed link is not an edit invite.</desc>
+  <rect width="840" height="260" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="20" y="16" width="390" height="188" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="36" y="42" fill="#e8eef2" font-size="13">Documentation &amp; export</text>
+    <text x="36" y="66" fill="#8aa0ad" font-size="11">View-only link / 唯讀連結</text>
+    <rect x="36" y="78" width="358" height="1" fill="#3d5563"/>
+    <text x="36" y="102" fill="#e8eef2" font-size="13">Invite to edit / 邀請共同編輯</text>
+    <rect x="36" y="114" width="230" height="22" rx="3" fill="#0a1218" stroke="#3d5563"/>
+    <text x="44" y="129" fill="#8aa0ad" font-size="11">name@example.com</text>
+    <rect x="272" y="114" width="122" height="22" rx="3" fill="#1c3a4a" stroke="#3d5563"/>
+    <text x="333" y="129" text-anchor="middle" fill="#e8eef2" font-size="11">Invite to edit</text>
+    <text x="36" y="158" fill="#c5d0d6" font-size="11">People with edit access</text>
+    <text x="36" y="176" fill="#8aa0ad" font-size="11">alex@studio.com · Workspace owner</text>
+    <text x="36" y="192" fill="#8aa0ad" font-size="11">Pending: name@example.com</text>
+
+    <rect x="430" y="16" width="390" height="188" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="446" y="42" fill="#e8eef2" font-size="13">Project invite / 專案邀請</text>
+    <text x="446" y="68" fill="#c5d0d6" font-size="12">Project / 專案：Lobby</text>
+    <text x="446" y="90" fill="#c5d0d6" font-size="12">Invited email / 獲邀請電郵</text>
+    <text x="446" y="108" fill="#8aa0ad" font-size="11">name@example.com</text>
+    <rect x="446" y="126" width="200" height="26" rx="3" fill="#1c3a4a" stroke="#3d5563"/>
+    <text x="546" y="143" text-anchor="middle" fill="#e8eef2" font-size="12">Accept invite / 接受邀請</text>
+    <text x="446" y="176" fill="#8aa0ad" font-size="11">Then open the project to edit.</text>
+    <text x="446" y="192" fill="#8aa0ad" font-size="11">接受後即可開啟專案進行編輯。</text>
+
+    <text x="20" y="226" fill="#e8eef2" font-size="13">Invite by official account email. This is not a view-only or embed link.</text>
+    <text x="20" y="244" fill="#8aa0ad" font-size="12">用官方帳戶電郵邀請編輯此專案。唯讀連結或嵌入連結不能當作編輯邀請。</text>
+  </g>
+</svg>

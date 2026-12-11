@@ -12,11 +12,46 @@ model User {
   email        String      @unique
   name         String?
   passwordHash String
+  autosaveMs         Int      @default(300000)
+  shareLinksEnabled  Boolean  @default(true)
+  /// App language ("en" | "zh"). Null means no account preference yet.
+  preferredLang      String?
+  /// Account default lighting standard applied to newly created projects.
+  defaultLightingStandard String @default("en-12464-1-2021")
+  isSiteAdmin        Boolean  @default(false)
+  disabled     Boolean     @default(false)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
-  memberships  OrgMember[]
-  accounts     Account[]
-  sessions     Session[]
+  memberships        OrgMember[]
+  accounts           Account[]
+  sessions           Session[]
+  passwordResetOtps  PasswordResetOtp[]
+  projectInvitesSent ProjectInvite[] @relation("ProjectInvitesSent")
+  projectCollaborations ProjectCollaborator[]
+  projectCollaboratorsInvited ProjectCollaborator[] @relation("ProjectCollaboratorsInvited")
+  projectVersionsSaved ProjectVersion[] @relation("ProjectVersionsSaved")
+}
+
+model PasswordResetOtp {
+  id           String    @id @default(cuid())
+  userId       String
+  codeHash     String
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  attemptCount Int       @default(0)
+  createdAt    DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model AuthEmailThrottle {
+  id        String   @id @default(cuid())
+  emailHash String
+  kind      String
+  createdAt DateTime @default(now())
+
+  @@index([emailHash, kind, createdAt])
 }
 
 model Account {
@@ -86,6 +121,9 @@ model Luminaire {
   watts           Float?
   lumens          Float?
   lightxProductId String?
+  origin          String   @default("upload")
+  libraryFamily   String?
+  libraryBeamDeg  Int?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   org             Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
@@ -94,16 +132,21 @@ model Luminaire {
 }
 
 model Project {
-  id          String          @id @default(cuid())
-  orgId       String
-  name        String
-  sceneJson   String
-  resultsJson String?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  org         Org             @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  exports     ProjectExport[]
-  assets      ProjectAsset[]
+  id           String          @id @default(cuid())
+  orgId        String
+  name         String
+  sceneJson    String
+  resultsJson  String?
+  shareEnabled Boolean         @default(true)
+  shareToken   String?         @unique
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  org            Org                   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  exports        ProjectExport[]
+  assets         ProjectAsset[]
+  invites        ProjectInvite[]
+  collaborators  ProjectCollaborator[]
+  versions       ProjectVersion[]
 
   @@index([orgId])
 }
@@ -121,6 +164,58 @@ model ProjectAsset {
   @@index([projectId])
 }
 
+model ProjectInvite {
+  id          String    @id @default(cuid())
+  projectId   String
+  email       String
+  invitedById String
+  token       String    @unique
+  status      String    @default("pending")
+  role        String    @default("editor")
+  createdAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+  expiresAt   DateTime
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  invitedBy   User      @relation("ProjectInvitesSent", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([projectId, email])
+  @@index([email])
+}
+
+model ProjectCollaborator {
+  id          String   @id @default(cuid())
+  projectId   String
+  userId      String
+  role        String   @default("editor")
+  invitedById String?
+  createdAt   DateTime @default(now())
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy   User?    @relation("ProjectCollaboratorsInvited", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+
+model ProjectVersion {
+  id            String   @id @default(cuid())
+  projectId     String
+  versionNumber Int
+  label         String?
+  name          String
+  sceneJson     String
+  resultsJson   String?
+  savedById     String?
+  createdAt     DateTime @default(now())
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  savedBy       User?    @relation("ProjectVersionsSaved", fields: [savedById], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, versionNumber])
+  @@index([projectId, createdAt])
+}
+
+
 model ProjectExport {
   id        String   @id @default(cuid())
   projectId String
@@ -136,3 +231,23 @@ model UiTip {
   body      String
   updatedAt DateTime @updatedAt
 }
+
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model SiteTrafficDaily {
+  date      String @id
+  pageViews Int    @default(0)
+  visitors  Int    @default(0)
+}
+
+model SiteTrafficVisitorDay {
+  date        String
+  visitorHash String
+
+  @@id([date, visitorHash])
+}
+

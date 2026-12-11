@@ -1,9 +1,54 @@
-import type { ProjectSceneV2, SceneJson, AnyScene, ResultsV2 } from "./types";
+import { defaultMaintenanceFactor, normalizeMfBreakdown } from "./maintenance-factor";
+import { normalizeWorkflowMode } from "./editor-workflow";
+import { isolineSettingsFromUi, isolineSettingsToUi } from "./isoline-presets";
+import { falseColorScaleMemoryToUi } from "./isolux-map";
+import { officialGridSnapUiFields } from "./official-grid-snap-ui";
+import { officialPolarTrackingUiFields } from "./official-polar-tracking-ui";
+import { officialPerpendicularSnapUiFields } from "./official-perpendicular-snap-ui";
+import type {
+  FixtureCodeMapRule,
+  ProjectSceneV2,
+  SceneJson,
+  AnyScene,
+  ResultsV2,
+  RoomV2,
+} from "./types";
+import { officialNormalizeWindows } from "./official-windows";
+import { officialNormalizeDoors } from "./official-doors";
+import { officialNormalizeSkylights } from "./official-skylights";
+import { officialNormalizeTaskAreas } from "./official-task-areas";
+import { officialNormalizeCalcSurfaces } from "./official-calc-surfaces";
+import { officialNormalizeVerticalCalcSurfaces } from "./official-vertical-calc-surfaces";
+import { officialNormalizeTiltedCalcSurfaces } from "./official-tilted-calc-surfaces";
+import { officialNormalizeUgrUserObservers } from "./official-ugr-user-observers";
+import { officialNormalizeDaylightSettings } from "./official-daylight";
+import { officialNormalizeEnergySettings } from "./official-energy";
 import type { CalcResults } from "../../solver/src/types";
 import { rectPolygon } from "./geometry";
 
 function id(prefix: string): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** Saved code-map rows may omit `id`. Assign one so list rows stay keyed and editable. */
+export function ensureFixtureCodeMapIds(rules: FixtureCodeMapRule[]): FixtureCodeMapRule[] {
+  if (!rules.length) return rules;
+  const seen = new Set<string>();
+  let changed = false;
+  const next = rules.map((rule) => {
+    const raw = typeof rule?.id === "string" ? rule.id.trim() : "";
+    if (raw && !seen.has(raw)) {
+      seen.add(raw);
+      if (rule.id === raw) return rule;
+      changed = true;
+      return { ...rule, id: raw };
+    }
+    changed = true;
+    const assigned = id("codemap");
+    seen.add(assigned);
+    return { ...rule, id: assigned };
+  });
+  return changed ? next : rules;
 }
 
 export function isSceneV2(scene: unknown): scene is ProjectSceneV2 {
@@ -33,12 +78,25 @@ export function defaultSceneV2(): ProjectSceneV2 {
     underlays: [],
     fixtureLibraryIds: [],
     instances: [],
+    windows: [],
+    daylight: officialNormalizeDaylightSettings(undefined),
+    energy: officialNormalizeEnergySettings(undefined),
+    doors: [],
+    skylights: [],
+    taskAreas: [],
+    calcSurfaces: [],
+    verticalCalcSurfaces: [],
+    tiltedCalcSurfaces: [],
     ui: {
       activeStoreyId: storeyId,
       activeRoomId: null,
       viewMode: "top",
       tool: "select",
+      workflowMode: "construction",
       camera3d: null,
+      display3d: "greyscale",
+      planIsoluxMode: "falsecolor",
+      planValueLabels: false,
     },
   };
 }
@@ -74,11 +132,22 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
           interreflection: scene.calcOptions.interreflection,
           bounces: scene.calcOptions.bounces,
           computeUgr: scene.calcOptions.computeUgr,
+          maintenanceFactor: defaultMaintenanceFactor(),
+          en12464TemplateId: "",
         },
       },
     ],
     underlays: [],
     fixtureLibraryIds: libraryIds,
+    windows: [],
+    doors: [],
+    skylights: [],
+    taskAreas: [],
+    calcSurfaces: [],
+    verticalCalcSurfaces: [],
+    tiltedCalcSurfaces: [],
+    daylight: officialNormalizeDaylightSettings(undefined),
+    energy: officialNormalizeEnergySettings(undefined),
     instances: scene.luminaires.map((l) => ({
       instanceId: l.instanceId,
       luminaireId: l.luminaireId,
@@ -93,7 +162,11 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
       activeRoomId: roomId,
       viewMode: "top",
       tool: "select",
+      workflowMode: "construction",
       camera3d: null,
+      display3d: "greyscale",
+      planIsoluxMode: "falsecolor",
+      planValueLabels: false,
     },
   };
 }
@@ -105,6 +178,20 @@ function normalizeViewMode(raw: unknown): ProjectSceneV2["ui"]["viewMode"] {
     return raw as ProjectSceneV2["ui"]["viewMode"];
   }
   return "top";
+}
+
+function normalizeDisplay3d(raw: unknown): ProjectSceneV2["ui"]["display3d"] {
+  if (raw === "greyscale" || raw === "falsecolor" || raw === "isolines") return raw;
+  return "greyscale";
+}
+
+function normalizePlanIsoluxMode(raw: unknown): ProjectSceneV2["ui"]["planIsoluxMode"] {
+  if (raw === "falsecolor" || raw === "isolines") return raw;
+  return "falsecolor";
+}
+
+function normalizePlanValueLabels(raw: unknown): boolean {
+  return raw === true;
 }
 
 function normalizeCamera3d(
@@ -122,30 +209,106 @@ function normalizeCamera3d(
   ) {
     return null;
   }
+  const upRaw = (raw as { up?: unknown }).up;
+  const up =
+    Array.isArray(upRaw) &&
+    upRaw.length === 3 &&
+    upRaw.every((n) => typeof n === "number")
+      ? ([upRaw[0], upRaw[1], upRaw[2]] as [number, number, number])
+      : undefined;
   return {
     position: [c.position[0], c.position[1], c.position[2]],
     target: [c.target[0], c.target[1], c.target[2]],
+    ...(up ? { up } : {}),
   };
+}
+
+function normalizeRoomCalc(calc: RoomV2["calc"] | undefined): RoomV2["calc"] {
+  const next: RoomV2["calc"] = {
+    gridSpacing: calc?.gridSpacing ?? 0.5,
+    interreflection: calc?.interreflection ?? true,
+    bounces: calc?.bounces ?? 2,
+    computeUgr: calc?.computeUgr ?? true,
+    maintenanceFactor: calc?.maintenanceFactor ?? defaultMaintenanceFactor(),
+    en12464TemplateId: calc?.en12464TemplateId ?? "",
+    mfBreakdown: calc?.mfBreakdown ? normalizeMfBreakdown(calc.mfBreakdown) : undefined,
+  };
+  if (calc?.ugrViewMode === "heading") {
+    next.ugrViewMode = "heading";
+    const raw = calc.ugrViewHeadingDeg;
+    const n = typeof raw === "number" ? raw : Number(raw);
+    next.ugrViewHeadingDeg = Number.isFinite(n) ? ((n % 360) + 360) % 360 : 0;
+  }
+  return next;
+}
+
+function normalizeRoom(room: RoomV2): RoomV2 {
+  const calc = normalizeRoomCalc(room.calc);
+  const observers = officialNormalizeUgrUserObservers(room.calc?.ugrUserObservers, {
+    ...room,
+    calc,
+  });
+  if (observers.length) calc.ugrUserObservers = observers;
+  else delete calc.ugrUserObservers;
+  return {
+    ...room,
+    calc,
+  };
+}
+
+const EDITOR_TOOLS = new Set(["select", "drawRoom", "drawStoreyContour", "calibrate", "addWindow", "addDoor", "addSkylight"]);
+
+function normalizeEditorTool(raw: unknown): ProjectSceneV2["ui"]["tool"] {
+  if (typeof raw === "string" && EDITOR_TOOLS.has(raw)) {
+    return raw as ProjectSceneV2["ui"]["tool"];
+  }
+  return "select";
 }
 
 export function normalizeScene(scene: unknown): ProjectSceneV2 {
   if (isSceneV2(scene)) {
-    return {
+    const next: ProjectSceneV2 = {
       ...scene,
       underlays: scene.underlays ?? [],
       fixtureLibraryIds: scene.fixtureLibraryIds ?? [],
       instances: scene.instances ?? [],
-      rooms: scene.rooms ?? [],
+      fixtureCodeMap: ensureFixtureCodeMapIds(scene.fixtureCodeMap ?? []),
+      rcpProposals: scene.rcpProposals ?? [],
+      rooms: (scene.rooms ?? []).map(normalizeRoom),
       storeys: scene.storeys?.length ? scene.storeys : defaultSceneV2().storeys,
       ui: {
         activeStoreyId:
           scene.ui?.activeStoreyId ?? scene.storeys[0]?.id ?? defaultSceneV2().storeys[0]!.id,
         activeRoomId: scene.ui?.activeRoomId ?? null,
         viewMode: normalizeViewMode(scene.ui?.viewMode),
-        tool: scene.ui?.tool ?? "select",
+        tool: normalizeEditorTool(scene.ui?.tool),
+        workflowMode: normalizeWorkflowMode(scene.ui?.workflowMode),
         camera3d: normalizeCamera3d(scene.ui?.camera3d),
+        display3d: normalizeDisplay3d(scene.ui?.display3d),
+        planIsoluxMode: normalizePlanIsoluxMode(scene.ui?.planIsoluxMode),
+        planShowFalseColor: scene.ui?.planShowFalseColor,
+        planShowIsolines: scene.ui?.planShowIsolines,
+        planValueLabels: normalizePlanValueLabels(scene.ui?.planValueLabels),
+        showWorkplane: scene.ui?.showWorkplane,
+        showFixtures: scene.ui?.showFixtures,
+        lightingStandard: scene.ui?.lightingStandard,
+        ...isolineSettingsToUi(isolineSettingsFromUi(scene.ui)),
+        ...falseColorScaleMemoryToUi(scene.ui ?? {}),
+        ...officialGridSnapUiFields(scene.ui),
+        ...officialPolarTrackingUiFields(scene.ui),
+        ...officialPerpendicularSnapUiFields(scene.ui),
       },
     };
+    next.windows = officialNormalizeWindows(scene.windows, next);
+    next.doors = officialNormalizeDoors(scene.doors, next);
+    next.skylights = officialNormalizeSkylights(scene.skylights, next);
+    next.taskAreas = officialNormalizeTaskAreas(scene.taskAreas, next);
+    next.calcSurfaces = officialNormalizeCalcSurfaces(scene.calcSurfaces, next);
+    next.verticalCalcSurfaces = officialNormalizeVerticalCalcSurfaces(scene.verticalCalcSurfaces, next);
+    next.tiltedCalcSurfaces = officialNormalizeTiltedCalcSurfaces(scene.tiltedCalcSurfaces, next);
+    next.daylight = officialNormalizeDaylightSettings(scene.daylight);
+    next.energy = officialNormalizeEnergySettings(scene.energy);
+    return next;
   }
   if (isSceneV1(scene)) return migrateSceneV1toV2(scene);
   return defaultSceneV2();
@@ -161,7 +324,19 @@ export function normalizeResults(
     (results as ResultsV2).version === 2 &&
     (results as ResultsV2).byRoomId
   ) {
-    return results as ResultsV2;
+    const r = results as ResultsV2;
+    return {
+      version: 2,
+      byRoomId: r.byRoomId,
+      ...(r.wallsByRoomId ? { wallsByRoomId: r.wallsByRoomId } : {}),
+      ...(r.taskAreasByRoomId ? { taskAreasByRoomId: r.taskAreasByRoomId } : {}),
+      ...(r.calcSurfacesByRoomId ? { calcSurfacesByRoomId: r.calcSurfacesByRoomId } : {}),
+      ...(r.verticalCalcSurfacesByRoomId ? { verticalCalcSurfacesByRoomId: r.verticalCalcSurfacesByRoomId } : {}),
+      ...(r.tiltedCalcSurfacesByRoomId ? { tiltedCalcSurfacesByRoomId: r.tiltedCalcSurfacesByRoomId } : {}),
+      ...(r.ceilingsByRoomId ? { ceilingsByRoomId: r.ceilingsByRoomId } : {}),
+      ...(r.daylightByRoomId ? { daylightByRoomId: r.daylightByRoomId } : {}),
+      ...(r.combinedByRoomId ? { combinedByRoomId: r.combinedByRoomId } : {}),
+    };
   }
   // v1 single CalcResults → attach to first room if present
   if (results && typeof results === "object" && (results as CalcResults).grid) {

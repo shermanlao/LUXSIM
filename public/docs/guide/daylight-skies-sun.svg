@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" role="img" aria-labelledby="t d">
+  <title id="t">Site, sky type, date/time and sun for official daylight</title>
+  <desc id="d">Set latitude, longitude, north from +Y, ground reflectance, civil local date and time in Asia/Hong_Kong, choose CIE overcast, clear or intermediate, then Calculate. DF is overcast only (includes ERC + IRC); clear and intermediate include direct sun through room windows plus ERC and IRC. Skylights add ceiling daylight with windows.</desc>
+  <rect width="840" height="300" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="20" y="16" width="400" height="200" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <circle cx="320" cy="70" r="18" fill="#f4d35e"/>
+    <text x="320" y="74" text-anchor="middle" fill="#1a1510" font-size="10">Sun</text>
+    <polyline points="60,180 60,60 300,60 300,180 60,180" fill="none" stroke="#c45c26" stroke-width="2"/>
+    <line x1="140" y1="180" x2="220" y2="180" stroke="#5cb8e6" stroke-width="4"/>
+    <path d="M320,88 L180,170" stroke="#f4d35e" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <path d="M80,190 L180,170 L280,190" fill="none" stroke="#7dcea0" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <text x="100" y="50" fill="#e8eef2" font-size="11">+Y = north when North=0°</text>
+    <text x="70" y="198" fill="#c5d0d6" font-size="11">South window / 南向窗</text>
+    <rect x="440" y="16" width="380" height="200" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="456" y="42" fill="#e8eef2" font-size="13">Daylight settings / 日光設定</text>
+    <text x="456" y="68" fill="#c5d0d6" font-size="12">1. Sky: overcast / clear / intermediate</text>
+    <text x="456" y="90" fill="#c5d0d6" font-size="12">2. Lat / Lon (default Hong Kong)</text>
+    <text x="456" y="112" fill="#c5d0d6" font-size="12">3. North ° CW from scene +Y</text>
+    <text x="456" y="134" fill="#c5d0d6" font-size="12">4. Ground ρ (default 0.2) for ERC</text>
+    <text x="456" y="156" fill="#c5d0d6" font-size="12">5. Date &amp; time (Asia/Hong_Kong)</text>
+    <text x="456" y="186" fill="#8aa0ad" font-size="11">DF only for CIE overcast</text>
+    <text x="20" y="246" fill="#e8eef2" font-size="13">Clear and intermediate skies add direct sun through official room windows when the sun is up; daylight lux includes ERC + IRC.</text>
+    <text x="20" y="268" fill="#8aa0ad" font-size="12">晴天與中間天空在太陽高於地平線時，經官方房間窗戶加入直射陽光；日光照度含室外反射 ERC 與室內反射 IRC。DF 僅用於陰天（含 ERC + IRC）。</text>
+  </g>
+</svg>

@@ -1,25 +1,38 @@
 "use client";
 
-import { Line } from "@react-three/drei";
 import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import type { DxfEntity, Underlay } from "@luxsim/project-io";
 import {
+  isDisplayableRasterUnderlay,
   legacyScaleToMetersPerPixel,
+  officialDxfEntitiesToWorld,
+  officialDxfPolylineStrokePoints,
   underlayWorldSize,
 } from "@luxsim/project-io";
+import { PLAN_DXF_STROKE } from "@/lib/plan-static-raster";
 
 type Props = {
   underlay: Underlay;
-  underlayUrl: string;
+  /** Null/undefined for CAD-only DWG/DXF underlays with no raster payload. */
+  underlayUrl?: string | null;
   elevationM: number;
   dxfEntities?: DxfEntity[];
   onSourceSize?: (widthPx: number, heightPx: number) => void;
 };
 
+/** Slightly above solid room / storey floors (elev+0.001…0.002) so the plan stays visible. */
+const PLAN_RASTER_Y_OFFSET_M = 0.004;
+const PLAN_CAD_Y_OFFSET_M = 0.005;
+
+const noRaycast = () => {
+  /* Show plan is display-only — never take pointer hits. */
+};
+
 /**
  * Floor-plan underlay in 3D — same world size / aspect as Top view.
- * Texture faces +Y (readable when looking down).
+ * Texture faces +Y (readable when looking down). CAD linework is one
+ * batched LineSegments mesh so dense DWGs stay usable.
  */
 export function PlanUnderlay3D({
   underlay,
@@ -38,7 +51,7 @@ export function PlanUnderlay3D({
     setTexture(null);
     setResolvedPx(null);
 
-    if (underlay.kind !== "image" && underlay.kind !== "pdf") {
+    if (!underlayUrl || !isDisplayableRasterUnderlay(underlay)) {
       return;
     }
 
@@ -98,7 +111,27 @@ export function PlanUnderlay3D({
     });
   }, [underlay, resolvedPx]);
 
-  const floorY = elevationM - 0.02;
+  const rasterY = elevationM + PLAN_RASTER_Y_OFFSET_M;
+  const lineY = elevationM + PLAN_CAD_Y_OFFSET_M;
+  const planOpacity = Math.max(0, Math.min(1, underlay.opacity));
+
+  const lineGeometry = useMemo(() => {
+    const positions: number[] = [];
+    for (const ent of officialDxfEntitiesToWorld(dxfEntities, underlay)) {
+      const stroke = officialDxfPolylineStrokePoints(ent);
+      if (stroke.length < 2) continue;
+      for (let i = 0; i < stroke.length - 1; i++) {
+        const a = stroke[i]!;
+        const b = stroke[i + 1]!;
+        if (!(Math.hypot(b.x - a.x, b.y - a.y) > 0)) continue;
+        positions.push(a.x, lineY, a.y, b.x, lineY, b.y);
+      }
+    }
+    if (!positions.length) return null;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    return geo;
+  }, [dxfEntities, underlay, lineY]);
 
   const geometry = useMemo(() => {
     if (!size) return null;
@@ -113,6 +146,12 @@ export function PlanUnderlay3D({
     };
   }, [geometry]);
 
+  useEffect(() => {
+    return () => {
+      lineGeometry?.dispose();
+    };
+  }, [lineGeometry]);
+
   return (
     <group>
       {texture && size && geometry && (
@@ -120,17 +159,18 @@ export function PlanUnderlay3D({
           geometry={geometry}
           position={[
             underlay.offsetX + size.widthM / 2,
-            floorY,
+            rasterY,
             underlay.offsetY + size.heightM / 2,
           ]}
           renderOrder={-2}
+          raycast={noRaycast}
         >
           <meshBasicMaterial
             map={texture}
             transparent
-            opacity={underlay.opacity}
+            opacity={planOpacity}
             depthTest
-            depthWrite
+            depthWrite={false}
             polygonOffset
             polygonOffsetFactor={4}
             polygonOffsetUnits={4}
@@ -140,23 +180,17 @@ export function PlanUnderlay3D({
         </mesh>
       )}
 
-      {dxfEntities.map((ent, idx) => {
-        if (ent.points.length < 2) return null;
-        const points = ent.points.map(
-          (p) => [p.x, floorY + 0.005, p.y] as [number, number, number]
-        );
-        return (
-          <Line
-            key={`dxf-${idx}`}
-            points={points}
-            color="#6a8a9a"
-            lineWidth={1}
+      {lineGeometry && (
+        <lineSegments geometry={lineGeometry} renderOrder={-1} raycast={noRaycast}>
+          <lineBasicMaterial
+            color={PLAN_DXF_STROKE}
             transparent
-            opacity={Math.min(1, underlay.opacity + 0.1)}
+            opacity={planOpacity}
             depthWrite={false}
+            toneMapped={false}
           />
-        );
-      })}
+        </lineSegments>
+      )}
     </group>
   );
 }

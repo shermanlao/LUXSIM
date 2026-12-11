@@ -1,56 +1,600 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { flushSync } from "react-dom";
 import type { PhotometricData } from "@luxsim/photometry";
 import {
-  buildFullReportPdf,
-  clipResultsToPolygon,
+  defaultDisplay3d,
   findRoomAt,
-  initialMetersPerPixel,
+  applyUnderlayCalibration,
+  isDisplayableRasterUnderlay,
+  officialImportedUnderlay,
+  officialUnderlayDisplayVisible,
+  OFFICIAL_DWG_IMPORTED_STATUS,
+  officialDrawRoomAllowed,
+  officialDrawRoomBlockedReason,
+  officialAppendDrawnRoom,
+  officialApplyFromPlanGeometry,
+  OFFICIAL_BUILD_FROM_PLAN_NETWORK_FAILED_STATUS,
+  OFFICIAL_BUILD_FROM_PLAN_PROCESSING_FAILED_STATUS,
+  officialCanCreateRoomsFromDxf,
+  officialCanShowCreateStoreyContourFromPlan,
+  officialRasterStoreyContourBlockedReason,
+  STOREY_CONTOUR_FROM_PLAN_NO_OUTLINE_STATUS,
+  officialEnsureActiveStoreyForPlanBuild,
+  formatOfficialFromPlanStatus,
+  officialHasParsedCadLinework,
+  officialTranslateRoom,
+  officialTranslateStorey,
+  officialSetRoomPolygon,
+  officialAddWindowAt,
+  officialDeleteWindow,
+  officialUpdateWindow,
+  officialWindowsOf,
+  officialWindowHostPolygon,
+  officialWindowEdge,
+  officialClampWindowOffsetM,
+  officialDaylightOf,
+  officialEnergyOf,
+  officialEnergyWithAnnualOperatingHours,
+  officialEnergyWithDaytimeOperatingHours,
+  officialEnergyWithHoursSplitCleared,
+  officialEnergyWithHoursSplitEnabled,
+  officialEnergyWithNighttimeOperatingHours,
+  officialOperatingHoursSplit,
+  officialDaylightControlFactor,
+  officialDaylightDependencyBasisLabel,
+  officialDaylightControlTypeLabel,
+  officialDaylightControlTypeLabelEn,
+  officialDaylightControlTypeLabelZh,
+  parseOfficialDaylightControlType,
+  OFFICIAL_DAYLIGHT_CONTROL_TYPES,
+  officialOccupancyControlFactor,
+  officialOccupancyControlTypeLabel,
+  officialResolveOccupancyFactor,
+  parseOfficialOccupancyControlType,
+  officialAbsenceFactor,
+  officialEnergyWithAbsenceFactor,
+  officialRoomAbsenceFactor,
+  officialRoomWithAbsenceFactor,
+  officialEnergySettingsForRoom,
+  officialRoomsHaveAbsenceFactorOverride,
+  officialRoomAnnualOperatingHours,
+  officialRoomWithAnnualOperatingHours,
+  officialRoomHasHoursSplitOverride,
+  officialRoomEffectiveHoursSplit,
+  officialRoomEffectiveAnnualOperatingHours,
+  officialRoomsHaveHoursSplitOverride,
+  officialRoomAppliedHoursSplit,
+  officialRoomWithDaytimeOperatingHours,
+  officialRoomWithNighttimeOperatingHours,
+  parseOfficialRoomSplitHoursInput,
+  parseOfficialRoomAnnualOperatingHoursInput,
+  officialRoomsHaveEnergyOverride,
+  officialEnergySettingsForRoomHours,
+  officialRoomDaylightControlType,
+  officialRoomWithDaylightControlType,
+  officialDaylightControlTypeForRoom,
+  officialRoomOccupancyControlType,
+  officialRoomWithOccupancyControlType,
+  officialOccupancyControlTypeForRoom,
+  officialRoomConstantIlluminanceControl,
+  officialRoomWithConstantIlluminanceControl,
+  officialRoomsHaveConstantIlluminanceControlOverride,
+  officialConstantIlluminanceControlForRoom,
+  officialRoomDaylightDependencyFactor,
+  officialRoomWithDaylightDependencyFactor,
+  officialRoomControlStandbyPowerDensity,
+  officialRoomEmergencyChargingPowerDensity,
+  officialRoomWithControlStandbyPowerDensity,
+  officialRoomWithEmergencyChargingPowerDensity,
+  parseOfficialRoomParasiticPowerDensityInput,
+  officialEnergySettingsForRoomParasitic,
+  parseOfficialRoomDaylightDependencyFactorInput,
+  officialDaylightDependencyFactorSourceForRoom,
+  officialRoomsHaveDaylightDependencyFactorOverride,
+  officialDaylightDependencyFactorScopeSummary,
+  officialResolveOccupancyFactorForRoom,
+  officialEnergyMetricsForBreakdownPresentation,
+  parseOfficialAbsenceFactorInput,
+  OFFICIAL_OCCUPANCY_CONTROL_TYPES,
+  OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS,
+  officialConstantIlluminanceControlLabel,
+  officialConstantIlluminanceControlOn,
+  officialResolveConstantIlluminanceForRoom,
+  officialEffectiveConstantIlluminanceFactorForRooms,
+  parseOfficialConstantIlluminanceControl,
+  formatOfficialOperatingHours,
+  formatOfficialHoursSplit,
+  officialResolveDaylightDependencyForRoom,
+  officialEffectiveDaylightDependencyFactorForRooms,
+  officialDaylightSupplyClassDisplayForRoom,
+  officialDaylightSupplyClassDisplayForRooms,
+  DEFAULT_ANNUAL_OPERATING_HOURS,
+  DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING,
+  DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
+  DEFAULT_OCCUPANCY_FACTOR,
+  DEFAULT_CONTROL_STANDBY_POWER_DENSITY,
+  DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY,
+  MAX_PARASITIC_POWER_DENSITY,
+  officialParasiticEnergy,
+  parseOfficialParasiticPowerDensityInput,
+  formatOfficialDaylightDependencyFactor,
+  parseOfficialAnnualOperatingHoursInput,
+  parseOfficialEnergyFactorInput,
+  DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
+  DEFAULT_GROUND_REFLECTANCE,
+  DEFAULT_SITE_LATITUDE_DEG,
+  DEFAULT_SITE_LONGITUDE_DEG,
+  DEFAULT_NORTH_DEG_CW_FROM_POS_Y,
+  DEFAULT_DAYLIGHT_DATE_LOCAL,
+  DEFAULT_DAYLIGHT_TIME_LOCAL,
+  ADD_WINDOW_HINT_STATUS,
+  OFFICIAL_DEFAULT_WINDOW_HEIGHT_M,
+  OFFICIAL_DEFAULT_WINDOW_SILL_M,
+  OFFICIAL_DEFAULT_WINDOW_WIDTH_M,
+  officialAddDoorAt,
+  officialDeleteDoor,
+  officialUpdateDoor,
+  officialDoorsOf,
+  officialRebindOpeningsOnHost,
+  ADD_DOOR_HINT_STATUS,
+  OFFICIAL_DEFAULT_DOOR_HEIGHT_M,
+  OFFICIAL_DEFAULT_DOOR_THRESHOLD_M,
+  OFFICIAL_DEFAULT_DOOR_WIDTH_M,
+  officialAddSkylightAt,
+  officialDeleteSkylight,
+  officialUpdateSkylight,
+  officialSkylightsOf,
+  officialTaskAreasOf,
+  officialTaskAreasForRoom,
+  officialAddTaskArea,
+  officialRenameTaskArea,
+  officialDeleteTaskArea,
+  TASK_AREA_REFUSE_NO_ROOM_STATUS,
+  officialCalcSurfacesOf,
+  officialCalcSurfacesForRoom,
+  officialAddCalcSurface,
+  officialRenameCalcSurface,
+  officialSetCalcSurfaceHeight,
+  officialDeleteCalcSurface,
+  officialVerticalCalcSurfacesOf,
+  officialVerticalCalcSurfacesForRoom,
+  officialAddVerticalCalcSurface,
+  officialRenameVerticalCalcSurface,
+  officialSetVerticalCalcSurfaceHeights,
+  officialDeleteVerticalCalcSurface,
+  VERTICAL_CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
+  VERTICAL_CALC_SURFACE_REFUSE_HEIGHT_STATUS,
+  CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
+  CALC_SURFACE_REFUSE_HEIGHT_STATUS,
+  officialTiltedCalcSurfacesOf,
+  officialTiltedCalcSurfacesForRoom,
+  officialAddTiltedCalcSurface,
+  officialRenameTiltedCalcSurface,
+  officialSetTiltedCalcSurfacePlane,
+  officialDeleteTiltedCalcSurface,
+  TILTED_CALC_SURFACE_REFUSE_NO_ROOM_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_HEIGHT_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_TILT_STATUS,
+  TILTED_CALC_SURFACE_REFUSE_HEADING_STATUS,
+  ADD_SKYLIGHT_HINT_STATUS,
+  OFFICIAL_DEFAULT_SKYLIGHT_WIDTH_M,
+  OFFICIAL_DEFAULT_SKYLIGHT_DEPTH_M,
+  officialUnionRooms,
+  officialSubtractRooms,
+  officialIntersectRooms,
+  officialXorRooms,
+  UNION_ROOMS_CANCELLED_STATUS,
+  UNION_ROOMS_PICK_FIRST_STATUS,
+  UNION_ROOMS_PICK_SECOND_STATUS,
+  SUBTRACT_ROOMS_CANCELLED_STATUS,
+  SUBTRACT_ROOMS_PICK_FIRST_STATUS,
+  SUBTRACT_ROOMS_PICK_SECOND_STATUS,
+  INTERSECT_ROOMS_CANCELLED_STATUS,
+  INTERSECT_ROOMS_PICK_FIRST_STATUS,
+  INTERSECT_ROOMS_PICK_SECOND_STATUS,
+  XOR_ROOMS_CANCELLED_STATUS,
+  XOR_ROOMS_PICK_FIRST_STATUS,
+  XOR_ROOMS_PICK_SECOND_STATUS,
+  officialAlignRooms,
+  ALIGN_ROOMS_CANCELLED_STATUS,
+  ALIGN_ROOMS_PICK_FIRST_STATUS,
+  ALIGN_ROOMS_PICK_SECOND_STATUS,
+  DEFAULT_OFFICIAL_ROOM_ALIGN_AXIS,
+  OFFICIAL_ROOM_ALIGN_AXES,
+  officialRoomAlignAxisLabel,
+  type OfficialRoomAlignAxis,
+  officialDistributeRooms,
+  officialFilletRoomAllCorners,
+  officialFilletRoomCorner,
+  DISTRIBUTE_ROOMS_CANCELLED_STATUS,
+  FILLET_ALL_CORNERS_CANCELLED_STATUS,
+  FILLET_ALL_CORNERS_PICK_ROOM_STATUS,
+  FILLET_ALL_CORNERS_REFUSE_RADIUS_STATUS,
+  FILLET_CORNER_CANCELLED_STATUS,
+  FILLET_CORNER_REFUSE_RADIUS_STATUS,
+  DEFAULT_OFFICIAL_ROOM_DISTRIBUTE_AXIS,
+  OFFICIAL_ROOM_DISTRIBUTE_AXES,
+  officialRoomDistributeAxisLabel,
+  type OfficialRoomDistributeAxis,
+  applyOfficialRoomHeightMm,
+  resolveOfficialNewRoomHeightM,
+  DEFAULT_NEW_ROOM_HEIGHT_M,
+  DEFAULT_NEW_ROOM_HEIGHT_MM,
+  officialAppendStorey,
+  officialSetStoreyOutline,
+  officialValidateSimplePolygon,
+  officialCadLayerNames,
+  officialCadLayerMetaIncomplete,
+  officialCadEntitiesLackLayerNames,
+  officialCadAssetMetaJsonWithoutSourceEntities,
+  officialHasCadLayerTable,
+  officialCompressCadEntities,
+  officialExtractVisibleCadEntities,
+  officialMetersPerUnitFromAssetMeta,
+  officialRecoverCadMetersPerUnit,
+  type OfficialDxfLayer,
+  officialCopyStorey,
+  applyOfficialStoreyMetrics,
+  UNCALIBRATED_DRAW_ROOM_STATUS,
   legacyScaleToMetersPerPixel,
   mToMm,
   parseLengthToM,
+  OFFICIAL_FALSE_COLOR_SCALE,
+  normalizeFalseColorMapping,
   rectPolygon,
-  roomToCalcOptions,
-  translatePolygon,
+  roomAreaM2,
+  roomBounds,
   underlayWorldSize,
+  collectReferencedAssetIds,
   type Camera3dView,
+  type Display3dMode,
   type DxfEntity,
+  type OfficialDxfTextLabel,
+  type OfficialFromPlanAiFailReason,
+  type FalseColorScale,
   type ProjectSceneV2,
   type ResultsV2,
   type Vec2,
   type ViewMode,
+  assistTemplateBilingualLabel,
+  assistTemplatesForStandard,
+  enAssistPendingStatus,
+  evaluateEn12464,
+  lightingStandardAssistHeading,
+  lightingStandardFromUi,
+  clampMf,
+  clampGridSpacingM,
+  normalizeUgrViewHeadingDeg,
+  officialUgrViewMode,
+  officialAddUgrUserObserver,
+  officialMoveUgrUserObserver,
+  officialUpdateUgrUserObserver,
+  officialDeleteUgrUserObserver,
+  officialUgrUserObserversOf,
+  UGR_EYE_HEIGHT_M,
+  clampWorkplaneHeightM,
+  clampReflectance,
+  GRID_SPACING_MIN_M,
+  GRID_SPACING_MAX_M,
+  WORKPLANE_CLEARANCE_M,
+  resolveMaintenanceFactor,
+  aggregateStoreyResults,
+  presentMfBreakdown,
+  applyOverallMaintenanceFactor,
+  applyMfComponentEdit,
+  WORKFLOW_MODES,
+  getDialuxPackWarnings,
+  type EditorWorkflowMode,
 } from "@luxsim/project-io";
 import {
   buildLuxsimProject,
   exportDialuxPack,
   exportLuxsimFile,
 } from "@/lib/exports-client";
+import {
+  collectOfficialExportSources,
+  missingExportSourceStatus,
+  officialExportLuminaireIds,
+  type LuminaireExportPayload,
+} from "@/lib/export-source-files";
+import {
+  collectOfficialExportAssets,
+  fetchProjectAssetFile,
+  fetchProjectAssetMeta,
+  missingExportAssetStatus,
+  type ExportAssetMeta,
+} from "@/lib/export-underlay-assets";
+import { takeImportLuxsimWarnings } from "@/lib/import-luxsim-warnings";
 import { runSolverClient } from "@/lib/run-solver";
+import { prefixedId } from "@/lib/random-id";
+import { planFixtureArray } from "@/lib/arrange-array";
+import type { ArrayParams } from "@/lib/arrange-array";
+import { EMPTY_LINE_PICK, type LinePickState } from "@/lib/line-array-pick";
+import { EMPTY_CIRCLE_PICK, type CirclePickState } from "@/lib/circle-array-pick";
+import { EMPTY_POLYGON_PATH_PICK, type PolygonPathPickState } from "@/lib/polygon-array-pick";
+import {
+  EMPTY_OFFICIAL_TWO_ROOM_PICK,
+  applyOfficialRoomIntersectPick,
+  applyOfficialRoomSubtractPick,
+  applyOfficialRoomUnionPick,
+  applyOfficialRoomAlignPick,
+  applyOfficialRoomXorPick,
+  startOfficialRoomAlignPick,
+  startOfficialRoomIntersectPick,
+  startOfficialRoomSubtractPick,
+  startOfficialRoomUnionPick,
+  startOfficialRoomXorPick,
+  type OfficialTwoRoomPickKind,
+  type OfficialTwoRoomPickState,
+} from "@/lib/room-union-pick";
+import {
+  EMPTY_ROOM_DISTRIBUTE_PICK,
+  applyOfficialRoomDistributeCommit,
+  applyOfficialRoomDistributePick,
+  distributeRoomsPickHint,
+  startOfficialRoomDistributePick,
+  type RoomDistributePickState,
+} from "@/lib/room-distribute-pick";
+import {
+  EMPTY_ROOM_FILLET_ALL_PICK,
+  EMPTY_ROOM_FILLET_PICK,
+  applyOfficialRoomFilletAllPick,
+  applyOfficialRoomFilletCornerPick,
+  applyOfficialRoomFilletPick,
+  filletAllCornersPickHint,
+  filletCornerPickHint,
+  startOfficialRoomFilletAllPick,
+  startOfficialRoomFilletPick,
+  type RoomFilletAllPickState,
+  type RoomFilletPickState,
+} from "@/lib/room-fillet-pick";
+import {
+  formatArrayApplyStatus,
+  prepareFixtureArrayApply,
+} from "@/lib/array-occupied";
+import {
+  automaticPlacementInputFromParams,
+  formatAutomaticPlacementRefusal,
+  planAutomaticPlacement,
+} from "@/lib/automatic-placement";
+import {
+  formatAreaM2,
+  formatMetresXy,
+  formatOriginMetres,
+  shouldShowBoundingMin,
+} from "@/lib/room-props-format";
+import {
+  clearResultsForRooms,
+  writeFixtureInstances,
+  type WriteInstancesCalcDeps,
+} from "@/lib/write-instances";
+import {
+  DISCARD_RESULTS_COMMAND_BODY_EN,
+  DISCARD_RESULTS_COMMAND_BODY_ZH,
+  DISCARD_RESULTS_COMMAND_TITLE_EN,
+  DISCARD_RESULTS_COMMAND_TITLE_ZH,
+  DISCARD_RESULTS_SCOPE_ALL_EN,
+  DISCARD_RESULTS_SCOPE_ALL_ZH,
+  DISCARD_RESULTS_SCOPE_ROOM_EN,
+  DISCARD_RESULTS_SCOPE_ROOM_ZH,
+  decideFixtureChange,
+  defaultDiscardResultsScope,
+  formatDiscardResultsDoneStatus,
+  formatDiscardResultsRefuseStatus,
+  planDiscardResults,
+  type DiscardResultsScope,
+} from "@/lib/discard-results-confirm";
+import { commitAcceptedRcpProposals, planRcpCommit } from "@/lib/rcp-commit";
+import {
+  commitScheduleImport,
+  planScheduleCommit,
+  scheduleCommitBlockedReason,
+  type ScheduleImportRow,
+} from "@/lib/schedule-csv";
+import {
+  PLAN_CODE_REFUSE_NO_PLAN,
+  commitPlanCodePlacements,
+  planCodeCommitBlockedReason,
+  planPlanCodeCommit,
+  scanPlanCodeLabels,
+  type PlanCodePlaceRow,
+} from "@/lib/plan-code-place";
+import {
+  focusActiveRoomAfterPlacement,
+  postPlaceCalcStatusSuffix,
+} from "@/lib/post-place-calc";
 import {
   patchProjectMinimal,
+  persistableScene,
   projectPatchDiff,
   snapshotProject,
   type ProjectSnapshot,
 } from "@/lib/project-autosave";
+import {
+  officialReadCachedCadSourceEntities,
+  officialWriteCachedCadSourceEntities,
+  officialWriteCachedProjectOpen,
+} from "@/lib/official-project-open-cache";
+import { officialAssetCacheScope } from "@/lib/official-project-open-flow";
+import { useOfficialCachedAssetObjectUrl } from "@/components/useOfficialCachedAssetObjectUrl";
+import { useEditorPerformanceMonitor } from "@/lib/editor-display-quality";
+import { saveReminderDue, startSaveReminderEpoch } from "@/lib/save-reminder";
+import { shouldWarnBeforeLeaving } from "@/lib/unsaved-leave";
+import { useAccountSettings } from "@/components/AccountSettingsProvider";
+import {
+  calcStatusTone,
+  formatCalcBusyStatus,
+  formatCalcEmptyError,
+  planCalcRooms,
+  type CalcScope,
+  type CalcViewQuery,
+} from "@/lib/editor-calc-rooms";
+import { runOfficialClientCalc } from "@/lib/official-client-calc";
+import type { TopViewQueryApi } from "@/components/editor/TopView2D";
+import type { ElevationViewQueryApi } from "@/components/editor/ElevationView2D";
+import type { Scene3dViewQueryApi } from "@/components/editor/OrbitViewBridge";
+import {
+  createUndoStack,
+  editorUndoKeyAction,
+  isTypingField,
+} from "@/lib/editor-undo";
 import { FalseColorLegend } from "./FalseColorLegend";
+import { useFalseColorScaleTemplates } from "./useFalseColorScaleTemplates";
+import { templateScaleFromRecord } from "@/lib/false-color-scale-templates";
+import {
+  parseStoredFalseColorScale,
+  parseStoredFalseColorScaleTemplateId,
+  storedFalseColorScale,
+} from "@luxsim/project-io";
+import { FalseColorScaleApplyPrompt } from "./FalseColorScaleApplyPrompt";
+import { EditorResultsStrip } from "./EditorResultsStrip";
+import { MobileReviewResultsPanel } from "./MobileReviewResultsPanel";
+import { EditorChromeToggle } from "./EditorChromeToggle";
+import {
+  DEFAULT_EDITOR_CHROME_MINIMIZED,
+  readEditorChromeMinimized,
+  writeEditorChromeMinimized,
+  patchEditorChromeMinimized,
+  editorChromeBodyClassName,
+  type EditorChromeMinimized,
+  type EditorChromePanel,
+} from "@/lib/editor-chrome-minimize";
+import { RcpDetectPanel } from "./RcpDetectPanel";
+import { PlanCodePlacePanel } from "./PlanCodePlacePanel";
+import { FixtureArrayPanel } from "./FixtureArrayPanel";
+import { ScheduleImportPanel } from "./ScheduleImportPanel";
+import { FixtureCodeMapPanel } from "./FixtureCodeMapPanel";
+import { Display3dToggle } from "./Display3dToggle";
+import { IsolineLevelsControls } from "./IsolineLevelsControls";
+import { PlanIsoluxToggle } from "./PlanIsoluxToggle";
+import { GridSnapControl } from "./GridSnapControl";
+import { PolarTrackingControl } from "./PolarTrackingControl";
+import { PerpendicularSnapControl } from "./PerpendicularSnapControl";
+import { officialPerpendicularSnapEnabled } from "@/lib/official-top-perpendicular-snap";
+import {
+  EditorDisplaySnapButtons,
+  type EditorViewPopoverKind,
+} from "./EditorDisplaySnapButtons";
+import {
+  officialPolarTrackingEnabled,
+  officialPolarTrackingIncrementDeg,
+} from "@/lib/official-top-polar-tracking";
+import {
+  officialGridSnapEnabled,
+  officialGridSnapSpacingM,
+} from "@/lib/official-top-grid-snap";
+import {
+  planIsoluxControlState,
+  planShowFalseColorFromUi,
+  planShowIsolinesFromUi,
+} from "@/lib/plan-isolux-display";
+import {
+  isolineSettingsEqual,
+  isolineSettingsFromUi,
+  isolineSettingsToUi,
+  type IsolineLevelSettings,
+} from "@luxsim/project-io";
+import { showWorkplaneFromUi } from "@/lib/workplane-display";
+import { showFixturesFromUi } from "@/lib/fixtures-display";
+import { webglCaptureAvailable } from "@/lib/render-scene-3d";
 import { TopView2D } from "./TopView2D";
+import { PlanLayerPanel } from "./PlanLayerPanel";
 import { ElevationView2D } from "./ElevationView2D";
+import { editorWorkflowRailPlacement } from "@/lib/editor-workflow-panels";
+import { officialShouldPromptBuildBefore3d } from "@/lib/official-needs-build-before-3d";
+import { BuildModelFirstDialog } from "./BuildModelFirstDialog";
+import { AskBuildAfterPlanDialog } from "./AskBuildAfterPlanDialog";
+import { officialShouldAskBuildAfterPlanImport } from "@/lib/official-ask-build-after-plan";
+import { DiscardResultsDialog } from "./DiscardResultsDialog";
+import { useLocalizedText } from "@/components/AppLangProvider";
+import { useMobileReviewLayout } from "@/lib/mobile-review-layout";
+import {
+  buildMobileReviewResultsList,
+  findMobileReviewRow,
+  projectHasCalcResults,
+  resolveMobileReviewSelection,
+  uiAfterMobileReviewSelection,
+} from "@/lib/mobile-review-results";
+import { pairOfficialEnAssistStatus } from "@/lib/official-en-assist-lang";
+import { pairOfficialEditorStatus } from "@/lib/official-editor-status-lang";
+import { SaveReminderDialog } from "./SaveReminderDialog";
+import { UnsavedLeaveDialog } from "./UnsavedLeaveDialog";
+import { useUnsavedLeaveGuard } from "./useUnsavedLeaveGuard";
+import { FixtureLightConePreview } from "./FixtureLightConePreview";
 import { PolarPreview } from "@/components/PolarPreview";
+import { PhotometricColorQuality } from "@/components/PhotometricColorQuality";
+import { GenerateLdtDialog } from "./GenerateLdtDialog";
+import { OfficialWaitDialog } from "@/components/OfficialWaitDialog";
+import { useOfficialWaitDialog } from "@/components/useOfficialWaitDialog";
+import { OfficialSyncConflictDialog } from "@/components/editor/OfficialSyncConflictDialog";
+import { OfficialSyncOverlapNotice } from "@/components/editor/OfficialSyncOverlapNotice";
+import type { OfficialSyncOverlap } from "@/lib/official-scene-sync";
+import { ProjectInvitePanel } from "@/components/editor/ProjectInvitePanel";
+import { ProjectPresenceBar } from "@/components/editor/ProjectPresenceBar";
+import { ProjectSharePanel } from "@/components/editor/ProjectSharePanel";
+import { ProjectVersionHistoryPanel } from "@/components/editor/ProjectVersionHistoryPanel";
+import {
+  officialApplyVersionSceneToEditor,
+  type OfficialVersionSnapshot,
+} from "@/lib/official-project-version";
+import { useOfficialSceneSync } from "@/lib/useOfficialSceneSync";
+import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
+import { OfficialSkylightPanel } from "@/components/editor/OfficialSkylightPanel";
+import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
+import { OFFICIAL_WAIT_COPY, officialWaitAfterPaint, officialWaitBeforeWork, officialWaitYield } from "@/lib/official-wait-dialog";
+import { officialPickSaveDestination, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
+import { runOfficialFullPdfExport } from "@/lib/official-full-pdf-export";
+import { OfficialFullPdfExportDialog } from "@/components/editor/OfficialFullPdfExportDialog";
+import type { OfficialFullPdfSelection } from "@luxsim/project-io";
+import { officialFormatPlanUploadAt } from "@/lib/official-plan-upload-label";
+import { officialPlanAssetFileUrl } from "@/lib/official-content-disposition";
+import { OfficialMaybeInput, OfficialMaybeSelect } from "@/components/editor/OfficialViewField";
+import { formatRotationDegDisplay, normalizeRotationDeg } from "@/lib/fixture-rotation";
+import { OfficialEnergyClampInput } from "@/components/editor/OfficialEnergyClampInput";
+import { OfficialEnergyOptionalFactorInput } from "@/components/editor/OfficialEnergyOptionalFactorInput";
+import { officialViewSwitchReady, shouldWaitForOfficialViewSwitch } from "@/lib/official-view-switch";
+import { falseColorScalesEqual, shouldApplyViewFalseColorScale } from "@/lib/false-color-scale-commit";
 import { HelpTip } from "@/components/HelpTip";
+import { libraryConeLabel, luminaireListLabel } from "@/lib/luminaire-origin";
+import {
+  IconAddDoor,
+  IconAddWindow,
+  IconAddSkylight,
+  IconDrawTaskArea,
+  IconDrawCalcSurface,
+  IconDrawVerticalCalcSurface,
+  IconDrawTiltedCalcSurface,
+  IconPlaceUgrObserver,
+  IconCalibrate,
+  IconDrawRoom,
+  IconRect,
+  IconSelect,
+  IconModeCalculation,
+  IconModeConstruction,
+  IconModeExport,
+  IconModeLight,
+  IconView3d,
+  IconViewElevation,
+  IconViewTop,
+} from "./EditorGlyphs";
 
 const BuildingScene3D = dynamic(
   () => import("./BuildingScene3D").then((m) => m.BuildingScene3D),
   {
     ssr: false,
-    loading: () => (
-      <div className="h-[520px] bg-[#0f1c24] text-white/70 grid place-items-center">
-        Loading 3D…
-      </div>
-    ),
+    loading: () => <OfficialWaitDialog {...OFFICIAL_WAIT_COPY.loading3d} />,
   }
 );
+
+function preloadOfficialScene3d() {
+  void import("./BuildingScene3D");
+}
+
+const EMPTY_DXF_ENTITIES: DxfEntity[] = [];
 
 type LumRow = {
   id: string;
@@ -59,6 +603,9 @@ type LumRow = {
   originalName?: string;
   watts: number | null;
   lumens: number | null;
+  origin?: string | null;
+  libraryFamily?: string | null;
+  libraryBeamDeg?: number | null;
 };
 
 type AssetRow = {
@@ -66,10 +613,18 @@ type AssetRow = {
   kind: string;
   fileName: string;
   metaJson: string;
+  createdAt?: string;
 };
 
 function nid(prefix: string) {
-  return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
+  return prefixedId(prefix);
+}
+
+function assetRowWithoutCadSourceEntities(row: AssetRow): AssetRow {
+  return {
+    ...row,
+    metaJson: officialCadAssetMetaJsonWithoutSourceEntities(row.metaJson),
+  };
 }
 
 /** Read native pixel size so plan underlays keep the import aspect ratio. */
@@ -94,12 +649,30 @@ function readImagePixelSize(file: File): Promise<{ width: number; height: number
   });
 }
 
+type PendingDiscard =
+  | { kind: "fixture"; roomIds: string[] }
+  | { kind: "command"; scope: DiscardResultsScope };
+
 type Props = {
   projectId: string;
   initialName: string;
   initialScene: ProjectSceneV2;
   initialResults: ResultsV2;
   initialAssets?: AssetRow[];
+  initialLibrary?: LumRow[];
+  initialPhotometry?: Record<string, PhotometricData>;
+  /** When set, the editor is browse-only: no save, calc, or scene edits. */
+  readOnly?: boolean;
+  /** Official embed view of a view-only share (still browse-only). */
+  embed?: boolean;
+  /** Prefix for underlay/asset fetches, e.g. /api/share/<token>. */
+  shareBasePath?: string;
+  /** Server updatedAt of the snapshot this editor was opened from. */
+  initialUpdatedAt?: string;
+  /** Signed-in user, used to write the recent-project open cache after a save. */
+  cacheUserId?: string;
+  /** When true, do not PATCH/save: a cache-first open is still verifying the server revision. */
+  holdServerPersist?: boolean;
 };
 
 export function BuildingEditor({
@@ -108,59 +681,359 @@ export function BuildingEditor({
   initialScene,
   initialResults,
   initialAssets = [],
+  initialLibrary = [],
+  initialPhotometry = {},
+  readOnly = false,
+  embed = false,
+  shareBasePath,
+  cacheUserId,
+  holdServerPersist = false,
 }: Props) {
+  const { lang, tx } = useLocalizedText();
+  const mobileReviewViewport = useMobileReviewLayout();
+  const mobileReview = readOnly && mobileReviewViewport;
   const [name, setName] = useState(initialName);
   const [scene, setScene] = useState<ProjectSceneV2>(initialScene);
   const [results, setResults] = useState<ResultsV2>(initialResults);
-  const [library, setLibrary] = useState<LumRow[]>([]);
+  const [library, setLibrary] = useState<LumRow[]>(initialLibrary);
   const [assets, setAssets] = useState<AssetRow[]>(initialAssets);
-  const [photoCache, setPhotoCache] = useState<Record<string, PhotometricData>>({});
+  const [photoCache, setPhotoCache] = useState<Record<string, PhotometricData>>(initialPhotometry);
   const [sourceCache, setSourceCache] = useState<
     Record<string, { filename: string; text: string }>
   >({});
+  const photoCacheRef = useRef(photoCache);
+  const sourceCacheRef = useRef(sourceCache);
+  photoCacheRef.current = photoCache;
+  sourceCacheRef.current = sourceCache;
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedWindowId, setSelectedWindowId] = useState<string | null>(null);
+  const [selectedSkylightId, setSelectedSkylightId] = useState<string | null>(null);
+  const [selectedDoorId, setSelectedDoorId] = useState<string | null>(null);
+  const [selectedTaskAreaId, setSelectedTaskAreaId] = useState<string | null>(null);
+  const [selectedCalcSurfaceId, setSelectedCalcSurfaceId] = useState<string | null>(null);
+  const [calcSurfaceHeightMm, setCalcSurfaceHeightMm] = useState("750");
+  const [selectedVerticalCalcSurfaceId, setSelectedVerticalCalcSurfaceId] = useState<string | null>(null);
+  const [verticalCalcBottomMm, setVerticalCalcBottomMm] = useState("0");
+  const [verticalCalcTopMm, setVerticalCalcTopMm] = useState("2800");
+  const [selectedTiltedCalcSurfaceId, setSelectedTiltedCalcSurfaceId] = useState<string | null>(null);
+  const [selectedUgrUserObserverId, setSelectedUgrUserObserverId] = useState<string | null>(null);
+  const [ugrUserObserverHeightMm, setUgrUserObserverHeightMm] = useState("1200");
+  const [tiltedCalcHeightMm, setTiltedCalcHeightMm] = useState("750");
+  const [tiltedCalcTiltDeg, setTiltedCalcTiltDeg] = useState("30");
+  const [tiltedCalcHeadingDeg, setTiltedCalcHeadingDeg] = useState("0");
+  const [windowWidthMm, setWindowWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_WIDTH_M))));
+  const [windowHeightMm, setWindowHeightMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_HEIGHT_M))));
+  const [windowSillMm, setWindowSillMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_SILL_M))));
+  const [skylightWidthMm, setSkylightWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_SKYLIGHT_WIDTH_M))));
+  const [skylightDepthMm, setSkylightDepthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_SKYLIGHT_DEPTH_M))));
+  const [doorWidthMm, setDoorWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_DOOR_WIDTH_M))));
+  const [doorHeightMm, setDoorHeightMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_DOOR_HEIGHT_M))));
+  const [doorThresholdMm, setDoorThresholdMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_DOOR_THRESHOLD_M))));
   const [status, setStatus] = useState<string | null>(null);
+  const officialWait = useOfficialWaitDialog();
+  const [fullPdfPickerOpen, setFullPdfPickerOpen] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(null);
+  const pendingFixtureApplyRef = useRef<(() => void) | null>(null);
+  const [saveReminderOpen, setSaveReminderOpen] = useState(false);
+  const [buildModelFirstOpen, setBuildModelFirstOpen] = useState(false);
+  const [askBuildAfterPlanOpen, setAskBuildAfterPlanOpen] = useState(false);
+  const reminderEpochRef = useRef<number | null>(null);
+  const [reminderGeneration, setReminderGeneration] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [generateLdtOpen, setGenerateLdtOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [chromeMin, setChromeMin] = useState<EditorChromeMinimized>(
+    DEFAULT_EDITOR_CHROME_MINIMIZED,
+  );
+  useEffect(() => {
+    setChromeMin(readEditorChromeMinimized());
+  }, []);
+  function setChromePanelMinimized(panel: EditorChromePanel, minimized: boolean) {
+    setChromeMin((prev) => {
+      const next = patchEditorChromeMinimized(prev, panel, minimized);
+      writeEditorChromeMinimized(next);
+      return next;
+    });
+  }
+  const [calcAfterPlace, setCalcAfterPlace] = useState(false);
+  const [arrayPreview, setArrayPreview] = useState<{ x: number; y: number; rotationDeg: number }[] | null>(
+    null
+  );
+  const [arrayApplying, setArrayApplying] = useState(false);
+  const [linePick, setLinePick] = useState<LinePickState>(EMPTY_LINE_PICK);
+  const [linePickActive, setLinePickActive] = useState(false);
+  const [circlePick, setCirclePick] = useState<CirclePickState>(EMPTY_CIRCLE_PICK);
+  const [circlePickActive, setCirclePickActive] = useState(false);
+  const [polygonPick, setPolygonPick] = useState<PolygonPathPickState>(EMPTY_POLYGON_PATH_PICK);
+  const [polygonPickActive, setPolygonPickActive] = useState(false);
+  const [booleanPick, setBooleanPick] = useState<OfficialTwoRoomPickState>(
+    EMPTY_OFFICIAL_TWO_ROOM_PICK
+  );
+  const [distributePick, setDistributePick] = useState<RoomDistributePickState>(
+    EMPTY_ROOM_DISTRIBUTE_PICK
+  );
+  const unionPickActive = booleanPick.active || distributePick.active;
+  const unionPickMode = distributePick.active
+    ? "distribute"
+    : booleanPick.active
+      ? booleanPick.kind
+      : undefined;
+  const [alignAxis, setAlignAxis] = useState<OfficialRoomAlignAxis>(
+    DEFAULT_OFFICIAL_ROOM_ALIGN_AXIS
+  );
+  const [distributeAxis, setDistributeAxis] = useState<OfficialRoomDistributeAxis>(
+    DEFAULT_OFFICIAL_ROOM_DISTRIBUTE_AXIS
+  );
+  const [filletPick, setFilletPick] = useState<RoomFilletPickState>(EMPTY_ROOM_FILLET_PICK);
+  const [filletAllPick, setFilletAllPick] = useState<RoomFilletAllPickState>(EMPTY_ROOM_FILLET_ALL_PICK);
+  const [filletRadiusMm, setFilletRadiusMm] = useState("500");
+  /** Curve-wall radius while Draw room / storey contour draft has ≥1 corner. */
+  const [wallCurveRadiusMm, setWallCurveRadiusMm] = useState("");
+  /** Curve-wall bulge side, relative to previous draft point → next point. +1 = left (default). */
+  const [wallCurveBulgeSide, setWallCurveBulgeSide] = useState<1 | -1>(1);
+  const [drawingDraftCornerCount, setDrawingDraftCornerCount] = useState(0);
+  const [viewPopover, setViewPopover] = useState<EditorViewPopoverKind>(null);
+  const [moreRoomToolsOpen, setMoreRoomToolsOpen] = useState(false);
+  const [calcPropsOpen, setCalcPropsOpen] = useState<string | null>(null);
+  const [scheduleRows, setScheduleRows] = useState<ScheduleImportRow[]>([]);
+  const [scheduleParseErrors, setScheduleParseErrors] = useState<string[]>([]);
+  const [scheduleCommitting, setScheduleCommitting] = useState(false);
+  const [calcAfterSchedule, setCalcAfterSchedule] = useState(false);
+  const [planCodeRows, setPlanCodeRows] = useState<PlanCodePlaceRow[]>([]);
+  const [planCodeScanning, setPlanCodeScanning] = useState(false);
+  const [planCodeCommitting, setPlanCodeCommitting] = useState(false);
+  const [calcAfterPlanCode, setCalcAfterPlanCode] = useState(false);
+  const [replacePlanCodeFixtures, setReplacePlanCodeFixtures] = useState(false);
+  const [rcpDetecting, setRcpDetecting] = useState(false);
+  const [rcpCommitting, setRcpCommitting] = useState(false);
+  const [rcpWarnings, setRcpWarnings] = useState<string[]>([]);
+  const [showRcpOverlay, setShowRcpOverlay] = useState(true);
+  const [selectedRcpId, setSelectedRcpId] = useState<string | null>(null);
   const [calibDist, setCalibDist] = useState("5");
   const [rectLenMm, setRectLenMm] = useState("6000");
   const [rectWidMm, setRectWidMm] = useState("4000");
   const [roomHeightMm, setRoomHeightMm] = useState(() => {
     const first = initialScene.rooms.find((r) => r.id === initialScene.ui.activeRoomId)
       ?? initialScene.rooms[0];
-    return first ? String(Math.round(mToMm(first.heightM))) : "2800";
+    return first ? String(Math.round(mToMm(first.heightM))) : DEFAULT_NEW_ROOM_HEIGHT_MM;
   });
   const fileRef = useRef<HTMLInputElement>(null);
   const planRef = useRef<HTMLInputElement>(null);
+  const [planPickName, setPlanPickName] = useState<string | null>(null);
+  const cadLayerBackfillAttemptedRef = useRef<Set<string>>(new Set());
+  const cadSourceEntitiesByAssetRef = useRef<Map<string, DxfEntity[]>>(new Map());
   /** Live 3D orbit; flushed into scene.ui.camera3d on save */
   const camera3dRef = useRef<Camera3dView | null>(initialScene.ui.camera3d ?? null);
+  const topViewQueryApiRef = useRef<TopViewQueryApi | null>(null);
+  const elevViewQueryApiRef = useRef<ElevationViewQueryApi | null>(null);
+  const scene3dViewQueryApiRef = useRef<Scene3dViewQueryApi | null>(null);
   const lastSavedRef = useRef<ProjectSnapshot>(
     snapshotProject(initialName, initialScene, initialResults)
   );
   const latestRef = useRef({ name: initialName, scene: initialScene, results: initialResults });
   const saveInFlight = useRef(false);
   const saveQueued = useRef(false);
+  const syncFlushRef = useRef<(() => Promise<OfficialSyncOverlap[]>) | null>(null);
+  const syncMarkSavedRef = useRef<(() => Promise<void>) | null>(null);
+  const [syncConflictOpen, setSyncConflictOpen] = useState(false);
+  const [versionRefreshKey, setVersionRefreshKey] = useState(0);
+
+  const { autosaveMs, loaded: accountLoaded } = useAccountSettings();
+  const [calcTarget, setCalcTarget] = useState<CalcScope | null>(null);
+  const undoStackRef = useRef(
+    createUndoStack<{ name: string; scene: ProjectSceneV2; results: ResultsV2 }>(50)
+  );
+  const [undoRevision, setUndoRevision] = useState(0);
+  const bumpUndoUi = () => setUndoRevision((n) => n + 1);
+  const canUndo = !readOnly && undoStackRef.current.canUndo();
+  const canRedo = !readOnly && undoStackRef.current.canRedo();
+  void undoRevision;
+  const coalesceRef = useRef<string | null>(null);
+  const [layerDraftHidden, setLayerDraftHidden] = useState<string[] | null>(null);
+
 
   const selected = scene.instances.find((l) => l.instanceId === selectedId) ?? null;
+  const selectedWindow = officialWindowsOf(scene).find((w) => w.id === selectedWindowId) ?? null;
+  const selectedSkylight = officialSkylightsOf(scene).find((s) => s.id === selectedSkylightId) ?? null;
+  const selectedDoor = officialDoorsOf(scene).find((d) => d.id === selectedDoorId) ?? null;
+  const selectedTaskArea =
+    officialTaskAreasOf(scene).find((t) => t.id === selectedTaskAreaId) ?? null;
+  const selectedCalcSurface =
+    officialCalcSurfacesOf(scene).find((s) => s.id === selectedCalcSurfaceId) ?? null;
+  const selectedVerticalCalcSurface =
+    officialVerticalCalcSurfacesOf(scene).find((s) => s.id === selectedVerticalCalcSurfaceId) ?? null;
+  const selectedTiltedCalcSurface =
+    officialTiltedCalcSurfacesOf(scene).find((s) => s.id === selectedTiltedCalcSurfaceId) ?? null;
   const activeRoom = scene.rooms.find((r) => r.id === scene.ui.activeRoomId) ?? null;
+  const selectedUgrUserObserver =
+    activeRoom != null
+      ? officialUgrUserObserversOf(activeRoom).find((o) => o.id === selectedUgrUserObserverId) ?? null
+      : null;
+  const activeRoomTaskAreas = activeRoom
+    ? officialTaskAreasForRoom(scene, activeRoom.id)
+    : [];
+  const activeRoomCalcSurfaces = activeRoom
+    ? officialCalcSurfacesForRoom(scene, activeRoom.id)
+    : [];
+  const activeRoomVerticalCalcSurfaces = activeRoom
+    ? officialVerticalCalcSurfacesForRoom(scene, activeRoom.id)
+    : [];
+  const activeRoomTiltedCalcSurfaces = activeRoom
+    ? officialTiltedCalcSurfacesForRoom(scene, activeRoom.id)
+    : [];
+  const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
+  const energySettings = officialEnergyOf(scene);
+  const hoursSplit = officialOperatingHoursSplit(energySettings);
+  const parasiticInfo = officialParasiticEnergy(energySettings, 0);
+  const storeyAggregate = useMemo(() => {
+    if (activeRoom) return null;
+    return aggregateStoreyResults(scene.rooms, results, scene.ui.activeStoreyId, {
+      settings: officialEnergyOf(scene),
+      lightingStandardId: scene.ui.lightingStandard,
+    });
+  }, [activeRoom, scene, results]);
   const activeResults = activeRoom ? results.byRoomId[activeRoom.id] ?? null : null;
+  const activeDaylightResults = activeRoom
+    ? results.daylightByRoomId?.[activeRoom.id] ?? null
+    : null;
+  const activeCombinedResults = activeRoom
+    ? results.combinedByRoomId?.[activeRoom.id] ?? null
+    : null;
+  const stripResults = activeResults ?? storeyAggregate?.results ?? null;
+  const daylightSettings = officialDaylightOf(scene);
+  const stripFdResolution = useMemo(() => {
+    const energy = officialEnergyOf(scene);
+    if (activeRoom) {
+      return officialResolveDaylightDependencyForRoom(
+        energy,
+        activeRoom,
+        activeDaylightResults,
+        scene.ui.lightingStandard
+      );
+    }
+    return officialEffectiveDaylightDependencyFactorForRooms(
+      scene.rooms,
+      results,
+      energy,
+      {
+        storeyId: scene.ui.activeStoreyId,
+        lightingStandardId: scene.ui.lightingStandard,
+      }
+    );
+  }, [activeRoom, activeDaylightResults, results, scene]);
+  const stripDaylightDependencyFactor = stripFdResolution.daylightDependencyFactor;
+  const stripSupplyClassDisplay = useMemo(() => {
+    const energy = officialEnergyOf(scene);
+    if (activeRoom) {
+      return officialDaylightSupplyClassDisplayForRoom(
+        energy,
+        activeRoom,
+        activeDaylightResults,
+        scene.ui.lightingStandard
+      );
+    }
+    return officialDaylightSupplyClassDisplayForRooms(scene.rooms, results, energy, {
+      storeyId: scene.ui.activeStoreyId,
+      lightingStandardId: scene.ui.lightingStandard,
+    });
+  }, [activeRoom, activeDaylightResults, results, scene]);
+  const en12464Check = useMemo(() => {
+    if (!activeRoom || !activeResults) return null;
+    return evaluateEn12464({
+      templateId: activeRoom.calc.en12464TemplateId,
+      standardId: lightingStandardFromUi(scene.ui),
+      maintenanceFactor: activeRoom.calc.maintenanceFactor,
+      mfBreakdown: activeRoom.calc.mfBreakdown,
+      taskResults: activeResults,
+    });
+  }, [activeRoom, activeResults, scene.ui.lightingStandard]);
+  const mfResolved = activeRoom
+    ? resolveMaintenanceFactor({
+        maintenanceFactor: activeRoom.calc.maintenanceFactor,
+        mfBreakdown: activeRoom.calc.mfBreakdown,
+      })
+    : null;
+  const activeMfBreakdown = activeRoom
+    ? presentMfBreakdown({
+        maintenanceFactor: activeRoom.calc.maintenanceFactor,
+        mfBreakdown: activeRoom.calc.mfBreakdown,
+      })
+    : undefined;
 
   const underlay = scene.underlays.find((u) => u.storeyId === scene.ui.activeStoreyId);
-  const underlayUrl = underlay
-    ? `/api/projects/${projectId}/assets/${underlay.assetId}/file`
+  const underlayDisplayAssetId =
+    underlay && isDisplayableRasterUnderlay(underlay)
+      ? (underlay.pageRasterAssetId ?? underlay.assetId)
+      : null;
+  const assetApiBase = shareBasePath ?? `/api/projects/${projectId}`;
+  const networkUnderlayUrl = underlayDisplayAssetId
+    ? `${assetApiBase}/assets/${underlayDisplayAssetId}/file`
     : null;
-  const dxfEntities: DxfEntity[] = underlay?.dxfEntities ?? [];
+  const assetCacheScope = officialAssetCacheScope({ cacheUserId, shareBasePath });
+  const underlayUrl = useOfficialCachedAssetObjectUrl({
+    scopeUserId: assetCacheScope,
+    projectId,
+    assetId: underlayDisplayAssetId,
+    networkUrl: networkUnderlayUrl,
+  });
+  const dxfEntities: DxfEntity[] = underlay?.dxfEntities ?? EMPTY_DXF_ENTITIES;
+
+  useEffect(() => {
+    const warnings = takeImportLuxsimWarnings(projectId);
+    if (warnings.length) setStatus(warnings.join(" "));
+  }, [projectId]);
+
+  useEffect(() => {
+    if (scene.ui.tool !== "drawRoom") return;
+    const blocked = officialDrawRoomBlockedReason(underlay);
+    if (!blocked) return;
+    patchSceneUi((s) =>
+      s.ui.tool === "drawRoom" ? { ...s, ui: { ...s.ui, tool: "select" } } : s
+    );
+    setStatus(blocked);
+  }, [underlay, scene.ui.tool]);
 
   const loadLibrary = useCallback(async () => {
+    if (readOnly) {
+      if (initialLibrary.length) setLibrary(initialLibrary);
+      return;
+    }
     const res = await fetch("/api/luminaires");
     if (res.ok) setLibrary(await res.json());
-  }, []);
+  }, [readOnly, initialLibrary]);
 
   useEffect(() => {
     void loadLibrary();
   }, [loadLibrary]);
+
+  useEffect(() => {
+    setPlanCodeRows([]);
+  }, [scene.ui.activeStoreyId]);
+
+  useEffect(() => {
+    if (!assets.length) return;
+    setScene((s) => {
+      let changed = false;
+      const underlays = s.underlays.map((u) => {
+        if (u.kind !== "dxf" && u.kind !== "dwg") return u;
+        const planAsset = assets.find((a) => a.id === u.assetId);
+        if (!planAsset) return u;
+        let meta: { metersPerUnit?: number; insunits?: number | null } = {};
+        try {
+          meta = JSON.parse(planAsset.metaJson || "{}") as typeof meta;
+        } catch {
+          return u;
+        }
+        const recovered = officialRecoverCadMetersPerUnit(u.metersPerUnit, meta);
+        if (recovered == null) return u;
+        changed = true;
+        return { ...u, metersPerUnit: recovered };
+      });
+      return changed ? { ...s, underlays } : s;
+    });
+  }, [assets]);
 
   // One-time: undo previous mistaken X-handedness pass if present.
   useEffect(() => {
@@ -219,20 +1092,155 @@ export function BuildingEditor({
     });
   }, [scene.underlays]);
 
-  async function ensurePhotometry(id: string) {
-    if (photoCache[id]) return photoCache[id]!;
+  async function fetchLuminaireExport(id: string): Promise<LuminaireExportPayload> {
+    const listed = library.find((row) => row.id === id);
+    const listedMeta = {
+      origin: listed?.origin,
+      libraryFamily: listed?.libraryFamily,
+      libraryBeamDeg: listed?.libraryBeamDeg,
+    };
     const res = await fetch(`/api/luminaires/${id}`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    setPhotoCache((c) => ({ ...c, [id]: data.photometric }));
-    if (data.sourceText) {
-      setSourceCache((c) => ({
-        ...c,
-        [id]: { filename: data.originalName, text: data.sourceText },
-      }));
+    if (!res.ok) {
+      return {
+        photometric: photoCacheRef.current[id] ?? null,
+        source: sourceCacheRef.current[id] ?? null,
+        ...listedMeta,
+      };
     }
-    return data.photometric as PhotometricData;
+    const data = await res.json();
+    const photometric = (data.photometric ?? null) as PhotometricData | null;
+    const source =
+      typeof data.sourceText === "string" && data.sourceText.length
+        ? { filename: String(data.originalName || `${id}.ies`), text: data.sourceText as string }
+        : null;
+    if (photometric) {
+      photoCacheRef.current = { ...photoCacheRef.current, [id]: photometric };
+      setPhotoCache((c) => ({ ...c, [id]: photometric }));
+    }
+    if (source) {
+      sourceCacheRef.current = { ...sourceCacheRef.current, [id]: source };
+      setSourceCache((c) => ({ ...c, [id]: source }));
+    }
+    return {
+      photometric,
+      source,
+      origin: typeof data.origin === "string" ? data.origin : listedMeta.origin,
+      libraryFamily:
+        data.libraryFamily === null || typeof data.libraryFamily === "string"
+          ? data.libraryFamily
+          : listedMeta.libraryFamily,
+      libraryBeamDeg:
+        data.libraryBeamDeg === null || typeof data.libraryBeamDeg === "number"
+          ? data.libraryBeamDeg
+          : listedMeta.libraryBeamDeg,
+    };
   }
+
+  async function ensurePhotometry(id: string) {
+    if (photoCacheRef.current[id]) return photoCacheRef.current[id]!;
+    const loaded = await fetchLuminaireExport(id);
+    return loaded.photometric;
+  }
+
+  async function loadOfficialExportAssetMeta(ids: string[]): Promise<ExportAssetMeta[]> {
+    const byId = new Map<string, ExportAssetMeta>();
+    for (const row of assets) {
+      byId.set(row.id, {
+        id: row.id,
+        fileName: row.fileName,
+        kind: row.kind,
+        metaJson: row.metaJson,
+      });
+    }
+    if (ids.some((id) => !byId.has(id))) {
+      for (const row of await fetchProjectAssetMeta(projectId)) {
+        byId.set(row.id, row);
+      }
+    }
+    return ids.map((id) => byId.get(id)).filter((row): row is ExportAssetMeta => Boolean(row));
+  }
+
+  async function saveOfficialLuxFile() {
+    const lxmName = `${name.replace(/[^\w\-]+/g, "_") || "luxsim-project"}.lxm`;
+    const picked = await officialPickSaveDestination({
+      suggestedName: lxmName,
+      types: [OFFICIAL_SAVE_TYPES.lxm],
+    });
+    if (picked.kind === "cancelled") return;
+    await officialWait.run(OFFICIAL_WAIT_COPY.savingProjectFile, async () => {
+      const toExport = sceneWithView(scene);
+      const names: Record<string, string> = {};
+      for (const l of library) names[l.id] = l.name;
+      const collected = await collectSourcesForOfficialExport(
+        officialExportLuminaireIds(toExport)
+      );
+      const assetIds = collectReferencedAssetIds(toExport);
+      const assetMeta = await loadOfficialExportAssetMeta(assetIds);
+      const assetNames: Record<string, string> = {};
+      for (const row of assetMeta) assetNames[row.id] = row.fileName;
+      const packedAssets = await collectOfficialExportAssets({
+        assetIds,
+        assetMeta,
+        loadAssetFile: (id, meta) => fetchProjectAssetFile(projectId, id, meta?.kind),
+      });
+      await exportLuxsimFile(
+        buildLuxsimProject({
+          name,
+          scene: toExport as never,
+          results: results as never,
+          photometry: collected.photometry,
+          sourceFiles: collected.sourceFiles,
+          assets: packedAssets.assets,
+          luminaireLibrary: collected.luminaireLibrary,
+        }),
+        undefined,
+        picked.destination
+      );
+      const messages: string[] = [];
+      if (collected.missingSourceIds.length) {
+        messages.push(missingExportSourceStatus("luxsim", collected.missingSourceIds, names));
+      }
+      if (packedAssets.missingAssetIds.length) {
+        messages.push(missingExportAssetStatus(packedAssets.missingAssetIds, assetNames));
+      }
+      if (messages.length) setStatus(messages.join(" "));
+    });
+  }
+
+  async function collectSourcesForOfficialExport(ids: string[]) {
+    const libraryCache: Record<
+      string,
+      { origin?: string | null; libraryFamily?: string | null; libraryBeamDeg?: number | null }
+    > = {};
+    for (const row of library) {
+      libraryCache[row.id] = {
+        origin: row.origin,
+        libraryFamily: row.libraryFamily,
+        libraryBeamDeg: row.libraryBeamDeg,
+      };
+    }
+    return collectOfficialExportSources({
+      luminaireIds: ids,
+      photoCache: photoCacheRef.current,
+      sourceCache: sourceCacheRef.current,
+      libraryCache,
+      loadLuminaire: fetchLuminaireExport,
+    });
+  }
+
+  const writeCalcDeps = useCallback((): WriteInstancesCalcDeps => {
+    return {
+      ensurePhotometry,
+      getWatts: (luminaireId) => library.find((l) => l.id === luminaireId)?.watts,
+      runSolver: runSolverClient,
+    };
+  }, [library, photoCache]);
+
+  const luminaireNameMap = useCallback((): Record<string, string> => {
+    const names: Record<string, string> = {};
+    for (const l of library) names[l.id] = l.name;
+    return names;
+  }, [library]);
 
   useEffect(() => {
     for (const id of scene.fixtureLibraryIds) {
@@ -253,127 +1261,1144 @@ export function BuildingEditor({
 
   latestRef.current = { name, scene, results };
 
-  async function save(nextScene = scene, nextResults = results, nextName = name) {
+  function snapshotNow() {
+    const latest = latestRef.current;
+    return {
+      name: latest.name,
+      scene: structuredClone(latest.scene),
+      results: structuredClone(latest.results),
+    };
+  }
+
+  function recordUndoFromLatest() {
+    undoStackRef.current.push(snapshotNow());
+    bumpUndoUi();
+  }
+
+  function applyEditorSnapshot(snap: {
+    name: string;
+    scene: ProjectSceneV2;
+    results: ResultsV2;
+  }) {
+    latestRef.current = snap;
+    setName(snap.name);
+    setScene(snap.scene);
+    setResults(snap.results);
+  }
+
+  function undoEdit() {
+    if (readOnly) return;
+    const next = undoStackRef.current.undo(snapshotNow());
+    if (!next) return;
+    coalesceRef.current = null;
+    applyEditorSnapshot(next);
+    bumpUndoUi();
+    setStatus("Undid");
+  }
+
+  function redoEdit() {
+    if (readOnly) return;
+    const next = undoStackRef.current.redo(snapshotNow());
+    if (!next) return;
+    coalesceRef.current = null;
+    applyEditorSnapshot(next);
+    bumpUndoUi();
+    setStatus("Redid");
+  }
+
+  function beginCoalesce(key: string) {
+    if (coalesceRef.current === key) return;
+    recordUndoFromLatest();
+    coalesceRef.current = key;
+  }
+
+  function endCoalesce() {
+    coalesceRef.current = null;
+  }
+
+
+  async function save(nextScene = scene, nextResults = results, nextName = name): Promise<boolean> {
+    if (readOnly || holdServerPersist) return false;
     if (saveInFlight.current) {
       saveQueued.current = true;
-      return;
+      return false;
     }
-    const toSave = sceneWithView(nextScene);
-    const current = snapshotProject(nextName, toSave, nextResults);
-    const body = projectPatchDiff(current, lastSavedRef.current, toSave, nextResults);
-    if (!body) return;
+    const flushedOverlaps = (await syncFlushRef.current?.()) ?? [];
+    if (flushedOverlaps.length > 0) {
+      setSyncConflictOpen(true);
+      setStatus("Resolve overlapping edits before saving / 請先解決重疊的編輯再儲存");
+      return false;
+    }
+    const latestAfterSync = latestRef.current;
+    const toSave = sceneWithView(latestAfterSync.scene);
+    const current = snapshotProject(latestAfterSync.name, toSave, latestAfterSync.results);
+    const body = projectPatchDiff(current, lastSavedRef.current, toSave, latestAfterSync.results);
+    if (!body) {
+      await syncMarkSavedRef.current?.();
+      return true;
+    }
 
     saveInFlight.current = true;
     setSaving(true);
     setScene(toSave);
-    const { ok } = await patchProjectMinimal(projectId, body);
-    saveInFlight.current = false;
-    setSaving(false);
-    if (ok) {
-      lastSavedRef.current = current;
-      setStatus("Saved");
-    } else {
-      setStatus("Save failed");
+    let saved = false;
+    try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.saving, async () => {
+        const { ok, updatedAt } = await patchProjectMinimal(projectId, body);
+        if (ok) {
+          saved = true;
+          lastSavedRef.current = current;
+          reminderEpochRef.current = null;
+          setSaveReminderOpen(false);
+          setStatus("Saved");
+          setVersionRefreshKey((n) => n + 1);
+          await syncMarkSavedRef.current?.();
+          if (updatedAt && cacheUserId) {
+            void officialWriteCachedProjectOpen({
+              userId: cacheUserId,
+              projectId,
+              name: nextName,
+              updatedAt,
+              scene: persistableScene(toSave),
+              results: nextResults,
+              assets: assets.map((asset) => ({
+                id: asset.id,
+                kind: asset.kind,
+                fileName: asset.fileName,
+                metaJson: asset.metaJson,
+                createdAt: asset.createdAt ?? "",
+              })),
+            });
+          }
+        } else {
+          setStatus("Save failed");
+        }
+      });
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
     }
     if (saveQueued.current) {
       saveQueued.current = false;
       const latest = latestRef.current;
       void save(latest.scene, latest.results, latest.name);
     }
+    return saved;
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const latest = latestRef.current;
-      void save(latest.scene, latest.results, latest.name);
-    }, 800);
+    if (readOnly || holdServerPersist) return;
+    if (!accountLoaded) return;
+    const toSave = sceneWithView(scene);
+    const current = snapshotProject(name, toSave, results);
+    const dirty = Boolean(projectPatchDiff(current, lastSavedRef.current, toSave, results));
+    const epoch = startSaveReminderEpoch(dirty, reminderEpochRef.current, Date.now());
+    reminderEpochRef.current = epoch;
+    const due = saveReminderDue({
+      dirty,
+      intervalMs: autosaveMs,
+      epochMs: epoch,
+      nowMs: Date.now(),
+    });
+    if (!dirty || autosaveMs === 0) {
+      setSaveReminderOpen(false);
+      return;
+    }
+    if (due.due) {
+      setSaveReminderOpen(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setSaveReminderOpen(true), due.remainingMs);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- debounce on data only
-  }, [name, scene, results]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reminder interval on persistable data
+  }, [name, scene, results, autosaveMs, accountLoaded, reminderGeneration, holdServerPersist]);
 
-  useEffect(() => {
-    const flush = () => {
-      const latest = latestRef.current;
-      void save(latest.scene, latest.results, latest.name);
-    };
-    const onVis = () => {
-      if (document.visibilityState === "hidden") flush();
-    };
-    window.addEventListener("beforeunload", flush);
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      window.removeEventListener("beforeunload", flush);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId]);
+  function deferSaveReminder() {
+    setSaveReminderOpen(false);
+    reminderEpochRef.current = Date.now();
+    setReminderGeneration((n) => n + 1);
+  }
+
+  function saveFromReminder() {
+    const latest = latestRef.current;
+    void save(latest.scene, latest.results, latest.name);
+  }
+
+  const sceneSync = useOfficialSceneSync({
+    projectId,
+    enabled: !readOnly && !holdServerPersist,
+    getLatest: () => ({
+      name: latestRef.current.name,
+      scene: latestRef.current.scene,
+      results: latestRef.current.results,
+      assets: assets.map((asset) => ({
+        id: asset.id,
+        kind: asset.kind,
+        fileName: asset.fileName,
+        metaJson: asset.metaJson,
+        createdAt: asset.createdAt ?? "",
+      })),
+    }),
+    apply: (next) => {
+      applyEditorSnapshot({ name: next.name, scene: next.scene, results: next.results });
+      setAssets(next.assets);
+      if (next.fromOthers) {
+        undoStackRef.current.clear();
+        bumpUndoUi();
+        coalesceRef.current = null;
+        setStatus("Updated from other editors / 已從其他編輯者更新");
+      }
+    },
+  });
+  syncFlushRef.current = sceneSync.flush;
+  syncMarkSavedRef.current = sceneSync.markSaved;
+
+  function restoreOfficialVersion(snapshot: OfficialVersionSnapshot) {
+    if (readOnly || holdServerPersist) return;
+    const local = latestRef.current.scene;
+    const nextScene = officialApplyVersionSceneToEditor(local, snapshot.scene);
+    applyEditorSnapshot({
+      name: snapshot.name,
+      scene: nextScene,
+      results: snapshot.results,
+    });
+    undoStackRef.current.clear();
+    bumpUndoUi();
+    coalesceRef.current = null;
+    setStatus(
+      "Version loaded — Save to keep it / 已載入版本 — 請儲存以寫入專案檔"
+    );
+  }
+
+
+  const persistableDirty = Boolean(
+    projectPatchDiff(
+      snapshotProject(name, sceneWithView(scene), results),
+      lastSavedRef.current,
+      sceneWithView(scene),
+      results
+    )
+  );
+  const shouldWarnLeave = shouldWarnBeforeLeaving({
+    persistableDirty,
+    readOnly,
+    holdServerPersist,
+    lastEditorLiveUnsaved: sceneSync.lastEditorLiveUnsaved,
+  });
+  const leaveGuard = useUnsavedLeaveGuard(shouldWarnLeave);
+
+  async function saveFromLeave() {
+    const latest = latestRef.current;
+    const saved = await save(latest.scene, latest.results, latest.name);
+    if (saved) leaveGuard.confirmLeave();
+  }
 
   useEffect(() => {
     if (!activeRoom) return;
     setRoomHeightMm(String(Math.round(mToMm(activeRoom.heightM))));
   }, [activeRoom?.id, activeRoom?.heightM]);
 
-  function patchScene(updater: (s: ProjectSceneV2) => ProjectSceneV2) {
+  function patchScene(
+    updater: (s: ProjectSceneV2) => ProjectSceneV2,
+    opts?: { recordUndo?: boolean; coalesce?: string; viewOnlySafe?: boolean }
+  ) {
+    if (readOnly && !opts?.viewOnlySafe) return;
+    if (opts?.recordUndo !== false) {
+      if (opts?.coalesce) beginCoalesce(opts.coalesce);
+      else if (coalesceRef.current !== "drag") {
+        recordUndoFromLatest();
+        coalesceRef.current = null;
+      }
+    }
     setScene((s) => updater(s));
   }
 
+  function patchSceneUi(updater: (s: ProjectSceneV2) => ProjectSceneV2) {
+    patchScene(updater, { recordUndo: false, viewOnlySafe: true });
+  }
+
+
   function addStorey() {
+    if (readOnly) return;
     const id = nid("storey");
-    const last = scene.storeys[scene.storeys.length - 1];
-    patchScene((s) => ({
-      ...s,
-      storeys: [
-        ...s.storeys,
-        {
-          id,
-          name: `L${s.storeys.length}`,
-          elevationM: (last?.elevationM ?? 0) + (last?.heightM ?? 3),
-          heightM: 3,
-        },
-      ],
-      ui: { ...s.ui, activeStoreyId: id, activeRoomId: null },
-    }));
+    patchScene((s) => officialAppendStorey(s, { id }));
+  }
+
+  function copyStorey() {
+    if (readOnly) return;
+    endCoalesce();
+    const result = officialCopyStorey(scene, {
+      storeyId: nid("storey"),
+      nextRoomId: () => nid("room"),
+      nextInstanceId: () => nid("fix"),
+      nextWindowId: () => nid("win"),
+      nextDoorId: () => nid("door"),
+      nextSkylightId: () => nid("skylight"),
+    });
+    setStatus(result.status);
+    if (result.ok) {
+      patchScene(() => result.scene);
+    }
+  }
+
+  function applyStoreyMetrics(patch: { elevationM?: number; heightM?: number }) {
+    if (readOnly) return;
+    const storeyId = activeStorey?.id;
+    if (!storeyId) return;
+    patchScene((s) => applyOfficialStoreyMetrics(s, storeyId, patch));
+  }
+
+  function applyRoomHeightMm(raw: string) {
+    if (readOnly) return;
+    setRoomHeightMm(raw);
+    const selectedId = activeRoom?.id ?? null;
+    if (!selectedId) return;
+    patchScene((s) => applyOfficialRoomHeightMm(s, raw, selectedId).scene);
   }
 
   function resolveNewRoomHeightM(): number {
-    const fromField = parseLengthToM(roomHeightMm);
-    if (fromField && fromField >= 0.5) return fromField;
     const storey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId);
-    return storey?.heightM ?? 2.8;
+    return resolveOfficialNewRoomHeightM(
+      roomHeightMm,
+      storey?.heightM ?? DEFAULT_NEW_ROOM_HEIGHT_M
+    );
   }
 
+  function refuseUncalibratedDrawRoom(): boolean {
+    const blocked = officialDrawRoomBlockedReason(underlay);
+    if (!blocked) return false;
+    setStatus(blocked);
+    return true;
+  }
+
+  function selectEditorTool(tool: ProjectSceneV2["ui"]["tool"]) {
+    if (readOnly && tool !== "select") return;
+    if ((tool === "drawRoom" || tool === "drawStoreyContour") && refuseUncalibratedDrawRoom()) return;
+    if (booleanPick.active && tool !== "select") {
+      setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+    }
+    if (distributePick.active && tool !== "select") {
+      setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+    }
+    if (filletPick.active && tool !== "select") {
+      setFilletPick(EMPTY_ROOM_FILLET_PICK);
+    }
+    if (filletAllPick.active && tool !== "select") {
+      setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+    }
+    patchSceneUi((s) => ({ ...s, ui: { ...s.ui, tool } }));
+    if (tool === "addWindow") setStatus(ADD_WINDOW_HINT_STATUS);
+    if (tool === "addDoor") setStatus(ADD_DOOR_HINT_STATUS);
+    if (tool === "addSkylight") setStatus(ADD_SKYLIGHT_HINT_STATUS);
+    if (tool === "placeUgrObserver") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(
+          tx("Select a room before placing a UGR observer. / 請先選取房間再放置 UGR 觀測點。")
+        );
+      } else {
+        setStatus(
+          tx(
+            "Click inside the room on the Top plan to place a UGR observer. Esc cancels. / 在俯視圖房間內點一下放置 UGR 觀測點。Esc 取消。"
+          )
+        );
+      }
+    }
+    if (tool === "drawTaskArea") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(TASK_AREA_REFUSE_NO_ROOM_STATUS);
+      } else {
+        setStatus(
+          "Click corners on the Top plan to draw a task area. Close on the start. Esc cancels. / 在俯視圖點選角點畫作業區。閉合起點。Esc 取消。"
+        );
+      }
+    }
+    if (tool === "drawCalcSurface") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      } else {
+        const room = scene.rooms.find((r) => r.id === scene.ui.activeRoomId);
+        if (room) {
+          setCalcSurfaceHeightMm(String(Math.round(mToMm(room.workplaneHeightM))));
+        }
+        setStatus(
+          "Click corners on the Top plan to draw a calculation surface. Close on the start. Esc cancels. / 在俯視圖點選角點畫計算面。閉合起點。Esc 取消。"
+        );
+      }
+    }
+    if (tool === "drawVerticalCalcSurface") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(VERTICAL_CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      } else {
+        const room = scene.rooms.find((r) => r.id === scene.ui.activeRoomId);
+        if (room) {
+          setVerticalCalcBottomMm("0");
+          setVerticalCalcTopMm(String(Math.round(mToMm(room.heightM))));
+        }
+        setStatus(
+          "Click an open plan line or polyline for a vertical calculation surface. Enter or double-click finishes. Esc cancels. / 點選開放平面線或折線畫垂直計算面。Enter 或雙擊完成。Esc 取消。"
+        );
+      }
+    }
+    if (tool === "drawTiltedCalcSurface") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(TILTED_CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      } else {
+        const room = scene.rooms.find((r) => r.id === scene.ui.activeRoomId);
+        if (room) {
+          setTiltedCalcHeightMm(String(Math.round(mToMm(room.workplaneHeightM))));
+        }
+        setStatus(
+          "Click corners on the Top plan to draw a tilted calculation surface. Close on the start. Esc cancels. / 在俯視圖點選角點畫傾斜計算面。閉合起點。Esc 取消。"
+        );
+      }
+    }
+  }
+
+  function windowPlaceDims() {
+    return {
+      widthM: parseLengthToM(windowWidthMm) ?? OFFICIAL_DEFAULT_WINDOW_WIDTH_M,
+      heightM: parseLengthToM(windowHeightMm) ?? OFFICIAL_DEFAULT_WINDOW_HEIGHT_M,
+      sillHeightM: parseLengthToM(windowSillMm) ?? OFFICIAL_DEFAULT_WINDOW_SILL_M,
+    };
+  }
+
+  function addWindowAtPoint(point: { x: number; y: number }, maxDistanceM: number) {
+    if (readOnly) return;
+    const dims = windowPlaceDims();
+    patchScene((s) => {
+      const result = officialAddWindowAt(s, {
+        id: nid("win"),
+        storeyId: s.ui.activeStoreyId,
+        point,
+        maxDistanceM,
+        preferHostId: s.ui.activeRoomId,
+        ...dims,
+      });
+      setStatus(result.status);
+      if (result.ok) {
+        setSelectedWindowId(result.window.id);
+        setSelectedDoorId(null);
+        setSelectedSkylightId(null);
+        setSelectedId(null);
+        return result.scene;
+      }
+      return s;
+    });
+  }
+
+  function updateSelectedWindow(
+    patch: Partial<{
+      widthM: number;
+      heightM: number;
+      sillHeightM: number;
+      offsetM: number;
+      visibleLightTransmittance: number;
+      overhangDepthM: number;
+      finDepthM: number;
+    }>
+  ) {
+    if (readOnly || !selectedWindowId) return;
+    patchScene((s) => {
+      const result = officialUpdateWindow(s, selectedWindowId, patch);
+      if (!result.ok) {
+        setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    });
+  }
+
+  function moveWindowOffset(windowId: string, offsetM: number, opts?: { discrete?: boolean }) {
+    if (readOnly) return;
+    const apply = (s: ProjectSceneV2) => {
+      const current = officialWindowsOf(s).find((w) => w.id === windowId);
+      if (!current) return s;
+      const polygon = officialWindowHostPolygon(s, current);
+      if (!polygon) return s;
+      const edge = officialWindowEdge(polygon, current.wallIndex);
+      if (!edge) return s;
+      const clamped = officialClampWindowOffsetM(offsetM, current.widthM, edge.lengthM);
+      const result = officialUpdateWindow(s, windowId, { offsetM: clamped });
+      if (!result.ok) {
+        if (opts?.discrete) setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    };
+    if (opts?.discrete) {
+      endCoalesce();
+      patchScene(apply);
+      return;
+    }
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    patchScene(apply);
+  }
+
+  function deleteWindowById(windowId: string) {
+    if (readOnly) return;
+    endCoalesce();
+    patchScene((s) => {
+      const result = officialDeleteWindow(s, windowId);
+      setStatus(result.status);
+      return result.ok ? result.scene : s;
+    });
+    setSelectedWindowId((id) => (id === windowId ? null : id));
+  }
+
+  function doorPlaceDims() {
+    return {
+      widthM: parseLengthToM(doorWidthMm) ?? OFFICIAL_DEFAULT_DOOR_WIDTH_M,
+      heightM: parseLengthToM(doorHeightMm) ?? OFFICIAL_DEFAULT_DOOR_HEIGHT_M,
+      sillHeightM: parseLengthToM(doorThresholdMm) ?? OFFICIAL_DEFAULT_DOOR_THRESHOLD_M,
+    };
+  }
+
+  function addDoorAtPoint(point: { x: number; y: number }, maxDistanceM: number) {
+    if (readOnly) return;
+    const dims = doorPlaceDims();
+    patchScene((s) => {
+      const result = officialAddDoorAt(s, {
+        id: nid("door"),
+        storeyId: s.ui.activeStoreyId,
+        point,
+        maxDistanceM,
+        preferHostId: s.ui.activeRoomId,
+        ...dims,
+      });
+      setStatus(result.status);
+      if (result.ok) {
+        setSelectedDoorId(result.door.id);
+        setSelectedWindowId(null);
+        setSelectedSkylightId(null);
+        setSelectedId(null);
+        return result.scene;
+      }
+      return s;
+    });
+  }
+
+  function updateSelectedDoor(
+    patch: Partial<{ widthM: number; heightM: number; sillHeightM: number; offsetM: number }>
+  ) {
+    if (readOnly || !selectedDoorId) return;
+    patchScene((s) => {
+      const result = officialUpdateDoor(s, selectedDoorId, patch);
+      if (!result.ok) {
+        setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    });
+  }
+
+  function moveDoorOffset(doorId: string, offsetM: number, opts?: { discrete?: boolean }) {
+    if (readOnly) return;
+    const apply = (s: ProjectSceneV2) => {
+      const current = officialDoorsOf(s).find((d) => d.id === doorId);
+      if (!current) return s;
+      const polygon = officialWindowHostPolygon(s, current);
+      if (!polygon) return s;
+      const edge = officialWindowEdge(polygon, current.wallIndex);
+      if (!edge) return s;
+      const clamped = officialClampWindowOffsetM(offsetM, current.widthM, edge.lengthM);
+      const result = officialUpdateDoor(s, doorId, { offsetM: clamped });
+      if (!result.ok) {
+        if (opts?.discrete) setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    };
+    if (opts?.discrete) {
+      endCoalesce();
+      patchScene(apply);
+      return;
+    }
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    patchScene(apply);
+  }
+
+  function deleteDoorById(doorId: string) {
+    if (readOnly) return;
+    endCoalesce();
+    patchScene((s) => {
+      const result = officialDeleteDoor(s, doorId);
+      setStatus(result.status);
+      return result.ok ? result.scene : s;
+    });
+    setSelectedDoorId((id) => (id === doorId ? null : id));
+  }
+
+  function skylightPlaceDims() {
+    return {
+      widthM: parseLengthToM(skylightWidthMm) ?? OFFICIAL_DEFAULT_SKYLIGHT_WIDTH_M,
+      depthM: parseLengthToM(skylightDepthMm) ?? OFFICIAL_DEFAULT_SKYLIGHT_DEPTH_M,
+    };
+  }
+
+  function addSkylightAtPoint(point: { x: number; y: number }) {
+    if (readOnly) return;
+    const dims = skylightPlaceDims();
+    patchScene((s) => {
+      const result = officialAddSkylightAt(s, {
+        id: nid("skylight"),
+        storeyId: s.ui.activeStoreyId,
+        point,
+        preferRoomId: s.ui.activeRoomId,
+        ...dims,
+      });
+      setStatus(result.status);
+      if (result.ok) {
+        setSelectedSkylightId(result.skylight.id);
+        setSelectedWindowId(null);
+        setSelectedDoorId(null);
+        setSelectedId(null);
+        return result.scene;
+      }
+      return s;
+    });
+  }
+
+  function updateSelectedSkylight(
+    patch: Partial<{
+      widthM: number;
+      depthM: number;
+      center: { x: number; y: number };
+      visibleLightTransmittance: number;
+      revealDepthM: number;
+    }>
+  ) {
+    if (readOnly || !selectedSkylightId) return;
+    patchScene((s) => {
+      const result = officialUpdateSkylight(s, selectedSkylightId, patch);
+      if (!result.ok) {
+        setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    });
+  }
+
+  function moveSkylightCenter(
+    skylightId: string,
+    center: { x: number; y: number },
+    opts?: { discrete?: boolean }
+  ) {
+    if (readOnly) return;
+    const apply = (s: ProjectSceneV2) => {
+      const result = officialUpdateSkylight(s, skylightId, { center });
+      if (!result.ok) {
+        if (opts?.discrete) setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    };
+    if (opts?.discrete) {
+      endCoalesce();
+      patchScene(apply);
+      return;
+    }
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    patchScene(apply);
+  }
+
+  function deleteSkylightById(skylightId: string) {
+    if (readOnly) return;
+    endCoalesce();
+    patchScene((s) => {
+      const result = officialDeleteSkylight(s, skylightId);
+      setStatus(result.status);
+      return result.deleted ? result.scene : s;
+    });
+    setSelectedSkylightId((id) => (id === skylightId ? null : id));
+  }
+
+
   function drawRoomPolygon(points: Vec2[]) {
-    if (points.length < 3) {
-      setStatus("Need at least 3 corners to close a room");
+    if (refuseUncalibratedDrawRoom()) return;
+    const valid = officialValidateSimplePolygon(points);
+    if (!valid.ok) {
+      setStatus(
+        valid.reason === "self-crossing"
+          ? "Room refused: the outline would cross itself."
+          : valid.reason === "area"
+            ? "Room refused: the area would be below 0.01 m²."
+            : "Need at least 3 unique corners to close a room"
+      );
       return;
     }
     const id = nid("room");
-    patchScene((s) => ({
-      ...s,
-      rooms: [
-        ...s.rooms,
-        {
-          id,
-          storeyId: s.ui.activeStoreyId,
-          name: `Room ${s.rooms.length + 1}`,
-          polygon: points.map((p) => ({ x: p.x, y: p.y })),
-          heightM: resolveNewRoomHeightM(),
-          workplaneHeightM: 0.75,
-          reflectance: { floor: 0.2, ceiling: 0.7, walls: 0.5 },
-          calc: {
-            gridSpacing: 0.5,
-            interreflection: true,
-            bounces: 2,
-            computeUgr: true,
-          },
-        },
-      ],
-      ui: { ...s.ui, activeRoomId: id, tool: "select" },
-    }));
-    setStatus("Room created");
+    const heightM = resolveNewRoomHeightM();
+    const preview = officialAppendDrawnRoom(scene, { id, polygon: points, heightM });
+    setStatus(preview.status);
+    if (!preview.created) return;
+    patchScene((s) => officialAppendDrawnRoom(s, { id, polygon: points, heightM }).scene);
+  }
+
+  function drawTaskAreaPolygon(points: Vec2[]) {
+    if (readOnly) return;
+    const roomId = scene.ui.activeRoomId;
+    if (!roomId) {
+      setStatus(TASK_AREA_REFUSE_NO_ROOM_STATUS);
+      return;
+    }
+    const id = nid("task");
+    const preview = officialAddTaskArea(scene, { id, roomId, polygon: points });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddTaskArea(s, { id, roomId, polygon: points });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedTaskAreaId(id);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedTaskArea(name: string) {
+    if (readOnly || !selectedTaskAreaId) return;
+    const preview = officialRenameTaskArea(scene, selectedTaskAreaId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameTaskArea(s, selectedTaskAreaId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "task-area-name" }
+    );
+  }
+
+  function deleteTaskAreaById(taskAreaId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteTaskArea(scene, taskAreaId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteTaskArea(s, taskAreaId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedTaskAreaId === taskAreaId) setSelectedTaskAreaId(null);
+  }
+
+  function drawCalcSurfacePolygon(points: Vec2[]) {
+    if (readOnly) return;
+    const roomId = scene.ui.activeRoomId;
+    if (!roomId) {
+      setStatus(CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      return;
+    }
+    const heightM = parseLengthToM(calcSurfaceHeightMm);
+    if (heightM == null) {
+      setStatus(CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const id = nid("csurf");
+    const preview = officialAddCalcSurface(scene, {
+      id,
+      roomId,
+      polygon: points,
+      heightM,
+    });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddCalcSurface(s, {
+        id,
+        roomId,
+        polygon: points,
+        heightM,
+      });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedCalcSurfaceId(id);
+    setSelectedTaskAreaId(null);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedCalcSurface(name: string) {
+    if (readOnly || !selectedCalcSurfaceId) return;
+    const preview = officialRenameCalcSurface(scene, selectedCalcSurfaceId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameCalcSurface(s, selectedCalcSurfaceId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "calc-surface-name" }
+    );
+  }
+
+  function setSelectedCalcSurfaceHeightFromMm(raw: string) {
+    if (readOnly || !selectedCalcSurfaceId) return;
+    setCalcSurfaceHeightMm(raw);
+    const heightM = parseLengthToM(raw);
+    if (heightM == null) {
+      setStatus(CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const preview = officialSetCalcSurfaceHeight(scene, selectedCalcSurfaceId, heightM);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialSetCalcSurfaceHeight(s, selectedCalcSurfaceId, heightM);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "calc-surface-height" }
+    );
+  }
+
+  function deleteCalcSurfaceById(surfaceId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteCalcSurface(scene, surfaceId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteCalcSurface(s, surfaceId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedCalcSurfaceId === surfaceId) setSelectedCalcSurfaceId(null);
+  }
+
+
+  function drawVerticalCalcSurfacePolyline(points: Vec2[]) {
+    if (readOnly) return;
+    const roomId = scene.ui.activeRoomId;
+    if (!roomId) {
+      setStatus(VERTICAL_CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      return;
+    }
+    const bottomM = parseLengthToM(verticalCalcBottomMm);
+    const topM = parseLengthToM(verticalCalcTopMm);
+    if (bottomM == null || topM == null) {
+      setStatus(VERTICAL_CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const id = nid("vcsurf");
+    const preview = officialAddVerticalCalcSurface(scene, {
+      id,
+      roomId,
+      polyline: points,
+      bottomM,
+      topM,
+    });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddVerticalCalcSurface(s, {
+        id,
+        roomId,
+        polyline: points,
+        bottomM,
+        topM,
+      });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedVerticalCalcSurfaceId(id);
+    setSelectedCalcSurfaceId(null);
+    setSelectedTaskAreaId(null);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedVerticalCalcSurface(name: string) {
+    if (readOnly || !selectedVerticalCalcSurfaceId) return;
+    const preview = officialRenameVerticalCalcSurface(scene, selectedVerticalCalcSurfaceId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameVerticalCalcSurface(s, selectedVerticalCalcSurfaceId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "vertical-calc-surface-name" }
+    );
+  }
+
+  function setSelectedVerticalCalcHeightsFromMm(bottomRaw: string, topRaw: string) {
+    if (readOnly || !selectedVerticalCalcSurfaceId) return;
+    setVerticalCalcBottomMm(bottomRaw);
+    setVerticalCalcTopMm(topRaw);
+    const bottomM = parseLengthToM(bottomRaw);
+    const topM = parseLengthToM(topRaw);
+    if (bottomM == null || topM == null) {
+      setStatus(VERTICAL_CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const preview = officialSetVerticalCalcSurfaceHeights(
+      scene,
+      selectedVerticalCalcSurfaceId,
+      bottomM,
+      topM
+    );
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialSetVerticalCalcSurfaceHeights(
+          s,
+          selectedVerticalCalcSurfaceId,
+          bottomM,
+          topM
+        );
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "vertical-calc-surface-height" }
+    );
+  }
+
+  function deleteVerticalCalcSurfaceById(surfaceId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteVerticalCalcSurface(scene, surfaceId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteVerticalCalcSurface(s, surfaceId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedVerticalCalcSurfaceId === surfaceId) setSelectedVerticalCalcSurfaceId(null);
+  }
+
+  function drawTiltedCalcSurfacePolygon(points: Vec2[]) {
+    if (readOnly) return;
+    const roomId = scene.ui.activeRoomId;
+    if (!roomId) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
+      return;
+    }
+    const heightM = parseLengthToM(tiltedCalcHeightMm);
+    if (heightM == null) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const tiltDeg = Number(tiltedCalcTiltDeg);
+    if (!Number.isFinite(tiltDeg)) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_TILT_STATUS);
+      return;
+    }
+    const headingDeg = Number(tiltedCalcHeadingDeg);
+    if (!Number.isFinite(headingDeg)) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_HEADING_STATUS);
+      return;
+    }
+    const id = nid("tcsurf");
+    const preview = officialAddTiltedCalcSurface(scene, {
+      id,
+      roomId,
+      polygon: points,
+      heightM,
+      tiltDeg,
+      headingDeg,
+    });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddTiltedCalcSurface(s, {
+        id,
+        roomId,
+        polygon: points,
+        heightM,
+        tiltDeg,
+        headingDeg,
+      });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedTiltedCalcSurfaceId(id);
+    setSelectedCalcSurfaceId(null);
+    setSelectedVerticalCalcSurfaceId(null);
+    setSelectedTaskAreaId(null);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedTiltedCalcSurface(name: string) {
+    if (readOnly || !selectedTiltedCalcSurfaceId) return;
+    const preview = officialRenameTiltedCalcSurface(scene, selectedTiltedCalcSurfaceId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameTiltedCalcSurface(s, selectedTiltedCalcSurfaceId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "tilted-calc-surface-name" }
+    );
+  }
+
+  function setSelectedTiltedCalcPlaneFromFields(rawHeight: string, rawTilt: string, rawHeading: string) {
+    if (readOnly || !selectedTiltedCalcSurfaceId) return;
+    setTiltedCalcHeightMm(rawHeight);
+    setTiltedCalcTiltDeg(rawTilt);
+    setTiltedCalcHeadingDeg(rawHeading);
+    const heightM = parseLengthToM(rawHeight);
+    if (heightM == null) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_HEIGHT_STATUS);
+      return;
+    }
+    const tiltDeg = Number(rawTilt);
+    if (!Number.isFinite(tiltDeg)) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_TILT_STATUS);
+      return;
+    }
+    const headingDeg = Number(rawHeading);
+    if (!Number.isFinite(headingDeg)) {
+      setStatus(TILTED_CALC_SURFACE_REFUSE_HEADING_STATUS);
+      return;
+    }
+    const preview = officialSetTiltedCalcSurfacePlane(scene, selectedTiltedCalcSurfaceId, {
+      heightM,
+      tiltDeg,
+      headingDeg,
+    });
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialSetTiltedCalcSurfacePlane(s, selectedTiltedCalcSurfaceId, {
+          heightM,
+          tiltDeg,
+          headingDeg,
+        });
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "tilted-calc-surface-plane" }
+    );
+  }
+
+
+  function placeUgrUserObserverAt(point: { x: number; y: number }) {
+    if (readOnly) return;
+    if (!activeRoom) {
+      setStatus(tx("Select a room before placing a UGR observer. / 請先選取房間再放置 UGR 觀測點。"));
+      return;
+    }
+    const heightM = parseLengthToM(ugrUserObserverHeightMm) ?? UGR_EYE_HEIGHT_M;
+    const observerId = nid("ugrObs");
+    const preview = officialAddUgrUserObserver(
+      scene,
+      activeRoom.id,
+      point,
+      heightM,
+      undefined,
+      observerId
+    );
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddUgrUserObserver(
+        s,
+        activeRoom.id,
+        point,
+        heightM,
+        undefined,
+        observerId
+      );
+      return result.ok ? result.scene : s;
+    });
+    setSelectedUgrUserObserverId(observerId);
+    selectEditorTool("select");
+  }
+
+  function moveUgrUserObserverTo(observerId: string, point: { x: number; y: number }) {
+    if (readOnly || !activeRoom) return;
+    const preview = officialMoveUgrUserObserver(scene, activeRoom.id, observerId, point);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialMoveUgrUserObserver(s, activeRoom.id, observerId, point);
+      return result.ok ? result.scene : s;
+    });
+    setSelectedUgrUserObserverId(observerId);
+  }
+
+  function deleteUgrUserObserverById(observerId: string) {
+    if (readOnly || !activeRoom) return;
+    const preview = officialDeleteUgrUserObserver(scene, activeRoom.id, observerId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteUgrUserObserver(s, activeRoom.id, observerId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedUgrUserObserverId === observerId) setSelectedUgrUserObserverId(null);
+  }
+
+  function deleteTiltedCalcSurfaceById(surfaceId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteTiltedCalcSurface(scene, surfaceId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteTiltedCalcSurface(s, surfaceId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedTiltedCalcSurfaceId === surfaceId) setSelectedTiltedCalcSurfaceId(null);
+  }
+
+
+  function drawStoreyContour(points: Vec2[]) {
+    if (refuseUncalibratedDrawRoom()) return;
+    const preview = officialSetStoreyOutline(scene, scene.ui.activeStoreyId, points);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const storeyId = s.ui.activeStoreyId;
+      const prev = s.storeys.find((storey) => storey.id === storeyId)?.outline;
+      const result = officialSetStoreyOutline(s, storeyId, points);
+      if (!result.ok) return s;
+      return officialRebindOpeningsOnHost(
+        result.scene,
+        { hostKind: "storey", hostId: storeyId },
+        prev ?? null,
+        points
+      );
+    });
   }
 
   function createRectRoom() {
+    if (readOnly) return;
+    if (refuseUncalibratedDrawRoom()) return;
     const lengthM = parseLengthToM(rectLenMm);
     const widthM = parseLengthToM(rectWidMm);
     if (!(lengthM && lengthM >= 0.05) || !(widthM && widthM >= 0.05)) {
@@ -383,19 +2408,927 @@ export function BuildingEditor({
     drawRoomPolygon(rectPolygon(0, 0, lengthM, widthM));
   }
 
-  function moveRoom(roomId: string, dx: number, dy: number) {
-    if (dx === 0 && dy === 0) return;
-    patchScene((s) => ({
-      ...s,
-      rooms: s.rooms.map((r) =>
-        r.id === roomId ? { ...r, polygon: translatePolygon(r.polygon, dx, dy) } : r
-      ),
-      instances: s.instances.map((i) =>
-        i.roomId === roomId
-          ? { ...i, position: { ...i.position, x: i.position.x + dx, y: i.position.y + dy } }
-          : i
-      ),
-    }));
+  async function runOfficialBuildFromPlan() {
+    const heightM = resolveNewRoomHeightM();
+    await officialWait.run(OFFICIAL_WAIT_COPY.creatingRoomsFromDxf, async () => {
+      const prepared = officialEnsureActiveStoreyForPlanBuild(scene, () => nid("storey"));
+      const storeyId = prepared.ui.activeStoreyId;
+      const underlay = prepared.underlays.find((u) => u.storeyId === storeyId) ?? null;
+      const storey = prepared.storeys.find((s) => s.id === storeyId);
+      const existingOutline =
+        storey && Array.isArray(storey.outline) && storey.outline.length >= 3
+          ? storey.outline
+          : null;
+
+      // Product rule: Create rooms from DXF must not rewrite a saved official
+      // storey contour (pick the plan copy near it; drop rooms outside it).
+      const hasSavedOutline = Boolean(existingOutline && existingOutline.length >= 3);
+      let res: Response;
+      try {
+        res = await fetch(`/api/projects/${projectId}/build-from-plan`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            assetId: underlay?.assetId ?? null,
+            hiddenLayers: underlay?.hiddenLayers ?? [],
+            underlay: underlay
+              ? {
+                  kind: underlay.kind,
+                  dxfEntities: underlay.dxfEntities ?? [],
+                  metersPerUnit: underlay.metersPerUnit,
+                  offsetX: underlay.offsetX,
+                  offsetY: underlay.offsetY,
+                }
+              : null,
+            existingOutline,
+            replaceExistingOutline: !hasSavedOutline,
+          }),
+        });
+      } catch {
+        setStatus(OFFICIAL_BUILD_FROM_PLAN_NETWORK_FAILED_STATUS);
+        return;
+      }
+      const local = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        outline?: { x: number; y: number }[] | null;
+        outlineCreated?: boolean;
+        outlineExisting?: boolean;
+        outlineFailed?: boolean;
+        outlineKeptOversized?: boolean;
+        layoutFound?: boolean;
+        rooms?: { x: number; y: number }[][];
+        analysis?: unknown;
+        sourceUsed?: "full" | "visible-fallback";
+        shouldAnalyseLeftover?: boolean;
+        architecturalLayersHidden?: boolean;
+      };
+      if (!res.ok) {
+        setStatus(
+          local.error && local.error !== "Build from plan failed"
+            ? local.error
+            : OFFICIAL_BUILD_FROM_PLAN_PROCESSING_FAILED_STATUS
+        );
+        return;
+      }
+
+      let next = prepared;
+      let created = 0;
+      let outlineCreated = false;
+      let outlineReplaced = false;
+      let outlineKeptOversized = Boolean(local.outlineKeptOversized);
+      // Keep a saved contour even when the response outline differs (not only
+      // the oversized-frame safety path).
+      const keepOutline = hasSavedOutline || outlineKeptOversized;
+      const apply = (outline: { x: number; y: number }[] | null | undefined, rooms: { x: number; y: number }[][]) => {
+        const storeyId = next.ui.activeStoreyId;
+        const prevOutline = next.storeys.find((storey) => storey.id === storeyId)?.outline;
+        const applied = officialApplyFromPlanGeometry(next, {
+          outline: outline ?? null,
+          rooms,
+          heightM,
+          nextRoomId: () => nid("room"),
+          keepExistingOutline: keepOutline,
+        });
+        next =
+          outline && outline.length >= 3 && !applied.outlineKeptOversized && !keepOutline
+            ? officialRebindOpeningsOnHost(
+                applied.scene,
+                { hostKind: "storey", hostId: storeyId },
+                prevOutline ?? null,
+                outline
+              )
+            : applied.scene;
+        created += applied.created;
+        outlineCreated = outlineCreated || applied.outlineCreated;
+        outlineReplaced = outlineReplaced || applied.outlineReplaced;
+        outlineKeptOversized = outlineKeptOversized || applied.outlineKeptOversized;
+      };
+
+      const usedFullSource = local.sourceUsed === "full";
+      const architecturalLayersHidden = Boolean(local.architecturalLayersHidden);
+      const contourStatus = () => ({
+        outlineCreated,
+        outlineExisting: Boolean(existingOutline) && !outlineReplaced && !outlineCreated,
+        outlineReplaced,
+        outlineKeptOversized,
+        outlineFailed: Boolean(local.outlineFailed),
+        usedFullSource,
+        architecturalLayersHidden,
+      });
+      const aiFailReasonOf = (reason: OfficialFromPlanAiFailReason | undefined) =>
+        reason === "timeout" ||
+        reason === "model-unavailable" ||
+        reason === "provider-error" ||
+        reason === "invalid-response"
+          ? reason
+          : undefined;
+
+      const localRooms = local.layoutFound ? (local.rooms ?? []) : [];
+      if (local.outline && !local.outlineFailed) {
+        apply(local.outline, localRooms);
+      }
+
+      const layoutCreated = created;
+      const shouldAnalyse =
+        Boolean(local.outline && !local.outlineFailed) &&
+        (local.shouldAnalyseLeftover === true || (!local.layoutFound && Boolean(local.outline && !local.outlineFailed)));
+
+      if (shouldAnalyse) {
+        officialWait.updateCopy(OFFICIAL_WAIT_COPY.analysingRooms);
+        await officialWaitBeforeWork();
+        const aiRes = await fetch(`/api/projects/${projectId}/analyse-rooms`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            analysis: local.analysis,
+            outline: local.outline,
+          }),
+        });
+        const ai = (await aiRes.json().catch(() => ({}))) as {
+          configured?: boolean;
+          failed?: boolean;
+          failReason?: OfficialFromPlanAiFailReason;
+          rooms?: { x: number; y: number }[][];
+          error?: string;
+        };
+        if (!aiRes.ok) {
+          setStatus(
+            formatOfficialFromPlanStatus({
+              ...contourStatus(),
+              created: layoutCreated,
+              layoutCreated,
+              aiCreated: 0,
+              aiLeftoverAttempted: layoutCreated > 0,
+              roomSource: layoutCreated > 0 ? "layout" : "none",
+              aiFailed: true,
+              aiFailReason: aiRes.status === 408 ? "timeout" : undefined,
+            })
+          );
+        } else if (!ai.configured) {
+          setStatus(
+            formatOfficialFromPlanStatus({
+              ...contourStatus(),
+              created: layoutCreated,
+              layoutCreated,
+              aiCreated: 0,
+              aiLeftoverAttempted: layoutCreated > 0,
+              roomSource: layoutCreated > 0 ? "layout" : "none",
+              aiConfigured: false,
+            })
+          );
+        } else {
+          const beforeAi = created;
+          apply(null, ai.rooms ?? []);
+          const aiCreated = created - beforeAi;
+          setStatus(
+            formatOfficialFromPlanStatus({
+              ...contourStatus(),
+              created,
+              layoutCreated,
+              aiCreated,
+              aiLeftoverAttempted: layoutCreated > 0,
+              roomSource:
+                layoutCreated > 0 ? "layout" : ai.failed && aiCreated === 0 ? "none" : "ai",
+              aiConfigured: true,
+              aiFailed: Boolean(ai.failed) && aiCreated === 0,
+              aiFailReason: aiFailReasonOf(ai.failReason),
+            })
+          );
+        }
+      } else if (layoutCreated > 0) {
+        setStatus(
+          formatOfficialFromPlanStatus({
+            ...contourStatus(),
+            created: layoutCreated,
+            layoutCreated,
+            roomSource: "layout",
+          })
+        );
+      } else {
+        setStatus(
+          formatOfficialFromPlanStatus({
+            ...contourStatus(),
+            created: 0,
+            roomSource: "none",
+          })
+        );
+      }
+
+      const changed =
+        created > 0 ||
+        outlineCreated ||
+        outlineReplaced ||
+        next.storeys.length !== scene.storeys.length ||
+        next.ui.activeStoreyId !== scene.ui.activeStoreyId;
+      if (changed) {
+        patchScene(() => next);
+      }
+    });
+  }
+
+  async function createRoomsFromDxf() {
+    await runOfficialBuildFromPlan();
+  }
+
+  async function createStoreyAndRoomsFromPlan() {
+    setAskBuildAfterPlanOpen(false);
+    await runOfficialBuildFromPlan();
+  }
+
+  async function createStoreyContourFromPlan() {
+    const blocked = officialRasterStoreyContourBlockedReason(underlay);
+    if (blocked) {
+      setStatus(blocked.status);
+      return;
+    }
+    const heightM = resolveNewRoomHeightM();
+    await officialWait.run(OFFICIAL_WAIT_COPY.creatingStoreyContourFromPlan, async () => {
+      const prepared = officialEnsureActiveStoreyForPlanBuild(scene, () => nid("storey"));
+      const storeyId = prepared.ui.activeStoreyId;
+      const planUnderlay = prepared.underlays.find((item) => item.storeyId === storeyId) ?? null;
+      const storey = prepared.storeys.find((item) => item.id === storeyId);
+      const existingOutline =
+        storey && Array.isArray(storey.outline) && storey.outline.length >= 3
+          ? storey.outline
+          : null;
+
+      const res = await fetch(`/api/projects/${projectId}/build-storey-contour-from-plan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ underlayId: planUnderlay?.id ?? null }),
+      });
+      const local = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        outline?: { x: number; y: number }[] | null;
+        rooms?: { x: number; y: number }[][];
+        layoutFound?: boolean;
+        analysis?: unknown;
+        shouldAnalyseLeftover?: boolean;
+      };
+      if (!res.ok || !local.ok || !local.outline) {
+        setStatus(local.error || STOREY_CONTOUR_FROM_PLAN_NO_OUTLINE_STATUS);
+        return;
+      }
+
+      let next = prepared;
+      let created = 0;
+      let outlineCreated = false;
+      let outlineReplaced = false;
+      let outlineKeptOversized = false;
+      const apply = (
+        outline: { x: number; y: number }[] | null | undefined,
+        rooms: { x: number; y: number }[][]
+      ) => {
+        const storeyId = next.ui.activeStoreyId;
+        const prevOutline = next.storeys.find((storey) => storey.id === storeyId)?.outline;
+        const applied = officialApplyFromPlanGeometry(next, {
+          outline: outline ?? null,
+          rooms,
+          heightM,
+          nextRoomId: () => nid("room"),
+          keepExistingOutline: false,
+        });
+        next =
+          outline && outline.length >= 3 && !applied.outlineKeptOversized
+            ? officialRebindOpeningsOnHost(
+                applied.scene,
+                { hostKind: "storey", hostId: storeyId },
+                prevOutline ?? null,
+                outline
+              )
+            : applied.scene;
+        created += applied.created;
+        outlineCreated = outlineCreated || applied.outlineCreated;
+        outlineReplaced = outlineReplaced || applied.outlineReplaced;
+        outlineKeptOversized = outlineKeptOversized || applied.outlineKeptOversized;
+      };
+
+      const localRooms = local.layoutFound ? (local.rooms ?? []) : [];
+      apply(local.outline, localRooms);
+
+      const layoutCreated = created;
+      const contourStatus = () => ({
+        outlineCreated,
+        outlineExisting: Boolean(existingOutline) && !outlineReplaced && !outlineCreated,
+        outlineReplaced,
+        outlineKeptOversized,
+        outlineFailed: false,
+        usedFullSource: true,
+      });
+      const aiFailReasonOf = (reason: OfficialFromPlanAiFailReason | undefined) =>
+        reason === "timeout" ||
+        reason === "model-unavailable" ||
+        reason === "provider-error" ||
+        reason === "invalid-response"
+          ? reason
+          : undefined;
+
+      const shouldAnalyse =
+        local.shouldAnalyseLeftover === true || !local.layoutFound;
+
+      if (shouldAnalyse) {
+        officialWait.updateCopy(OFFICIAL_WAIT_COPY.analysingRooms);
+        await officialWaitBeforeWork();
+        const aiRes = await fetch(`/api/projects/${projectId}/analyse-rooms`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            analysis: local.analysis,
+            outline: local.outline,
+          }),
+        });
+        const ai = (await aiRes.json().catch(() => ({}))) as {
+          configured?: boolean;
+          failed?: boolean;
+          failReason?: OfficialFromPlanAiFailReason;
+          rooms?: { x: number; y: number }[][];
+          error?: string;
+        };
+        if (!aiRes.ok) {
+          setStatus(
+            formatOfficialFromPlanStatus({
+              ...contourStatus(),
+              created: layoutCreated,
+              layoutCreated,
+              aiCreated: 0,
+              aiLeftoverAttempted: layoutCreated > 0,
+              roomSource: layoutCreated > 0 ? "layout" : "none",
+              aiFailed: true,
+              aiFailReason: aiRes.status === 408 ? "timeout" : undefined,
+            })
+          );
+        } else if (!ai.configured) {
+          setStatus(
+            formatOfficialFromPlanStatus({
+              ...contourStatus(),
+              created: layoutCreated,
+              layoutCreated,
+              aiCreated: 0,
+              aiLeftoverAttempted: layoutCreated > 0,
+              roomSource: layoutCreated > 0 ? "layout" : "none",
+              aiConfigured: false,
+            })
+          );
+        } else {
+          const beforeAi = created;
+          apply(null, ai.rooms ?? []);
+          const aiCreated = created - beforeAi;
+          setStatus(
+            formatOfficialFromPlanStatus({
+              ...contourStatus(),
+              created,
+              layoutCreated,
+              aiCreated,
+              aiLeftoverAttempted: layoutCreated > 0,
+              roomSource:
+                layoutCreated > 0 ? "layout" : ai.failed && aiCreated === 0 ? "none" : "ai",
+              aiConfigured: true,
+              aiFailed: Boolean(ai.failed) && aiCreated === 0,
+              aiFailReason: aiFailReasonOf(ai.failReason),
+            })
+          );
+        }
+      } else if (layoutCreated > 0) {
+        setStatus(
+          formatOfficialFromPlanStatus({
+            ...contourStatus(),
+            created: layoutCreated,
+            layoutCreated,
+            roomSource: "layout",
+          })
+        );
+      } else {
+        setStatus(
+          formatOfficialFromPlanStatus({
+            ...contourStatus(),
+            created: 0,
+            roomSource: "none",
+          })
+        );
+      }
+
+      const changed =
+        created > 0 ||
+        outlineCreated ||
+        outlineReplaced ||
+        next.storeys.length !== scene.storeys.length ||
+        next.ui.activeStoreyId !== scene.ui.activeStoreyId;
+      if (changed) {
+        patchScene(() => next);
+      }
+    });
+  }
+
+  function currentStoreyRoomIds(): string[] {
+    const storeyId = scene.ui.activeStoreyId;
+    return scene.rooms.filter((room) => room.storeyId === storeyId).map((room) => room.id);
+  }
+
+  function startUnionRooms() {
+    if (distributePick.active) {
+      setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+    }
+    if (filletPick.active) {
+      setFilletPick(EMPTY_ROOM_FILLET_PICK);
+    }
+    if (filletAllPick.active) {
+      setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+    }
+    if (booleanPick.active && booleanPick.kind === "union") {
+      setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+      setStatus(UNION_ROOMS_CANCELLED_STATUS);
+      return;
+    }
+    selectEditorTool("select");
+    const next = startOfficialRoomUnionPick(scene.ui.activeRoomId, currentStoreyRoomIds());
+    setBooleanPick({ ...next, kind: "union" });
+    setStatus(
+      next.firstRoomId ? UNION_ROOMS_PICK_SECOND_STATUS : UNION_ROOMS_PICK_FIRST_STATUS
+    );
+  }
+
+  function startSubtractRooms() {
+    if (distributePick.active) {
+      setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+    }
+    if (filletPick.active) {
+      setFilletPick(EMPTY_ROOM_FILLET_PICK);
+    }
+    if (filletAllPick.active) {
+      setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+    }
+    if (booleanPick.active && booleanPick.kind === "subtract") {
+      setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+      setStatus(SUBTRACT_ROOMS_CANCELLED_STATUS);
+      return;
+    }
+    selectEditorTool("select");
+    const next = startOfficialRoomSubtractPick(scene.ui.activeRoomId, currentStoreyRoomIds());
+    setBooleanPick({ ...next, kind: "subtract" });
+    setStatus(
+      next.firstRoomId ? SUBTRACT_ROOMS_PICK_SECOND_STATUS : SUBTRACT_ROOMS_PICK_FIRST_STATUS
+    );
+  }
+
+  function startIntersectRooms() {
+    if (distributePick.active) {
+      setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+    }
+    if (filletPick.active) {
+      setFilletPick(EMPTY_ROOM_FILLET_PICK);
+    }
+    if (filletAllPick.active) {
+      setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+    }
+    if (booleanPick.active && booleanPick.kind === "intersect") {
+      setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+      setStatus(INTERSECT_ROOMS_CANCELLED_STATUS);
+      return;
+    }
+    selectEditorTool("select");
+    const next = startOfficialRoomIntersectPick(scene.ui.activeRoomId, currentStoreyRoomIds());
+    setBooleanPick({ ...next, kind: "intersect" });
+    setStatus(
+      next.firstRoomId ? INTERSECT_ROOMS_PICK_SECOND_STATUS : INTERSECT_ROOMS_PICK_FIRST_STATUS
+    );
+  }
+
+  function startXorRooms() {
+    if (distributePick.active) {
+      setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+    }
+    if (filletPick.active) {
+      setFilletPick(EMPTY_ROOM_FILLET_PICK);
+    }
+    if (filletAllPick.active) {
+      setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+    }
+    if (booleanPick.active && booleanPick.kind === "xor") {
+      setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+      setStatus(XOR_ROOMS_CANCELLED_STATUS);
+      return;
+    }
+    selectEditorTool("select");
+    const next = startOfficialRoomXorPick(scene.ui.activeRoomId, currentStoreyRoomIds());
+    setBooleanPick({ ...next, kind: "xor" });
+    setStatus(
+      next.firstRoomId ? XOR_ROOMS_PICK_SECOND_STATUS : XOR_ROOMS_PICK_FIRST_STATUS
+    );
+  }
+
+  function startAlignRooms() {
+    if (distributePick.active) {
+      setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+    }
+    if (filletPick.active) {
+      setFilletPick(EMPTY_ROOM_FILLET_PICK);
+    }
+    if (filletAllPick.active) {
+      setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+    }
+    if (booleanPick.active && booleanPick.kind === "align") {
+      setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+      setStatus(ALIGN_ROOMS_CANCELLED_STATUS);
+      return;
+    }
+    selectEditorTool("select");
+    const next = startOfficialRoomAlignPick(scene.ui.activeRoomId, currentStoreyRoomIds());
+    setBooleanPick({ ...next, kind: "align" });
+    setStatus(
+      next.firstRoomId ? ALIGN_ROOMS_PICK_SECOND_STATUS : ALIGN_ROOMS_PICK_FIRST_STATUS
+    );
+  }
+
+  function startDistributeRooms() {
+    if (distributePick.active) {
+      setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+      setStatus(DISTRIBUTE_ROOMS_CANCELLED_STATUS);
+      return;
+    }
+    selectEditorTool("select");
+    setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+    setFilletPick(EMPTY_ROOM_FILLET_PICK);
+    setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+    const next = startOfficialRoomDistributePick(scene.ui.activeRoomId, currentStoreyRoomIds());
+    setDistributePick(next);
+    setStatus(distributeRoomsPickHint(next));
+  }
+
+  function startFilletCorner() {
+    if (filletPick.active) {
+      setFilletPick(EMPTY_ROOM_FILLET_PICK);
+      setStatus(FILLET_CORNER_CANCELLED_STATUS);
+      return;
+    }
+    selectEditorTool("select");
+    setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+    setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+    setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+    const next = startOfficialRoomFilletPick(scene.ui.activeRoomId, currentStoreyRoomIds());
+    setFilletPick(next);
+    setStatus(filletCornerPickHint(next));
+  }
+
+  function startFilletAllCorners() {
+    if (filletAllPick.active) {
+      setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+      setStatus(FILLET_ALL_CORNERS_CANCELLED_STATUS);
+      return;
+    }
+    selectEditorTool("select");
+    setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+    setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+    setFilletPick(EMPTY_ROOM_FILLET_PICK);
+    const started = startOfficialRoomFilletAllPick(scene.ui.activeRoomId, currentStoreyRoomIds());
+    if (started.kind === "apply") {
+      applyFilletAllCorners(started.roomId);
+      return;
+    }
+    setFilletAllPick(started.state);
+    setStatus(started.status);
+  }
+
+  function booleanPickCancelledStatus(kind: OfficialTwoRoomPickKind): string {
+    if (kind === "subtract") return SUBTRACT_ROOMS_CANCELLED_STATUS;
+    if (kind === "intersect") return INTERSECT_ROOMS_CANCELLED_STATUS;
+    if (kind === "xor") return XOR_ROOMS_CANCELLED_STATUS;
+    if (kind === "align") return ALIGN_ROOMS_CANCELLED_STATUS;
+    return UNION_ROOMS_CANCELLED_STATUS;
+  }
+
+  function booleanPickFirstStatus(kind: OfficialTwoRoomPickKind): string {
+    if (kind === "subtract") return SUBTRACT_ROOMS_PICK_FIRST_STATUS;
+    if (kind === "intersect") return INTERSECT_ROOMS_PICK_FIRST_STATUS;
+    if (kind === "xor") return XOR_ROOMS_PICK_FIRST_STATUS;
+    if (kind === "align") return ALIGN_ROOMS_PICK_FIRST_STATUS;
+    return UNION_ROOMS_PICK_FIRST_STATUS;
+  }
+
+  function cancelUnionRoomsPick() {
+    if (distributePick.active) {
+      setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+      setStatus(DISTRIBUTE_ROOMS_CANCELLED_STATUS);
+      return;
+    }
+    if (!booleanPick.active) return;
+    const cancelled = booleanPickCancelledStatus(booleanPick.kind);
+    setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+    setStatus(cancelled);
+  }
+
+  function onDistributeApply() {
+    const picked = applyOfficialRoomDistributeCommit(distributePick);
+    if (picked.kind !== "distribute") {
+      setStatus(picked.status);
+      return;
+    }
+    endCoalesce();
+    const result = officialDistributeRooms(scene, picked.roomIds, distributeAxis);
+    setStatus(result.status);
+    if (result.ok) {
+      setDistributePick(EMPTY_ROOM_DISTRIBUTE_PICK);
+      patchScene(() => result.scene);
+    }
+  }
+
+  function cancelFilletCornerPick() {
+    if (!filletPick.active) return;
+    setFilletPick(EMPTY_ROOM_FILLET_PICK);
+    setStatus(FILLET_CORNER_CANCELLED_STATUS);
+  }
+
+  function cancelFilletAllCornersPick() {
+    if (!filletAllPick.active) return;
+    setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+    setStatus(FILLET_ALL_CORNERS_CANCELLED_STATUS);
+  }
+
+  function onFilletAllPickRoom(roomId: string) {
+    const room = scene.rooms.find((r) => r.id === roomId);
+    if (!room) {
+      setStatus(filletAllCornersPickHint(filletAllPick) || FILLET_ALL_CORNERS_PICK_ROOM_STATUS);
+      return;
+    }
+    const picked = applyOfficialRoomFilletAllPick(
+      filletAllPick,
+      room.id,
+      room.storeyId,
+      scene.ui.activeStoreyId
+    );
+    if (picked.kind !== "apply") {
+      setStatus(picked.status);
+      return;
+    }
+    applyFilletAllCorners(picked.roomId);
+  }
+
+  function onFilletPickRoom(roomId: string) {
+    const room = scene.rooms.find((r) => r.id === roomId);
+    if (!room) {
+      setStatus(filletCornerPickHint(filletPick));
+      return;
+    }
+    const picked = applyOfficialRoomFilletPick(
+      filletPick,
+      room.id,
+      room.storeyId,
+      scene.ui.activeStoreyId
+    );
+    if (picked.kind === "status" && picked.selectRoomId) {
+      patchSceneUi((s) => ({
+        ...s,
+        ui: { ...s.ui, activeRoomId: picked.selectRoomId ?? null },
+      }));
+    }
+    setFilletPick(picked.state);
+    setStatus(picked.status);
+  }
+
+  function onFilletCornerPick(roomId: string, vertexIndex: number) {
+    if (filletPick.roomId && filletPick.roomId !== roomId) {
+      onFilletPickRoom(roomId);
+      return;
+    }
+    if (!filletPick.roomId) {
+      const room = scene.rooms.find((r) => r.id === roomId);
+      if (!room) {
+        setStatus(filletCornerPickHint(filletPick));
+        return;
+      }
+      const pickedRoom = applyOfficialRoomFilletPick(
+        filletPick,
+        room.id,
+        room.storeyId,
+        scene.ui.activeStoreyId
+      );
+      if (pickedRoom.kind !== "status" || !pickedRoom.state.roomId) {
+        setFilletPick(pickedRoom.state);
+        setStatus(pickedRoom.status);
+        return;
+      }
+      if (pickedRoom.selectRoomId) {
+        patchSceneUi((s) => ({
+          ...s,
+          ui: { ...s.ui, activeRoomId: pickedRoom.selectRoomId ?? null },
+        }));
+      }
+      setFilletPick(pickedRoom.state);
+      const picked = applyOfficialRoomFilletCornerPick(pickedRoom.state, vertexIndex);
+      if (picked.kind !== "fillet") {
+        setStatus(picked.status);
+        return;
+      }
+      applyFilletCorner(picked.roomId, picked.vertexIndex);
+      return;
+    }
+    const picked = applyOfficialRoomFilletCornerPick(filletPick, vertexIndex);
+    if (picked.kind !== "fillet") {
+      setStatus(picked.status);
+      return;
+    }
+    applyFilletCorner(picked.roomId, picked.vertexIndex);
+  }
+
+  function applyFilletCorner(roomId: string, vertexIndex: number) {
+    const radiusM = parseLengthToM(filletRadiusMm);
+    if (!(radiusM && radiusM > 0)) {
+      setStatus(FILLET_CORNER_REFUSE_RADIUS_STATUS);
+      return;
+    }
+    endCoalesce();
+    const result = officialFilletRoomCorner(scene, roomId, vertexIndex, radiusM);
+    setStatus(result.status);
+    if (result.ok) {
+      setFilletPick(EMPTY_ROOM_FILLET_PICK);
+      patchScene(() => result.scene);
+    }
+  }
+
+  function applyFilletAllCorners(roomId: string) {
+    const radiusM = parseLengthToM(filletRadiusMm);
+    if (!(radiusM && radiusM > 0)) {
+      setStatus(FILLET_ALL_CORNERS_REFUSE_RADIUS_STATUS);
+      return;
+    }
+    endCoalesce();
+    const result = officialFilletRoomAllCorners(scene, roomId, radiusM);
+    setStatus(result.status);
+    if (result.ok) {
+      setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
+      patchScene(() => result.scene);
+    }
+  }
+
+  function onUnionRoomPick(roomId: string) {
+    const room = scene.rooms.find((r) => r.id === roomId);
+    if (!room) {
+      if (distributePick.active) {
+        setStatus(distributeRoomsPickHint(distributePick));
+        return;
+      }
+      setStatus(booleanPickFirstStatus(booleanPick.kind));
+      return;
+    }
+    if (distributePick.active) {
+      const picked = applyOfficialRoomDistributePick(
+        distributePick,
+        room.id,
+        room.storeyId,
+        scene.ui.activeStoreyId
+      );
+      if (picked.selectRoomId) {
+        patchSceneUi((s) => ({
+          ...s,
+          ui: { ...s.ui, activeRoomId: picked.selectRoomId ?? null },
+        }));
+      }
+      setDistributePick(picked.state);
+      setStatus(picked.status);
+      return;
+    }
+    if (booleanPick.kind === "align") {
+      const picked = applyOfficialRoomAlignPick(
+        booleanPick,
+        room.id,
+        room.storeyId,
+        scene.ui.activeStoreyId
+      );
+      if (picked.selectRoomId) {
+        patchSceneUi((s) => ({
+          ...s,
+          ui: { ...s.ui, activeRoomId: picked.selectRoomId ?? null },
+        }));
+      }
+      if (picked.kind !== "align") {
+        setBooleanPick({ ...picked.state, kind: "align" });
+        setStatus(picked.status);
+        return;
+      }
+      endCoalesce();
+      const result = officialAlignRooms(scene, picked.referenceId, picked.movingId, alignAxis);
+      setStatus(result.status);
+      if (result.ok) {
+        setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+        patchScene(() => result.scene);
+        return;
+      }
+      setBooleanPick({ ...picked.state, kind: "align" });
+      return;
+    }
+    if (booleanPick.kind === "xor") {
+      const picked = applyOfficialRoomXorPick(
+        booleanPick,
+        room.id,
+        room.storeyId,
+        scene.ui.activeStoreyId
+      );
+      if (picked.selectRoomId) {
+        patchSceneUi((s) => ({
+          ...s,
+          ui: { ...s.ui, activeRoomId: picked.selectRoomId ?? null },
+        }));
+      }
+      if (picked.kind !== "xor") {
+        setBooleanPick({ ...picked.state, kind: "xor" });
+        setStatus(picked.status);
+        return;
+      }
+      endCoalesce();
+      const result = officialXorRooms(scene, picked.keepId, picked.removeId);
+      setStatus(result.status);
+      if (result.ok) {
+        setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+        patchScene(() => result.scene);
+        return;
+      }
+      setBooleanPick({ ...picked.state, kind: "xor" });
+      return;
+    }
+    if (booleanPick.kind === "intersect") {
+      const picked = applyOfficialRoomIntersectPick(
+        booleanPick,
+        room.id,
+        room.storeyId,
+        scene.ui.activeStoreyId
+      );
+      if (picked.selectRoomId) {
+        patchSceneUi((s) => ({
+          ...s,
+          ui: { ...s.ui, activeRoomId: picked.selectRoomId ?? null },
+        }));
+      }
+      if (picked.kind !== "intersect") {
+        setBooleanPick({ ...picked.state, kind: "intersect" });
+        setStatus(picked.status);
+        return;
+      }
+      endCoalesce();
+      const result = officialIntersectRooms(scene, picked.keepId, picked.removeId);
+      setStatus(result.status);
+      if (result.ok) {
+        setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+        patchScene(() => result.scene);
+        return;
+      }
+      setBooleanPick({ ...picked.state, kind: "intersect" });
+      return;
+    }
+    if (booleanPick.kind === "subtract") {
+      const picked = applyOfficialRoomSubtractPick(
+        booleanPick,
+        room.id,
+        room.storeyId,
+        scene.ui.activeStoreyId
+      );
+      if (picked.selectRoomId) {
+        patchSceneUi((s) => ({
+          ...s,
+          ui: { ...s.ui, activeRoomId: picked.selectRoomId ?? null },
+        }));
+      }
+      if (picked.kind !== "subtract") {
+        setBooleanPick({ ...picked.state, kind: "subtract" });
+        setStatus(picked.status);
+        return;
+      }
+      endCoalesce();
+      const result = officialSubtractRooms(scene, picked.keepId, picked.cutterId);
+      setStatus(result.status);
+      if (result.ok) {
+        setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+        patchScene(() => result.scene);
+        return;
+      }
+      setBooleanPick({ ...picked.state, kind: "subtract" });
+      return;
+    }
+    const picked = applyOfficialRoomUnionPick(
+      booleanPick,
+      room.id,
+      room.storeyId,
+      scene.ui.activeStoreyId
+    );
+    if (picked.selectRoomId) {
+      patchSceneUi((s) => ({
+        ...s,
+        ui: { ...s.ui, activeRoomId: picked.selectRoomId ?? null },
+      }));
+    }
+    if (picked.kind !== "union") {
+      setBooleanPick({ ...picked.state, kind: "union" });
+      setStatus(picked.status);
+      return;
+    }
+    endCoalesce();
+    const result = officialUnionRooms(scene, picked.keepId, picked.removeId);
+    setStatus(result.status);
+    if (result.ok) {
+      setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+      patchScene(() => result.scene);
+      return;
+    }
+    setBooleanPick({ ...picked.state, kind: "union" });
   }
 
   async function onUploadPhotometry(file: File | null) {
@@ -403,25 +3336,43 @@ export function BuildingEditor({
     setUploading(true);
     setStatus(null);
     try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.importingPhotometry, async () => {
       const form = new FormData();
       form.append("file", file);
-      form.append("name", file.name.replace(/\.(ies|ldt)$/i, ""));
       const res = await fetch("/api/luminaires", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) {
         setStatus(data.error || "Upload failed");
         return;
       }
-      const lum = data.luminaire as LumRow;
+      const imported = (Array.isArray(data.luminaires) && data.luminaires.length
+        ? data.luminaires
+        : data.luminaire
+          ? [data.luminaire]
+          : []) as LumRow[];
+      if (imported.length === 0) {
+        setStatus(data.error || "Upload failed");
+        return;
+      }
       await loadLibrary();
-      await ensurePhotometry(lum.id);
+      for (const lum of imported) {
+        await ensurePhotometry(lum.id);
+      }
+      const ids = imported.map((lum) => lum.id);
       patchScene((s) => ({
         ...s,
-        fixtureLibraryIds: s.fixtureLibraryIds.includes(lum.id)
-          ? s.fixtureLibraryIds
-          : [...s.fixtureLibraryIds, lum.id],
+        fixtureLibraryIds: [
+          ...s.fixtureLibraryIds,
+          ...ids.filter((id) => !s.fixtureLibraryIds.includes(id)),
+        ],
       }));
-      setStatus(`Imported “${lum.name}” to project fixture list (not placed)`);
+      const first = imported[0]!;
+      setStatus(
+        imported.length === 1
+          ? `Imported “${first.name}” to project fixture list (not placed)`
+          : `Imported ${imported.length} luminaires to project fixture list (not placed)`,
+      );
+      });
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -429,6 +3380,7 @@ export function BuildingEditor({
   }
 
   function addFromLibrary(luminaireId: string) {
+    if (readOnly) return;
     if (!luminaireId) return;
     patchScene((s) => ({
       ...s,
@@ -441,6 +3393,7 @@ export function BuildingEditor({
   }
 
   function placeAt(luminaireId: string, x: number, y: number, z?: number) {
+    if (readOnly) return;
     const room = findRoomAt(scene.rooms, scene.ui.activeStoreyId, { x, y });
     if (!room) {
       setStatus("Drop inside a room outline");
@@ -448,39 +3401,275 @@ export function BuildingEditor({
     }
     const lib = library.find((l) => l.id === luminaireId);
     const photo = photoCache[luminaireId];
-    const instanceId = nid("inst");
     const mountZ = z ?? room.heightM - 0.1;
+    requestFixtureWrite([room.id], () => {
+    void (async () => {
+      try {
+        const latest = latestRef.current;
+        const out = await writeFixtureInstances(
+          {
+            scene: latest.scene,
+            results: latest.results,
+            drafts: [
+              {
+                luminaireId,
+                storeyId: latest.scene.ui.activeStoreyId,
+                roomId: room.id,
+                name: lib?.name ?? photo?.description ?? "Fixture",
+                position: { x, y, z: mountZ },
+                rotationDeg: 0,
+              },
+            ],
+            options: {
+              runCalc: calcAfterPlace,
+              calcScope: "room",
+            },
+          },
+          writeCalcDeps()
+        );
+        const nextScene = focusActiveRoomAfterPlacement(out.scene, out.affectedRoomIds);
+        recordUndoFromLatest();
+        setScene(nextScene);
+        setResults(out.results);
+        setSelectedId(out.instanceIds[0] ?? null);
+        const calcNote = postPlaceCalcStatusSuffix(
+          {
+            results: out.results,
+            calcFailed: out.calcFailed ?? false,
+            missingLuminaireIds: out.missingLuminaireIds ?? [],
+            errorMessage: out.calcErrorMessage,
+          },
+          calcAfterPlace
+        );
+        setStatus(`Placed in ${room.name}${calcNote}`);
+      } catch (e) {
+        setStatus(e instanceof Error ? e.message : "Placement failed");
+      }
+    })();
+    });
+  }
+
+  function requestFixtureWrite(roomIds: string[], apply: () => void) {
+    if (readOnly) return;
+    const decision = decideFixtureChange(latestRef.current.results, roomIds);
+    if (decision.action === "apply") {
+      apply();
+      return;
+    }
+    pendingFixtureApplyRef.current = apply;
+    setPendingDiscard({ kind: "fixture", roomIds: decision.roomIdsToClear });
+  }
+
+  function requestDiscardResultsCommand() {
+    if (readOnly || calculating) return;
+    const resultsNow = latestRef.current.results;
+    const plan = planDiscardResults(resultsNow, "all", latestRef.current.scene.ui.activeRoomId);
+    if (!plan.ok) {
+      setStatus(formatDiscardResultsRefuseStatus(plan));
+      return;
+    }
+    setPendingDiscard({
+      kind: "command",
+      scope: defaultDiscardResultsScope(resultsNow, latestRef.current.scene.ui.activeRoomId),
+    });
+  }
+
+  function confirmDiscardResultsCommand(scope: DiscardResultsScope) {
+    const resultsNow = latestRef.current.results;
+    const plan = planDiscardResults(resultsNow, scope, latestRef.current.scene.ui.activeRoomId);
+    if (!plan.ok) {
+      setStatus(formatDiscardResultsRefuseStatus(plan));
+      return;
+    }
+    recordUndoFromLatest();
+    setResults(clearResultsForRooms(resultsNow, plan.roomIds));
+    setStatus(formatDiscardResultsDoneStatus(scope));
+  }
+
+  function confirmDiscardResults() {
+    if (readOnly) return;
+    const pending = pendingDiscard;
+    setPendingDiscard(null);
+    if (!pending) return;
+    if (pending.kind === "command") {
+      pendingFixtureApplyRef.current = null;
+      confirmDiscardResultsCommand(pending.scope);
+      return;
+    }
+    const apply = pendingFixtureApplyRef.current;
+    pendingFixtureApplyRef.current = null;
+    setResults((r) => clearResultsForRooms(r, pending.roomIds));
+    apply?.();
+  }
+
+  function cancelDiscardResults() {
+    pendingFixtureApplyRef.current = null;
+    setPendingDiscard(null);
+  }
+
+  function beginMoveInstance(instanceId: string): boolean {
+    if (readOnly) return false;
+    const inst = latestRef.current.scene.instances.find((i) => i.instanceId === instanceId);
+    const roomIds = inst?.roomId ? [inst.roomId] : [];
+    const decision = decideFixtureChange(latestRef.current.results, roomIds);
+    if (decision.action === "apply") return true;
+    pendingFixtureApplyRef.current = null;
+    setPendingDiscard({ kind: "fixture", roomIds: decision.roomIdsToClear });
+    return false;
+  }
+
+  function updateInstanceRotation(instanceId: string, rotationDeg: number) {
+    if (readOnly) return;
+    const nextDeg = normalizeRotationDeg(rotationDeg);
+    const inst = latestRef.current.scene.instances.find((i) => i.instanceId === instanceId);
+    requestFixtureWrite(inst?.roomId ? [inst.roomId] : [], () => {
+      patchScene((s) => ({
+        ...s,
+        instances: s.instances.map((i) =>
+          i.instanceId === instanceId ? { ...i, rotationDeg: nextDeg } : i
+        ),
+      }));
+    });
+  }
+
+  function beginRotateInstance(instanceId: string): boolean {
+    return beginMoveInstance(instanceId);
+  }
+
+  /** Continuous Top-view arrow drag after beginRotateInstance has cleared the results gate. */
+  function rotateInstance(instanceId: string, rotationDeg: number) {
+    if (readOnly) return;
+    const nextDeg = normalizeRotationDeg(rotationDeg);
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    const current = latestRef.current.scene.instances.find((i) => i.instanceId === instanceId);
+    const clearIds = [current?.roomId].filter((id): id is string => Boolean(id));
+    if (clearIds.length) {
+      setResults((r) => clearResultsForRooms(r, clearIds));
+    }
     patchScene((s) => ({
       ...s,
-      instances: [
-        ...s.instances,
-        {
-          instanceId,
-          luminaireId,
-          storeyId: s.ui.activeStoreyId,
-          roomId: room.id,
-          name: lib?.name ?? photo?.description ?? "Fixture",
-          position: { x, y, z: mountZ },
-          rotationDeg: 0,
-        },
-      ],
-      ui: { ...s.ui, activeRoomId: room.id },
+      instances: s.instances.map((i) =>
+        i.instanceId === instanceId ? { ...i, rotationDeg: nextDeg } : i
+      ),
     }));
-    setSelectedId(instanceId);
-    setResults((r) => {
-      const next = { ...r, byRoomId: { ...r.byRoomId } };
-      delete next.byRoomId[room.id];
-      return next;
+  }
+
+  function updateInstancePosition(instanceId: string, axis: "x" | "y" | "z", value: number) {
+    if (readOnly) return;
+    const inst = latestRef.current.scene.instances.find((i) => i.instanceId === instanceId);
+    requestFixtureWrite(inst?.roomId ? [inst.roomId] : [], () => {
+      patchScene((s) => ({
+        ...s,
+        instances: s.instances.map((i) =>
+          i.instanceId === instanceId
+            ? { ...i, position: { ...i.position, [axis]: value } }
+            : i
+        ),
+      }));
     });
-    setStatus(`Placed in ${room.name}`);
+  }
+
+  function removeInstance(instanceId: string) {
+    if (readOnly) return;
+    const inst = latestRef.current.scene.instances.find((i) => i.instanceId === instanceId);
+    requestFixtureWrite(inst?.roomId ? [inst.roomId] : [], () => {
+      patchScene((s) => ({
+        ...s,
+        instances: s.instances.filter((i) => i.instanceId !== instanceId),
+      }));
+      setSelectedId((id) => (id === instanceId ? null : id));
+    });
+  }
+
+  function moveRoom(roomId: string, dx: number, dy: number) {
+    if (readOnly) return;
+    if (dx === 0 && dy === 0) return;
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    patchScene((s) => officialTranslateRoom(s, roomId, dx, dy));
+  }
+
+  function setRoomPolygon(
+    roomId: string,
+    polygon: { x: number; y: number }[],
+    opts?: { discrete?: boolean }
+  ) {
+    if (opts?.discrete) {
+      endCoalesce();
+      patchScene((s) => {
+        const prev = s.rooms.find((room) => room.id === roomId)?.polygon;
+        const next = officialSetRoomPolygon(s, roomId, polygon);
+        return officialRebindOpeningsOnHost(next, { hostKind: "room", hostId: roomId }, prev, polygon);
+      });
+      return;
+    }
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    patchScene((s) => {
+      const prev = s.rooms.find((room) => room.id === roomId)?.polygon;
+      const next = officialSetRoomPolygon(s, roomId, polygon);
+      return officialRebindOpeningsOnHost(next, { hostKind: "room", hostId: roomId }, prev, polygon);
+    });
+  }
+
+  function moveStorey(storeyId: string, dx: number, dy: number) {
+    if (readOnly) return;
+    if (dx === 0 && dy === 0) return;
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    patchScene((s) => officialTranslateStorey(s, storeyId, dx, dy));
   }
 
   function moveInstance(instanceId: string, x: number, y: number, z?: number) {
+    if (readOnly) return;
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    const currentScene = latestRef.current.scene;
+    const current = currentScene.instances.find((i) => i.instanceId === instanceId);
+    const room =
+      findRoomAt(currentScene.rooms, currentScene.ui.activeStoreyId, { x, y }) ??
+      currentScene.rooms.find((r) => r.id === current?.roomId) ??
+      null;
+    const clearIds = [current?.roomId, room?.id].filter((id): id is string => Boolean(id));
+    if (clearIds.length) {
+      setResults((r) => clearResultsForRooms(r, clearIds));
+    }
     patchScene((s) => ({
       ...s,
       instances: s.instances.map((i) => {
         if (i.instanceId !== instanceId) return i;
-        const room =
+        const nextRoom =
           findRoomAt(s.rooms, s.ui.activeStoreyId, { x, y }) ??
           s.rooms.find((r) => r.id === i.roomId) ??
           null;
@@ -491,7 +3680,7 @@ export function BuildingEditor({
             y,
             z: z ?? i.position.z,
           },
-          roomId: room?.id ?? i.roomId,
+          roomId: nextRoom?.id ?? i.roomId,
         };
       }),
     }));
@@ -501,6 +3690,7 @@ export function BuildingEditor({
     if (!file) return;
     setUploading(true);
     try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.importingPlan, async () => {
       const form = new FormData();
       form.append("file", file);
       const res = await fetch(`/api/projects/${projectId}/assets`, {
@@ -509,13 +3699,14 @@ export function BuildingEditor({
       });
       const data = await res.json();
       if (!res.ok) {
-        setStatus(data.error || "Import failed");
+        setStatus(data.error || "Import failed / 匯入失敗");
         return;
       }
       if (data.warnings?.length) setStatus(data.warnings.join(" "));
 
       if (data.ifcScene) {
         // Merge IFC storeys/rooms, keep fixture library
+        recordUndoFromLatest();
         setScene((s) => ({
           ...data.ifcScene,
           fixtureLibraryIds: s.fixtureLibraryIds,
@@ -523,57 +3714,375 @@ export function BuildingEditor({
           version: 2 as const,
         }));
         setAssets((a) => [data.asset, ...a]);
-        setStatus("IFC imported — storeys/spaces loaded");
+        setStatus("IFC imported — storeys/spaces loaded / 已匯入 IFC — 已載入樓層／空間");
         return;
       }
 
       const asset = data.asset as AssetRow;
-      setAssets((a) => [asset, ...a]);
+      const rasterAsset = data.rasterAsset as AssetRow | null | undefined;
+      const raster = data.raster as
+        | {
+            widthPx: number;
+            heightPx: number;
+            rasterDpi: number;
+            pageCount: number;
+            pageIndex: number;
+          }
+        | null
+        | undefined;
       const meta = JSON.parse(asset.metaJson || "{}") as {
         entities?: DxfEntity[];
+        layers?: OfficialDxfLayer[];
         widthPx?: number;
         heightPx?: number;
+        pageCount?: number;
+        metersPerUnit?: number;
+        insunits?: number | null;
       };
+      if (
+        Array.isArray(meta.entities) &&
+        meta.entities.length &&
+        (meta as { displayOnlyEntities?: boolean }).displayOnlyEntities !== true
+      ) {
+        cadSourceEntitiesByAssetRef.current.set(asset.id, meta.entities);
+      }
+      setAssets((a) => [
+        ...(rasterAsset ? [assetRowWithoutCadSourceEntities(rasterAsset)] : []),
+        assetRowWithoutCadSourceEntities(asset),
+        ...a,
+      ]);
       const pixelSize =
         asset.kind === "image" ? await readImagePixelSize(file) : null;
-      const sourceWidthPx = pixelSize?.width ?? meta.widthPx;
-      const sourceHeightPx = pixelSize?.height ?? meta.heightPx;
-      const metersPerUnit =
-        sourceWidthPx && sourceHeightPx
-          ? initialMetersPerPixel(sourceWidthPx, sourceHeightPx)
-          : 1;
+      let sourceWidthPx = pixelSize?.width ?? raster?.widthPx ?? meta.widthPx;
+      let sourceHeightPx = pixelSize?.height ?? raster?.heightPx ?? meta.heightPx;
       const underlayId = nid("underlay");
       patchScene((s) => ({
         ...s,
         underlays: [
           ...s.underlays.filter((u) => u.storeyId !== s.ui.activeStoreyId),
-          {
+          officialImportedUnderlay({
             id: underlayId,
             storeyId: s.ui.activeStoreyId,
             assetId: asset.id,
-            kind: asset.kind === "dxf" ? "dxf" : asset.kind === "pdf" ? "pdf" : "image",
-            opacity: 0.85,
-            metersPerUnit,
-            offsetX: 0,
-            offsetY: 0,
-            rotationDeg: 0,
+            assetKind: asset.kind,
             sourceWidthPx,
             sourceHeightPx,
-            orientationMigrated: true,
-            dxfEntities: meta.entities,
-          },
+            dxfEntities: meta.entities
+              ? officialCompressCadEntities(
+                  officialExtractVisibleCadEntities(
+                    meta.entities,
+                    Array.isArray((meta as { defaultHiddenLayers?: string[] }).defaultHiddenLayers)
+                      ? (meta as { defaultHiddenLayers: string[] }).defaultHiddenLayers
+                      : []
+                  )
+                )
+              : meta.entities,
+            metersPerUnit: officialMetersPerUnitFromAssetMeta(meta) ?? meta.metersPerUnit,
+            hiddenLayers: Array.isArray((meta as { defaultHiddenLayers?: string[] }).defaultHiddenLayers)
+              ? (meta as { defaultHiddenLayers: string[] }).defaultHiddenLayers
+              : [],
+            dxfLayers: meta.layers,
+            pageIndex: raster?.pageIndex ?? 0,
+            pageRasterAssetId: rasterAsset?.id,
+            rasterDpi: raster?.rasterDpi,
+            pdfPageCount: raster?.pageCount ?? meta.pageCount,
+          }),
         ],
       }));
+      setLayerDraftHidden(null);
       if (asset.kind === "dwg") {
-        setStatus(data.warnings?.[0] || "DWG stored — upload DXF for linework");
+        setStatus(`${OFFICIAL_DWG_IMPORTED_STATUS} / 已從 DWG 匯入圖則。`);
+      } else if (asset.kind === "pdf") {
+        const extraWarnings = (data.warnings as string[] | undefined)?.filter(
+          (w: string) => w !== "PDF rasterized for display"
+        );
+        const tipEn = data.warnings?.includes("PDF rasterized for display")
+          ? "PDF rasterized for display — use calibrate tool for scale"
+          : "PDF imported — use calibrate tool for scale";
+        const tipZh = data.warnings?.includes("PDF rasterized for display")
+          ? "PDF 已光柵化以供顯示 — 請用校正比例工具設定比例"
+          : "已匯入 PDF — 請用校正比例工具設定比例";
+        const extra = extraWarnings?.length ? ` (${extraWarnings.join("; ")})` : "";
+        setStatus(`${tipEn}${extra} / ${tipZh}${extra}`);
       } else if (asset.kind === "image" && !(sourceWidthPx && sourceHeightPx)) {
-        setStatus("Plan imported, but image size could not be read — re-import if distorted.");
+        setStatus("Plan imported, but image size could not be read — re-import if distorted. / 已匯入圖則，但無法讀取影像尺寸 — 若變形請重新匯入。");
       } else {
-        setStatus(`Plan imported (${asset.kind}). Use calibrate tool to set scale.`);
+        setStatus(`Plan imported (${asset.kind}). Use calibrate tool to set scale. / 已匯入圖則（${asset.kind}）。請用校正比例工具設定比例。`);
       }
+      if (officialShouldAskBuildAfterPlanImport(scene, asset.kind, readOnly)) {
+        setAskBuildAfterPlanOpen(true);
+      }
+      });
     } finally {
       setUploading(false);
       if (planRef.current) planRef.current.value = "";
+      setPlanPickName(null);
+    }
+  }
+
+  function cadSourceEntitiesFromAsset(assetId?: string | null): DxfEntity[] {
+    if (!assetId) return [];
+    const cached = cadSourceEntitiesByAssetRef.current.get(assetId);
+    if (cached && cached.length) return cached;
+    const planAsset = assets.find((a) => a.id === assetId);
+    if (!planAsset) return [];
+    try {
+      const meta = JSON.parse(planAsset.metaJson || "{}") as { entities?: DxfEntity[] };
+      if (Array.isArray(meta.entities) && meta.entities.length) {
+        cadSourceEntitiesByAssetRef.current.set(assetId, meta.entities);
+        return meta.entities;
+      }
+    } catch {
+      /* fall through */
+    }
+    return [];
+  }
+
+  function cadSourceEntities(target = underlay): DxfEntity[] {
+    if (!target) return [];
+    const fromAsset = cadSourceEntitiesFromAsset(target.assetId);
+    if (fromAsset.length) return fromAsset;
+    return target.dxfEntities ?? [];
+  }
+
+  function planLayerTable(target = underlay): OfficialDxfLayer[] | undefined {
+    if (!target) return undefined;
+    if (officialHasCadLayerTable(target.dxfLayers)) return target.dxfLayers;
+    const planAsset = assets.find((a) => a.id === target.assetId);
+    if (!planAsset) return target.dxfLayers;
+    try {
+      const meta = JSON.parse(planAsset.metaJson || "{}") as { layers?: OfficialDxfLayer[] };
+      if (officialHasCadLayerTable(meta.layers)) return meta.layers;
+    } catch {
+      /* use the underlay table */
+    }
+    return target.dxfLayers;
+  }
+
+  async function ensureCadSourceEntities(target = underlay): Promise<DxfEntity[]> {
+    if (!target) return [];
+    const local = cadSourceEntitiesFromAsset(target.assetId);
+    if (local.length) return local;
+    const scope = officialAssetCacheScope({ cacheUserId, shareBasePath });
+    if (scope && target.assetId) {
+      const cached = await officialReadCachedCadSourceEntities(scope, projectId, target.assetId);
+      if (Array.isArray(cached) && cached.length) {
+        const entities = cached as DxfEntity[];
+        cadSourceEntitiesByAssetRef.current.set(target.assetId, entities);
+        return entities;
+      }
+    }
+    if (readOnly || shareBasePath || !target.assetId) {
+      return target.dxfEntities ?? [];
+    }
+    const res = await fetch(
+      `/api/projects/${projectId}/assets/${target.assetId}/cad-source-entities`
+    );
+    let data: { entities?: DxfEntity[]; error?: string } = {};
+    try {
+      data = (await res.json()) as { entities?: DxfEntity[]; error?: string };
+    } catch {
+      /* use the status below */
+    }
+    if (!res.ok || !Array.isArray(data.entities) || !data.entities.length) {
+      throw new Error(data.error || "Could not update plan layers / 無法更新圖則圖層");
+    }
+    cadSourceEntitiesByAssetRef.current.set(target.assetId, data.entities);
+    if (scope) {
+      void officialWriteCachedCadSourceEntities({
+        userId: scope,
+        projectId,
+        assetId: target.assetId,
+        entities: data.entities,
+      });
+    }
+    return data.entities;
+  }
+
+  function setActiveUnderlayVisible(visible: boolean) {
+    if (!underlay) return;
+    patchScene((s) => ({
+      ...s,
+      underlays: s.underlays.map((u) => (u.id === underlay.id ? { ...u, visible } : u)),
+    }));
+  }
+
+  function renderShowPlanToggle() {
+    if (!underlay) return null;
+    return (
+      <label className="flex items-center gap-2 text-xs text-[#d5e2e8]" data-show-plan="">
+        <input
+          type="checkbox"
+          className="shrink-0"
+          checked={officialUnderlayDisplayVisible(underlay)}
+          onChange={(event) => setActiveUnderlayVisible(event.target.checked)}
+        />
+        <span>{tx("Show plan / 顯示圖則")}</span>
+      </label>
+    );
+  }
+
+  function renderCurrentPlanFile() {
+
+    if (!underlay) return null;
+    const planAsset = assets.find((a) => a.id === underlay.assetId);
+    if (!planAsset) return null;
+    const uploaded = officialFormatPlanUploadAt(
+      planAsset.createdAt,
+      lang === "zh" ? "zh-Hant-HK" : "en-HK"
+    );
+    return (
+      <div className="text-[10px] text-[var(--muted)] leading-snug space-y-1">
+        <p className="truncate" title={planAsset.fileName}>
+          {planAsset.fileName}
+        </p>
+        {uploaded ? <p>{tx(`Uploaded ${uploaded} / 上載於 ${uploaded}`)}</p> : null}
+        <a
+          className="btn btn-secondary !text-xs"
+          href={officialPlanAssetFileUrl(assetApiBase, planAsset.id, { download: true })}
+          download={planAsset.fileName}
+        >
+          {tx("Download / 下載")}
+        </a>
+      </div>
+    );
+  }
+
+  async function backfillPlanCadLayers(assetId: string, underlayId: string) {
+    if (readOnly || shareBasePath) return;
+    setUploading(true);
+    try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.backfillingPlanLayers, async () => {
+        const res = await fetch(`/api/projects/${projectId}/assets/${assetId}/cad-layers`, {
+          method: "POST",
+        });
+        let data: { asset?: AssetRow; error?: string } = {};
+        try {
+          data = (await res.json()) as { asset?: AssetRow; error?: string };
+        } catch {
+          /* use the fallback status below */
+        }
+        if (!res.ok || !data.asset) {
+          setStatus(data.error || "Could not update plan layers / 無法更新圖則圖層");
+          return;
+        }
+        const asset = data.asset;
+        let nextMeta: {
+          entities?: DxfEntity[];
+          layers?: OfficialDxfLayer[];
+          displayOnlyEntities?: boolean;
+          defaultHiddenLayers?: string[];
+        } = {};
+        try {
+          nextMeta = JSON.parse(asset.metaJson || "{}") as typeof nextMeta;
+        } catch {
+          nextMeta = {};
+        }
+        const displayEntities =
+          Array.isArray((data as { displayEntities?: DxfEntity[] }).displayEntities) &&
+          (data as { displayEntities?: DxfEntity[] }).displayEntities!.length
+            ? (data as { displayEntities: DxfEntity[] }).displayEntities
+            : Array.isArray(nextMeta.entities)
+              ? nextMeta.entities
+              : [];
+        const defaultHidden =
+          Array.isArray((data as { defaultHiddenLayers?: string[] }).defaultHiddenLayers)
+            ? (data as { defaultHiddenLayers: string[] }).defaultHiddenLayers
+            : Array.isArray(nextMeta.defaultHiddenLayers)
+              ? nextMeta.defaultHiddenLayers
+              : null;
+        // Display-only linework must not be cached as the full CAD source.
+        if (
+          Array.isArray(nextMeta.entities) &&
+          nextMeta.entities.length &&
+          nextMeta.displayOnlyEntities !== true &&
+          !(data as { displayEntities?: DxfEntity[] }).displayEntities
+        ) {
+          cadSourceEntitiesByAssetRef.current.set(asset.id, nextMeta.entities);
+        }
+        setAssets((rows) =>
+          rows.map((row) => (row.id === asset.id ? assetRowWithoutCadSourceEntities(asset) : row))
+        );
+        patchScene(
+          (s) => ({
+            ...s,
+            underlays: s.underlays.map((u) => {
+              if (u.id !== underlayId) return u;
+              const hiddenLayers = defaultHidden ?? u.hiddenLayers ?? [];
+              const patched = {
+                ...u,
+                dxfLayers: Array.isArray(nextMeta.layers) ? nextMeta.layers : u.dxfLayers,
+                hiddenLayers,
+              };
+              if (
+                displayEntities.length > 0 &&
+                (officialCadEntitiesLackLayerNames(u.dxfEntities) ||
+                  nextMeta.displayOnlyEntities === true ||
+                  Array.isArray((data as { displayEntities?: DxfEntity[] }).displayEntities))
+              ) {
+                patched.dxfEntities = officialCompressCadEntities(
+                  officialExtractVisibleCadEntities(displayEntities, hiddenLayers)
+                );
+              }
+              return patched;
+            }),
+          }),
+          { recordUndo: false }
+        );
+      });
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function applyPlanLayers() {
+    if (readOnly || !underlay || !officialHasParsedCadLinework(underlay)) return;
+    const hidden = layerDraftHidden ?? underlay.hiddenLayers ?? [];
+    setUploading(true);
+    try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.applyingPlanLayers, async () => {
+        let compressed: DxfEntity[] = [];
+        try {
+          if (!underlay.assetId) {
+            setStatus("Could not update plan layers / 無法更新圖則圖層");
+            return;
+          }
+          const res = await fetch(
+            `/api/projects/${projectId}/assets/${underlay.assetId}/cad-visible-entities`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ hiddenLayers: hidden }),
+            }
+          );
+          let payload: { entities?: DxfEntity[]; error?: string } = {};
+          try {
+            payload = (await res.json()) as { entities?: DxfEntity[]; error?: string };
+          } catch {
+            /* fallback below */
+          }
+          if (!res.ok || !Array.isArray(payload.entities)) {
+            setStatus(payload.error || "Could not update plan layers / 無法更新圖則圖層");
+            return;
+          }
+          compressed = officialCompressCadEntities(payload.entities);
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Could not update plan layers / 無法更新圖則圖層");
+          return;
+        }
+        patchScene((s) => ({
+          ...s,
+          underlays: s.underlays.map((u) =>
+            u.id === underlay.id
+              ? { ...u, dxfEntities: compressed, hiddenLayers: hidden }
+              : u
+          ),
+        }));
+        setLayerDraftHidden(null);
+        setStatus("Plan layers updated / 已更新圖則圖層");
+      });
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -585,17 +4094,70 @@ export function BuildingEditor({
     const real = Number(calibDist);
     if (!(real > 0) || !(distM > 1e-6) || !underlay) return;
     // Uniform meters-per-pixel scale — preserves import aspect ratio on both axes.
-    const factor = real / distM;
+    const next = applyUnderlayCalibration(underlay, a, b, real);
+    if (!next) return;
     patchScene((s) => ({
       ...s,
-      underlays: s.underlays.map((u) =>
-        u.id === underlay.id
-          ? { ...u, metersPerUnit: u.metersPerUnit * factor }
-          : u
-      ),
+      underlays: s.underlays.map((u) => (u.id === underlay.id ? next : u)),
       ui: { ...s.ui, tool: "select" },
     }));
-    setStatus(`Calibrated: ${real} m across selection`);
+    setStatus(`Calibrated: ${real} m across selection / 已校正：選取範圍為 ${real} 米`);
+  }
+
+  async function setPdfUnderlayPage(pageIndex: number) {
+    if (!underlay || underlay.kind !== "pdf") return;
+    setUploading(true);
+    setStatus(null);
+    try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.rasterizingPdf, async () => {
+      const res = await fetch(
+        `/api/projects/${projectId}/assets/${underlay.assetId}/pdf-raster`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pageIndex }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus(data.error || "PDF page raster failed / 無法產生 PDF 頁光柵");
+        return;
+      }
+      const rasterAsset = data.rasterAsset as AssetRow;
+      const raster = data.raster as {
+        widthPx: number;
+        heightPx: number;
+        rasterDpi: number;
+        pageCount: number;
+        pageIndex: number;
+      };
+      setAssets((a) => [rasterAsset, ...a.filter((x) => x.id !== rasterAsset.id)]);
+      patchScene((s) => ({
+        ...s,
+        underlays: s.underlays.map((u) =>
+          u.id === underlay.id
+            ? {
+                ...u,
+                pageIndex: raster.pageIndex,
+                pageRasterAssetId: rasterAsset.id,
+                rasterDpi: raster.rasterDpi,
+                pdfPageCount: raster.pageCount,
+                sourceWidthPx: raster.widthPx,
+                sourceHeightPx: raster.heightPx,
+              }
+            : u
+        ),
+      }));
+      const extra = (data.warnings as string[] | undefined)?.join("; ");
+      setStatus(
+        extra
+          ? `PDF page ${raster.pageIndex + 1} rasterized — ${extra} / PDF 第 ${raster.pageIndex + 1} 頁已光柵化 — ${extra}`
+          : `PDF page ${raster.pageIndex + 1} rasterized for display / PDF 第 ${raster.pageIndex + 1} 頁已光柵化以供顯示`
+      );
+      });
+    } finally {
+      setUploading(false);
+    }
   }
 
   const persistUnderlaySourceSize = useCallback(
@@ -637,63 +4199,601 @@ export function BuildingEditor({
     []
   );
 
-  async function runCalc(all: boolean) {
-    const rooms = all
-      ? scene.rooms
-      : scene.rooms.filter((r) => r.id === scene.ui.activeRoomId);
-    if (!rooms.length) {
-      setStatus("Select or create a room first");
+  function currentCalcViewQuery(): CalcViewQuery | null {
+    const storeyId = scene.ui.activeStoreyId;
+    const storey = scene.storeys.find((s) => s.id === storeyId);
+    const elevationM = storey?.elevationM ?? 0;
+    const mode = scene.ui.viewMode === "bottom" ? "top" : scene.ui.viewMode;
+    if (mode === "top") {
+      const aabb = topViewQueryApiRef.current?.getVisibleWorldAabb() ?? null;
+      if (!aabb) return null;
+      return { kind: "plan", aabb, storeyId };
+    }
+    if (mode === "front" || mode === "side") {
+      const range = elevViewQueryApiRef.current?.getVisibleRange() ?? null;
+      if (!range) return null;
+      return { kind: "elevation", range, storeyId, elevationM };
+    }
+    if (mode === "persp3d") {
+      const frustum = scene3dViewQueryApiRef.current?.getFrustumQuery() ?? null;
+      if (!frustum) {
+        // Fallback when the WebGL bridge has not published yet: use the last orbit pose.
+        const cam = camera3dRef.current;
+        if (!cam) return null;
+        return {
+          kind: "persp3d",
+          frustum: {
+            position: cam.position,
+            target: cam.target,
+            fovDeg: 45,
+            aspect: 1.5,
+            near: 0.05,
+            far: 800,
+            mirrorPivotX: cam.target[0],
+          },
+          storeyId,
+          elevationM,
+          isolateRoomId: scene.ui.activeRoomId ?? null,
+        };
+      }
+      return {
+        kind: "persp3d",
+        frustum,
+        storeyId,
+        elevationM,
+        isolateRoomId: scene.ui.activeRoomId ?? null,
+      };
+    }
+    return null;
+  }
+
+  async function runCalc(scope: CalcScope) {
+    if (readOnly) return;
+    const viewQuery = scope === "view" ? currentCalcViewQuery() : null;
+    const plan = planCalcRooms(scene, scope, viewQuery);
+    if (!plan.ok) {
+      setStatus(formatCalcEmptyError(plan));
       return;
     }
+    setCalcTarget(scope);
     setCalculating(true);
-    setStatus("Calculating on client…");
+    setStatus(formatCalcBusyStatus(scope));
     try {
-      const nextByRoom = { ...results.byRoomId };
-      for (const room of rooms) {
-        const inst = scene.instances.filter((i) => i.roomId === room.id);
-        if (!inst.length) {
-          setStatus(`Room “${room.name}” has no fixtures`);
-          continue;
-        }
-        const photometry: Record<string, PhotometricData> = {};
-        const watts: Record<string, number | null | undefined> = {};
-        for (const i of inst) {
-          const p = await ensurePhotometry(i.luminaireId);
-          if (p) photometry[i.luminaireId] = p;
-          watts[i.luminaireId] = library.find((l) => l.id === i.luminaireId)?.watts;
-        }
-        const opts = roomToCalcOptions(room, inst, photometry, watts);
-        let calc = await runSolverClient(opts);
-        calc = clipResultsToPolygon(room, calc);
-        nextByRoom[room.id] = calc;
+      await officialWait.run(OFFICIAL_WAIT_COPY.calculating, async () => {
+      const calc = await runOfficialClientCalc(
+        scene,
+        results,
+        scope,
+        writeCalcDeps(),
+        { luminaireNames: luminaireNameMap(), bilingual: true, viewQuery }
+      );
+      if (!calc.ok) {
+        setStatus(calc.status);
+        return;
       }
-      const nextResults = { version: 2 as const, byRoomId: nextByRoom };
-      setResults(nextResults);
-      setStatus("Calculation complete (client-side)");
-      await save(scene, nextResults, name);
+      recordUndoFromLatest();
+      setResults(calc.results);
+      setStatus(calc.status);
+      });
     } catch (e) {
       setStatus(e instanceof Error ? e.message : "Calculation failed");
     } finally {
       setCalculating(false);
+      setCalcTarget(null);
     }
   }
 
-  async function exportFullPdf() {
-    const photometry: Record<string, PhotometricData> = {};
-    for (const id of scene.fixtureLibraryIds) {
-      const p = await ensurePhotometry(id);
-      if (p) photometry[id] = p;
+  async function runRcpDetect() {
+    if (!underlay?.pageRasterAssetId && underlay?.kind !== "image") {
+      setStatus("Import a rasterized PDF or image plan first");
+      return;
     }
-    const wattsById: Record<string, number | null | undefined> = {};
-    for (const l of library) wattsById[l.id] = l.watts;
-    const doc = buildFullReportPdf({
-      projectName: name,
-      scene,
-      results,
-      photometry,
-      wattsById,
+    if (!underlay?.sourceWidthPx || !underlay.sourceHeightPx) {
+      setStatus("Plan raster size unknown — re-import the underlay");
+      return;
+    }
+    setRcpDetecting(true);
+    setRcpWarnings([]);
+    setStatus("Detecting fixture codes (local OCR)…");
+    try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.detectingCodes, async () => {
+      const res = await fetch(`/api/projects/${projectId}/rcp-detect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ underlayId: underlay.id, allowCloud: false }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus(data.error || "Detect failed");
+        return;
+      }
+      patchScene((s) => ({ ...s, rcpProposals: data.proposals ?? [] }));
+      setRcpWarnings(data.warnings ?? []);
+      setShowRcpOverlay(true);
+      const n = (data.proposals as unknown[])?.length ?? 0;
+      setStatus(n ? `Detected ${n} code proposal(s) (local OCR)` : "No codes detected — see warnings");
+      });
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Detect failed");
+    } finally {
+      setRcpDetecting(false);
+    }
+  }
+
+  async function runRcpCommit(options: {
+    replaceExistingFromDetect: boolean;
+    calcAfterCommit: boolean;
+  }) {
+    const latest = latestRef.current;
+    const plan = planRcpCommit({
+      proposals: latest.scene.rcpProposals ?? [],
+      rules: latest.scene.fixtureCodeMap ?? [],
+      rooms: latest.scene.rooms,
+      storeyId: latest.scene.ui.activeStoreyId,
+      luminaireNames: codeMapLuminaireNames,
+      scene: latest.scene,
     });
-    doc.save(`${name.replace(/[^\w\-]+/g, "_")}-report.pdf`);
+    const roomIds = plan.drafts.map((d) => d.roomId);
+    if (options.replaceExistingFromDetect) {
+      for (const inst of latest.scene.instances) {
+        if (inst.rcpProposalId && inst.storeyId === latest.scene.ui.activeStoreyId && inst.roomId) {
+          roomIds.push(inst.roomId);
+        }
+      }
+    }
+    requestFixtureWrite(roomIds, () => {
+      void runRcpCommitNow(options);
+    });
+  }
+
+  async function runRcpCommitNow(options: {
+    replaceExistingFromDetect: boolean;
+    calcAfterCommit: boolean;
+  }) {
+    setRcpCommitting(true);
+    try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.committingRcp, async () => {
+      const latest = latestRef.current;
+      const out = await commitAcceptedRcpProposals(
+        {
+          scene: latest.scene,
+          results: latest.results,
+          proposals: latest.scene.rcpProposals ?? [],
+          rules: latest.scene.fixtureCodeMap ?? [],
+          luminaireNames: codeMapLuminaireNames,
+          options: {
+            replaceExistingFromDetect: options.replaceExistingFromDetect,
+            runCalc: options.calcAfterCommit,
+            calcScope: "room",
+          },
+        },
+        writeCalcDeps()
+      );
+      recordUndoFromLatest();
+      setScene(out.scene);
+      setResults(out.results);
+      if (out.instanceIds.length === 0) {
+        setStatus(
+          out.skippedOutside.length
+            ? `No fixtures placed — ${out.skippedOutside.length} outside room`
+            : "Nothing to commit"
+        );
+        return;
+      }
+      let msg = `Committed ${out.instanceIds.length} fixture(s) from RCP / 已提交 ${out.instanceIds.length} 個燈具`;
+      if (out.skippedOutside.length) {
+        msg += ` · skipped ${out.skippedOutside.length} outside room`;
+      }
+      if (options.calcAfterCommit && out.calcFailed) {
+        msg += out.calcErrorMessage
+          ? ` · ${out.calcErrorMessage}`
+          : " · calc failed (fixtures kept) / 計算失敗（燈具已保留）";
+      } else if (options.calcAfterCommit) {
+        msg += " · calculated / 已計算";
+      }
+      setStatus(msg);
+      setSelectedId(out.instanceIds[out.instanceIds.length - 1] ?? null);
+      });
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Commit failed");
+    } finally {
+      setRcpCommitting(false);
+    }
+  }
+
+  async function runScheduleCommit(options: { calcAfterCommit: boolean }) {
+    const latest = latestRef.current;
+    const blockedReason = scheduleCommitBlockedReason(scheduleRows);
+    if (blockedReason) {
+      setStatus(blockedReason);
+      return;
+    }
+    const plan = planScheduleCommit(scheduleRows, latest.scene, luminaireNameMap());
+    requestFixtureWrite(
+      plan.drafts.map((d) => d.roomId),
+      () => {
+        void runScheduleCommitNow(options);
+      }
+    );
+  }
+
+  async function runScheduleCommitNow(options: { calcAfterCommit: boolean }) {
+    setScheduleCommitting(true);
+    try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.importingSchedule, async () => {
+      const latest = latestRef.current;
+      const out = await commitScheduleImport(
+        {
+          scene: latest.scene,
+          results: latest.results,
+          rows: scheduleRows,
+          luminaireNames: luminaireNameMap(),
+          runCalc: options.calcAfterCommit,
+        },
+        writeCalcDeps()
+      );
+      if (out.blockedReason) {
+        setStatus(out.blockedReason);
+        return;
+      }
+      recordUndoFromLatest();
+      setScene(out.scene);
+      setResults(out.results);
+      if (out.instanceIds.length === 0) {
+        setStatus(
+          out.skippedOutside.length
+            ? `No fixtures placed — ${out.skippedOutside.length} outside room`
+            : "Nothing to commit"
+        );
+        return;
+      }
+      let msg = `Schedule import: ${out.instanceIds.length} fixture(s) / 已匯入 ${out.instanceIds.length} 個燈具`;
+      if (out.skippedOutside.length) {
+        msg += ` · skipped ${out.skippedOutside.length} outside`;
+      }
+      if (options.calcAfterCommit && out.calcFailed) {
+        msg += out.calcErrorMessage
+          ? ` · ${out.calcErrorMessage}`
+          : " · calc failed (fixtures kept) / 計算失敗（燈具已保留）";
+      } else if (options.calcAfterCommit) {
+        msg += " · calculated / 已計算";
+      }
+      setStatus(msg);
+      setSelectedId(out.instanceIds[out.instanceIds.length - 1] ?? null);
+      });
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Schedule commit failed");
+    } finally {
+      setScheduleCommitting(false);
+    }
+  }
+
+  async function runPlanCodeScan() {
+    if (readOnly) return;
+    if (!underlay || !officialHasParsedCadLinework(underlay)) {
+      setPlanCodeRows([]);
+      setStatus(PLAN_CODE_REFUSE_NO_PLAN);
+      return;
+    }
+    setPlanCodeScanning(true);
+    try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.scanningPlanCodes, async () => {
+        const res = await fetch(
+          `/api/projects/${projectId}/assets/${underlay.assetId}/plan-text-labels`
+        );
+        const data = (await res.json()) as { error?: string; labels?: OfficialDxfTextLabel[] };
+        if (!res.ok) {
+          setPlanCodeRows([]);
+          setStatus(data.error || PLAN_CODE_REFUSE_NO_PLAN);
+          return;
+        }
+        const scanned = scanPlanCodeLabels({
+          labels: Array.isArray(data.labels) ? data.labels : [],
+          underlay,
+          hiddenLayers: underlay.hiddenLayers ?? [],
+          rules: latestRef.current.scene.fixtureCodeMap ?? [],
+          rooms: latestRef.current.scene.rooms,
+          storeyId: latestRef.current.scene.ui.activeStoreyId,
+        });
+        if (!scanned.ok) {
+          setPlanCodeRows([]);
+          setStatus(scanned.reason);
+          return;
+        }
+        setPlanCodeRows(scanned.rows);
+        setStatus(
+          scanned.outsideSkipped
+            ? `Found ${scanned.rows.length} plan code(s) · ${scanned.outsideSkipped} outside room / 找到 ${scanned.rows.length} 個燈碼 · ${scanned.outsideSkipped} 個在房外`
+            : `Found ${scanned.rows.length} plan code(s) / 找到 ${scanned.rows.length} 個燈碼`
+        );
+      });
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Scan failed");
+    } finally {
+      setPlanCodeScanning(false);
+    }
+  }
+
+  async function runPlanCodeCommit(options: {
+    calcAfterCommit: boolean;
+    replaceExistingFromPlanCodes: boolean;
+  }) {
+    if (readOnly) return;
+    const latest = latestRef.current;
+    const blockedReason = planCodeCommitBlockedReason(planCodeRows);
+    if (blockedReason) {
+      setStatus(blockedReason);
+      return;
+    }
+    const plan = planPlanCodeCommit(planCodeRows, latest.scene, luminaireNameMap());
+    const roomIds = plan.drafts.map((d) => d.roomId);
+    if (options.replaceExistingFromPlanCodes) {
+      for (const inst of latest.scene.instances) {
+        if (inst.planCodeId && inst.storeyId === latest.scene.ui.activeStoreyId && inst.roomId) {
+          roomIds.push(inst.roomId);
+        }
+      }
+    }
+    requestFixtureWrite(roomIds, () => {
+      void runPlanCodeCommitNow(options);
+    });
+  }
+
+  async function runPlanCodeCommitNow(options: {
+    calcAfterCommit: boolean;
+    replaceExistingFromPlanCodes: boolean;
+  }) {
+    setPlanCodeCommitting(true);
+    try {
+      await officialWait.run(OFFICIAL_WAIT_COPY.committingPlanCodes, async () => {
+        const latest = latestRef.current;
+        const out = await commitPlanCodePlacements(
+          {
+            scene: latest.scene,
+            results: latest.results,
+            rows: planCodeRows,
+            luminaireNames: luminaireNameMap(),
+            options: {
+              replaceExistingFromPlanCodes: options.replaceExistingFromPlanCodes,
+              runCalc: options.calcAfterCommit,
+            },
+          },
+          writeCalcDeps()
+        );
+        if (out.blockedReason) {
+          setStatus(out.blockedReason);
+          return;
+        }
+        recordUndoFromLatest();
+        setScene(out.scene);
+        setResults(out.results);
+        if (out.instanceIds.length === 0) {
+          setStatus(
+            out.skippedOutside.length
+              ? `No fixtures placed — ${out.skippedOutside.length} outside room`
+              : "Nothing to commit"
+          );
+          return;
+        }
+        let msg = `Placed ${out.instanceIds.length} fixture(s) from plan codes / 已按圖則燈碼放置 ${out.instanceIds.length} 個燈具`;
+        if (out.skippedOutside.length) {
+          msg += ` · skipped ${out.skippedOutside.length} outside room`;
+        }
+        if (options.calcAfterCommit && out.calcFailed) {
+          msg += out.calcErrorMessage
+            ? ` · ${out.calcErrorMessage}`
+            : " · calc failed (fixtures kept) / 計算失敗（燈具已保留）";
+        } else if (options.calcAfterCommit) {
+          msg += " · calculated / 已計算";
+        }
+        setStatus(msg);
+        setSelectedId(out.instanceIds[out.instanceIds.length - 1] ?? null);
+      });
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Commit failed");
+    } finally {
+      setPlanCodeCommitting(false);
+    }
+  }
+
+  async function applyFixtureArray(params: ArrayParams, luminaireId: string) {
+    if (readOnly) return;
+    if (!activeRoom) {
+      setStatus("Select a room for the array / 請先選擇房間");
+      return;
+    }
+    if (params.automaticPlacement) {
+      await applyAutomaticPlacement(params, luminaireId, activeRoom);
+      return;
+    }
+    const plan = planFixtureArray(activeRoom, params);
+    if (!plan.inside.length) {
+      setStatus("No array points inside room — adjust spacing or wall offset");
+      return;
+    }
+    const decision = prepareFixtureArrayApply(
+      plan,
+      latestRef.current.scene.instances,
+      activeRoom.id
+    );
+    if (decision.confirmMessage) {
+      const ok = window.confirm(decision.confirmMessage);
+      if (!ok) return;
+    }
+    if (!decision.placeable.length) {
+      setArrayPreview(null);
+      setLinePick(EMPTY_LINE_PICK);
+      setCirclePick(EMPTY_CIRCLE_PICK);
+      setPolygonPick(EMPTY_POLYGON_PATH_PICK);
+      setStatus(
+        formatArrayApplyStatus({
+          placed: 0,
+          skippedOccupied: decision.skippedOccupied.length,
+          roomName: activeRoom.name,
+        })
+      );
+      return;
+    }
+
+    requestFixtureWrite([activeRoom.id], () => {
+      void applyFixtureArrayNow(params, luminaireId, decision, activeRoom);
+    });
+  }
+
+  async function applyAutomaticPlacement(
+    params: ArrayParams,
+    luminaireId: string,
+    room: NonNullable<typeof activeRoom>
+  ) {
+    const input = automaticPlacementInputFromParams(params);
+    if (!input) {
+      const reason =
+        !params.luminousFluxLm || params.luminousFluxLm <= 0
+          ? "no-flux"
+          : !params.targetEmMaintainedLx || params.targetEmMaintainedLx <= 0
+            ? "invalid-target"
+            : !params.maxSpacingToHm || params.maxSpacingToHm <= 0
+              ? "invalid-max-s-over-hm"
+              : "cannot-place";
+      setStatus(formatAutomaticPlacementRefusal(reason));
+      return;
+    }
+    try {
+      const out = await officialWait.run(OFFICIAL_WAIT_COPY.planningAutomaticPlacement, () =>
+        planAutomaticPlacement(room, input)
+      );
+      if (!out.ok) {
+        setArrayPreview(null);
+        setStatus(formatAutomaticPlacementRefusal(out.reason));
+        return;
+      }
+      const decision = prepareFixtureArrayApply(
+        out.plan,
+        latestRef.current.scene.instances,
+        room.id
+      );
+      if (!decision.placeable.length) {
+        setArrayPreview(null);
+        setStatus(formatAutomaticPlacementRefusal("all-occupied"));
+        return;
+      }
+      requestFixtureWrite([room.id], () => {
+        void applyFixtureArrayNow(params, luminaireId, decision, room);
+      });
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Automatic placement failed");
+    }
+  }
+
+  async function applyFixtureArrayNow(
+    params: ArrayParams,
+    luminaireId: string,
+    decision: {
+      placeable: { x: number; y: number; rotationDeg: number }[];
+      skippedOccupied: unknown[];
+    },
+    room: NonNullable<typeof activeRoom>
+  ) {
+    const lib = library.find((l) => l.id === luminaireId);
+    const photo = photoCache[luminaireId];
+    const mountZ = room.heightM - 0.1;
+    const drafts = decision.placeable.map((p) => ({
+      luminaireId,
+      storeyId: scene.ui.activeStoreyId,
+      roomId: room.id,
+      name: lib?.name ?? photo?.description ?? "Fixture",
+      position: { x: p.x, y: p.y, z: mountZ },
+      rotationDeg: p.rotationDeg,
+    }));
+
+    setArrayApplying(true);
+    try {
+      await officialWait.run(
+        params.automaticPlacement
+          ? OFFICIAL_WAIT_COPY.planningAutomaticPlacement
+          : OFFICIAL_WAIT_COPY.placingFixtures,
+        async () => {
+      const latest = latestRef.current;
+      const out = await writeFixtureInstances(
+        {
+          scene: latest.scene,
+          results: latest.results,
+          drafts,
+          options: {
+            runCalc: calcAfterPlace,
+            calcScope: "room",
+          },
+        },
+        writeCalcDeps()
+      );
+      const nextScene = focusActiveRoomAfterPlacement(out.scene, out.affectedRoomIds);
+      setScene(nextScene);
+      setResults(out.results);
+      setArrayPreview(null);
+      setLinePick(EMPTY_LINE_PICK);
+      setCirclePick(EMPTY_CIRCLE_PICK);
+      setPolygonPick(EMPTY_POLYGON_PATH_PICK);
+      setSelectedId(out.instanceIds[out.instanceIds.length - 1] ?? null);
+      const calcNote = postPlaceCalcStatusSuffix(
+        {
+          results: out.results,
+          calcFailed: out.calcFailed ?? false,
+          missingLuminaireIds: out.missingLuminaireIds ?? [],
+          errorMessage: out.calcErrorMessage,
+        },
+        calcAfterPlace
+      );
+      const estimateNote = params.estimateByTargetEm
+        ? " · Estimate only — run Calc for final Ēm / 估算 — 請用 Calc 確認"
+        : "";
+      setStatus(
+        formatArrayApplyStatus({
+          placed: out.instanceIds.length,
+          skippedOccupied: decision.skippedOccupied.length,
+          roomName: room.name,
+          suffix: `${calcNote}${estimateNote}`,
+        })
+      );
+      });
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Array apply failed");
+    } finally {
+      setArrayApplying(false);
+    }
+  }
+
+  function exportFullPdf() {
+    setFullPdfPickerOpen(true);
+  }
+
+  async function confirmOfficialFullPdfExport(selection: OfficialFullPdfSelection) {
+    setFullPdfPickerOpen(false);
+    const reportName = `${name.replace(/[^\w\-]+/g, "_")}-report.pdf`;
+    // Open Save As on Export click (user gesture) before the long async PDF build.
+    const picked = await officialPickSaveDestination({
+      suggestedName: reportName,
+      types: [OFFICIAL_SAVE_TYPES.pdf],
+    });
+    if (picked.kind === "cancelled") return;
+    await officialWait.run(OFFICIAL_WAIT_COPY.exportingPdf, (progress) =>
+      runOfficialFullPdfExport({
+        projectName: name,
+        projectId,
+        scene,
+        results,
+        library,
+        selection,
+        scale,
+        lang,
+        readOnly,
+        webglCaptureAvailable,
+        ensurePhotometry,
+        reportProgress: progress,
+        yieldTo: officialWaitYield,
+        setStatus,
+        saveDestination: picked.destination,
+      })
+    );
   }
 
   const projectFixtures = useMemo(
@@ -701,7 +4801,175 @@ export function BuildingEditor({
     [library, scene.fixtureLibraryIds]
   );
 
-  const viewMode = scene.ui.viewMode;
+  const arrayLuminaireOptions = useMemo(
+    () =>
+      projectFixtures.map((l) => ({
+        id: l.id,
+        name: l.name,
+        fluxLm: l.lumens ?? photoCache[l.id]?.luminousFlux ?? null,
+      })),
+    [projectFixtures, photoCache]
+  );
+
+  const codeMapLuminaires = useMemo(() => {
+    return library
+      .filter((l) => scene.fixtureLibraryIds.includes(l.id))
+      .map((l) => ({
+        id: l.id,
+        name: l.name,
+        originalName: l.originalName ?? null,
+        catalogNumber: photoCache[l.id]?.catalogNumber ?? null,
+      }));
+  }, [library, scene.fixtureLibraryIds, photoCache]);
+
+  const codeMapLuminaireNames = useMemo(() => {
+    const names: Record<string, string> = {};
+    for (const l of codeMapLuminaires) names[l.id] = l.name;
+    return names;
+  }, [codeMapLuminaires]);
+
+  async function onExportDialuxVerification() {
+    const toExport = sceneWithView(scene);
+    const warnings = getDialuxPackWarnings(toExport, results);
+    const blocking = warnings.filter((w) => w.code === "no_rooms" || w.code === "open_contour");
+    if (blocking.length) {
+      setStatus(blocking.map((w) => w.message).join(" "));
+      return;
+    }
+    const names: Record<string, string> = {};
+    for (const l of library) names[l.id] = l.name;
+    const zipName = `${name.replace(/[^\w\-]+/g, "_")}-verification-pack.zip`;
+    const picked = await officialPickSaveDestination({
+      suggestedName: zipName,
+      types: [OFFICIAL_SAVE_TYPES.zip],
+    });
+    if (picked.kind === "cancelled") return;
+    await officialWait.run(OFFICIAL_WAIT_COPY.exportingVerification, async (progress) => {
+      progress({
+        percent: 0,
+        stageEn: "Collecting luminaire sources…",
+        stageZh: "正在收集燈具光源檔…",
+      });
+      const collected = await collectSourcesForOfficialExport(officialExportLuminaireIds(toExport));
+      progress({
+        percent: 50,
+        stageEn: "Building the verification pack…",
+        stageZh: "正在建立核對包…",
+      });
+      await exportDialuxPack({
+        projectName: name,
+        scene: toExport,
+        results,
+        sourceFiles: collected.sourceFiles,
+        luminaireNames: names,
+        destination: picked.destination,
+      });
+      progress({
+        percent: 100,
+        stageEn: "Saving the verification pack…",
+        stageZh: "正在儲存核對包…",
+      });
+      if (collected.missingSourceIds.length) {
+        setStatus(missingExportSourceStatus("dialux", collected.missingSourceIds, names));
+        return;
+      }
+      const soft = warnings.filter((w) => w.code !== "dialux_general").map((w) => w.message);
+      setStatus(
+        soft.length
+          ? `Verification zip downloaded. Note: ${soft[0]}`
+          : "Verification pack downloaded — see README.txt in the zip."
+      );
+    });
+  }
+
+  const workflow: EditorWorkflowMode = scene.ui.workflowMode ?? "construction";
+  const workflowMeta = WORKFLOW_MODES.find((m) => m.id === workflow)!;
+
+  useEffect(() => {
+    if (readOnly || shareBasePath) return;
+    if (workflow !== "construction") return;
+    if (!underlay || (underlay.kind !== "dxf" && underlay.kind !== "dwg")) return;
+    const underlayId = underlay.id;
+    const assetId = underlay.assetId;
+    const planAsset = assets.find((row) => row.id === assetId);
+    if (!planAsset) return;
+    let meta: unknown = {};
+    try {
+      meta = JSON.parse(planAsset.metaJson || "{}");
+    } catch {
+      meta = {};
+    }
+    if (!officialCadLayerMetaIncomplete(meta)) return;
+    if (cadLayerBackfillAttemptedRef.current.has(assetId)) return;
+    cadLayerBackfillAttemptedRef.current.add(assetId);
+    void backfillPlanCadLayers(assetId, underlayId);
+  }, [readOnly, shareBasePath, workflow, underlay?.id, underlay?.kind, underlay?.assetId, assets, projectId]);
+
+  useEffect(() => {
+    setLinePick(EMPTY_LINE_PICK);
+    setCirclePick(EMPTY_CIRCLE_PICK);
+    setPolygonPick(EMPTY_POLYGON_PATH_PICK);
+  }, [activeRoom?.id]);
+
+  useEffect(() => {
+    if (workflow !== "light") {
+      setLinePick(EMPTY_LINE_PICK);
+      setCirclePick(EMPTY_CIRCLE_PICK);
+      setPolygonPick(EMPTY_POLYGON_PATH_PICK);
+      setLinePickActive(false);
+      setCirclePickActive(false);
+      setPolygonPickActive(false);
+      setGenerateLdtOpen(false);
+    }
+    if (workflow !== "construction") {
+      setBooleanPick(EMPTY_OFFICIAL_TWO_ROOM_PICK);
+    }
+  }, [workflow]);
+
+  function setWorkflowMode(mode: EditorWorkflowMode) {
+    patchSceneUi((s) => {
+      let ui = { ...s.ui, workflowMode: mode };
+      if (mode === "light" && !s.ui.activeRoomId) {
+        const first = s.rooms.find((r) => r.storeyId === s.ui.activeStoreyId);
+        if (first) ui = { ...ui, activeRoomId: first.id };
+      }
+      if (mode === "light" || mode === "calculation" || mode === "export") {
+        ui = { ...ui, tool: "select" };
+      }
+      return { ...s, ui };
+    });
+    const lightHint =
+      "Light mode: select a room in the building tree (space view) to place fixtures.";
+    if (mode === "light" && !activeRoom) {
+      setStatus(lightHint);
+    } else if (mode !== "light") {
+      setStatus((current) => (current === lightHint ? null : current));
+    }
+  }
+
+  const modeIcons: Record<EditorWorkflowMode, ReactElement> = {
+    construction: <IconModeConstruction className="w-4 h-4" />,
+    light: <IconModeLight className="w-4 h-4" />,
+    calculation: <IconModeCalculation className="w-4 h-4" />,
+    export: <IconModeExport className="w-4 h-4" />,
+  };
+
+  const viewMode = scene.ui.viewMode === "bottom" ? "top" : scene.ui.viewMode;
+
+  const viewTabs: { mode: ViewMode; label: string; icon: ReactElement }[] = [
+    { mode: "top", label: tx("Top / 俯視"), icon: <IconViewTop /> },
+    { mode: "front", label: tx("Front / 立面"), icon: <IconViewElevation /> },
+    { mode: "side", label: tx("Side / 側面"), icon: <IconViewElevation /> },
+    { mode: "persp3d", label: "3D", icon: <IconView3d /> },
+  ];
+
+  useEffect(() => {
+    if (scene.ui.viewMode !== "bottom") return;
+    patchSceneUi((s) => ({
+      ...s,
+      ui: { ...s.ui, viewMode: "top" },
+    }));
+  }, [scene.ui.viewMode]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -711,51 +4979,858 @@ export function BuildingEditor({
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // Lift .cad-body above the site header so Exit fullscreen is clickable.
+    document.body.classList.add("official-editor-fullscreen");
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      document.body.classList.remove("official-editor-fullscreen");
     };
   }, [fullscreen]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const action = editorUndoKeyAction(e, isTypingField(e.target));
+      if (!action) return;
+      e.preventDefault();
+      if (action === "undo") undoEdit();
+      else redoEdit();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+
+  const display3d: Display3dMode = defaultDisplay3d(results, scene.ui.display3d);
+  const showWorkplane = showWorkplaneFromUi(scene.ui);
+  const showFixtures = showFixturesFromUi(scene.ui);
+  const planShowFalseColor = planShowFalseColorFromUi(scene.ui);
+  const planShowIsolines = planShowIsolinesFromUi(scene.ui);
+  const planValueLabels = scene.ui.planValueLabels === true;
+  const isolineSettings = isolineSettingsFromUi(scene.ui);
+  const planIsoluxControls = planIsoluxControlState(results, currentStoreyRoomIds());
+  const autoScale = OFFICIAL_FALSE_COLOR_SCALE;
+  const openedScale = parseStoredFalseColorScale(initialScene.ui.falseColorScale);
+  const openedTemplateId = parseStoredFalseColorScaleTemplateId(initialScene.ui.falseColorScaleTemplateId) ?? "";
+  const initialRememberedScale = openedScale ?? autoScale;
+  const [scale, setScale] = useState<FalseColorScale>(initialRememberedScale);
+  const [pendingScale, setPendingScale] = useState<FalseColorScale>(initialRememberedScale);
+  const [scalePinned, setScalePinned] = useState(
+    openedScale ? !falseColorScalesEqual(openedScale, autoScale) : false
+  );
+  const [inUseTemplateId, setInUseTemplateId] = useState(openedTemplateId);
+  const scaleTemplatesEnabled = !readOnly && !shareBasePath;
+  const scaleTemplates = useFalseColorScaleTemplates(projectId, scaleTemplatesEnabled);
+  const reconciledOpenTemplateRef = useRef(false);
+  useEditorPerformanceMonitor();
+  const viewScaleRef = useRef(scale);
+  viewScaleRef.current = scale;
+  useEffect(() => {
+    if (!scalePinned) setScale(autoScale);
+  }, [autoScale, scalePinned]);
+
+  useEffect(() => {
+    if (reconciledOpenTemplateRef.current) return;
+    if (!scaleTemplatesEnabled) {
+      reconciledOpenTemplateRef.current = true;
+      return;
+    }
+    if (!scaleTemplates.ready) return;
+    reconciledOpenTemplateRef.current = true;
+    if (!openedTemplateId) return;
+    const template = scaleTemplates.templates.find((item) => item.id === openedTemplateId);
+    if (!template) {
+      setInUseTemplateId("");
+      return;
+    }
+    const next = templateScaleFromRecord(template);
+    setInUseTemplateId(openedTemplateId);
+    setPendingScale((prev) => (falseColorScalesEqual(prev, next) ? prev : next));
+    setScale((prev) => (falseColorScalesEqual(prev, next) ? prev : next));
+    setScalePinned(!falseColorScalesEqual(next, autoScale));
+  }, [autoScale, openedTemplateId, scaleTemplates.ready, scaleTemplates.templates, scaleTemplatesEnabled]);
+
+  const scaleDirty = shouldApplyViewFalseColorScale(scale, pendingScale);
+  const scaleApplyPalette =
+    viewMode === "persp3d" && display3d === "greyscale" ? "greyscale" : "falsecolor";
+  const showScaleApplyPrompt =
+    scaleDirty &&
+    ((viewMode === "top" && planShowFalseColor && Boolean(results)) ||
+      (viewMode === "persp3d" && (display3d === "falsecolor" || display3d === "greyscale")));
+
+  function setPendingViewFalseColorScale(next: FalseColorScale) {
+    setPendingScale((prev) => (falseColorScalesEqual(prev, next) ? prev : next));
+  }
+
+  const scaleFieldReadyResolverRef = useRef<(() => void) | null>(null);
+
+  function markScaleFieldReady() {
+    const resolve = scaleFieldReadyResolverRef.current;
+    scaleFieldReadyResolverRef.current = null;
+    resolve?.();
+  }
+
+  function commitViewFalseColorScale(next: FalseColorScale, pinned: boolean) {
+    const applied = normalizeFalseColorMapping(next);
+    setPendingScale(applied);
+    setScalePinned(pinned);
+    if (!shouldApplyViewFalseColorScale(viewScaleRef.current, applied)) return;
+    const ready = new Promise<void>((resolve) => {
+      scaleFieldReadyResolverRef.current = resolve;
+    });
+    void officialWait.run(OFFICIAL_WAIT_COPY.updatingScale, async () => {
+      flushSync(() => {
+        setScale(applied);
+      });
+      await officialWaitYield();
+      await officialWaitAfterPaint();
+      await officialViewSwitchReady(ready);
+    });
+  }
+
+  function matchingRememberedTemplateId(next: FalseColorScale, templateId: string): string | null {
+    if (!templateId) return null;
+    const template = scaleTemplates.templates.find((item) => item.id === templateId);
+    if (!template) return null;
+    return falseColorScalesEqual(templateScaleFromRecord(template), next) ? templateId : null;
+  }
+
+  function writeScaleMemoryToScene(next: FalseColorScale, templateId: string | null) {
+    const stored = storedFalseColorScale(next);
+    patchSceneUi((s) => ({
+      ...s,
+      ui: {
+        ...s.ui,
+        falseColorScale: stored,
+        falseColorScaleTemplateId: templateId,
+      },
+    }));
+  }
+
+  function applyViewFalseColorScale() {
+    const next = pendingScale;
+    const rememberedId = matchingRememberedTemplateId(next, inUseTemplateId);
+    commitViewFalseColorScale(next, !falseColorScalesEqual(next, autoScale));
+    writeScaleMemoryToScene(next, rememberedId);
+    if (scaleTemplatesEnabled) {
+      void scaleTemplates.rememberScale(next, rememberedId, scaleApplyPalette);
+    }
+  }
+
+  function commitIsolineSettings(next: IsolineLevelSettings) {
+    if (readOnly) return;
+    if (isolineSettingsEqual(isolineSettings, next)) return;
+    patchScene((s) => ({
+      ...s,
+      ui: { ...s.ui, ...isolineSettingsToUi(next) },
+    }));
+    if (planShowIsolines) {
+      void officialWait.run(OFFICIAL_WAIT_COPY.updatingIsolines, async () => {});
+    }
+  }
+
+  const viewReadyResolverRef = useRef<(() => void) | null>(null);
+  const [keepScene3dForProjectId, setKeepScene3dForProjectId] = useState<string | null>(null);
+  const [scene3dReadyGeneration, setScene3dReadyGeneration] = useState(0);
+  const scene3dActive = viewMode === "persp3d";
+  const mountScene3d = scene3dActive || keepScene3dForProjectId === projectId;
+  const [keepTopViewForProjectId, setKeepTopViewForProjectId] = useState<string | null>(null);
+  const topViewActive = viewMode === "top";
+  const mountTopView = topViewActive || keepTopViewForProjectId === projectId;
+
+  useEffect(() => {
+    preloadOfficialScene3d();
+  }, []);
+
+  useEffect(() => {
+    if (viewMode === "persp3d") setKeepScene3dForProjectId(projectId);
+  }, [viewMode, projectId]);
+
+  useEffect(() => {
+    if (viewMode === "top") setKeepTopViewForProjectId(projectId);
+  }, [viewMode, projectId]);
+
+  useEffect(() => {
+    setViewPopover(null);
+  }, [viewMode]);
+
+  useEffect(() => {
+    const tool = scene.ui.tool;
+    if (tool === "drawTaskArea") setCalcPropsOpen("taskAreas");
+    else if (tool === "drawCalcSurface") setCalcPropsOpen("calcSurfaces");
+    else if (tool === "drawVerticalCalcSurface") setCalcPropsOpen("vertical");
+    else if (tool === "drawTiltedCalcSurface") setCalcPropsOpen("tilted");
+    else if (tool === "placeUgrObserver") setCalcPropsOpen("ugr");
+  }, [scene.ui.tool]);
+
+  function markOfficialViewReady() {
+    const resolve = viewReadyResolverRef.current;
+    viewReadyResolverRef.current = null;
+    resolve?.();
+  }
+
+  function switchOfficialView(mode: ViewMode) {
+    if (!shouldWaitForOfficialViewSwitch(viewMode, mode)) return;
+    if (officialShouldPromptBuildBefore3d(viewMode, mode, scene)) {
+      setBuildModelFirstOpen(true);
+      return;
+    }
+    const ready = new Promise<void>((resolve) => {
+      viewReadyResolverRef.current = resolve;
+    });
+    void officialWait.run(OFFICIAL_WAIT_COPY.loadingView, async () => {
+      flushSync(() => {
+        if (mode === "persp3d" || viewMode === "persp3d") {
+          setKeepScene3dForProjectId(projectId);
+        }
+        if (mode === "persp3d") {
+          setScene3dReadyGeneration((n) => n + 1);
+        }
+        if (mode === "top" || viewMode === "top") {
+          setKeepTopViewForProjectId(projectId);
+        }
+        patchSceneUi((s) => ({
+          ...s,
+          ui: {
+            ...s.ui,
+            viewMode: mode,
+            camera3d: camera3dRef.current ?? s.ui.camera3d ?? null,
+          },
+        }));
+      });
+      await officialWaitYield();
+      await officialWaitAfterPaint();
+      if (mode === "persp3d") {
+        await officialViewSwitchReady(ready);
+      } else {
+        markOfficialViewReady();
+      }
+    });
+  }
+
+  const showConstructionPlan = workflow === "construction";
+  const showConstructionEditors = workflow === "construction";
+  const showConstructionTools = workflow === "construction" && !readOnly;
+  const showCalculationTools = workflow === "calculation" && !readOnly;
+  const showRightConstructionRoom = workflow === "construction" && !selected && !!activeRoom;
+  const showRightWindow = workflow === "construction" && !!selectedWindow;
+  const showRightDoor = workflow === "construction" && !!selectedDoor;
+  const showRightSkylight = workflow === "construction" && !!selectedSkylight;
+  const showRightCalculationRoom = workflow === "calculation" && !!activeRoom;
+  const showRightFixtureProps = workflow === "light" && !!selected;
+  const showRightFixtureLibrary = workflow === "light";
+  const showRightIsolines = workflow === "calculation";
+  const { showLeftRail, showLeftBuilding, showLeftDocumentation, showRightRail } =
+    editorWorkflowRailPlacement({
+      workflow,
+      hasRightContent:
+        showRightConstructionRoom ||
+        showRightWindow ||
+        showRightDoor ||
+        showRightSkylight ||
+        showRightCalculationRoom ||
+        showRightFixtureProps ||
+        showRightFixtureLibrary ||
+        showRightIsolines,
+    });
+  const showFixturesTable = workflow === "light" && !mobileReview;
+  const showResultsStrip = workflow === "calculation" || mobileReview;
+  const showReviewRails = !mobileReview;
+  const reviewSelection = mobileReview
+    ? resolveMobileReviewSelection({
+        activeRoomId: scene.ui.activeRoomId,
+        activeStoreyId: scene.ui.activeStoreyId,
+        rooms: scene.rooms,
+        storeys: scene.storeys,
+        results,
+      })
+    : null;
+  const reviewResultsGroups = mobileReview
+    ? buildMobileReviewResultsList(scene.storeys, scene.rooms, results)
+    : [];
+  const reviewSelectedRow = mobileReview
+    ? findMobileReviewRow(reviewResultsGroups, reviewSelection)
+    : null;
+  const reviewStripRoom = mobileReview && reviewSelection?.scope === "room"
+    ? (scene.rooms.find((r) => r.id === reviewSelection.id) ?? null)
+    : null;
+  const reviewStripStorey = mobileReview && reviewSelection?.scope === "storey"
+    ? (scene.storeys.find((st) => st.id === reviewSelection.id) ?? null)
+    : null;
+  const reviewStoreyAggregate = mobileReview && reviewSelection?.scope === "storey"
+    ? aggregateStoreyResults(scene.rooms, results, reviewSelection.id, {
+        settings: energySettings,
+        lightingStandardId: scene.ui.lightingStandard,
+      })
+    : null;
+  const reviewStripResults = mobileReview
+    ? (reviewStripRoom
+        ? results.byRoomId[reviewStripRoom.id] ?? null
+        : reviewStoreyAggregate?.results ?? null)
+    : null;
+  const stripRoomForDisplay = mobileReview ? reviewStripRoom : activeRoom;
+  // Effective Fc shown / used by the results strip: per room when a room is shown,
+  // power-weighted across the shown storey's calculated rooms otherwise.
+  const stripFcResolution = (() => {
+    if (stripRoomForDisplay) {
+      const r = officialResolveConstantIlluminanceForRoom(energySettings, stripRoomForDisplay);
+      return {
+        effectiveConstantIlluminanceFactor: r.effectiveConstantIlluminanceFactor,
+        userConstantIlluminanceFactor: r.userConstantIlluminanceFactor,
+        on:
+          officialConstantIlluminanceControlForRoom(energySettings, stripRoomForDisplay)
+            .constantIlluminanceControl === "constant-illuminance",
+        fallback: r.source === "user-fallback-no-mf",
+        maintenanceFactor: r.maintenanceFactor,
+        scope: "room" as const,
+      };
+    }
+    const storeyId = mobileReview
+      ? reviewStripStorey?.id ?? scene.ui.activeStoreyId
+      : scene.ui.activeStoreyId;
+    const r = officialEffectiveConstantIlluminanceFactorForRooms(scene.rooms, results, energySettings, {
+      storeyId,
+    });
+    return {
+      effectiveConstantIlluminanceFactor: r.effectiveConstantIlluminanceFactor,
+      userConstantIlluminanceFactor: r.userConstantIlluminanceFactor,
+      on: r.on,
+      fallback: r.on && r.derivedRooms === 0 && r.fallbackRooms > 0,
+      maintenanceFactor: null,
+      scope: "storey" as const,
+    };
+  })();
+  const stripResultsForDisplay = mobileReview ? reviewStripResults : stripResults;
+  // Room absence factor FA: the room shown by the strip, and the rooms of the shown storey.
+  const stripStoreyIdForOccupancy = mobileReview
+    ? reviewStripStorey?.id ?? scene.ui.activeStoreyId
+    : scene.ui.activeStoreyId;
+  const stripScopeRoomsForOccupancy = stripRoomForDisplay
+    ? null
+    : scene.rooms.filter((r) => r.storeyId === stripStoreyIdForOccupancy);
+  const stripStoreyAggregateForDisplay = mobileReview ? reviewStoreyAggregate : storeyAggregate;
+  const stripEnergySettingsForDisplay =
+    stripRoomForDisplay != null
+      ? officialEnergySettingsForRoom(energySettings, stripRoomForDisplay)
+      : energySettings;
+  // The strip overwrites the settings annual hours with this prop, so a room with its
+  // own annual operating hours must pass those hours here.
+  const stripAnnualOperatingHoursForDisplay =
+    (stripRoomForDisplay != null
+      ? officialRoomAnnualOperatingHours(stripRoomForDisplay)
+      : null) ?? energySettings.annualOperatingHours;
+  // Storey scope with room FA / room annual hours overrides: the storey total sums the room energies
+  // (aggregateStoreyResults), so show that sum instead of recomputing from total power.
+  const stripStoreyEnergyOverride =
+    !stripRoomForDisplay &&
+    stripScopeRoomsForOccupancy &&
+    officialRoomsHaveEnergyOverride(stripScopeRoomsForOccupancy) &&
+    stripStoreyAggregateForDisplay
+      ? officialEnergyMetricsForBreakdownPresentation(
+          stripStoreyAggregateForDisplay.results.summary,
+          stripStoreyAggregateForDisplay.results.meta,
+          stripStoreyAggregateForDisplay.energyMetrics ??
+            stripStoreyAggregateForDisplay.parasiticMetrics,
+          hoursSplit.inUse
+            ? {
+                daytimeOperatingHours: hoursSplit.daytimeOperatingHours,
+                nighttimeOperatingHours: hoursSplit.nighttimeOperatingHours,
+                inUse: true,
+              }
+            : null
+        )
+      : null;
+  const stripDaylightForDisplay = mobileReview
+    ? (reviewStripRoom ? results.daylightByRoomId?.[reviewStripRoom.id] ?? null : null)
+    : activeDaylightResults;
+  // Results strip Fd and daylight supply class follow the room (or storey) the strip
+  // shows: in mobile review that is the room / storey chosen in the review list, not
+  // the editor's active room. Outside mobile review this is the same as
+  // stripFdResolution / stripSupplyClassDisplay (used by the Energy panel).
+  const stripFdResolutionForDisplay = (() => {
+    if (!mobileReview) return stripFdResolution;
+    const energy = officialEnergyOf(scene);
+    if (stripRoomForDisplay) {
+      return officialResolveDaylightDependencyForRoom(
+        energy,
+        stripRoomForDisplay,
+        stripDaylightForDisplay,
+        scene.ui.lightingStandard
+      );
+    }
+    return officialEffectiveDaylightDependencyFactorForRooms(scene.rooms, results, energy, {
+      storeyId: stripStoreyIdForOccupancy,
+      lightingStandardId: scene.ui.lightingStandard,
+    });
+  })();
+  const stripDaylightDependencyFactorForDisplay =
+    stripFdResolutionForDisplay.daylightDependencyFactor;
+  const stripSupplyClassDisplayForDisplay = (() => {
+    if (!mobileReview) return stripSupplyClassDisplay;
+    const energy = officialEnergyOf(scene);
+    if (stripRoomForDisplay) {
+      return officialDaylightSupplyClassDisplayForRoom(
+        energy,
+        stripRoomForDisplay,
+        stripDaylightForDisplay,
+        scene.ui.lightingStandard
+      );
+    }
+    return officialDaylightSupplyClassDisplayForRooms(scene.rooms, results, energy, {
+      storeyId: stripStoreyIdForOccupancy,
+      lightingStandardId: scene.ui.lightingStandard,
+    });
+  })();
+  // Storey scope: effective-Fd summary of the shown storey's rooms ("Fd differs by room").
+  const stripFdScopeForDisplay =
+    !stripRoomForDisplay && stripScopeRoomsForOccupancy
+      ? officialDaylightDependencyFactorScopeSummary(scene.rooms, results, energySettings, {
+          storeyId: stripStoreyIdForOccupancy,
+          lightingStandardId: scene.ui.lightingStandard,
+        })
+      : null;
+  const stripCombinedForDisplay = mobileReview
+    ? (reviewStripRoom ? results.combinedByRoomId?.[reviewStripRoom.id] ?? null : null)
+    : activeCombinedResults;
+  const reviewEn12464Check =
+    mobileReview && reviewStripRoom && reviewStripResults
+      ? evaluateEn12464({
+          templateId: reviewStripRoom.calc.en12464TemplateId,
+          standardId: lightingStandardFromUi(scene.ui),
+          maintenanceFactor: reviewStripRoom.calc.maintenanceFactor,
+          mfBreakdown: reviewStripRoom.calc.mfBreakdown,
+          taskResults: reviewStripResults,
+        })
+      : null;
+  const selectMobileReviewTarget = (scope: "room" | "storey", id: string) => {
+    patchSceneUi((s) => ({
+      ...s,
+      ui: uiAfterMobileReviewSelection(s.ui, s.rooms, scope, id),
+    }));
+  };
+
   const viewport = (
-    <div className={fullscreen ? "fixed inset-0 z-[100] bg-[#0f1c24]" : "panel relative overflow-hidden"}>
-      <div className="absolute top-3 right-3 z-10 flex gap-2">
-        <button
-          type="button"
-          className="btn btn-secondary !py-1.5 !px-3 !text-xs !bg-white/90"
-          onClick={() => setFullscreen((v) => !v)}
-        >
-          {fullscreen ? "Exit fullscreen" : "Fullscreen"}
-        </button>
+    <div
+      className={
+        fullscreen
+          ? "editor-fullscreen-viewport"
+          : "panel relative overflow-hidden flex-1 min-h-0 bg-[#0a1218] border-[#2a3842] flex flex-col"
+      }
+    >
+      <div className="editor-view-cluster">
+        <div className="editor-viewbar" role="toolbar" aria-label={tx("View and fullscreen / 視圖與全螢幕")}>
+          {viewTabs.map(({ mode, label, icon }) => (
+            <button
+              key={mode}
+              type="button"
+              className={`view-tab ${viewMode === mode ? "is-active" : ""}`}
+              onClick={() => switchOfficialView(mode)}
+            >
+              {icon}
+              {label}
+            </button>
+          ))}
+          {!mobileReview && (
+          <button
+            type="button"
+            className="btn btn-secondary !py-1.5 !px-3 !text-xs editor-viewbar__fullscreen"
+            onClick={() => setFullscreen((v) => !v)}
+          >
+            {fullscreen
+              ? tx("Exit fullscreen / 退出全螢幕")
+              : tx("Fullscreen / 全螢幕")}
+          </button>
+          )}
+          {!mobileReview && (
+            <EditorDisplaySnapButtons
+              showDisplay={viewMode === "top" || viewMode === "persp3d"}
+              showSnap={viewMode === "top"}
+              snapDraftActive={
+                viewMode === "top" &&
+                (scene.ui.tool === "drawRoom" ||
+                  scene.ui.tool === "drawStoreyContour" ||
+                  scene.ui.tool === "drawTaskArea" ||
+                  scene.ui.tool === "drawCalcSurface" ||
+                  scene.ui.tool === "drawVerticalCalcSurface" ||
+                  scene.ui.tool === "drawTiltedCalcSurface")
+              }
+              open={viewPopover}
+              onOpenChange={setViewPopover}
+              displayContent={
+                viewMode === "persp3d" ? (
+                  <Display3dToggle
+                    value={display3d}
+                    onChange={(mode) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, display3d: mode === "greyscale" ? "greyscale" : "falsecolor" },
+                      }))
+                    }
+                    showIsolines
+                    isolinesOn={planShowIsolines}
+                    isolinesEnabled={planIsoluxControls.enabled}
+                    isolinesReason={planIsoluxControls.reason}
+                    onShowIsolinesChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: {
+                          ...s.ui,
+                          planShowIsolines: show,
+                          planIsoluxMode: show && !planShowFalseColorFromUi(s.ui) ? "isolines" : "falsecolor",
+                        },
+                      }))
+                    }
+                    showValueLabels={planValueLabels}
+                    onShowValueLabelsChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, planValueLabels: show },
+                      }))
+                    }
+                    showWorkplane={showWorkplane}
+                    onShowWorkplaneChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, showWorkplane: show },
+                      }))
+                    }
+                    showFixtures={showFixtures}
+                    onShowFixturesChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, showFixtures: show },
+                      }))
+                    }
+                  />
+                ) : (
+                  <PlanIsoluxToggle
+                    showFalseColor={planShowFalseColor}
+                    onShowFalseColorChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: {
+                          ...s.ui,
+                          planShowFalseColor: show,
+                          planIsoluxMode: !show && planShowIsolinesFromUi({ ...s.ui, planShowFalseColor: show })
+                            ? "isolines"
+                            : "falsecolor",
+                        },
+                      }))
+                    }
+                    showIsolines={planShowIsolines}
+                    onShowIsolinesChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: {
+                          ...s.ui,
+                          planShowIsolines: show,
+                          planIsoluxMode: show && !planShowFalseColorFromUi({ ...s.ui, planShowIsolines: show })
+                            ? "isolines"
+                            : "falsecolor",
+                        },
+                      }))
+                    }
+                    showValueLabels={planValueLabels}
+                    onShowValueLabelsChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, planValueLabels: show },
+                      }))
+                    }
+                    showFixtures={showFixtures}
+                    onShowFixturesChange={(show) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, showFixtures: show },
+                      }))
+                    }
+                    enabled={planIsoluxControls.enabled}
+                    reason={planIsoluxControls.reason}
+                  />
+                )
+              }
+              snapContent={
+                <div className="flex flex-col gap-2">
+                  <GridSnapControl
+                    enabled={officialGridSnapEnabled(scene.ui)}
+                    spacingM={officialGridSnapSpacingM(scene.ui)}
+                    readOnly={readOnly}
+                    onEnabledChange={(enabled) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, gridSnapEnabled: enabled },
+                      }))
+                    }
+                    onSpacingChange={(spacingM) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, gridSnapSpacingM: spacingM },
+                      }))
+                    }
+                  />
+                  <PolarTrackingControl
+                    enabled={officialPolarTrackingEnabled(scene.ui)}
+                    incrementDeg={officialPolarTrackingIncrementDeg(scene.ui)}
+                    readOnly={readOnly}
+                    onEnabledChange={(enabled) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, polarTrackingEnabled: enabled },
+                      }))
+                    }
+                    onIncrementChange={(incrementDeg) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, polarTrackingIncrementDeg: incrementDeg },
+                      }))
+                    }
+                  />
+                  <PerpendicularSnapControl
+                    enabled={officialPerpendicularSnapEnabled(scene.ui)}
+                    readOnly={readOnly}
+                    onEnabledChange={(enabled) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, perpendicularSnapEnabled: enabled },
+                      }))
+                    }
+                  />
+                </div>
+              }
+            />
+          )}
+        </div>
       </div>
-      {(viewMode === "top" || viewMode === "bottom") && (
+      <div className="relative flex-1 min-h-0 bg-[#0a1218]">
+      {/* Keep the static plan after the first Top visit so later switches do not rebuild it. */}
+      {mountTopView && (
+        <div
+          className="absolute inset-0"
+          style={{
+            visibility: topViewActive ? "visible" : "hidden",
+            pointerEvents: topViewActive ? "auto" : "none",
+            zIndex: topViewActive ? 1 : 0,
+          }}
+          aria-hidden={!topViewActive}
+        >
         <TopView2D
+          readOnly={readOnly}
           scene={scene}
-          variant={viewMode === "bottom" ? "bottom" : "top"}
+          variant="top"
+          results={results}
+          showFalseColor={planShowFalseColor}
+          paintFalseColorField={planShowFalseColor && !scaleDirty}
+          showIsolines={planShowIsolines}
+          showValueLabels={planValueLabels}
+          showFixtures={showFixtures}
+          falseColorScale={scale}
+          onFalseColorFieldReady={markScaleFieldReady}
           underlayUrl={underlayUrl}
           dxfEntities={dxfEntities}
           selectedId={selectedId}
-          onSelect={setSelectedId}
+          onSelect={(id) => {
+            setSelectedId(id);
+            if (id) {
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+            }
+          }}
+          selectedWindowId={selectedWindowId}
+          onSelectWindow={(id) => {
+            setSelectedWindowId(id);
+            if (id) {
+              setSelectedId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+            }
+          }}
+          onAddWindowAt={addWindowAtPoint}
+          onMoveWindowOffset={moveWindowOffset}
+          onDeleteWindow={deleteWindowById}
+          onCancelAddWindow={() => selectEditorTool("select")}
+          selectedDoorId={selectedDoorId}
+          onSelectDoor={(id) => {
+            setSelectedDoorId(id);
+            if (id) {
+              setSelectedId(null);
+              setSelectedWindowId(null);
+              setSelectedSkylightId(null);
+            }
+          }}
+          onAddDoorAt={addDoorAtPoint}
+          onMoveDoorOffset={moveDoorOffset}
+          onDeleteDoor={deleteDoorById}
+          onCancelAddDoor={() => selectEditorTool("select")}
+          selectedSkylightId={selectedSkylightId}
+          selectedTaskAreaId={selectedTaskAreaId}
+          selectedCalcSurfaceId={selectedCalcSurfaceId}
+          onSelectSkylight={(id) => {
+            setSelectedSkylightId(id);
+            if (id) {
+              setSelectedId(null);
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedTaskAreaId(null);
+              setSelectedCalcSurfaceId(null);
+              setSelectedVerticalCalcSurfaceId(null);
+              setSelectedTiltedCalcSurfaceId(null);
+            }
+          }}
+          onAddSkylightAt={addSkylightAtPoint}
+          onMoveSkylightCenter={moveSkylightCenter}
+          onDeleteSkylight={deleteSkylightById}
+          onCancelAddSkylight={() => selectEditorTool("select")}
+          onSelectTaskArea={(id) => {
+            setSelectedTaskAreaId(id);
+            if (id) {
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+              setSelectedCalcSurfaceId(null);
+              setSelectedVerticalCalcSurfaceId(null);
+              setSelectedTiltedCalcSurfaceId(null);
+            }
+          }}
+          onDeleteTaskArea={deleteTaskAreaById}
+          onCancelDrawTaskArea={() => selectEditorTool("select")}
+          onSelectCalcSurface={(id) => {
+            setSelectedCalcSurfaceId(id);
+            setSelectedVerticalCalcSurfaceId(null);
+            setSelectedTiltedCalcSurfaceId(null);
+            if (id) {
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+              setSelectedTaskAreaId(null);
+              const surf = officialCalcSurfacesOf(scene).find((s) => s.id === id);
+              if (surf) setCalcSurfaceHeightMm(String(Math.round(mToMm(surf.heightM))));
+            }
+          }}
+          onDeleteCalcSurface={deleteCalcSurfaceById}
+          onCancelDrawCalcSurface={() => selectEditorTool("select")}
+
+          selectedVerticalCalcSurfaceId={selectedVerticalCalcSurfaceId}
+          onSelectVerticalCalcSurface={(id) => {
+            setSelectedVerticalCalcSurfaceId(id);
+            setSelectedCalcSurfaceId(null);
+            setSelectedTiltedCalcSurfaceId(null);
+            setSelectedTaskAreaId(null);
+            setSelectedWindowId(null);
+            setSelectedDoorId(null);
+            setSelectedSkylightId(null);
+            if (id) {
+              const surf = officialVerticalCalcSurfacesOf(scene).find((s) => s.id === id);
+              if (surf) {
+                setVerticalCalcBottomMm(String(Math.round(mToMm(surf.bottomM))));
+                setVerticalCalcTopMm(String(Math.round(mToMm(surf.topM))));
+              }
+            }
+          }}
+          onDeleteVerticalCalcSurface={deleteVerticalCalcSurfaceById}
+          onCancelDrawVerticalCalcSurface={() => selectEditorTool("select")}
+          onDrawVerticalCalcSurfacePolyline={drawVerticalCalcSurfacePolyline}
+          selectedTiltedCalcSurfaceId={selectedTiltedCalcSurfaceId}
+          onSelectTiltedCalcSurface={(id) => {
+            setSelectedTiltedCalcSurfaceId(id);
+            setSelectedCalcSurfaceId(null);
+            setSelectedVerticalCalcSurfaceId(null);
+            setSelectedTaskAreaId(null);
+            setSelectedWindowId(null);
+            setSelectedDoorId(null);
+            setSelectedSkylightId(null);
+            setSelectedUgrUserObserverId(null);
+            if (id) {
+              const surf = officialTiltedCalcSurfacesOf(scene).find((s) => s.id === id);
+              if (surf) {
+                setTiltedCalcHeightMm(String(Math.round(mToMm(surf.heightM))));
+                setTiltedCalcTiltDeg(String(surf.tiltDeg));
+                setTiltedCalcHeadingDeg(String(surf.headingDeg));
+              }
+            }
+          }}
+          onDeleteTiltedCalcSurface={deleteTiltedCalcSurfaceById}
+          onCancelDrawTiltedCalcSurface={() => selectEditorTool("select")}
+          onDrawTiltedCalcSurfacePolygon={drawTiltedCalcSurfacePolygon}
+          selectedUgrUserObserverId={selectedUgrUserObserverId}
+          onSelectUgrUserObserver={(id) => {
+            setSelectedUgrUserObserverId(id);
+            if (id && activeRoom) {
+              const obs = officialUgrUserObserversOf(activeRoom).find((o) => o.id === id);
+              if (obs) setUgrUserObserverHeightMm(String(Math.round(mToMm(obs.heightM))));
+            }
+          }}
+          onPlaceUgrUserObserverAt={placeUgrUserObserverAt}
+          onMoveUgrUserObserverTo={moveUgrUserObserverTo}
+          onDeleteUgrUserObserver={deleteUgrUserObserverById}
+          onCancelPlaceUgrUserObserver={() => selectEditorTool("select")}
+          photometry={photoCache}
           onDropLuminaire={(id, x, y) => placeAt(id, x, y)}
           onMoveInstance={(id, x, y) => moveInstance(id, x, y)}
+          onBeginMoveInstance={beginMoveInstance}
+          onRotateInstance={(id, deg) => rotateInstance(id, deg)}
+          onBeginRotateInstance={beginRotateInstance}
           onDrawRoomPolygon={drawRoomPolygon}
-          onMoveRoom={moveRoom}
+          wallCurveRadiusMm={wallCurveRadiusMm}
+          wallCurveBulgeSide={wallCurveBulgeSide}
+          onDrawingDraftCornerCountChange={setDrawingDraftCornerCount}
+          onDrawTaskAreaPolygon={drawTaskAreaPolygon}
+          onDrawCalcSurfacePolygon={drawCalcSurfacePolygon}
+          onDrawStoreyContour={drawStoreyContour}
+          onMoveRoom={(roomId, dx, dy) => moveRoom(roomId, dx, dy)}
+          onSetRoomPolygon={(roomId, polygon, opts) => setRoomPolygon(roomId, polygon, opts)}
+          onVertexStretchStatus={setStatus}
+          onMoveStorey={(storeyId, dx, dy) => moveStorey(storeyId, dx, dy)}
           onSelectRoom={(roomId) =>
-            patchScene((s) => ({
+            patchSceneUi((s) => ({
               ...s,
-              ui: { ...s.ui, activeRoomId: roomId },
+              ui: mobileReview
+                ? uiAfterMobileReviewSelection(s.ui, s.rooms, "room", roomId)
+                : { ...s.ui, activeRoomId: roomId },
             }))
           }
           onCalibratePoints={onCalibrate}
           onUnderlaySourceSize={persistUnderlaySourceSize}
+          arrayPreview={arrayPreview ?? undefined}
+          linePick={linePick}
+          linePickActive={linePickActive}
+          onLinePickChange={setLinePick}
+          circlePick={circlePick}
+          circlePickActive={circlePickActive}
+          onCirclePickChange={setCirclePick}
+          polygonPick={polygonPick}
+          polygonPickActive={polygonPickActive}
+          onPolygonPickChange={setPolygonPick}
+          unionPickActive={unionPickActive}
+          unionPickMode={unionPickMode}
+          onUnionRoomPick={onUnionRoomPick}
+          onUnionPickCancel={cancelUnionRoomsPick}
+          onDistributeApply={onDistributeApply}
+          filletPickActive={filletPick.active}
+          onFilletPickRoom={onFilletPickRoom}
+          onFilletCornerPick={onFilletCornerPick}
+          onFilletPickCancel={cancelFilletCornerPick}
+          filletAllPickActive={filletAllPick.active}
+          onFilletAllPickRoom={onFilletAllPickRoom}
+          onFilletAllPickCancel={cancelFilletAllCornersPick}
+          rcpProposals={scene.rcpProposals ?? []}
+          showRcpOverlay={showRcpOverlay && workflow === "light"}
+          selectedRcpId={selectedRcpId}
+          active={topViewActive}
+          viewQueryApiRef={topViewQueryApiRef}
         />
+        </div>
       )}
       {viewMode === "front" && (
         <ElevationView2D
+          readOnly={readOnly}
           scene={scene}
+          showFixtures={showFixtures}
           mode="front"
           selectedId={selectedId}
           onSelect={setSelectedId}
+          photometry={photoCache}
+          viewQueryApiRef={elevViewQueryApiRef}
           onDropLuminaire={(id, a, z) => {
             const room = activeRoom ?? scene.rooms.find((r) => r.storeyId === scene.ui.activeStoreyId);
             if (!room) {
@@ -771,14 +5846,19 @@ export function BuildingEditor({
             if (!inst) return;
             moveInstance(id, a, inst.position.y, z);
           }}
+          onBeginMoveInstance={beginMoveInstance}
         />
       )}
       {viewMode === "side" && (
         <ElevationView2D
+          readOnly={readOnly}
           scene={scene}
+          showFixtures={showFixtures}
           mode="side"
           selectedId={selectedId}
           onSelect={setSelectedId}
+          photometry={photoCache}
+          viewQueryApiRef={elevViewQueryApiRef}
           onDropLuminaire={(id, a, z) => {
             const room = activeRoom ?? scene.rooms.find((r) => r.storeyId === scene.ui.activeStoreyId);
             if (!room) {
@@ -792,249 +5872,398 @@ export function BuildingEditor({
             if (!inst) return;
             moveInstance(id, inst.position.x, a, z);
           }}
+          onBeginMoveInstance={beginMoveInstance}
         />
       )}
-      {viewMode === "persp3d" && (
+      {/* Keep the WebGL scene after the first 3D visit so later switches do not remount it. */}
+      {mountScene3d && (
+        <div
+          className="absolute inset-0"
+          style={{
+            visibility: scene3dActive ? "visible" : "hidden",
+            pointerEvents: scene3dActive ? "auto" : "none",
+            zIndex: scene3dActive ? 1 : 0,
+          }}
+          aria-hidden={!scene3dActive}
+        >
         <BuildingScene3D
+          readOnly={readOnly}
           scene={scene}
-          results={activeResults}
+          results={results}
+          display3d={display3d}
           selectedId={selectedId}
           onSelect={setSelectedId}
+          photometry={photoCache}
           onDropLuminaire={(id, x, y, z) => placeAt(id, x, y, z)}
-          className={fullscreen ? "h-screen" : "h-[520px]"}
+          className="h-full"
           underlayUrl={underlayUrl}
           dxfEntities={dxfEntities}
           onUnderlaySourceSize={persistUnderlaySourceSize}
           viewRef={camera3dRef}
           initialView={scene.ui.camera3d ?? camera3dRef.current}
+          falseColorScale={scale}
+          showIlluminanceField={!scaleDirty}
+          showValueLabels={planValueLabels}
+          showIsolines={planShowIsolines}
+          showWorkplane={showWorkplane}
+          showFixtures={showFixtures}
+          active={scene3dActive}
+          viewReadyGeneration={scene3dReadyGeneration}
+          onViewReady={markOfficialViewReady}
+          onFalseColorFieldReady={markScaleFieldReady}
+          viewQueryApiRef={scene3dViewQueryApiRef}
+          selectedTiltedCalcSurfaceId={selectedTiltedCalcSurfaceId}
+          onSelectTiltedCalcSurface={setSelectedTiltedCalcSurfaceId}
+        />
+        </div>
+      )}
+      {showScaleApplyPrompt && (
+        <FalseColorScaleApplyPrompt
+          palette={scaleApplyPalette}
+          onApply={applyViewFalseColorScale}
         />
       )}
-      {fullscreen && (
-        <div className="absolute bottom-4 left-4 z-10 w-72">
-          <FalseColorLegend results={activeResults} />
-        </div>
+      </div>
+      {workflow === "calculation" &&
+        ((viewMode === "persp3d" && (display3d === "falsecolor" || display3d === "greyscale")) ||
+          (viewMode === "top" && planShowFalseColor && results)) && (
+        <FalseColorLegend
+          emin={autoScale.minLux}
+          emax={autoScale.maxLux}
+          results={activeResults}
+          scale={pendingScale}
+          onChange={setPendingViewFalseColorScale}
+          onReset={() => setPendingViewFalseColorScale(autoScale)}
+          onApply={applyViewFalseColorScale}
+          canApply={scaleDirty}
+          layout="bar"
+          tone="dark"
+          palette={scaleApplyPalette}
+          templates={scaleTemplates.templates}
+          templatesEnabled={scaleTemplatesEnabled}
+          templatesError={scaleTemplates.error}
+          selectedTemplateId={inUseTemplateId}
+          onSelectedTemplateIdChange={setInUseTemplateId}
+          onLoadTemplate={(template) => {
+            setInUseTemplateId(template.id);
+            setPendingViewFalseColorScale(templateScaleFromRecord(template));
+          }}
+          onSaveTemplate={async (name, scale, palette) => {
+            const result = await scaleTemplates.saveTemplate(name, scale, palette);
+            if (!result.ok) {
+              setStatus(result.error);
+              return { ok: false as const };
+            }
+            setStatus(null);
+            setInUseTemplateId(result.template.id);
+            writeScaleMemoryToScene(scale, result.template.id);
+            commitViewFalseColorScale(scale, !falseColorScalesEqual(scale, autoScale));
+            return { ok: true as const, id: result.template.id };
+          }}
+          onDeleteTemplate={async (templateId) => {
+            const result = await scaleTemplates.deleteTemplate(templateId);
+            if (!result.ok) {
+              setStatus(result.error);
+              return false;
+            }
+            setStatus(null);
+            if (inUseTemplateId === templateId) setInUseTemplateId("");
+            return true;
+          }}
+        />
       )}
     </div>
   );
 
   return (
-    <div className="w-full px-4 py-6 space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex-1 min-w-[220px]">
-          <label className="label" htmlFor="projectName">
-            Project
-          </label>
-          <input
-            id="projectName"
-            className="input display text-2xl !py-2"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-wrap gap-2 items-center">
-          <button className="btn btn-secondary" disabled={saving} onClick={() => void save()}>
-            {saving ? "Saving…" : "Save now"}
-          </button>
-          <span className="text-[10px] text-[var(--muted)]">Autosaves after you pause</span>
+    <div className={`cad-editor${readOnly ? " cad-editor--view-only" : ""}${embed ? " cad-editor--embed" : ""}${mobileReview ? " cad-editor--review" : ""}`}>
+      {officialWait.dialog}
+      <OfficialFullPdfExportDialog
+        open={fullPdfPickerOpen}
+        scene={scene}
+        onCancel={() => setFullPdfPickerOpen(false)}
+        onExport={(selection) => void confirmOfficialFullPdfExport(selection)}
+      />
+      <div className="cad-chrome">
+      <header className="cad-file-bar">
+        <span className="text-[10px] uppercase tracking-widest text-[#8fa3ad] shrink-0">{tx("Project / 專案")}</span>
+        <OfficialMaybeInput
+          id="projectName"
+          className={readOnly ? "cad-project-name official-view-value" : "cad-project-input"}
+          value={name}
+          readOnly={readOnly}
+          onChange={(e) => {
+            beginCoalesce("name");
+            setName(e.target.value);
+          }}
+          onBlur={endCoalesce}
+          aria-label={tx("Project name / 專案名稱")}
+        />
+        {readOnly && (
+          <span className="cad-file-bar__view-only">{tx("View only / 唯讀")}</span>
+        )}
+        {!readOnly && <ProjectPresenceBar projectId={projectId} />}
+        {!mobileReview && (
+        <p className="cad-disclaimer hidden lg:block">
+          {tx("Design assist · not tender-certified / 設計輔助 · 非標書認證")}
+        </p>
+        )}
+      </header>
+
+      {!mobileReview && (
+      <nav className="cad-ribbon" role="tablist" aria-label={tx("Workflow mode / 工作模式")}>
+        {WORKFLOW_MODES.map((m) => (
           <button
-            className="btn btn-secondary"
-            disabled={calculating}
-            onClick={() => void runCalc(false)}
+            key={m.id}
+            type="button"
+            role="tab"
+            aria-selected={workflow === m.id}
+            className={`cad-ribbon__mode ${workflow === m.id ? "is-active" : ""}`}
+            onClick={() => setWorkflowMode(m.id)}
           >
-            Calc room
+            {modeIcons[m.id]}
+            {tx(
+              m.id === "construction"
+                ? "Construction / 建模"
+                : m.id === "light"
+                  ? "Light / 燈光"
+                  : m.id === "calculation"
+                    ? "Calculation / 計算"
+                    : "Documentation / 文件"
+            )}
           </button>
-          <button className="btn btn-accent" disabled={calculating} onClick={() => void runCalc(true)}>
-            {calculating ? "Calculating…" : "Calc all"}
+        ))}
+        <span className="cad-ribbon__hint">
+          {tx(
+            workflow === "construction"
+              ? "Draw closed rooms, import plans, set height and reflectance. / 繪製封閉房間、匯入圖則，並設定高度與反射率。"
+              : workflow === "light"
+                ? "Select a room, drag fixtures from the library, set rotation. / 選取房間，從燈具庫拖放燈具，並設定旋轉。"
+                : workflow === "calculation"
+                  ? "Run client calc, review lux · UGR, maintenance factor and EN assist. / 執行客戶端計算，檢視照度・UGR、維護係數與 EN 輔助。"
+                  : "Reports, .lxm, verification pack. / 報告、.lxm 與核對包。"
+          )}
+        </span>
+        <div className="cad-ribbon__actions">
+          {readOnly ? (
+            <span className="text-xs text-[#8fa3ad]">{tx("View only / 唯讀")}</span>
+          ) : (
+            <>
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs"
+            disabled={!canUndo}
+            onClick={undoEdit}
+          >
+            {tx("Undo / 復原")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs"
+            disabled={!canRedo}
+            onClick={redoEdit}
+          >
+            {tx("Redo / 重做")}
+          </button>
+          <button type="button" className="btn btn-secondary !text-xs" disabled={saving} onClick={() => void save()}>
+            {saving ? tx("Saving… / 正在儲存…") : tx("Save / 儲存")}
+          </button>
+          {workflow === "calculation" && (
+          <>
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs"
+            disabled={calculating}
+            onClick={() => void runCalc("room")}
+          >
+            {calculating && calcTarget === "room" ? tx("Calculating… / 正在計算…") : tx("Calc room / 計算房間")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs"
+            disabled={calculating}
+            onClick={() => void runCalc("storey")}
+            title={tx("Calc storey / 計算樓層")}
+          >
+            {calculating && calcTarget === "storey" ? tx("Calculating… / 正在計算…") : tx("Calc storey / 計算樓層")}
+          </button>
+          <HelpTip helpKey="calc.storey" />
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs"
+            disabled={calculating}
+            onClick={() => void runCalc("view")}
+            title={tx("Calc current view / 計算目前視圖")}
+          >
+            {calculating && calcTarget === "view" ? tx("Calculating… / 正在計算…") : tx("Calc current view / 計算目前視圖")}
+          </button>
+          <HelpTip helpKey="calc.currentView" />
+          <button
+            type="button"
+            className="btn btn-accent !text-xs"
+            disabled={calculating}
+            onClick={() => void runCalc("all")}
+          >
+            {calculating && calcTarget === "all" ? tx("Calculating… / 正在計算…") : tx("Calc all / 計算全部")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs"
+            disabled={calculating}
+            onClick={requestDiscardResultsCommand}
+            title={tx("Discard results / 捨棄結果")}
+          >
+            {tx("Discard results / 捨棄結果")}
+          </button>
+          <HelpTip helpKey="calc.discardResults" />
+          </>
+          )}
+            </>
+          )}
+          {status && (
+            <span
+              className={`cad-file-bar__status${calcStatusTone(status, calculating) ? ` is-${calcStatusTone(status, calculating)}` : ""}`}
+              role="status"
+              aria-live="polite"
+            >
+              {tx(pairOfficialEditorStatus(status))}
+            </span>
+          )}
+        </div>
+      </nav>
+      )}
+      </div>
+      {!readOnly && (
+        <OfficialSyncOverlapNotice overlaps={sceneSync.overlaps} onReview={() => setSyncConflictOpen(true)} />
+      )}
+
+      {mobileReview && (
+        <div className="review-export">
+          <button
+            type="button"
+            className="review-export__pdf"
+            disabled={officialWait.waiting}
+            onClick={() => void exportFullPdf()}
+          >
+            {tx("Full PDF report / 完整 PDF 報告")}
           </button>
         </div>
-      </div>
+      )}
 
-      <p className="disclaimer">
-        Multi-storey design assist. Upload fixtures to the list, then drag onto a room. Not
-        tender-certified.
-      </p>
+      {readOnly && !mobileReview && (
+        <p className="view-only-banner" role="status">
+          {tx("View only — you can browse this project, but you cannot edit it. / 唯讀 — 可以瀏覽此專案，但不能編輯。")}
+        </p>
+      )}
 
-      <div className="grid lg:grid-cols-[280px_1fr_300px] gap-4">
-        {/* Left: building + import */}
-        <aside className="panel p-4 space-y-3 self-start max-h-[85vh] overflow-y-auto">
-          <h2 className="font-semibold">Building</h2>
-          <button className="btn btn-secondary w-full !text-xs" onClick={addStorey}>
-            Add storey
-          </button>
-          <ul className="space-y-1 text-sm">
-            {scene.storeys.map((st) => (
-              <li key={st.id}>
-                <button
-                  type="button"
-                  className={`w-full text-left px-2 py-1 rounded ${
-                    st.id === scene.ui.activeStoreyId ? "bg-[#e8eef2] font-medium" : ""
-                  }`}
-                  onClick={() =>
-                    patchScene((s) => ({
-                      ...s,
-                      ui: { ...s.ui, activeStoreyId: st.id, activeRoomId: null },
-                    }))
-                  }
-                >
-                  {st.name}{" "}
-                  <span className="text-[var(--muted)] text-xs">
-                    ({st.elevationM.toFixed(1)} m)
-                  </span>
-                </button>
-                <ul className="ml-3 border-l border-[var(--line)] pl-2">
-                  {scene.rooms
-                    .filter((r) => r.storeyId === st.id)
-                    .map((r) => (
-                      <li key={r.id}>
-                        <button
-                          type="button"
-                          className={`w-full text-left text-xs py-0.5 ${
-                            r.id === scene.ui.activeRoomId ? "text-[var(--accent)]" : ""
-                          }`}
-                          onClick={() =>
-                            patchScene((s) => ({
-                              ...s,
-                              ui: {
-                                ...s.ui,
-                                activeStoreyId: st.id,
-                                activeRoomId: r.id,
-                              },
-                            }))
-                          }
-                        >
-                          {r.name}
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
+      {workflow === "light" && !activeRoom && !mobileReview && (
+        <p className="workflow-banner">Select a room in the building tree — luminaires need a closed space.</p>
+      )}
 
-          <div className="border-t border-[var(--line)] pt-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-sm">Room height</h3>
-              <HelpTip helpKey="tool.roomHeight" />
-            </div>
-            <label className="label" htmlFor="roomHeightMm">
-              Height (mm)
-            </label>
-            <input
-              id="roomHeightMm"
-              className="input"
-              type="number"
-              min={500}
-              step={100}
-              data-help-key="tool.roomHeight"
-              value={roomHeightMm}
-              onChange={(e) => {
-                const raw = e.target.value;
-                setRoomHeightMm(raw);
-                const next = Number(raw) / 1000;
-                if (!(next >= 0.5) || !activeRoom) return;
-                const roomId = activeRoom.id;
-                patchScene((s) => ({
-                  ...s,
-                  rooms: s.rooms.map((r) =>
-                    r.id === roomId ? { ...r, heightM: next } : r
-                  ),
-                }));
-              }}
+      <div
+        className={editorChromeBodyClassName({
+          showLeftRail: showLeftRail && showReviewRails,
+          showRightRail: showRightRail && showReviewRails,
+          minimized: chromeMin,
+        })}
+      >
+        {showLeftRail && showReviewRails && (
+        <aside
+          className="cad-left space-y-1"
+          data-cad-left-rail=""
+          data-minimized={chromeMin.left ? "true" : undefined}
+        >
+          <div className="cad-chrome-panel-bar">
+            <EditorChromeToggle
+              panel="left"
+              minimized={chromeMin.left}
+              onToggle={() => setChromePanelMinimized("left", !chromeMin.left)}
             />
-            <p className="text-[10px] text-[var(--muted)]">
-              Applies to the selected room and to the next room you draw or create.
-            </p>
           </div>
-
-          <div className="border-t border-[var(--line)] pt-3 space-y-2">
-            <h3 className="font-semibold text-sm">Tools</h3>
-            {(
-              [
-                ["select", "Select / move", null],
-                ["drawRoom", "Draw room", "tool.drawRoom"],
-                ["calibrate", "Calibrate scale", null],
-              ] as const
-            ).map(([tool, label, helpKey]) => (
-              <div key={tool} className="flex items-center gap-1">
-                <button
-                  type="button"
-                  data-help-key={helpKey ?? undefined}
-                  className={`btn w-full !text-xs ${
-                    scene.ui.tool === tool ? "btn-accent" : "btn-secondary"
-                  }`}
-                  onClick={() => patchScene((s) => ({ ...s, ui: { ...s.ui, tool } }))}
-                >
-                  {label}
-                </button>
-                {helpKey && <HelpTip helpKey={helpKey} />}
-              </div>
-            ))}
-            {scene.ui.tool === "drawRoom" && (
-              <p className="text-[10px] text-[var(--muted)]">
-                Click corners — type mm to lock length — click the start point to close.
-                Uses Room height above.
-              </p>
-            )}
-            {scene.ui.tool === "calibrate" && (
-              <div>
-                <label className="label">Real distance (m)</label>
-                <input
-                  className="input"
-                  value={calibDist}
-                  onChange={(e) => setCalibDist(e.target.value)}
+          {!chromeMin.left && (
+          <>
+          {showLeftDocumentation && (
+          <div className="border-t border-[#3d5563] pt-2 space-y-2" data-documentation-export="">
+            <p className="cad-section-title">{tx("Documentation & export / 文件與匯出")}</p>
+            {!readOnly && (
+              <>
+                <ProjectSharePanel projectId={projectId} projectName={name} />
+                <ProjectInvitePanel projectId={projectId} />
+                <ProjectVersionHistoryPanel
+                  key={versionRefreshKey}
+                  projectId={projectId}
+                  onRestore={restoreOfficialVersion}
                 />
-                <p className="text-[10px] text-[var(--muted)] mt-1">
-                  Click two points on the plan after setting distance.
-                </p>
-              </div>
+              </>
             )}
-            <div className="pt-2 space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-sm">Rectangle L×W</h3>
-                <HelpTip helpKey="tool.drawRect" />
-              </div>
-              <label className="label">Length (mm)</label>
-              <input
-                className="input"
-                value={rectLenMm}
-                onChange={(e) => setRectLenMm(e.target.value)}
-              />
-              <label className="label">Width (mm)</label>
-              <input
-                className="input"
-                value={rectWidMm}
-                onChange={(e) => setRectWidMm(e.target.value)}
-              />
-              <button
-                type="button"
-                data-help-key="tool.drawRect"
-                className="btn btn-secondary w-full !text-xs"
-                onClick={createRectRoom}
-              >
-                Create rectangle
-              </button>
-              <p className="text-[10px] text-[var(--muted)]">
-                Places a rectangle at 0, 0 using Room height. Select / move to drag it.
-              </p>
-            </div>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportFullPdf()}
+            >
+              {tx("Full PDF report / 完整 PDF 報告")}
+            </button>
+            {!readOnly && (
+            <>
+            <button
+              className="btn btn-secondary w-full"
+              onClick={() => void saveOfficialLuxFile()}
+            >
+              {tx("Save .lxm / 儲存 .lxm")}
+            </button>
+            <button
+              className="btn btn-accent w-full"
+              data-help-key="export.dialuxVerification"
+              onClick={() => void onExportDialuxVerification()}
+            >
+              {tx("Verification pack (zip) / 核對包（zip）")}
+            </button>
+            <p className="text-[10px] text-[var(--muted)]">
+              {tx("Multi-room geometry, IES/LDT, DXF, and results CSV for an independent cross-check. / 多房間幾何、IES/LDT、DXF 與結果 CSV，供獨立核對。")}
+            </p>
+            </>
+            )}
           </div>
-
-          <div className="border-t border-[var(--line)] pt-3 space-y-2">
-            <h3 className="font-semibold text-sm">Import plan</h3>
+          )}
+          {showLeftBuilding && (
+          <>
+          {showConstructionPlan && !readOnly && (
+          <div className="border-t border-[#3d5563] pt-2 space-y-2">
+            <p className="cad-section-title">{tx("Import plan / 匯入圖則")}</p>
             <input
               ref={planRef}
-              className="input text-xs"
+              className="sr-only"
               type="file"
               accept=".png,.jpg,.jpeg,.webp,.pdf,.dxf,.dwg,.ifc"
               disabled={uploading}
-              onChange={(e) => void importPlan(e.target.files?.[0] ?? null)}
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                setPlanPickName(file?.name ?? null);
+                void importPlan(file);
+              }}
             />
-            <p className="text-[10px] text-[var(--muted)]">
-              Image / PDF / DXF / DWG / IFC
+            <button
+              type="button"
+              className="btn btn-secondary w-full !text-xs"
+              disabled={uploading}
+              onClick={() => planRef.current?.click()}
+            >
+              {tx("Choose file / 選擇檔案")}
+            </button>
+            <p className="text-[10px] text-[var(--muted)] truncate" title={planPickName ?? undefined}>
+              {planPickName ?? tx("No file chosen / 未選擇檔案")}
             </p>
+            <p className="text-[10px] text-[var(--muted)]">
+              {tx("Image / PDF / DXF / DWG / IFC / 影像／PDF／DXF／DWG／IFC")}
+            </p>
+            {renderCurrentPlanFile()}
+            {renderShowPlanToggle()}
             {underlay && (
               <div>
-                <label className="label">Underlay opacity</label>
+                <label className="label">{tx("Underlay opacity / 底圖透明度")}</label>
                 <input
                   type="range"
                   min={0.1}
@@ -1054,89 +6283,608 @@ export function BuildingEditor({
                 />
               </div>
             )}
+            {underlay?.kind === "pdf" && (underlay.pdfPageCount ?? 0) > 1 && (
+              <div>
+                <label className="label">{tx("PDF page / PDF 頁")}</label>
+                <OfficialMaybeSelect
+                  readOnly={readOnly}
+                  className="select !text-xs"
+                  value={underlay.pageIndex ?? 0}
+                  disabled={uploading}
+                  onChange={(e) => void setPdfUnderlayPage(Number(e.target.value))}>
+                  {Array.from({ length: underlay.pdfPageCount ?? 1 }, (_, i) => (
+                    <option key={i} value={i}>
+                      {tx(`Page ${i + 1} / 第 ${i + 1} 頁`)}
+                    </option>
+                  ))}
+                </OfficialMaybeSelect>
+              </div>
+            )}
+            {underlay?.kind === "pdf" && underlay.rasterDpi && (
+              <p className="text-[10px] text-[#8fa3ad]">
+                {tx(
+                  `Raster ${underlay.sourceWidthPx}×${underlay.sourceHeightPx}px @ ${underlay.rasterDpi} DPI / 光柵 ${underlay.sourceWidthPx}×${underlay.sourceHeightPx}px @ ${underlay.rasterDpi} DPI`
+                )}
+              </p>
+            )}
+            {underlay && officialHasParsedCadLinework(underlay) && (
+              <PlanLayerPanel
+                layerNames={officialCadLayerNames(cadSourceEntities(underlay), planLayerTable(underlay))}
+                hiddenLayers={layerDraftHidden ?? underlay.hiddenLayers ?? []}
+                disabled={uploading}
+                onHiddenLayersChange={setLayerDraftHidden}
+                onApply={() => void applyPlanLayers()}
+              />
+            )}
           </div>
+          )}
 
-          <FalseColorLegend results={activeResults} />
-        </aside>
+          {showConstructionPlan && readOnly && underlay ? (
+            <div className="border-t border-[#3d5563] pt-2 space-y-2">
+              {renderCurrentPlanFile()}
+              {renderShowPlanToggle()}
+              {officialHasParsedCadLinework(underlay) ? (
+                <PlanLayerPanel
+                  layerNames={officialCadLayerNames(cadSourceEntities(underlay), planLayerTable(underlay))}
+                  hiddenLayers={underlay?.hiddenLayers ?? []}
+                  disabled
+                  readOnlyList
+                />
+              ) : null}
+            </div>
+          ) : null}
 
-        {/* Center */}
-        <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["top", "Top"],
-                ["bottom", "Bottom"],
-                ["front", "Front"],
-                ["side", "Side"],
-                ["persp3d", "3D"],
-              ] as const
-            ).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                className={`btn !py-1.5 !px-3 !text-xs ${
-                  viewMode === mode ? "btn-accent" : "btn-secondary"
-                }`}
-                onClick={() =>
-                  patchScene((s) => ({
-                    ...s,
-                    ui: {
-                      ...s.ui,
-                      viewMode: mode as ViewMode,
-                      // Keep last 3D orbit when leaving / returning to persp3d
-                      camera3d: camera3dRef.current ?? s.ui.camera3d ?? null,
-                    },
-                  }))
-                }
-              >
-                {label}
+          <p className="cad-section-title">{tx("Building / 建築")}</p>
+          {showConstructionEditors && !readOnly && (
+            <>
+              <button type="button" className="btn btn-secondary w-full !text-xs" onClick={addStorey}>
+                {tx("Add storey / 新增樓層")}
               </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  data-help-key="tool.copyStorey"
+                  className="btn btn-secondary w-full !text-xs"
+                  onClick={copyStorey}
+                >
+                  {tx("Copy storey / 複製樓層")}
+                </button>
+                <HelpTip helpKey="tool.copyStorey" />
+              </div>
+            </>
+          )}
+          <ul className="space-y-0.5">
+            {scene.storeys.map((st) => (
+              <li key={st.id}>
+                <button
+                  type="button"
+                  className={`cad-tree-btn ${
+                    st.id === scene.ui.activeStoreyId ? "is-storey-active" : ""
+                  }`}
+                  onClick={() =>
+                    patchSceneUi((s) => ({
+                      ...s,
+                      ui: { ...s.ui, activeStoreyId: st.id, activeRoomId: null },
+                    }))
+                  }
+                >
+                  {st.name}{" "}
+                  <span className="text-[#8fa3ad] text-xs">({st.elevationM.toFixed(1)} m)</span>
+                </button>
+                <ul className="ml-2 border-l border-[#3d5563] pl-1">
+                  {scene.rooms
+                    .filter((r) => r.storeyId === st.id)
+                    .map((r) => (
+                      <li key={r.id}>
+                        <button
+                          type="button"
+                          className={`cad-tree-btn text-xs ${
+                            r.id === scene.ui.activeRoomId ? "is-room-active" : ""
+                          }`}
+                          onClick={() =>
+                            patchSceneUi((s) => ({
+                              ...s,
+                              ui: {
+                                ...s.ui,
+                                activeStoreyId: st.id,
+                                activeRoomId: r.id,
+                              },
+                            }))
+                          }
+                        >
+                          {r.name}
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </li>
             ))}
-          </div>
+          </ul>
 
-          {viewport}
-
-          {activeResults && (
-            <div className="panel p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-              <Stat label="Eave" value={`${activeResults.summary.eave.toFixed(0)} lx`} />
-              <Stat
-                label="Emin / Uo"
-                value={`${activeResults.summary.emin.toFixed(0)} / ${activeResults.summary.uo.toFixed(2)}`}
-              />
-              <Stat
-                label="UGR"
-                value={
-                  activeResults.summary.ugr != null
-                    ? activeResults.summary.ugr.toFixed(1)
-                    : "—"
-                }
-              />
-              <Stat
-                label="LPD"
-                value={
-                  activeResults.summary.lpd != null
-                    ? `${activeResults.summary.lpd.toFixed(2)} W/m²`
-                    : "—"
-                }
-              />
+          {showConstructionEditors && activeStorey && (
+            <div className="border-t border-[#3d5563] pt-2 space-y-2">
+              <p className="text-xs font-semibold text-white/95">{activeStorey.name}</p>
+              <label className="label" htmlFor="storeyElevationM">
+                {tx("Elevation (m) / 標高（米）")}
+              </label>
+              <OfficialMaybeInput
+                  readOnly={readOnly}
+                id="storeyElevationM"
+                className="input"
+                type="number"
+                step={0.1}
+                value={activeStorey.elevationM}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  if (!Number.isFinite(next)) return;
+                  applyStoreyMetrics({ elevationM: next });
+                }}
+               />
+              <div className="flex items-center justify-between">
+                <label className="label mb-0" htmlFor="storeyHeightM">
+                  {tx("Storey height (m) / 樓層高度（米）")}
+                </label>
+                <HelpTip helpKey="tool.storeyHeight" />
+              </div>
+              <OfficialMaybeInput
+                  readOnly={readOnly}
+                id="storeyHeightM"
+                className="input"
+                type="number"
+                min={0.5}
+                step={0.1}
+                value={activeStorey.heightM}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  if (!(next >= 0.5)) return;
+                  applyStoreyMetrics({ heightM: next });
+                }}
+               />
             </div>
           )}
 
-          <div className="panel overflow-hidden">
-            <div className="px-4 py-3 border-b border-[var(--line)] flex justify-between">
-              <h2 className="font-semibold text-sm">Fixtures in project</h2>
-              <span className="text-xs text-[var(--muted)]">
-                {scene.instances.length} placed
-              </span>
+          {showConstructionEditors && (
+          <div className="border-t border-[#3d5563] pt-2 space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="label mb-0" htmlFor="buildingRoomHeightMm">
+                {tx("Room height (mm) / 房間高度（毫米）")}
+              </label>
+              <HelpTip helpKey="tool.roomHeight" />
             </div>
-            <table className="w-full text-sm">
-              <thead className="bg-[#eef3f6] text-left text-xs text-[var(--muted)]">
+            <OfficialMaybeInput
+                  readOnly={readOnly}
+              id="buildingRoomHeightMm"
+              className="input"
+              type="number"
+              min={500}
+              step={100}
+              data-help-key="tool.roomHeight"
+              value={roomHeightMm}
+              onChange={(e) => applyRoomHeightMm(e.target.value)}
+             />
+          </div>
+          )}
+
+          {showConstructionTools && (
+          <div className="border-t border-[#3d5563] pt-2 space-y-2">
+            <h3 className="font-semibold text-sm text-white/95">{tx("Tools / 工具")}</h3>
+            {(
+              [
+                ["select", "Select / move / 選取／移動", null, IconSelect] as const,
+                ["drawRoom", "Draw room / 畫房", "tool.drawRoom", IconDrawRoom] as const,
+                ["drawStoreyContour", "Draw storey contour / 樓層輪廓", "tool.drawStoreyContour", IconDrawRoom] as const,
+                ["addWindow", "Add window / 加窗", "tool.addWindow", IconAddWindow] as const,
+                ["addDoor", "Add door / 加門", "tool.addDoor", IconAddDoor] as const,
+                ["addSkylight", "Add skylight / 加天窗", "tool.addSkylight", IconAddSkylight] as const,
+                ["calibrate", "Calibrate scale / 校正比例", null, IconCalibrate] as const,
+              ] as const
+            ).map(([tool, label, helpKey, Icon]) => (
+              <div key={tool} className="flex items-center gap-1">
+                <button
+                  type="button"
+                  data-help-key={helpKey ?? undefined}
+                  className={`btn w-full !text-xs justify-start ${
+                    scene.ui.tool === tool ? "btn-accent" : "btn-secondary"
+                  }`}
+                  onClick={() => selectEditorTool(tool)}
+                >
+                  <Icon className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx(label)}
+                </button>
+                {helpKey && <HelpTip helpKey={helpKey} />}
+              </div>
+            ))}
+            {!officialDrawRoomAllowed(underlay) && (
+              <p className="text-[10px] text-[var(--muted)]">
+                {tx(UNCALIBRATED_DRAW_ROOM_STATUS)}
+              </p>
+            )}
+            {(scene.ui.tool === "drawRoom" || scene.ui.tool === "drawStoreyContour") &&
+              drawingDraftCornerCount >= 1 && (
+              <div className="space-y-1">
+                <label className="label">
+                  {tx("Curve radius (mm) / 曲線半徑（毫米）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={wallCurveRadiusMm}
+                  onChange={(e) => setWallCurveRadiusMm(e.target.value)}
+                  placeholder={tx("empty = straight / 空白＝直線")}
+                />
+                {(parseLengthToM(wallCurveRadiusMm) ?? 0) > 0 && (
+                  <div
+                    className="grid grid-cols-2 gap-1"
+                    role="group"
+                    aria-label={tx("Bulge side / 凸向")}
+                  >
+                    {([1, -1] as const).map((side) => (
+                      <button
+                        key={side}
+                        type="button"
+                        className={`btn !text-[10px] !px-1 !py-1 ${
+                          wallCurveBulgeSide === side ? "btn-accent" : "btn-secondary"
+                        }`}
+                        aria-pressed={wallCurveBulgeSide === side}
+                        disabled={readOnly}
+                        onClick={() => setWallCurveBulgeSide(side)}
+                      >
+                        {side === 1
+                          ? tx("Bulge left / 向左凸")
+                          : tx("Bulge right / 向右凸")}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "While drawing: enter a radius to make the next wall an arc, then choose Bulge left or Bulge right (relative to the direction from the previous point to the next point; default left). Leave empty for a straight wall. This is not Fillet corner. / 畫圖時：輸入半徑可將下一邊畫成圓弧，再選「向左凸」或「向右凸」（以由上一點指向下一點的方向為準；預設向左凸）。空白則為直線。這不是圓角工具。",
+                  )}
+                </p>
+              </div>
+            )}
+            {scene.ui.tool === "calibrate" && (
+              <div>
+                <label className="label">{tx("Real distance (m) / 實際距離（米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={calibDist}
+                  onChange={(e) => setCalibDist(e.target.value)}
+                 />
+                <p className="text-[10px] text-[var(--muted)] mt-1">
+                  {tx("Click two points on the plan after setting distance. / 設定距離後，在圖則上點兩點。")}
+                </p>
+              </div>
+            )}
+            {scene.ui.tool === "addWindow" && (
+              <div className="space-y-2">
+                <label className="label">{tx("Width (mm) / 寬度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={windowWidthMm}
+                  onChange={(e) => setWindowWidthMm(e.target.value)}
+                />
+                <label className="label">{tx("Height (mm) / 高度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={windowHeightMm}
+                  onChange={(e) => setWindowHeightMm(e.target.value)}
+                />
+                <label className="label">{tx("Sill height (mm) / 窗台高度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={windowSillMm}
+                  onChange={(e) => setWindowSillMm(e.target.value)}
+                />
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(ADD_WINDOW_HINT_STATUS)}
+                </p>
+              </div>
+            )}
+            {scene.ui.tool === "addDoor" && (
+              <div className="space-y-2">
+                <label className="label">{tx("Width (mm) / 寬度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={doorWidthMm}
+                  onChange={(e) => setDoorWidthMm(e.target.value)}
+                />
+                <label className="label">{tx("Height (mm) / 高度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={doorHeightMm}
+                  onChange={(e) => setDoorHeightMm(e.target.value)}
+                />
+                <label className="label">{tx("Threshold (mm) / 門檻高度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={doorThresholdMm}
+                  onChange={(e) => setDoorThresholdMm(e.target.value)}
+                />
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(ADD_DOOR_HINT_STATUS)}
+                </p>
+              </div>
+            )}
+            <div className="pt-2 space-y-2" data-construction-automation="">
+              <h3 className="font-semibold text-sm text-white/95">{tx("Automation / 自動化")}</h3>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  data-help-key="tool.createRoomsFromDxf"
+                  className="btn btn-secondary w-full !text-xs justify-start"
+                  disabled={!officialCanCreateRoomsFromDxf(underlay)}
+                  onClick={() => void createRoomsFromDxf()}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Create rooms from DXF / 從 DXF 建立房間")}
+                </button>
+                <HelpTip helpKey="tool.createRoomsFromDxf" />
+              </div>
+              {officialCanShowCreateStoreyContourFromPlan(underlay) && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  data-help-key="tool.createStoreyContourFromPlan"
+                  className="btn btn-secondary w-full !text-xs justify-start"
+                  onClick={() => void createStoreyContourFromPlan()}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Create from plan / 從圖則建立")}
+                </button>
+                <HelpTip helpKey="tool.createStoreyContourFromPlan" />
+              </div>
+              )}
+            </div>
+            <details
+              className="pt-2 space-y-2"
+              data-more-room-tools=""
+              open={moreRoomToolsOpen || booleanPick.active || distributePick.active || filletPick.active || filletAllPick.active}
+              onToggle={(e) => setMoreRoomToolsOpen((e.target as HTMLDetailsElement).open)}
+            >
+              <summary className="cursor-pointer text-xs font-semibold text-white/95">
+                {tx("More room tools / 更多房間工具")}
+              </summary>
+              <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-sm">{tx("Rectangle L×W / 矩形長×寬")}</h3>
+                <HelpTip helpKey="tool.drawRect" />
+              </div>
+              <label className="label">{tx("Length (mm) / 長度（毫米）")}</label>
+              <OfficialMaybeInput
+                  readOnly={readOnly}
+                className="input"
+                value={rectLenMm}
+                onChange={(e) => setRectLenMm(e.target.value)}
+               />
+              <label className="label">{tx("Width (mm) / 寬度（毫米）")}</label>
+              <OfficialMaybeInput
+                  readOnly={readOnly}
+                className="input"
+                value={rectWidMm}
+                onChange={(e) => setRectWidMm(e.target.value)}
+               />
+              <button
+                type="button"
+                data-help-key="tool.drawRect"
+                className="btn btn-secondary w-full !text-xs justify-start"
+                onClick={createRectRoom}
+              >
+                <IconRect className="w-4 h-4 shrink-0 opacity-90" />
+                {tx("Create rectangle / 建立矩形")}
+              </button>
+              <div className="flex items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  data-help-key="tool.unionRooms"
+                  className={`btn w-full !text-xs justify-start ${
+                    booleanPick.active && booleanPick.kind === "union" ? "btn-accent" : "btn-secondary"
+                  }`}
+                  onClick={startUnionRooms}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Union rooms / 聯集房間")}
+                </button>
+                <HelpTip helpKey="tool.unionRooms" />
+              </div>
+              <div className="flex items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  data-help-key="tool.subtractRooms"
+                  className={`btn w-full !text-xs justify-start ${
+                    booleanPick.active && booleanPick.kind === "subtract" ? "btn-accent" : "btn-secondary"
+                  }`}
+                  onClick={startSubtractRooms}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Subtract rooms / 減去房間")}
+                </button>
+                <HelpTip helpKey="tool.subtractRooms" />
+              </div>
+              <div className="flex items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  data-help-key="tool.intersectRooms"
+                  className={`btn w-full !text-xs justify-start ${
+                    booleanPick.active && booleanPick.kind === "intersect" ? "btn-accent" : "btn-secondary"
+                  }`}
+                  onClick={startIntersectRooms}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Intersect rooms / 相交房間")}
+                </button>
+                <HelpTip helpKey="tool.intersectRooms" />
+              </div>
+              <div className="flex items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  data-help-key="tool.xorRooms"
+                  className={`btn w-full !text-xs justify-start ${
+                    booleanPick.active && booleanPick.kind === "xor" ? "btn-accent" : "btn-secondary"
+                  }`}
+                  onClick={startXorRooms}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("XOR rooms / 互斥房間")}
+                </button>
+                <HelpTip helpKey="tool.xorRooms" />
+              </div>
+              <div className="flex items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  data-help-key="tool.alignRooms"
+                  className={`btn w-full !text-xs justify-start ${
+                    booleanPick.active && booleanPick.kind === "align" ? "btn-accent" : "btn-secondary"
+                  }`}
+                  onClick={startAlignRooms}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Align rooms / 對齊房間")}
+                </button>
+                <HelpTip helpKey="tool.alignRooms" />
+              </div>
+              {booleanPick.active && booleanPick.kind === "align" && (
+              <div className="grid grid-cols-3 gap-1">
+                {OFFICIAL_ROOM_ALIGN_AXES.map((axis) => (
+                  <button
+                    key={axis}
+                    type="button"
+                    className={`btn !text-[10px] !px-1 !py-1 ${
+                      alignAxis === axis ? "btn-accent" : "btn-secondary"
+                    }`}
+                    aria-pressed={alignAxis === axis}
+                    onClick={() => setAlignAxis(axis)}
+                  >
+                    {tx(
+                      `${officialRoomAlignAxisLabel(axis)} / ${OFFICIAL_ROOM_ALIGN_AXIS_LABEL_ZH[axis]}`
+                    )}
+                  </button>
+                ))}
+              </div>
+              )}
+              <div className="flex items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  data-help-key="tool.distributeRooms"
+                  className={`btn w-full !text-xs justify-start ${
+                    distributePick.active ? "btn-accent" : "btn-secondary"
+                  }`}
+                  onClick={startDistributeRooms}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Distribute rooms / 均勻分布房間")}
+                </button>
+                <HelpTip helpKey="tool.distributeRooms" />
+              </div>
+              {distributePick.active && (
+              <div className="grid grid-cols-2 gap-1">
+                {OFFICIAL_ROOM_DISTRIBUTE_AXES.map((axis) => (
+                  <button
+                    key={axis}
+                    type="button"
+                    className={`btn !text-[10px] !px-1 !py-1 ${
+                      distributeAxis === axis ? "btn-accent" : "btn-secondary"
+                    }`}
+                    aria-pressed={distributeAxis === axis}
+                    onClick={() => setDistributeAxis(axis)}
+                  >
+                    {tx(
+                      `${officialRoomDistributeAxisLabel(axis)} / ${OFFICIAL_ROOM_DISTRIBUTE_AXIS_LABEL_ZH[axis]}`
+                    )}
+                  </button>
+                ))}
+              </div>
+              )}
+              <div className="flex items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  data-help-key="tool.filletCorner"
+                  className={`btn w-full !text-xs justify-start ${
+                    filletPick.active ? "btn-accent" : "btn-secondary"
+                  }`}
+                  onClick={startFilletCorner}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Fillet corner / 圓角")}
+                </button>
+                <HelpTip helpKey="tool.filletCorner" />
+              </div>
+              <div className="flex items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  data-help-key="tool.filletAllCorners"
+                  className={`btn w-full !text-xs justify-start ${
+                    filletAllPick.active ? "btn-accent" : "btn-secondary"
+                  }`}
+                  onClick={startFilletAllCorners}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Fillet all corners / 全部圓角")}
+                </button>
+                <HelpTip helpKey="tool.filletAllCorners" />
+              </div>
+              {(filletPick.active || filletAllPick.active) && (
+                <>
+              <label className="label">{tx("Radius (mm) / 半徑（毫米）")}</label>
+              <OfficialMaybeInput
+                  readOnly={readOnly}
+                className="input"
+                value={filletRadiusMm}
+                onChange={(e) => setFilletRadiusMm(e.target.value)}
+               />
+                </>
+              )}
+              </div>
+            </details>
+          </div>
+          )}
+
+          </>
+          )}
+          </>
+          )}
+        </aside>
+        )}
+
+        <section className="cad-center">
+          <div className="cad-viewport-wrap">
+            {viewport}
+          </div>
+
+          {showFixturesTable && (
+          <div
+            className={
+              chromeMin.fixtures
+                ? "cad-fixtures-panel cad-fixtures-panel--minimized"
+                : "cad-fixtures-panel"
+            }
+            data-fixtures-in-project=""
+          >
+            <div className="cad-chrome-panel-bar">
+              <p className="cad-section-title">{tx("Fixtures in project / 專案燈具")} ({scene.instances.length})</p>
+              <EditorChromeToggle
+                panel="fixtures"
+                minimized={chromeMin.fixtures}
+                onToggle={() => setChromePanelMinimized("fixtures", !chromeMin.fixtures)}
+              />
+            </div>
+            {!chromeMin.fixtures && (
+            <div className="shrink-0 px-2 pb-2 max-h-40 overflow-auto">
+            <table className="cad-fixtures-table">
+              <thead>
                 <tr>
-                  <th className="p-2">#</th>
-                  <th className="p-2">Name</th>
-                  <th className="p-2">Room</th>
-                  <th className="p-2">Pos</th>
-                  <th className="p-2" />
+                  <th>#</th>
+                  <th>{tx("Name / 名稱")}</th>
+                  <th>{tx("Room / 房間")}</th>
+                  <th>{tx("Pos / 位置")}</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -1145,118 +6893,2501 @@ export function BuildingEditor({
                   return (
                     <tr
                       key={inst.instanceId}
-                      className={`border-t border-[var(--line)] cursor-pointer ${
-                        inst.instanceId === selectedId ? "bg-orange-50" : ""
+                      className={`cursor-pointer ${
+                        inst.instanceId === selectedId ? "is-selected" : ""
                       }`}
                       onClick={() => setSelectedId(inst.instanceId)}
                     >
-                      <td className="p-2">{idx + 1}</td>
-                      <td className="p-2">{inst.name}</td>
-                      <td className="p-2">{room?.name ?? "—"}</td>
-                      <td className="p-2 text-xs tabular-nums">
+                      <td>{idx + 1}</td>
+                      <td>{inst.name}</td>
+                      <td>{room?.name ?? "—"}</td>
+                      <td className="tabular-nums text-[#8fa3ad]">
                         {inst.position.x.toFixed(1)}, {inst.position.y.toFixed(1)},{" "}
                         {inst.position.z.toFixed(1)}
                       </td>
-                      <td className="p-2 text-right">
-                        <button
-                          type="button"
-                          className="text-xs text-red-700"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            patchScene((s) => ({
-                              ...s,
-                              instances: s.instances.filter(
-                                (i) => i.instanceId !== inst.instanceId
-                              ),
-                            }));
-                            if (selectedId === inst.instanceId) setSelectedId(null);
-                          }}
-                        >
-                          Remove
-                        </button>
+                      <td className="text-right">
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            className="text-xs text-[#f5a5a5]"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeInstance(inst.instanceId);
+                            }}
+                          >
+                            {tx("Remove / 移除")}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
                 })}
                 {!scene.instances.length && (
                   <tr>
-                    <td colSpan={5} className="p-4 text-[var(--muted)]">
-                      Drag fixtures from the list onto a room.
+                    <td colSpan={5} className="text-[#8fa3ad] py-2">
+                      {readOnly
+                        ? tx("No fixtures in this project. / 此專案沒有燈具。")
+                        : tx("Drag fixtures from the library onto a room. / 請從圖庫把燈具拖入房間。")}
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
-          </div>
-        </div>
-
-        {/* Right: fixtures */}
-        <aside className="panel p-4 space-y-3 self-start max-h-[85vh] overflow-y-auto">
-          <h2 className="font-semibold">Fixture library</h2>
-          <div className="space-y-2 rounded border border-dashed border-[var(--line)] p-3">
-            <label className="label">Upload IES / LDT</label>
-            <input
-              ref={fileRef}
-              className="input text-xs"
-              type="file"
-              accept=".ies,.ldt"
-              disabled={uploading}
-              onChange={(e) => void onUploadPhotometry(e.target.files?.[0] ?? null)}
-            />
-            <p className="text-[10px] text-[var(--muted)]">
-              Adds to list only — drag to place on the plan.
-            </p>
-          </div>
-
-          <div>
-            <label className="label">Add from org library</label>
-            <select
-              className="select"
-              defaultValue=""
-              onChange={(e) => {
-                addFromLibrary(e.target.value);
-                e.target.value = "";
-              }}
-            >
-              <option value="">Select…</option>
-              {library.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <ul className="space-y-2">
-            {projectFixtures.map((lum) => (
-              <li
-                key={lum.id}
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData("application/x-luxsim-luminaire", lum.id);
-                  e.dataTransfer.effectAllowed = "copy";
-                }}
-                className="border border-[var(--line)] p-2 bg-white cursor-grab active:cursor-grabbing"
-              >
-                <div className="text-sm font-medium">{lum.name}</div>
-                <div className="text-[10px] text-[var(--muted)] mb-1">
-                  {lum.lumens ? Math.round(lum.lumens) : "—"} lm ·{" "}
-                  {lum.watts ? Math.round(lum.watts) : "—"} W · drag to plan
-                </div>
-                {photoCache[lum.id] && (
-                  <PolarPreview photo={photoCache[lum.id]!} size={120} />
-                )}
-              </li>
-            ))}
-            {!projectFixtures.length && (
-              <li className="text-xs text-[var(--muted)]">No fixtures in project yet.</li>
+            </div>
             )}
-          </ul>
+          </div>
+          )}
+        </section>
 
-          {selected && (
-            <div className="border-t border-[var(--line)] pt-3 space-y-2">
-              <p className="text-xs uppercase text-[var(--muted)]">Selected</p>
-              <input
+        {showRightRail && showReviewRails && (
+        <aside
+          className="cad-right space-y-2"
+          data-cad-right-rail=""
+          data-minimized={chromeMin.right ? "true" : undefined}
+        >
+          <div className="cad-chrome-panel-bar">
+            <EditorChromeToggle
+              panel="right"
+              minimized={chromeMin.right}
+              onToggle={() => setChromePanelMinimized("right", !chromeMin.right)}
+            />
+          </div>
+          {!chromeMin.right && (
+          <>
+          {showRightIsolines && (
+            <details className="cad-props-card isoline-levels-panel" data-isoline-levels-panel="">
+              <summary className="cursor-pointer text-xs font-semibold">{tx("Isoline levels / 等照度線數值")}</summary>
+              <IsolineLevelsControls
+                className="mt-2"
+                settings={isolineSettings}
+                enabled
+                readOnly={readOnly}
+                hideHeading
+                onCommit={commitIsolineSettings}
+                onInvalid={setStatus}
+              />
+            </details>
+          )}
+          {(showRightConstructionRoom || showRightWindow || showRightDoor || showRightSkylight || showRightCalculationRoom || showRightFixtureProps) && (
+            <p className="cad-section-title">{tx("Properties / 屬性")}</p>
+          )}
+          {showRightWindow && selectedWindow && (
+            <OfficialWindowPanel
+              window={selectedWindow}
+              scene={scene}
+              readOnly={readOnly}
+              onChange={updateSelectedWindow}
+              onDelete={() => deleteWindowById(selectedWindow.id)}
+            />
+          )}
+          {showRightDoor && selectedDoor && (
+            <OfficialDoorPanel
+              door={selectedDoor}
+              scene={scene}
+              readOnly={readOnly}
+              onChange={updateSelectedDoor}
+              onDelete={() => deleteDoorById(selectedDoor.id)}
+            />
+          )}
+          {showRightSkylight && selectedSkylight && (
+            <OfficialSkylightPanel
+              skylight={selectedSkylight}
+              scene={scene}
+              readOnly={readOnly}
+              onChange={updateSelectedSkylight}
+              onDelete={() => deleteSkylightById(selectedSkylight.id)}
+            />
+          )}
+          {showRightConstructionRoom && !showRightWindow && !showRightDoor && !showRightSkylight && (
+            <div className="cad-props-card space-y-2" data-construction-room-props="">
+              <p className="text-xs font-semibold">{activeRoom.name}</p>
+              <div className="flex items-center justify-between">
+                <label className="label mb-0" htmlFor="roomHeightMm">
+                  {tx("Height (mm) / 高度（毫米）")}
+                </label>
+                <HelpTip helpKey="tool.roomHeight" />
+              </div>
+              <OfficialMaybeInput
+                  readOnly={readOnly}
+                id="roomHeightMm"
+                className="input"
+                type="number"
+                min={500}
+                step={100}
+                data-help-key="tool.roomHeight"
+                value={roomHeightMm}
+                onChange={(e) => applyRoomHeightMm(e.target.value)}
+               />
+              <p className="label mb-0">{tx("Area / 面積")}</p>
+              <p className="text-sm tabular-nums">{formatAreaM2(roomAreaM2(activeRoom))}</p>
+              <p className="label mb-0">{tx("Origin (first corner) / 原點（第一角點）")}</p>
+              <p className="text-sm tabular-nums">{formatOriginMetres(activeRoom.polygon[0])}</p>
+              {shouldShowBoundingMin(activeRoom.polygon[0], roomBounds(activeRoom)) && (
+                <>
+                  <p className="label mb-0">{tx("Bounding min / 外接矩形最小點")}</p>
+                  <p className="text-sm tabular-nums">
+                    {formatMetresXy(roomBounds(activeRoom).minX, roomBounds(activeRoom).minY)}
+                  </p>
+                </>
+              )}
+              {(["floor", "ceiling", "walls"] as const).map((face) => (
+                <div key={face}>
+                  <label className="label">
+                    {tx(
+                      face === "floor"
+                        ? "ρ floor / ρ 地面"
+                        : face === "ceiling"
+                          ? "ρ ceiling / ρ 天花"
+                          : "ρ walls / ρ 牆面"
+                    )}
+                  </label>
+                  <OfficialMaybeInput
+                  readOnly={readOnly}
+                    className="input"
+                    type="number"
+                    step={0.05}
+                    min={0}
+                    max={1}
+                    value={activeRoom.reflectance[face]}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (!Number.isFinite(v)) return;
+                      const rho = clampReflectance(v);
+                      patchScene((s) => ({
+                        ...s,
+                        rooms: s.rooms.map((r) =>
+                          r.id === activeRoom.id
+                            ? {
+                                ...r,
+                                reflectance: { ...r.reflectance, [face]: rho },
+                              }
+                            : r
+                        ),
+                      }));
+                    }}
+                   />
+                </div>
+              ))}
+            </div>
+          )}
+          {showRightCalculationRoom && (
+            <div className="cad-props-card space-y-2" data-calculation-room-props="">
+              <p className="text-xs font-semibold">{activeRoom.name}</p>
+              {!readOnly && (
+                <>
+                <details
+                  className="calc-props-group space-y-2"
+                  data-calc-props-group="taskAreas"
+                  open={calcPropsOpen === "taskAreas"}
+                  onToggle={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const nextOpen = (e.target as HTMLDetailsElement).open;
+                    setCalcPropsOpen((prev) => {
+                      if (nextOpen) return "taskAreas";
+                      return prev === "taskAreas" ? null : prev;
+                    });
+                  }}
+                >
+                  <summary className="cursor-pointer text-xs font-semibold">{tx("Task areas / 作業區")}</summary>
+                  <div className="space-y-2 pt-1">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-help-key="tool.drawTaskArea"
+                      className={`btn w-full !text-xs justify-start ${
+                        scene.ui.tool === "drawTaskArea" ? "btn-accent" : "btn-secondary"
+                      }`}
+                      onClick={() => selectEditorTool("drawTaskArea")}
+                    >
+                      <IconDrawTaskArea className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Draw task area / 畫作業區")}
+                    </button>
+                    <HelpTip helpKey="tool.drawTaskArea" />
+                  </div>
+                  <p className="text-[10px] text-[var(--muted)]">
+                    {tx(
+                      "Task areas use this room’s workplane height. / 作業區使用此房工作面高度。"
+                    )}
+                  </p>
+                  {activeRoomTaskAreas.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="label mb-0">{tx("Task areas / 作業區")}</p>
+                      {activeRoomTaskAreas.map((task) => {
+                        const selected = task.id === selectedTaskAreaId;
+                        return (
+                          <button
+                            key={task.id}
+                            type="button"
+                            className={`btn w-full !text-xs justify-start ${
+                              selected ? "btn-accent" : "btn-secondary"
+                            }`}
+                            onClick={() => setSelectedTaskAreaId(task.id)}
+                          >
+                            {task.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {selectedTaskArea && selectedTaskArea.roomId === activeRoom.id && (
+                    <div className="space-y-1">
+                      <label className="label">{tx("Task area name / 作業區名稱")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={selectedTaskArea.name}
+                        onChange={(e) => renameSelectedTaskArea(e.target.value)}
+                        onBlur={endCoalesce}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteTaskAreaById(selectedTaskArea.id)}
+                      >
+                        {tx("Delete task area / 刪除作業區")}
+                      </button>
+                    </div>
+                  )}
+                  </div>
+                </details>
+                <details
+                  className="calc-props-group space-y-2"
+                  data-calc-props-group="calcSurfaces"
+                  open={calcPropsOpen === "calcSurfaces"}
+                  onToggle={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const nextOpen = (e.target as HTMLDetailsElement).open;
+                    setCalcPropsOpen((prev) => {
+                      if (nextOpen) return "calcSurfaces";
+                      return prev === "calcSurfaces" ? null : prev;
+                    });
+                  }}
+                >
+                  <summary className="cursor-pointer text-xs font-semibold">{tx("Calculation surfaces / 計算面")}</summary>
+                  <div className="space-y-2 pt-1">
+                  <div className="flex items-center gap-1 pt-1">
+                    <button
+                      type="button"
+                      data-help-key="tool.drawCalcSurface"
+                      className={`btn w-full !text-xs justify-start ${
+                        scene.ui.tool === "drawCalcSurface" ? "btn-accent" : "btn-secondary"
+                      }`}
+                      onClick={() => selectEditorTool("drawCalcSurface")}
+                    >
+                      <IconDrawCalcSurface className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Draw calculation surface / 畫計算面")}
+                    </button>
+                    <HelpTip helpKey="tool.drawCalcSurface" />
+                  </div>
+                  <label className="label mb-0">{tx("Surface height (mm) / 計算面高度（毫米）")}</label>
+                  <OfficialMaybeInput
+                    readOnly={readOnly}
+                    className="input"
+                    value={
+                      selectedCalcSurface && selectedCalcSurface.roomId === activeRoom.id
+                        ? String(Math.round(mToMm(selectedCalcSurface.heightM)))
+                        : calcSurfaceHeightMm
+                    }
+                    onChange={(e) => {
+                      if (selectedCalcSurface && selectedCalcSurface.roomId === activeRoom.id) {
+                        setSelectedCalcSurfaceHeightFromMm(e.target.value);
+                      } else {
+                        setCalcSurfaceHeightMm(e.target.value);
+                      }
+                    }}
+                    onBlur={endCoalesce}
+                  />
+                  <p className="text-[10px] text-[var(--muted)]">
+                    {tx(
+                      "Horizontal surface; height 0–room height. Normal faces up. / 水平面；高度 0–房間高度。法線向上。"
+                    )}
+                  </p>
+                  {activeRoomCalcSurfaces.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="label mb-0">{tx("Calculation surfaces / 計算面")}</p>
+                      {activeRoomCalcSurfaces.map((surface) => {
+                        const selected = surface.id === selectedCalcSurfaceId;
+                        return (
+                          <button
+                            key={surface.id}
+                            type="button"
+                            className={`btn w-full !text-xs justify-start ${
+                              selected ? "btn-accent" : "btn-secondary"
+                            }`}
+                            onClick={() => {
+                              setSelectedCalcSurfaceId(surface.id);
+                              setSelectedTaskAreaId(null);
+                              setCalcSurfaceHeightMm(String(Math.round(mToMm(surface.heightM))));
+                            }}
+                          >
+                            {surface.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {selectedCalcSurface && selectedCalcSurface.roomId === activeRoom.id && (
+                    <div className="space-y-1">
+                      <label className="label">{tx("Calculation surface name / 計算面名稱")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={selectedCalcSurface.name}
+                        onChange={(e) => renameSelectedCalcSurface(e.target.value)}
+                        onBlur={endCoalesce}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteCalcSurfaceById(selectedCalcSurface.id)}
+                      >
+                        {tx("Delete calculation surface / 刪除計算面")}
+                      </button>
+                    </div>
+                  )}
+
+                  </div>
+                </details>
+                <details
+                  className="calc-props-group space-y-2"
+                  data-calc-props-group="vertical"
+                  open={calcPropsOpen === "vertical"}
+                  onToggle={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const nextOpen = (e.target as HTMLDetailsElement).open;
+                    setCalcPropsOpen((prev) => {
+                      if (nextOpen) return "vertical";
+                      return prev === "vertical" ? null : prev;
+                    });
+                  }}
+                >
+                  <summary className="cursor-pointer text-xs font-semibold">{tx("Vertical calculation surfaces / 垂直計算面")}</summary>
+                  <div className="space-y-2 pt-1">
+                  <div className="flex items-center gap-1 pt-1">
+                    <button
+                      type="button"
+                      data-help-key="tool.drawVerticalCalcSurface"
+                      className={`btn w-full !text-xs justify-start ${
+                        scene.ui.tool === "drawVerticalCalcSurface" ? "btn-accent" : "btn-secondary"
+                      }`}
+                      onClick={() => selectEditorTool("drawVerticalCalcSurface")}
+                    >
+                      <IconDrawVerticalCalcSurface className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Draw vertical calculation surface / 繪製垂直計算面")}
+                    </button>
+                    <HelpTip helpKey="tool.drawVerticalCalcSurface" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="label mb-0">{tx("Bottom (mm) / 底（毫米）")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={
+                          selectedVerticalCalcSurface &&
+                          selectedVerticalCalcSurface.roomId === activeRoom.id
+                            ? String(Math.round(mToMm(selectedVerticalCalcSurface.bottomM)))
+                            : verticalCalcBottomMm
+                        }
+                        onChange={(e) => {
+                          const top =
+                            selectedVerticalCalcSurface &&
+                            selectedVerticalCalcSurface.roomId === activeRoom.id
+                              ? String(Math.round(mToMm(selectedVerticalCalcSurface.topM)))
+                              : verticalCalcTopMm;
+                          if (
+                            selectedVerticalCalcSurface &&
+                            selectedVerticalCalcSurface.roomId === activeRoom.id
+                          ) {
+                            setSelectedVerticalCalcHeightsFromMm(e.target.value, top);
+                          } else {
+                            setVerticalCalcBottomMm(e.target.value);
+                          }
+                        }}
+                        onBlur={endCoalesce}
+                      />
+                    </div>
+                    <div>
+                      <label className="label mb-0">{tx("Top (mm) / 頂（毫米）")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={
+                          selectedVerticalCalcSurface &&
+                          selectedVerticalCalcSurface.roomId === activeRoom.id
+                            ? String(Math.round(mToMm(selectedVerticalCalcSurface.topM)))
+                            : verticalCalcTopMm
+                        }
+                        onChange={(e) => {
+                          const bottom =
+                            selectedVerticalCalcSurface &&
+                            selectedVerticalCalcSurface.roomId === activeRoom.id
+                              ? String(Math.round(mToMm(selectedVerticalCalcSurface.bottomM)))
+                              : verticalCalcBottomMm;
+                          if (
+                            selectedVerticalCalcSurface &&
+                            selectedVerticalCalcSurface.roomId === activeRoom.id
+                          ) {
+                            setSelectedVerticalCalcHeightsFromMm(bottom, e.target.value);
+                          } else {
+                            setVerticalCalcTopMm(e.target.value);
+                          }
+                        }}
+                        onBlur={endCoalesce}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-[var(--muted)]">
+                    {tx(
+                      "Open plan line; bottom–top 0–room height. Normal into room. / 開放平面線；底–頂 0–房間高度。法線朝室內。"
+                    )}
+                  </p>
+                  {activeRoomVerticalCalcSurfaces.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="label mb-0">{tx("Vertical calculation surfaces / 垂直計算面")}</p>
+                      {activeRoomVerticalCalcSurfaces.map((surface) => {
+                        const selected = surface.id === selectedVerticalCalcSurfaceId;
+                        return (
+                          <button
+                            key={surface.id}
+                            type="button"
+                            className={`btn w-full !text-xs justify-start ${
+                              selected ? "btn-accent" : "btn-secondary"
+                            }`}
+                            onClick={() => {
+                              setSelectedVerticalCalcSurfaceId(surface.id);
+                              setSelectedCalcSurfaceId(null);
+                              setSelectedTaskAreaId(null);
+                              setVerticalCalcBottomMm(String(Math.round(mToMm(surface.bottomM))));
+                              setVerticalCalcTopMm(String(Math.round(mToMm(surface.topM))));
+                            }}
+                          >
+                            {surface.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {selectedVerticalCalcSurface &&
+                    selectedVerticalCalcSurface.roomId === activeRoom.id && (
+                    <div className="space-y-1">
+                      <label className="label">{tx("Vertical calculation surface name / 垂直計算面名稱")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={selectedVerticalCalcSurface.name}
+                        onChange={(e) => renameSelectedVerticalCalcSurface(e.target.value)}
+                        onBlur={endCoalesce}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteVerticalCalcSurfaceById(selectedVerticalCalcSurface.id)}
+                      >
+                        {tx("Delete vertical calculation surface / 刪除垂直計算面")}
+                      </button>
+                    </div>
+                  )}
+
+                  </div>
+                </details>
+                <details
+                  className="calc-props-group space-y-2"
+                  data-calc-props-group="tilted"
+                  open={calcPropsOpen === "tilted"}
+                  onToggle={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const nextOpen = (e.target as HTMLDetailsElement).open;
+                    setCalcPropsOpen((prev) => {
+                      if (nextOpen) return "tilted";
+                      return prev === "tilted" ? null : prev;
+                    });
+                  }}
+                >
+                  <summary className="cursor-pointer text-xs font-semibold">{tx("Tilted calculation surfaces / 傾斜計算面")}</summary>
+                  <div className="space-y-2 pt-1">
+                  <div className="flex items-center gap-1 pt-1">
+                    <button
+                      type="button"
+                      data-help-key="tool.drawTiltedCalcSurface"
+                      className={`btn w-full !text-xs justify-start ${
+                        scene.ui.tool === "drawTiltedCalcSurface" ? "btn-accent" : "btn-secondary"
+                      }`}
+                      onClick={() => selectEditorTool("drawTiltedCalcSurface")}
+                    >
+                      <IconDrawTiltedCalcSurface className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Draw tilted calculation surface / 繪製傾斜計算面")}
+                    </button>
+                    <HelpTip helpKey="tool.drawTiltedCalcSurface" />
+                  </div>
+                  <label className="label mb-0">{tx("Reference height (mm) / 參考高度（毫米）")}</label>
+                  <OfficialMaybeInput
+                    readOnly={readOnly}
+                    className="input"
+                    value={
+                      selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                        ? String(Math.round(mToMm(selectedTiltedCalcSurface.heightM)))
+                        : tiltedCalcHeightMm
+                    }
+                    onChange={(e) => {
+                      const tilt =
+                        selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                          ? String(selectedTiltedCalcSurface.tiltDeg)
+                          : tiltedCalcTiltDeg;
+                      const heading =
+                        selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                          ? String(selectedTiltedCalcSurface.headingDeg)
+                          : tiltedCalcHeadingDeg;
+                      if (selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id) {
+                        setSelectedTiltedCalcPlaneFromFields(e.target.value, tilt, heading);
+                      } else {
+                        setTiltedCalcHeightMm(e.target.value);
+                      }
+                    }}
+                    onBlur={endCoalesce}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="label mb-0">{tx("Tilt (°) / 傾角（度）")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={
+                          selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                            ? String(selectedTiltedCalcSurface.tiltDeg)
+                            : tiltedCalcTiltDeg
+                        }
+                        onChange={(e) => {
+                          const height =
+                            selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                              ? String(Math.round(mToMm(selectedTiltedCalcSurface.heightM)))
+                              : tiltedCalcHeightMm;
+                          const heading =
+                            selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                              ? String(selectedTiltedCalcSurface.headingDeg)
+                              : tiltedCalcHeadingDeg;
+                          if (selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id) {
+                            setSelectedTiltedCalcPlaneFromFields(height, e.target.value, heading);
+                          } else {
+                            setTiltedCalcTiltDeg(e.target.value);
+                          }
+                        }}
+                        onBlur={endCoalesce}
+                      />
+                    </div>
+                    <div>
+                      <label className="label mb-0">{tx("Heading (°) / 坡向（度）")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={
+                          selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                            ? String(selectedTiltedCalcSurface.headingDeg)
+                            : tiltedCalcHeadingDeg
+                        }
+                        onChange={(e) => {
+                          const height =
+                            selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                              ? String(Math.round(mToMm(selectedTiltedCalcSurface.heightM)))
+                              : tiltedCalcHeightMm;
+                          const tilt =
+                            selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id
+                              ? String(selectedTiltedCalcSurface.tiltDeg)
+                              : tiltedCalcTiltDeg;
+                          if (selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id) {
+                            setSelectedTiltedCalcPlaneFromFields(height, tilt, e.target.value);
+                          } else {
+                            setTiltedCalcHeadingDeg(e.target.value);
+                          }
+                        }}
+                        onBlur={endCoalesce}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-[var(--muted)]">
+                    {tx(
+                      "Tilted plane; height 0–room height; tilt 0–89°; heading 0°=+Y CW. / 傾斜面；高度 0–房間高度；傾角 0–89°；坡向 0°=+Y 順時針。"
+                    )}
+                  </p>
+                  {activeRoomTiltedCalcSurfaces.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="label mb-0">{tx("Tilted calculation surfaces / 傾斜計算面")}</p>
+                      {activeRoomTiltedCalcSurfaces.map((surface) => {
+                        const selected = surface.id === selectedTiltedCalcSurfaceId;
+                        return (
+                          <button
+                            key={surface.id}
+                            type="button"
+                            className={`btn w-full !text-xs justify-start ${
+                              selected ? "btn-accent" : "btn-secondary"
+                            }`}
+                            onClick={() => {
+                              setSelectedTiltedCalcSurfaceId(surface.id);
+                              setSelectedCalcSurfaceId(null);
+                              setSelectedVerticalCalcSurfaceId(null);
+                              setSelectedTaskAreaId(null);
+                              setTiltedCalcHeightMm(String(Math.round(mToMm(surface.heightM))));
+                              setTiltedCalcTiltDeg(String(surface.tiltDeg));
+                              setTiltedCalcHeadingDeg(String(surface.headingDeg));
+                            }}
+                          >
+                            {surface.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {selectedTiltedCalcSurface && selectedTiltedCalcSurface.roomId === activeRoom.id && (
+                    <div className="space-y-1">
+                      <label className="label">{tx("Tilted calculation surface name / 傾斜計算面名稱")}</label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        className="input"
+                        value={selectedTiltedCalcSurface.name}
+                        onChange={(e) => renameSelectedTiltedCalcSurface(e.target.value)}
+                        onBlur={endCoalesce}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteTiltedCalcSurfaceById(selectedTiltedCalcSurface.id)}
+                      >
+                        {tx("Delete tilted calculation surface / 刪除傾斜計算面")}
+                      </button>
+                    </div>
+                  )}
+                  </div>
+                </details>
+                </>
+              )}
+              <details
+                className="calc-props-group space-y-2"
+                data-calc-props-group="workplane"
+                open={calcPropsOpen === "workplane"}
+                onToggle={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const nextOpen = (e.target as HTMLDetailsElement).open;
+                  setCalcPropsOpen((prev) => {
+                    if (nextOpen) return "workplane";
+                    return prev === "workplane" ? null : prev;
+                  });
+                }}
+              >
+                <summary className="cursor-pointer text-xs font-semibold">{tx("Workplane / 工作面")}</summary>
+                <div className="space-y-2 pt-1">
+              <p className="label mb-0">{tx("Area / 面積")}</p>
+              <p className="text-sm tabular-nums">{formatAreaM2(roomAreaM2(activeRoom))}</p>
+              <div className="flex items-center justify-between gap-2">
+                <label className="label mb-0">{tx("Workplane (m) / 工作面（米）")}</label>
+                <label className="flex items-center gap-1 text-[11px] text-[var(--muted)]">
+                  <input
+                    type="checkbox"
+                    checked={showWorkplane}
+                    onChange={(e) =>
+                      patchSceneUi((s) => ({
+                        ...s,
+                        ui: { ...s.ui, showWorkplane: e.target.checked },
+                      }))
+                    }
+                    data-show-workplane=""
+                  />
+                  {tx("Show / 顯示")}
+                </label>
+              </div>
+              <OfficialMaybeInput
+                  readOnly={readOnly}
+                className="input"
+                type="number"
+                step={0.05}
+                min={0}
+                max={Math.max(0, activeRoom.heightM - WORKPLANE_CLEARANCE_M)}
+                value={activeRoom.workplaneHeightM}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  if (!Number.isFinite(next)) return;
+                  const heightM = clampWorkplaneHeightM(next, activeRoom.heightM);
+                  patchScene((s) => ({
+                    ...s,
+                    rooms: s.rooms.map((r) =>
+                      r.id === activeRoom.id ? { ...r, workplaneHeightM: heightM } : r
+                    ),
+                  }));
+                }}
+               />
+              <label className="label">{tx("Grid spacing (m) / 網格間距（米）")}</label>
+              <OfficialMaybeInput
+                  readOnly={readOnly}
+                className="input"
+                type="number"
+                step={0.1}
+                min={GRID_SPACING_MIN_M}
+                max={GRID_SPACING_MAX_M}
+                value={activeRoom.calc.gridSpacing}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (!Number.isFinite(v)) return;
+                  const spacing = clampGridSpacingM(v);
+                  patchScene((s) => ({
+                    ...s,
+                    rooms: s.rooms.map((r) =>
+                      r.id === activeRoom.id
+                        ? { ...r, calc: { ...r.calc, gridSpacing: spacing } }
+                        : r
+                    ),
+                  }));
+                }}
+               />
+                </div>
+              </details>
+              <details
+                className="calc-props-group space-y-2"
+                data-calc-props-group="maintenance"
+                open={calcPropsOpen === "maintenance"}
+                onToggle={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const nextOpen = (e.target as HTMLDetailsElement).open;
+                  setCalcPropsOpen((prev) => {
+                    if (nextOpen) return "maintenance";
+                    return prev === "maintenance" ? null : prev;
+                  });
+                }}
+              >
+                <summary className="cursor-pointer text-xs font-semibold">{tx("Maintenance factor / 維護係數")}</summary>
+                <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between gap-1">
+                <label className="label mb-0">{tx("Maintenance factor (CIE 97) / 維護係數（CIE 97）")}</label>
+                <HelpTip helpKey="room.maintenanceFactor" />
+              </div>
+              {mfResolved?.source === "overall" ? (
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    `CIE 97 breakdown not active — using overall MF ${mfResolved.mf.toFixed(3)}. Edit a component to rebuild the product. / CIE 97 分項未啟用 — 現使用總維護係數 ${mfResolved.mf.toFixed(3)}。編輯任一項即可重新計算乘積。`
+                  )}
+                </p>
+              ) : null}
+              {(
+                [
+                  ["llmf", "LLMF (lamp lumen) / LLMF（光源光通量）"],
+                  ["lsf", "LSF (luminaire surface) / LSF（燈具表面）"],
+                  ["lmf", "LMF (lamp survival) / LMF（光源存活）"],
+                  ["rsmf", "RSMF (room surfaces) / RSMF（室內表面）"],
+                ] as const
+              ).map(([key, lbl]) => (
+                <div key={key}>
+                  <label className="label">{tx(lbl)}</label>
+                  <OfficialMaybeInput
+                  readOnly={readOnly}
+                    className="input"
+                    type="number"
+                    step={0.01}
+                    min={0.5}
+                    max={1}
+                    value={activeMfBreakdown ? activeMfBreakdown[key] : ""}
+                    placeholder="—"
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (!Number.isFinite(v)) return;
+                      patchScene((s) => ({
+                        ...s,
+                        rooms: s.rooms.map((r) =>
+                          r.id !== activeRoom.id
+                            ? r
+                            : { ...r, calc: applyMfComponentEdit(r.calc, key, v) }
+                        ),
+                      }));
+                    }}
+                   />
+                </div>
+              ))}
+              <p className="text-[10px] text-[var(--muted)]">
+                {tx("Product MF / 維護係數乘積")}{" "}
+                <strong>{mfResolved ? mfResolved.mf.toFixed(3) : "—"}</strong>{" "}
+                {mfResolved?.source === "overall"
+                  ? tx("(overall value; CIE 97 breakdown not active). / （總值；CIE 97 分項未啟用）。")
+                  : tx("(LLMF×LSF×LMF×RSMF, clamped 0.5–1). / （LLMF×LSF×LMF×RSMF，限制在 0.5–1）。")}{" "}
+                {tx("Used for maintained EN checks only — solver uses initial output. / 僅用於維持照度 EN 檢查 — 計算求解使用初始輸出。")}
+              </p>
+              <details className="text-xs">
+                <summary className="cursor-pointer text-[var(--muted)]">{tx("Override overall MF / 覆寫總維護係數")}</summary>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input mt-1"
+                  type="number"
+                  step={0.05}
+                  min={0.5}
+                  max={1}
+                  data-help-key="room.maintenanceFactor"
+                  value={clampMf(activeRoom.calc.maintenanceFactor)}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (!Number.isFinite(v)) return;
+                    patchScene((s) => ({
+                      ...s,
+                      rooms: s.rooms.map((r) =>
+                        r.id === activeRoom.id
+                          ? { ...r, calc: applyOverallMaintenanceFactor(r.calc, v) }
+                          : r
+                      ),
+                    }));
+                  }}
+                 />
+              </details>
+                </div>
+              </details>
+              <details
+                className="calc-props-group space-y-2"
+                data-calc-props-group="ugr"
+                open={calcPropsOpen === "ugr"}
+                onToggle={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const nextOpen = (e.target as HTMLDetailsElement).open;
+                  setCalcPropsOpen((prev) => {
+                    if (nextOpen) return "ugr";
+                    return prev === "ugr" ? null : prev;
+                  });
+                }}
+              >
+                <summary className="cursor-pointer text-xs font-semibold">{tx("UGR / UGR")}</summary>
+                <div className="space-y-2 pt-1">
+              <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-ugr-view-settings="">
+                <div className="flex items-center justify-between gap-1">
+                  <p className="text-xs font-semibold mb-0">{tx("UGR viewing / UGR 視向")}</p>
+                  <HelpTip helpKey="room.ugrViewing" />
+                </div>
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Simplified CIE 117 assist only — not certified UGR. Default six observers at seated eye height 1.2 m; you may place more. Summary UGR is the maximum of the default six and every placed observer. / 僅為簡化 CIE 117 輔助估計 — 非認證 UGR。預設六個觀測點，坐姿眼高 1.2 m；可再放置更多。結果 UGR 取預設六點與所有放置點的最大值。"
+                  )}
+                </p>
+                <label className="label" htmlFor="officialUgrViewMode">
+                  {tx("Viewing mode / 視向模式")}
+                </label>
+                <OfficialMaybeSelect
+                  readOnly={readOnly}
+                  id="officialUgrViewMode"
+                  className="input"
+                  value={officialUgrViewMode(activeRoom)}
+                  onChange={(e) => {
+                    const mode = e.target.value === "heading" ? "heading" : "towardRoomCentre";
+                    patchScene((s) => ({
+                      ...s,
+                      rooms: s.rooms.map((r) => {
+                        if (r.id !== activeRoom.id) return r;
+                        if (mode === "heading") {
+                          return {
+                            ...r,
+                            calc: {
+                              ...r.calc,
+                              ugrViewMode: "heading",
+                              ugrViewHeadingDeg: normalizeUgrViewHeadingDeg(
+                                r.calc.ugrViewHeadingDeg,
+                                0
+                              ),
+                            },
+                          };
+                        }
+                        const nextCalc = { ...r.calc };
+                        delete nextCalc.ugrViewMode;
+                        delete nextCalc.ugrViewHeadingDeg;
+                        return { ...r, calc: nextCalc };
+                      }),
+                    }));
+                  }}
+                >
+                  <option value="towardRoomCentre">
+                    {tx("Toward room centre / 望向房間中心")}
+                  </option>
+                  <option value="heading">{tx("Plan heading / 平面方位")}</option>
+                </OfficialMaybeSelect>
+                {officialUgrViewMode(activeRoom) === "heading" ? (
+                  <>
+                    <label className="label" htmlFor="officialUgrViewHeadingDeg">
+                      {tx("Heading (°) / 方位角（°）")}
+                    </label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      id="officialUgrViewHeadingDeg"
+                      className="input"
+                      type="number"
+                      step={1}
+                      value={normalizeUgrViewHeadingDeg(activeRoom.calc.ugrViewHeadingDeg, 0)}
+                      onChange={(e) => {
+                        const next = normalizeUgrViewHeadingDeg(e.target.value, 0);
+                        patchScene((s) => ({
+                          ...s,
+                          rooms: s.rooms.map((r) =>
+                            r.id === activeRoom.id
+                              ? {
+                                  ...r,
+                                  calc: {
+                                    ...r.calc,
+                                    ugrViewMode: "heading",
+                                    ugrViewHeadingDeg: next,
+                                  },
+                                }
+                              : r
+                          ),
+                        }));
+                      }}
+                    />
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "0° = look toward plan +Y (Top north); clockwise in plan, same sense as site north. Every default observer uses this heading; placed observers follow unless overridden. / 0°＝望向平面 +Y（俯視北方）；平面順時針，與場地北向相同。所有預設觀測點使用此方位；放置點除非覆寫否則跟隨。"
+                      )}
+                    </p>
+                  </>
+                ) : null}
+                <div className="space-y-2" data-official-ugr-user-observers="">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className={`btn btn-sm flex-1 justify-start gap-1.5 ${
+                        scene.ui.tool === "placeUgrObserver" ? "btn-accent" : "btn-secondary"
+                      }`}
+                      data-help-key="tool.placeUgrObserver"
+                      disabled={readOnly}
+                      onClick={() => selectEditorTool("placeUgrObserver")}
+                    >
+                      <IconPlaceUgrObserver className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Place UGR observer / 放置 UGR 觀測點")}
+                    </button>
+                    <HelpTip helpKey="tool.placeUgrObserver" />
+                  </div>
+                  <div>
+                    <label className="label mb-0">{tx("Eye height (mm) / 眼高（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      value={
+                        selectedUgrUserObserver
+                          ? String(Math.round(mToMm(selectedUgrUserObserver.heightM)))
+                          : ugrUserObserverHeightMm
+                      }
+                      onChange={(e) => {
+                        setUgrUserObserverHeightMm(e.target.value);
+                        if (!selectedUgrUserObserver || !activeRoom || readOnly) return;
+                        const heightM = parseLengthToM(e.target.value);
+                        if (heightM == null) return;
+                        const observerId = selectedUgrUserObserver.id;
+                        const preview = officialUpdateUgrUserObserver(
+                          scene,
+                          activeRoom.id,
+                          observerId,
+                          { heightM }
+                        );
+                        if (!preview.ok) {
+                          setStatus(preview.status);
+                          return;
+                        }
+                        patchScene(
+                          (s) => {
+                            const result = officialUpdateUgrUserObserver(
+                              s,
+                              activeRoom.id,
+                              observerId,
+                              { heightM }
+                            );
+                            return result.ok ? result.scene : s;
+                          },
+                          { coalesce: "ugr-user-observer-height" }
+                        );
+                        setStatus(preview.status);
+                      }}
+                      onBlur={endCoalesce}
+                    />
+                  </div>
+                  {selectedUgrUserObserver ? (
+                    <>
+                      <div>
+                        <label className="label mb-0">{tx("Name / 名稱")}</label>
+                        <OfficialMaybeInput
+                          readOnly={readOnly}
+                          className="input"
+                          value={selectedUgrUserObserver.name}
+                          onChange={(e) => {
+                            if (!activeRoom || readOnly) return;
+                            const observerId = selectedUgrUserObserver.id;
+                            const name = e.target.value;
+                            const preview = officialUpdateUgrUserObserver(
+                              scene,
+                              activeRoom.id,
+                              observerId,
+                              { name }
+                            );
+                            if (!preview.ok) {
+                              setStatus(preview.status);
+                              return;
+                            }
+                            patchScene(
+                              (s) => {
+                                const result = officialUpdateUgrUserObserver(
+                                  s,
+                                  activeRoom.id,
+                                  observerId,
+                                  { name }
+                                );
+                                return result.ok ? result.scene : s;
+                              },
+                              { coalesce: "ugr-user-observer-name" }
+                            );
+                            setStatus(preview.status);
+                          }}
+                          onBlur={endCoalesce}
+                        />
+                      </div>
+                      <div>
+                        <label className="label mb-0">
+                          {tx("Observer heading (°) optional / 觀測點方位角（°，可選）")}
+                        </label>
+                        <OfficialMaybeInput
+                          readOnly={readOnly}
+                          className="input"
+                          placeholder={tx("Follow room mode / 跟隨房間模式")}
+                          value={
+                            selectedUgrUserObserver.headingDeg != null
+                              ? String(selectedUgrUserObserver.headingDeg)
+                              : ""
+                          }
+                          onChange={(e) => {
+                            if (!activeRoom || readOnly) return;
+                            const observerId = selectedUgrUserObserver.id;
+                            const raw = e.target.value.trim();
+                            const patch =
+                              raw === ""
+                                ? { headingDeg: null as null }
+                                : { headingDeg: normalizeUgrViewHeadingDeg(raw, 0) };
+                            const preview = officialUpdateUgrUserObserver(
+                              scene,
+                              activeRoom.id,
+                              observerId,
+                              patch
+                            );
+                            if (!preview.ok) {
+                              setStatus(preview.status);
+                              return;
+                            }
+                            patchScene(
+                              (s) => {
+                                const result = officialUpdateUgrUserObserver(
+                                  s,
+                                  activeRoom.id,
+                                  observerId,
+                                  patch
+                                );
+                                return result.ok ? result.scene : s;
+                              },
+                              { coalesce: "ugr-user-observer-heading" }
+                            );
+                            setStatus(preview.status);
+                          }}
+                          onBlur={endCoalesce}
+                        />
+                      </div>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => deleteUgrUserObserverById(selectedUgrUserObserver.id)}
+                        >
+                          {tx("Delete observer / 刪除觀測點")}
+                        </button>
+                      )}
+                    </>
+                  ) : null}
+                  {officialUgrUserObserversOf(activeRoom).length > 0 && (
+                    <div className="space-y-1">
+                      <p className="label mb-0">{tx("Placed UGR observers / 已放置 UGR 觀測點")}</p>
+                      {officialUgrUserObserversOf(activeRoom).map((observer) => {
+                        const selected = observer.id === selectedUgrUserObserverId;
+                        return (
+                          <button
+                            key={observer.id}
+                            type="button"
+                            className={`btn btn-sm w-full justify-start ${
+                              selected ? "btn-accent" : "btn-secondary"
+                            }`}
+                            onClick={() => {
+                              setSelectedUgrUserObserverId(observer.id);
+                              setUgrUserObserverHeightMm(
+                                String(Math.round(mToMm(observer.heightM)))
+                              );
+                            }}
+                          >
+                            {observer.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+                </div>
+              </details>
+              <details
+                className="calc-props-group space-y-2"
+                data-calc-props-group="energy"
+                open={calcPropsOpen === "energy"}
+                onToggle={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const nextOpen = (e.target as HTMLDetailsElement).open;
+                  setCalcPropsOpen((prev) => {
+                    if (nextOpen) return "energy";
+                    return prev === "energy" ? null : prev;
+                  });
+                }}
+              >
+                <summary className="cursor-pointer text-xs font-semibold">{tx("Energy / 能源評估")}</summary>
+                <div className="space-y-2 pt-1">
+              <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-energy-settings="">
+                <p className="text-xs font-semibold">{tx("Energy / 能源評估")}</p>
+                <label className="label" htmlFor="officialAnnualOperatingHours">
+                  {tx("Annual operating hours (h/a) / 年運行時數（小時／年）")}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialAnnualOperatingHours"
+                  className="input"
+                  step={1}
+                  min={0}
+                  max={8760}
+                  inputMode="numeric"
+                  value={energySettings.annualOperatingHours ?? DEFAULT_ANNUAL_OPERATING_HOURS}
+                  parse={parseOfficialAnnualOperatingHoursInput}
+                  onCommit={(annualOperatingHours) => {
+                    patchScene((s) => ({
+                      ...s,
+                      energy: officialEnergyWithAnnualOperatingHours(
+                        officialEnergyOf(s),
+                        annualOperatingHours
+                      ),
+                    }));
+                  }}
+                  data-energy-annual-hours=""
+                />
+                <label className="label" htmlFor="officialDaytimeOperatingHours">
+                  {tx("Daytime operating hours tD (h/a) / 日間運行時數 tD（小時／年）")}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialDaytimeOperatingHours"
+                  className="input"
+                  step={1}
+                  min={0}
+                  max={8760}
+                  inputMode="numeric"
+                  value={hoursSplit.daytimeOperatingHours}
+                  parse={parseOfficialAnnualOperatingHoursInput}
+                  onCommit={(daytimeOperatingHours) => {
+                    patchScene((s) => {
+                      const energy = officialEnergyOf(s);
+                      const split = officialOperatingHoursSplit(energy);
+                      if (
+                        !split.userSet &&
+                        Math.abs(daytimeOperatingHours - split.daytimeOperatingHours) < 1e-6
+                      ) {
+                        return s;
+                      }
+                      return {
+                        ...s,
+                        energy: officialEnergyWithDaytimeOperatingHours(energy, daytimeOperatingHours),
+                      };
+                    });
+                  }}
+                  data-energy-daytime-hours=""
+                />
+                <label className="label" htmlFor="officialNighttimeOperatingHours">
+                  {tx("Nighttime operating hours tN (h/a) / 夜間運行時數 tN（小時／年）")}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialNighttimeOperatingHours"
+                  className="input"
+                  step={1}
+                  min={0}
+                  max={8760}
+                  inputMode="numeric"
+                  value={hoursSplit.nighttimeOperatingHours}
+                  parse={parseOfficialAnnualOperatingHoursInput}
+                  onCommit={(nighttimeOperatingHours) => {
+                    patchScene((s) => {
+                      const energy = officialEnergyOf(s);
+                      const split = officialOperatingHoursSplit(energy);
+                      if (
+                        !split.userSet &&
+                        Math.abs(nighttimeOperatingHours - split.nighttimeOperatingHours) < 1e-6
+                      ) {
+                        return s;
+                      }
+                      return {
+                        ...s,
+                        energy: officialEnergyWithNighttimeOperatingHours(
+                          energy,
+                          nighttimeOperatingHours
+                        ),
+                      };
+                    });
+                  }}
+                  data-energy-nighttime-hours=""
+                />
+                <label className="flex items-center gap-2 text-xs" htmlFor="officialUseHoursSplit">
+                  <input
+                    id="officialUseHoursSplit"
+                    type="checkbox"
+                    className="accent-[var(--accent)]"
+                    disabled={readOnly || energySettings.automaticDaylightDimming}
+                    checked={hoursSplit.inUse}
+                    onChange={(e) => {
+                      const enabled = e.target.checked;
+                      patchScene((s) => ({
+                        ...s,
+                        energy: enabled
+                          ? officialEnergyWithHoursSplitEnabled(officialEnergyOf(s))
+                          : officialEnergyWithHoursSplitCleared(officialEnergyOf(s)),
+                      }));
+                    }}
+                    data-energy-use-hours-split=""
+                  />
+                  <span>{tx("Use day/night hours split / 使用日間／夜間時數分配")}</span>
+                </label>
+                <p className="text-[10px] text-[var(--muted)]" data-energy-hours-split-status="">
+                  {hoursSplit.inUse
+                    ? tx(
+                        "Split in use: annual energy = power × Fo × Fc × (tD × Fd + tN) ÷ 1000. / 已使用分配：年能耗＝功率×Fo×Fc×（tD×Fd＋tN）÷1000。"
+                      )
+                    : tx(
+                        "Split not in use: Fd applies to all annual hours. / 未使用分配：Fd 作用於全部年運行時數。"
+                      )}
+                  {" "}
+                  {hoursSplit.userSet
+                    ? tx("User-set split. / 使用者設定的分配。")
+                    : tx(
+                        "Default split: 90% daytime, 10% nighttime of the annual hours. / 預設分配：年運行時數的 90% 日間、10% 夜間。"
+                      )}
+                  {" "}
+                  {tx(
+                    `tD + tN = annual hours (${formatOfficialOperatingHours(hoursSplit.annualOperatingHours)} h/a). Editing tD or tN keeps the annual hours and adjusts the other. / tD＋tN＝年運行時數（${formatOfficialOperatingHours(hoursSplit.annualOperatingHours)} 小時／年）。修改 tD 或 tN 時年運行時數不變，另一項會相應調整。`
+                  )}
+                </p>
+                <label className="label" htmlFor="officialOccupancyFactor">
+                  {tx("Occupancy / absence factor Fo / 在室係數 Fo")}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialOccupancyFactor"
+                  className="input"
+                  step={0.01}
+                  min={0}
+                  max={1}
+                  inputMode="decimal"
+                  value={energySettings.occupancyFactor ?? DEFAULT_OCCUPANCY_FACTOR}
+                  parse={(raw) =>
+                    parseOfficialEnergyFactorInput(raw, DEFAULT_OCCUPANCY_FACTOR)
+                  }
+                  onCommit={(occupancyFactor) => {
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        occupancyFactor,
+                      },
+                    }));
+                  }}
+                  data-energy-occupancy-factor=""
+                />
+                <label className="label" htmlFor="officialOccupancyControlType">
+                  {tx("Occupancy control type / 在室控制類型")}
+                </label>
+                <select
+                  id="officialOccupancyControlType"
+                  className="select"
+                  disabled={readOnly}
+                  value={parseOfficialOccupancyControlType(energySettings.occupancyControlType)}
+                  onChange={(e) => {
+                    const occupancyControlType = parseOfficialOccupancyControlType(e.target.value);
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        occupancyControlType,
+                      },
+                    }));
+                  }}
+                  data-energy-occupancy-control-type=""
+                >
+                  {OFFICIAL_OCCUPANCY_CONTROL_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {tx(officialOccupancyControlTypeLabel(type))}
+                    </option>
+                  ))}
+                </select>
+                <label className="label" htmlFor="officialAbsenceFactor">
+                  {tx("Absence factor FA (optional) / 缺席係數 FA（可選）")}
+                </label>
+                <OfficialEnergyOptionalFactorInput
+                  readOnly={readOnly}
+                  id="officialAbsenceFactor"
+                  className="input"
+                  step={0.01}
+                  min={0}
+                  max={1}
+                  inputMode="decimal"
+                  placeholder={tx("Not set / 未設定")}
+                  value={officialAbsenceFactor(energySettings)}
+                  parse={(raw) => parseOfficialAbsenceFactorInput(raw)}
+                  onCommit={(absenceFactor) => {
+                    patchScene((s) => ({
+                      ...s,
+                      energy: officialEnergyWithAbsenceFactor(
+                        officialEnergyOf(s),
+                        absenceFactor
+                      ),
+                    }));
+                  }}
+                  data-energy-absence-factor=""
+                />
+                <p className="text-[10px] text-[var(--muted)]" data-energy-fo-effective="">
+                  {(() => {
+                    const occ = officialResolveOccupancyFactor(energySettings);
+                    const eff = occ.effectiveOccupancyFactor.toFixed(2);
+                    const user = occ.userOccupancyFactor.toFixed(2);
+                    if (occ.absenceFactor != null) {
+                      const fa = occ.absenceFactor.toFixed(2);
+                      const foc = officialOccupancyControlFactor(occ.occupancyControlType).toFixed(2);
+                      return tx(
+                        `Effective Fo ${eff} from absence factor FA ${fa} (${tx(officialOccupancyControlTypeLabel(occ.occupancyControlType))}, FOC ${foc}; simplified EN 15193-1 Annex E curve). User-set Fo ${user} is kept but not used while FA is set. Clear FA to return to the previous behaviour. / 有效 Fo ${eff} 由缺席係數 FA ${fa} 推導（${tx(officialOccupancyControlTypeLabel(occ.occupancyControlType))}，FOC ${foc}；簡化 EN 15193-1 附錄 E 曲線）。使用者 Fo ${user} 會保留，但設定 FA 期間不會使用。清空 FA 即回復原本行為。`
+                      );
+                    }
+                    if (!occ.automatic) {
+                      return tx(
+                        `Effective Fo ${eff} = user-set Fo (manual on/off, default). Automatic presence detection: FOC 0.95 auto on / dimmed or off, FOC 0.90 auto on / auto off. / 有效 Fo ${eff}＝使用者 Fo（手動開關，預設）。自動在室偵測：自動開啟／調暗或關閉 FOC 0.95，自動開啟／自動關閉 FOC 0.90。`
+                      );
+                    }
+                    const foc = officialOccupancyControlFactor(occ.occupancyControlType).toFixed(2);
+                    if (occ.impliedAbsenceFactor == null) {
+                      return tx(
+                        `Effective Fo ${eff} (FOC ${foc}): user-set Fo is 1.0, so no absence is indicated and Fo stays 1.0. Set Fo below 1 to represent absence. / 有效 Fo ${eff}（FOC ${foc}）：使用者 Fo 為 1.0，未表示有缺席，因此 Fo 維持 1.0。如要表示缺席，請把 Fo 設為小於 1。`
+                      );
+                    }
+                    return tx(
+                      `Effective Fo ${eff} (FOC ${foc}), from user-set Fo ${user} read as the manual on/off Fo (simplified EN 15193-style, not a full standard table). / 有效 Fo ${eff}（FOC ${foc}），由使用者 Fo ${user} 視為手動開關 Fo 推導（簡化 EN 15193 方式，不是完整標準表）。`
+                    );
+                  })()}
+                </p>
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-absence-factor-group="">
+                    <label className="label" htmlFor="officialRoomAbsenceFactor">
+                      {tx("Room absence factor FA / 房間缺席係數 FA")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomAbsenceFactor"
+                      className="input"
+                      step={0.01}
+                      min={0}
+                      max={1}
+                      inputMode="decimal"
+                      placeholder={tx("Use project / 使用專案")}
+                      value={officialRoomAbsenceFactor(activeRoom)}
+                      parse={(raw) => parseOfficialAbsenceFactorInput(raw)}
+                      onCommit={(absenceFactor) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId ? officialRoomWithAbsenceFactor(r, absenceFactor) : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-absence-factor=""
+                    />
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-fo-effective="">
+                      {(() => {
+                        const occ = officialResolveOccupancyFactorForRoom(energySettings, activeRoom);
+                        const eff = occ.effectiveOccupancyFactor.toFixed(2);
+                        const control = tx(officialOccupancyControlTypeLabel(occ.occupancyControlType));
+                        if (occ.absenceFactorSource === "room" && occ.absenceFactor != null) {
+                          return tx(
+                            `Effective Fo ${eff} for this room from room absence factor FA ${occ.absenceFactor.toFixed(2)} (${control}). Clear the field to use the project setting. / 本房間有效 Fo ${eff}，由房間缺席係數 FA ${occ.absenceFactor.toFixed(2)} 推導（${control}）。清空此欄即使用專案設定。`
+                          );
+                        }
+                        if (occ.absenceFactorSource === "project" && occ.absenceFactor != null) {
+                          return tx(
+                            `This room uses the project absence factor FA ${occ.absenceFactor.toFixed(2)} (effective Fo ${eff}, ${control}). Enter a room FA to override it for this room only. / 本房間使用專案缺席係數 FA ${occ.absenceFactor.toFixed(2)}（有效 Fo ${eff}，${control}）。輸入房間 FA 可只覆寫本房間。`
+                          );
+                        }
+                        return tx(
+                          `This room uses the project occupancy setting (effective Fo ${eff}, ${control}). Enter a room FA to override it for this room only. / 本房間使用專案在室設定（有效 Fo ${eff}，${control}）。輸入房間 FA 可只覆寫本房間。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-occupancy-control-type-group="">
+                    <label className="label" htmlFor="officialRoomOccupancyControlType">
+                      {tx("Room occupancy control type / 房間在室控制類型")} · {activeRoom.name}
+                    </label>
+                    <select
+                      id="officialRoomOccupancyControlType"
+                      className="select"
+                      disabled={readOnly}
+                      value={officialRoomOccupancyControlType(activeRoom) ?? ""}
+                      onChange={(e) => {
+                        const roomId = activeRoom.id;
+                        const raw = e.target.value;
+                        const occupancyControlType =
+                          raw === "" ? null : parseOfficialOccupancyControlType(raw);
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithOccupancyControlType(r, occupancyControlType)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-occupancy-control-type=""
+                    >
+                      <option value="">{tx("Use project / 使用專案")}</option>
+                      {OFFICIAL_OCCUPANCY_CONTROL_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {tx(officialOccupancyControlTypeLabel(type))}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-occupancy-control-type-status="">
+                      {(() => {
+                        const choice = officialOccupancyControlTypeForRoom(energySettings, activeRoom);
+                        const occ = officialResolveOccupancyFactorForRoom(energySettings, activeRoom);
+                        const label = tx(officialOccupancyControlTypeLabel(choice.occupancyControlType));
+                        const foc = officialOccupancyControlFactor(choice.occupancyControlType).toFixed(2);
+                        const eff = occ.effectiveOccupancyFactor.toFixed(2);
+                        const source =
+                          choice.source === "room"
+                            ? tx("room occupancy control type / 房間在室控制類型")
+                            : tx("project occupancy control type / 專案在室控制類型");
+                        const faSource =
+                          occ.absenceFactorSource === "room"
+                            ? tx("room absence factor FA / 房間缺席係數 FA")
+                            : occ.absenceFactorSource === "project"
+                              ? tx("project absence factor FA / 專案缺席係數 FA")
+                              : tx("user-set Fo / 使用者 Fo");
+                        const fa =
+                          occ.absenceFactor != null ? ` ${occ.absenceFactor.toFixed(2)}` : "";
+                        return tx(
+                          `${label} · FOC ${foc} (${source}). Effective Fo ${eff} for this room (${faSource}${fa}). Choose "Use project" to use the project occupancy control type. / ${label} · FOC ${foc}（${source}）。本房間有效 Fo ${eff}（${faSource}${fa}）。選擇「使用專案」即使用專案在室控制類型。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-annual-hours-group="">
+                    <label className="label" htmlFor="officialRoomAnnualOperatingHours">
+                      {tx("Room annual operating hours / 房間年運行時數")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomAnnualOperatingHours"
+                      className="input"
+                      step={1}
+                      min={0}
+                      max={8760}
+                      inputMode="numeric"
+                      placeholder={tx("Use project / 使用專案")}
+                      value={officialRoomAnnualOperatingHours(activeRoom)}
+                      parse={(raw) => parseOfficialRoomAnnualOperatingHoursInput(raw)}
+                      onCommit={(annualOperatingHours) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithAnnualOperatingHours(r, annualOperatingHours)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-annual-hours=""
+                    />
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-hours-effective="">
+                      {(() => {
+                        const projectHours = formatOfficialOperatingHours(
+                          energySettings.annualOperatingHours ?? DEFAULT_ANNUAL_OPERATING_HOURS
+                        );
+                        const roomHours = officialRoomAnnualOperatingHours(activeRoom);
+                        const roomSettings = officialEnergySettingsForRoomHours(
+                          energySettings,
+                          activeRoom
+                        );
+                        const split = officialOperatingHoursSplit(roomSettings);
+                        const splitText = split.inUse
+                          ? ` · ${formatOfficialHoursSplit(split.daytimeOperatingHours, split.nighttimeOperatingHours)}/a (${tx(
+                              "project daytime share / 專案日間比例"
+                            )})`
+                          : "";
+                        if (roomHours != null) {
+                          return tx(
+                            `This room uses room annual operating hours ${formatOfficialOperatingHours(roomHours)} h/a${splitText} (project annual operating hours ${projectHours} h/a). Clear the field to use the project hours. / 本房間使用房間年運行時數 ${formatOfficialOperatingHours(roomHours)} 小時／年${splitText}（專案年運行時數 ${projectHours} 小時／年）。清空此欄即使用專案時數。`
+                          );
+                        }
+                        return tx(
+                          `This room uses the project annual operating hours ${projectHours} h/a. Enter room annual operating hours to override them for this room only. / 本房間使用專案年運行時數 ${projectHours} 小時／年。輸入房間年運行時數可只覆寫本房間。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-hours-split-group="">
+                    <label className="label" htmlFor="officialRoomDaytimeOperatingHours">
+                      {tx("Room daytime operating hours tD (h/a) / 房間日間運行時數 tD（小時／年）")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomDaytimeOperatingHours"
+                      className="input"
+                      step={1}
+                      min={0}
+                      max={8760}
+                      inputMode="numeric"
+                      placeholder={tx("Use project share / 使用專案比例")}
+                      value={
+                        officialRoomHasHoursSplitOverride(activeRoom)
+                          ? officialRoomEffectiveHoursSplit(energySettings, activeRoom)?.daytimeOperatingHours ?? null
+                          : null
+                      }
+                      parse={(raw) => parseOfficialRoomSplitHoursInput(raw)}
+                      onCommit={(daytimeOperatingHours) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithDaytimeOperatingHours(r, officialEnergyOf(sc), daytimeOperatingHours)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-daytime-hours=""
+                    />
+                    <label className="label" htmlFor="officialRoomNighttimeOperatingHours">
+                      {tx("Room nighttime operating hours tN (h/a) / 房間夜間運行時數 tN（小時／年）")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomNighttimeOperatingHours"
+                      className="input"
+                      step={1}
+                      min={0}
+                      max={8760}
+                      inputMode="numeric"
+                      placeholder={tx("Use project share / 使用專案比例")}
+                      value={
+                        officialRoomHasHoursSplitOverride(activeRoom)
+                          ? officialRoomEffectiveHoursSplit(energySettings, activeRoom)?.nighttimeOperatingHours ?? null
+                          : null
+                      }
+                      parse={(raw) => parseOfficialRoomSplitHoursInput(raw)}
+                      onCommit={(nighttimeOperatingHours) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithNighttimeOperatingHours(r, officialEnergyOf(sc), nighttimeOperatingHours)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-nighttime-hours=""
+                    />
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-hours-split-effective="">
+                      {(() => {
+                        const annual = formatOfficialOperatingHours(
+                          officialRoomEffectiveAnnualOperatingHours(energySettings, activeRoom)
+                        );
+                        const applied = officialRoomAppliedHoursSplit(energySettings, activeRoom);
+                        const own = officialRoomHasHoursSplitOverride(activeRoom);
+                        if (!applied) {
+                          return tx(
+                            own
+                              ? `This room stores its own tD / tN, but the day/night split is not in use, so it does not change this room's energy. The room split applies only when the project uses the day/night split (automatic daylight-linked dimming on, or a stored project split). Clear either field to use the project share. / 本房間已儲存自己的 tD／tN，但日間／夜間分配未使用，因此不會改變本房間能耗。房間分配只在專案使用日間／夜間分配時（開啟自動日光聯動調光，或已儲存專案分配）才生效。清空任一欄即使用專案比例。`
+                              : `Leave blank to use the project daytime share. The room split applies only when the project uses the day/night split. / 留空即使用專案日間比例。房間分配只在專案使用日間／夜間分配時才生效。`
+                          );
+                        }
+                        const tD = formatOfficialOperatingHours(applied.daytimeOperatingHours);
+                        const tN = formatOfficialOperatingHours(applied.nighttimeOperatingHours);
+                        const src = own
+                          ? tx("room split / 房間分配")
+                          : tx("project daytime share / 專案日間比例");
+                        return tx(
+                          `This room uses tD ${tD} h/a · tN ${tN} h/a (${src}); tD + tN = ${annual} h/a. Changing tD or tN updates the other. Clear either field to use the project share. / 本房間使用 tD ${tD} 小時／年 · tN ${tN} 小時／年（${src}）；tD＋tN＝${annual} 小時／年。修改 tD 或 tN 時另一項會相應調整。清空任一欄即使用專案比例。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-daylight-control-type-group="">
+                    <label className="label" htmlFor="officialRoomDaylightControlType">
+                      {tx("Room daylight control type / 房間日光控制類型")} · {activeRoom.name}
+                    </label>
+                    <select
+                      id="officialRoomDaylightControlType"
+                      className="select"
+                      disabled={readOnly}
+                      value={officialRoomDaylightControlType(activeRoom) ?? ""}
+                      onChange={(e) => {
+                        const roomId = activeRoom.id;
+                        const raw = e.target.value;
+                        const daylightControlType =
+                          raw === "" ? null : parseOfficialDaylightControlType(raw);
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithDaylightControlType(r, daylightControlType)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-daylight-control-type=""
+                    >
+                      <option value="">{tx("Use project / 使用專案")}</option>
+                      {OFFICIAL_DAYLIGHT_CONTROL_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {tx(officialDaylightControlTypeLabel(type))}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-daylight-control-type-status="">
+                      {(() => {
+                        const choice = officialDaylightControlTypeForRoom(energySettings, activeRoom);
+                        const label = tx(officialDaylightControlTypeLabel(choice.daylightControlType));
+                        const fdc = officialDaylightControlFactor(choice.daylightControlType).toFixed(2);
+                        const source =
+                          choice.source === "room"
+                            ? tx("room daylight control type / 房間日光控制類型")
+                            : tx("project daylight control type / 專案日光控制類型");
+                        const effect = energySettings.automaticDaylightDimming
+                          ? tx(
+                              "Used for this room's derived Fd while automatic daylight-linked dimming is on: Fd = 1 − FDS × FDC. / 自動日光聯動調光開啟時，用於本房間推導的 Fd：Fd＝1 − FDS × FDC。"
+                            )
+                          : tx(
+                              "Automatic daylight-linked dimming is off, so the room daylight control type does not change annual energy or LENI. / 自動日光聯動調光已關閉，房間日光控制類型不會改變年能耗或 LENI。"
+                            );
+                        return `${label} · FDC ${fdc} (${source}). ${effect}`;
+                      })()}
+                    </p>
+                  </div>
+                )}
+                <label className="label" htmlFor="officialConstantIlluminanceFactor">
+                  {tx("Constant illuminance factor Fc / 恆照度係數 Fc")}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialConstantIlluminanceFactor"
+                  className="input"
+                  step={0.01}
+                  min={0}
+                  max={1}
+                  inputMode="decimal"
+                  value={
+                    energySettings.constantIlluminanceFactor ?? DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+                  }
+                  parse={(raw) =>
+                    parseOfficialEnergyFactorInput(
+                      raw,
+                      DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+                    )
+                  }
+                  onCommit={(constantIlluminanceFactor) => {
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        constantIlluminanceFactor,
+                      },
+                    }));
+                  }}
+                  data-energy-constant-illuminance-factor=""
+                />
+                <label className="label" htmlFor="officialConstantIlluminanceControl">
+                  {tx("Constant illuminance control / 恆照度控制")}
+                </label>
+                <select
+                  id="officialConstantIlluminanceControl"
+                  className="select"
+                  disabled={readOnly}
+                  value={parseOfficialConstantIlluminanceControl(
+                    energySettings.constantIlluminanceControl
+                  )}
+                  onChange={(e) => {
+                    const constantIlluminanceControl = parseOfficialConstantIlluminanceControl(
+                      e.target.value
+                    );
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        constantIlluminanceControl,
+                      },
+                    }));
+                  }}
+                  data-energy-constant-illuminance-control=""
+                >
+                  {OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS.map((control) => (
+                    <option key={control} value={control}>
+                      {tx(officialConstantIlluminanceControlLabel(control))}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-[var(--muted)]" data-energy-fc-effective="">
+                  {(() => {
+                    const userFc = (
+                      energySettings.constantIlluminanceFactor ?? DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+                    ).toFixed(2);
+                    if (
+                      activeRoom &&
+                      officialRoomConstantIlluminanceControl(activeRoom) != null
+                    ) {
+                      return tx(
+                        `${activeRoom.name}: the project text below does not apply; see "Room constant illuminance control" for this room's choice and effective Fc. / ${activeRoom.name}：以下專案說明不適用；本房間的選擇與有效 Fc 請見「房間恆照度控制」。`
+                      );
+                    }
+                    if (
+                      !activeRoom &&
+                      officialRoomsHaveConstantIlluminanceControlOverride(scene.rooms)
+                    ) {
+                      const all = officialEffectiveConstantIlluminanceFactorForRooms(
+                        scene.rooms,
+                        results,
+                        energySettings
+                      );
+                      return tx(
+                        `Some rooms set their own constant illuminance control. Effective Fc ${all.effectiveConstantIlluminanceFactor.toFixed(2)} (power-weighted across calculated rooms, using each room's choice). User-set Fc ${userFc} is kept in the settings. / 部分房間自行設定了恆照度控制。有效 Fc ${all.effectiveConstantIlluminanceFactor.toFixed(2)}（已計算房間按功率加權，按各房間的選擇）。設定中保留使用者 Fc ${userFc}。`
+                      );
+                    }
+                    if (!officialConstantIlluminanceControlOn(energySettings)) {
+                      return tx(
+                        `Effective Fc ${userFc} = user-set Fc (constant illuminance control none / off, default). Turn on constant illuminance control to derive Fc = (1 + MF) / 2 from each room's maintenance factor. / 有效 Fc ${userFc}＝使用者 Fc（恆照度控制：無／關閉，預設）。開啟恆照度控制後，會按各房維護係數以 Fc＝（1＋MF）÷2 推導。`
+                      );
+                    }
+                    if (activeRoom) {
+                      const r = officialResolveConstantIlluminanceForRoom(energySettings, activeRoom);
+                      const eff = r.effectiveConstantIlluminanceFactor.toFixed(2);
+                      if (r.source === "user-fallback-no-mf") {
+                        return tx(
+                          `${activeRoom.name}: no usable maintenance factor — user-set Fc ${userFc} kept. / ${activeRoom.name}：沒有可用的維護係數 — 沿用使用者 Fc ${userFc}。`
+                        );
+                      }
+                      return tx(
+                        `${activeRoom.name}: effective Fc ${eff} = (1 + MF ${(r.maintenanceFactor ?? 0).toFixed(2)}) / 2 (simplified, not a full EN 15193 model). User-set Fc ${userFc} is kept in the settings. / ${activeRoom.name}：有效 Fc ${eff}＝（1＋MF ${(r.maintenanceFactor ?? 0).toFixed(2)}）÷2（簡化，不是完整 EN 15193 模型）。設定中保留使用者 Fc ${userFc}。`
+                      );
+                    }
+                    const all = officialEffectiveConstantIlluminanceFactorForRooms(
+                      scene.rooms,
+                      results,
+                      energySettings
+                    );
+                    const eff = all.effectiveConstantIlluminanceFactor.toFixed(2);
+                    const fb =
+                      all.fallbackRooms > 0
+                        ? tx(
+                            ` ${all.fallbackRooms} room(s) without a usable maintenance factor keep the user-set Fc. / ${all.fallbackRooms} 個房間沒有可用的維護係數，沿用使用者 Fc。`
+                          )
+                        : "";
+                    return tx(
+                      `Effective Fc ${eff} (power-weighted across calculated rooms; simplified Fc = (1 + MF) / 2 per room, not a full EN 15193 model). User-set Fc ${userFc} is kept in the settings. / 有效 Fc ${eff}（已計算房間按功率加權；每房簡化 Fc＝（1＋MF）÷2，不是完整 EN 15193 模型）。設定中保留使用者 Fc ${userFc}。`
+                    ) + fb;
+                  })()}
+                </p>
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-constant-illuminance-control-group="">
+                    <label className="label" htmlFor="officialRoomConstantIlluminanceControl">
+                      {tx("Room constant illuminance control / 房間恆照度控制")} · {activeRoom.name}
+                    </label>
+                    <select
+                      id="officialRoomConstantIlluminanceControl"
+                      className="select"
+                      disabled={readOnly}
+                      value={officialRoomConstantIlluminanceControl(activeRoom) ?? ""}
+                      onChange={(e) => {
+                        const roomId = activeRoom.id;
+                        const raw = e.target.value;
+                        const constantIlluminanceControl =
+                          raw === "" ? null : parseOfficialConstantIlluminanceControl(raw);
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithConstantIlluminanceControl(r, constantIlluminanceControl)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-constant-illuminance-control=""
+                    >
+                      <option value="">{tx("Use project / 使用專案")}</option>
+                      {OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS.map((control) => (
+                        <option key={control} value={control}>
+                          {tx(officialConstantIlluminanceControlLabel(control))}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-constant-illuminance-control-status="">
+                      {(() => {
+                        const choice = officialConstantIlluminanceControlForRoom(energySettings, activeRoom);
+                        const r = officialResolveConstantIlluminanceForRoom(energySettings, activeRoom);
+                        const label = tx(officialConstantIlluminanceControlLabel(choice.constantIlluminanceControl));
+                        const source =
+                          choice.source === "room"
+                            ? tx("room constant illuminance control / 房間恆照度控制")
+                            : tx("project constant illuminance control / 專案恆照度控制");
+                        const userFc = r.userConstantIlluminanceFactor.toFixed(2);
+                        const eff = r.effectiveConstantIlluminanceFactor.toFixed(2);
+                        const fcText =
+                          r.source === "constant-illuminance"
+                            ? tx(
+                                `Effective Fc ${eff} = (1 + MF ${(r.maintenanceFactor ?? 0).toFixed(2)}) / 2 for this room (simplified). User-set Fc ${userFc} is kept. / 本房間有效 Fc ${eff}＝（1＋MF ${(r.maintenanceFactor ?? 0).toFixed(2)}）÷2（簡化）。使用者 Fc ${userFc} 會保留。`
+                              )
+                            : r.source === "user-fallback-no-mf"
+                              ? tx(
+                                  `No usable maintenance factor — user-set Fc ${userFc} kept for this room. / 沒有可用的維護係數 — 本房間沿用使用者 Fc ${userFc}。`
+                                )
+                              : tx(
+                                  `Effective Fc ${eff} = user-set Fc for this room. / 本房間有效 Fc ${eff}＝使用者 Fc。`
+                                );
+                        return `${label} (${source}). ${fcText} ${tx(
+                          'Choose "Use project" to use the project constant illuminance control. / 選擇「使用專案」即使用專案恆照度控制。'
+                        )}`;
+                      })()}
+                    </p>
+                  </div>
+                )}
+                <label className="flex items-center gap-2 text-xs" htmlFor="officialAutomaticDaylightDimming">
+                  <input
+                    id="officialAutomaticDaylightDimming"
+                    type="checkbox"
+                    className="accent-[var(--accent)]"
+                    disabled={readOnly}
+                    checked={
+                      energySettings.automaticDaylightDimming ?? DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING
+                    }
+                    onChange={(e) => {
+                      const automaticDaylightDimming = e.target.checked;
+                      patchScene((s) => ({
+                        ...s,
+                        energy: {
+                          ...officialEnergyOf(s),
+                          automaticDaylightDimming,
+                        },
+                      }));
+                    }}
+                    data-energy-automatic-daylight-dimming=""
+                  />
+                  <span>
+                    {tx(
+                      "Automatic daylight-linked dimming / 自動日光聯動調光"
+                    )}
+                  </span>
+                </label>
+                <label className="label" htmlFor="officialDaylightControlType">
+                  {tx("Daylight control type / 日光控制類型")}
+                </label>
+                <select
+                  id="officialDaylightControlType"
+                  className="select"
+                  disabled={readOnly}
+                  value={parseOfficialDaylightControlType(energySettings.daylightControlType)}
+                  onChange={(e) => {
+                    const daylightControlType = parseOfficialDaylightControlType(e.target.value);
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        daylightControlType,
+                      },
+                    }));
+                  }}
+                  data-energy-daylight-control-type=""
+                >
+                  {OFFICIAL_DAYLIGHT_CONTROL_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {tx(officialDaylightControlTypeLabel(type))}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-[var(--muted)]" data-energy-daylight-control-type-status="">
+                  {tx(
+                    `FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)} (continuous dimming 0.9, automatic on/off 0.6, no daylight control 0). / FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}（連續調光 0.9、自動開關 0.6、無日光控制 0）。`
+                  )}{" "}
+                  {energySettings.automaticDaylightDimming
+                    ? tx(
+                        "Used by automatic daylight-linked dimming: Fd = 1 − FDS × FDC. / 供自動日光聯動調光使用：Fd＝1 − FDS × FDC。"
+                      )
+                    : tx(
+                        "Automatic daylight-linked dimming is off, so the control type does not change annual energy or LENI. / 自動日光聯動調光已關閉，控制類型不會改變年能耗或 LENI。"
+                      )}
+                </p>
+                <label className="label" htmlFor="officialDaylightDependencyFactor">
+                  {tx(
+                    energySettings.automaticDaylightDimming
+                      ? "User-set Fd (fallback) / 使用者 Fd（後備）"
+                      : "Daylight dependency factor Fd / 日光依存係數 Fd"
+                  )}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialDaylightDependencyFactor"
+                  className="input"
+                  step={0.01}
+                  min={0}
+                  max={1}
+                  inputMode="decimal"
+                  value={
+                    energySettings.daylightDependencyFactor ?? DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+                  }
+                  parse={(raw) =>
+                    parseOfficialEnergyFactorInput(
+                      raw,
+                      DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+                    )
+                  }
+                  onCommit={(daylightDependencyFactor) => {
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        daylightDependencyFactor,
+                      },
+                    }));
+                  }}
+                  data-energy-daylight-dependency-factor=""
+                />
+                <p className="text-[10px] text-[var(--muted)]" data-energy-fd-effective="">
+                  {tx("Effective Fd / 有效 Fd")}
+                  {": "}
+                  {formatOfficialDaylightDependencyFactor(stripDaylightDependencyFactor)}
+                  {(() => {
+                    if (stripFdResolution.source === "automatic-daylight") {
+                      return tx(" (from daylight) / （由日光推導）");
+                    }
+                    const roomSrc =
+                      activeRoom != null
+                        ? officialDaylightDependencyFactorSourceForRoom(
+                            energySettings,
+                            activeRoom,
+                            stripFdResolution.source
+                          )
+                        : null;
+                    if (stripFdResolution.source === "user-fallback-no-daylight") {
+                      return roomSrc === "room-fallback-no-daylight"
+                        ? tx(" (no daylight — room Fd) / （未有日光 — 用房間 Fd）")
+                        : tx(" (no daylight — user Fd) / （未有日光 — 用使用者 Fd）");
+                    }
+                    return roomSrc === "room"
+                      ? tx(" (room Fd) / （房間 Fd）")
+                      : tx(" (user-set) / （使用者設定）");
+                  })()}
+                  {stripFdResolution.source === "automatic-daylight" && stripFdResolution.daylightBasis
+                    ? `${tx(" · Basis: / · 依據：")}${tx(officialDaylightDependencyBasisLabel(stripFdResolution.daylightBasis))}`
+                    : ""}
+                  {energySettings.automaticDaylightDimming
+                    ? tx(
+                        lang === "zh"
+                          ? ` · 控制：${officialDaylightControlTypeLabelZh(energySettings.daylightControlType)} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`
+                          : ` · Control: ${officialDaylightControlTypeLabelEn(energySettings.daylightControlType)} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`
+                      )
+                    : ""}
+                </p>
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-daylight-dependency-factor-group="">
+                    <label className="label" htmlFor="officialRoomDaylightDependencyFactor">
+                      {tx("Room daylight dependency factor Fd / 房間日光依存係數 Fd")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomDaylightDependencyFactor"
+                      className="input"
+                      step={0.01}
+                      min={0}
+                      max={1}
+                      inputMode="decimal"
+                      placeholder={tx("Use project / 使用專案")}
+                      value={officialRoomDaylightDependencyFactor(activeRoom)}
+                      parse={(raw) => parseOfficialRoomDaylightDependencyFactorInput(raw)}
+                      onCommit={(daylightDependencyFactor) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithDaylightDependencyFactor(r, daylightDependencyFactor)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-daylight-dependency-factor=""
+                    />
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-fd-effective="">
+                      {(() => {
+                        const resolved = officialResolveDaylightDependencyForRoom(
+                          energySettings,
+                          activeRoom,
+                          activeDaylightResults,
+                          scene.ui.lightingStandard
+                        );
+                        const src = officialDaylightDependencyFactorSourceForRoom(
+                          energySettings,
+                          activeRoom,
+                          resolved.source
+                        );
+                        const eff = formatOfficialDaylightDependencyFactor(resolved.daylightDependencyFactor);
+                        const projectFd = formatOfficialDaylightDependencyFactor(
+                          energySettings.daylightDependencyFactor ?? DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+                        );
+                        const roomFdRaw = officialRoomDaylightDependencyFactor(activeRoom);
+                        const roomFd = roomFdRaw != null ? formatOfficialDaylightDependencyFactor(roomFdRaw) : "";
+                        const clear = tx('Clear the field to use the project Fd. / 清空此欄即使用專案 Fd。');
+                        if (src === "derived") {
+                          return roomFdRaw != null
+                            ? tx(
+                                `Effective Fd ${eff} for this room is derived from daylight. Room Fd ${roomFd} does not override the Fd derived from daylight, so it is not used while this room has calculated daylight. ${clear} / 本房間有效 Fd ${eff} 由日光推導。房間 Fd ${roomFd} 不會覆寫由日光推導的 Fd，因此本房間有已計算日光期間不會使用。${clear}`
+                              )
+                            : tx(
+                                `Effective Fd ${eff} for this room is derived from daylight. A room Fd would not override the Fd derived from daylight. / 本房間有效 Fd ${eff} 由日光推導。房間 Fd 不會覆寫由日光推導的 Fd。`
+                              );
+                        }
+                        if (src === "room-fallback-no-daylight") {
+                          return tx(
+                            `No daylight calculated for this room — effective Fd ${eff} = room Fd (project Fd ${projectFd} fallback does not apply to this room). ${clear} / 本房間未有計算日光 — 有效 Fd ${eff}＝房間 Fd（專案 Fd ${projectFd} 後備不適用於本房間）。${clear}`
+                          );
+                        }
+                        if (src === "project-fallback-no-daylight") {
+                          return tx(
+                            `No daylight calculated for this room — effective Fd ${eff} = project Fd fallback. Enter a room Fd to use it as this room's fallback. / 本房間未有計算日光 — 有效 Fd ${eff}＝專案 Fd 後備。輸入房間 Fd 可作為本房間的後備。`
+                          );
+                        }
+                        if (src === "room") {
+                          return tx(
+                            `Effective Fd ${eff} for this room = room Fd (project Fd ${projectFd} does not apply to this room). ${clear} / 本房間有效 Fd ${eff}＝房間 Fd（專案 Fd ${projectFd} 不適用於本房間）。${clear}`
+                          );
+                        }
+                        return tx(
+                          `This room uses the project Fd ${projectFd}. Enter a room Fd to override it for this room only. / 本房間使用專案 Fd ${projectFd}。輸入房間 Fd 可只覆寫本房間。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
+                <p className="text-xs font-semibold pt-1">{tx("Parasitic / standby energy / 寄生／待機能耗")}</p>
+                <label className="label" htmlFor="officialControlStandbyPowerDensity">
+                  {tx("Control standby power Pci (W/m²) / 控制待機功率 Pci（W／m²）")}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialControlStandbyPowerDensity"
+                  className="input"
+                  step={0.01}
+                  min={0}
+                  max={MAX_PARASITIC_POWER_DENSITY}
+                  inputMode="decimal"
+                  value={
+                    energySettings.controlStandbyPowerDensity ?? DEFAULT_CONTROL_STANDBY_POWER_DENSITY
+                  }
+                  parse={parseOfficialParasiticPowerDensityInput}
+                  onCommit={(controlStandbyPowerDensity) => {
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        controlStandbyPowerDensity,
+                      },
+                    }));
+                  }}
+                  data-energy-control-standby-power=""
+                />
+                <label className="label" htmlFor="officialEmergencyChargingPowerDensity">
+                  {tx(
+                    "Emergency-lighting charging power Pem (W/m²) / 應急照明充電功率 Pem（W／m²）"
+                  )}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialEmergencyChargingPowerDensity"
+                  className="input"
+                  step={0.01}
+                  min={0}
+                  max={MAX_PARASITIC_POWER_DENSITY}
+                  inputMode="decimal"
+                  value={
+                    energySettings.emergencyChargingPowerDensity ??
+                    DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY
+                  }
+                  parse={parseOfficialParasiticPowerDensityInput}
+                  onCommit={(emergencyChargingPowerDensity) => {
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        emergencyChargingPowerDensity,
+                      },
+                    }));
+                  }}
+                  data-energy-emergency-charging-power=""
+                />
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-parasitic-power-group="">
+                    <label className="label" htmlFor="officialRoomControlStandbyPowerDensity">
+                      {tx("Room control standby power Pci (W/m²) / 房間控制待機功率 Pci（W／m²）")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomControlStandbyPowerDensity"
+                      className="input"
+                      step={0.01}
+                      min={0}
+                      max={MAX_PARASITIC_POWER_DENSITY}
+                      inputMode="decimal"
+                      placeholder={tx("Use project / 使用專案")}
+                      value={officialRoomControlStandbyPowerDensity(activeRoom)}
+                      parse={(raw) => parseOfficialRoomParasiticPowerDensityInput(raw)}
+                      onCommit={(controlStandbyPowerDensity) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithControlStandbyPowerDensity(r, controlStandbyPowerDensity)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-control-standby-power=""
+                    />
+                    <label className="label" htmlFor="officialRoomEmergencyChargingPowerDensity">
+                      {tx(
+                        "Room emergency charging power Pem (W/m²) / 房間應急充電功率 Pem（W／m²）"
+                      )} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomEmergencyChargingPowerDensity"
+                      className="input"
+                      step={0.01}
+                      min={0}
+                      max={MAX_PARASITIC_POWER_DENSITY}
+                      inputMode="decimal"
+                      placeholder={tx("Use project / 使用專案")}
+                      value={officialRoomEmergencyChargingPowerDensity(activeRoom)}
+                      parse={(raw) => parseOfficialRoomParasiticPowerDensityInput(raw)}
+                      onCommit={(emergencyChargingPowerDensity) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithEmergencyChargingPowerDensity(r, emergencyChargingPowerDensity)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-emergency-charging-power=""
+                    />
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-parasitic-power-status="">
+                      {(() => {
+                        const rs = officialEnergySettingsForRoomParasitic(energySettings, activeRoom);
+                        const info = officialParasiticEnergy(rs, 0);
+                        const roomPci = officialRoomControlStandbyPowerDensity(activeRoom);
+                        const roomPem = officialRoomEmergencyChargingPowerDensity(activeRoom);
+                        const pci = info.controlStandbyPowerDensity.toFixed(2);
+                        const pem = info.emergencyChargingPowerDensity.toFixed(2);
+                        const pciSrc =
+                          roomPci != null ? tx("room Pci / 房間 Pci") : tx("project Pci / 專案 Pci");
+                        const pemSrc =
+                          roomPem != null ? tx("room Pem / 房間 Pem") : tx("project Pem / 專案 Pem");
+                        const roomHours = officialRoomAnnualOperatingHours(activeRoom);
+                        const tp = formatOfficialOperatingHours(info.parasiticHours);
+                        return tx(
+                          `This room uses Pci ${pci} W/m² (${pciSrc}) and Pem ${pem} W/m² (${pemSrc}); parasitic hours tp = ${tp} h/a${
+                            roomHours != null ? " (room hours)" : ""
+                          }. Room parasitic energy = (Pci + Pem) × room floor area × tp ÷ 1000 (kWh/a). When any room sets a room Pci or Pem, storey and project parasitic energy are the sum of the room parasitic energies. Clear a field to use the project value. / 本房間使用 Pci ${pci} W／m²（${pciSrc}）、Pem ${pem} W／m²（${pemSrc}）；寄生時數 tp＝${tp} 小時／年${
+                            roomHours != null ? "（房間時數）" : ""
+                          }。房間寄生能耗＝（Pci＋Pem）×房間樓面面積×tp÷1000（kWh／年）。任何房間設定了房間 Pci 或 Pem 時，樓層與專案寄生能耗為各房間寄生能耗之和。清空欄位即使用專案值。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
+                <p className="text-[10px] text-[var(--muted)]" data-energy-parasitic-status="">
+                  {tx(
+                    `Defaults Pci 0, Pem 0 W/m² (range 0–${MAX_PARASITIC_POWER_DENSITY}). Parasitic hours tp = 8760 − annual operating hours = ${formatOfficialOperatingHours(parasiticInfo.parasiticHours)} h/a. Parasitic energy = (Pci + Pem) × floor area × tp ÷ 1000 (kWh/a), added to annual lighting energy and simplified LENI when greater than 0. / 預設 Pci 0、Pem 0 W／m²（範圍 0–${MAX_PARASITIC_POWER_DENSITY}）。寄生時數 tp＝8760 − 年運行時數＝${formatOfficialOperatingHours(parasiticInfo.parasiticHours)} 小時／年。寄生能耗＝（Pci＋Pem）×樓面面積×tp÷1000（kWh／年），大於 0 時加入年照明能耗與簡化 LENI。`
+                  )}
+                  {parasiticInfo.inputsSet && !(parasiticInfo.parasiticHours > 0)
+                    ? tx(
+                        " Annual operating hours are 8760 h/a, so parasitic hours are 0 and parasitic energy is 0. / 年運行時數為 8760 小時／年，因此寄生時數為 0，寄生能耗為 0。"
+                      )
+                    : ""}
+                </p>
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Official defaults: 2500 h/a, Fo 1.0, Fc 1.0, Fd 1.0; automatic daylight-linked dimming off. Annual energy = installed power × hours × Fo × Fc × Fd ÷ 1000 (kWh/a). Simplified LENI = annual energy ÷ floor area (kWh/m²·a). Installed power and LPD are not multiplied by Fo/Fc/Fd. When automatic daylight-linked dimming is on, Fd is derived from each room's calculated daylight (simplified EN 15193-style); rooms without daylight keep the user-set Fd. Not a full EN 15193 / DIN V 18599 model. Day/night split: when automatic dimming is on, or when a split is set, Fd applies to daytime hours tD only and nighttime hours tN use full lighting (annual hours = tD + tN). View-only cannot edit these fields. / 官方預設：2500 小時／年、Fo 1.0、Fc 1.0、Fd 1.0；自動日光聯動調光關閉。年能耗＝裝置功率×時數×Fo×Fc×Fd÷1000（kWh／年）。簡化 LENI＝年能耗÷樓面面積（kWh／m²·年）。裝置功率與 LPD 不乘 Fo／Fc／Fd。開啟自動日光聯動調光時，Fd 由各房已計算日光以簡化 EN 15193 方式推導；未有日光的房間沿用使用者 Fd。不是完整 EN 15193／DIN V 18599 模型。日間／夜間分配：開啟自動調光或設定分配時，Fd 只作用於日間時數 tD，夜間時數 tN 用全功率照明（年運行時數＝tD＋tN）。唯讀不能改這些欄位。"
+                  )}
+                </p>
+              </div>
+                </div>
+              </details>
+              <details
+                className="calc-props-group space-y-2"
+                data-calc-props-group="daylight"
+                open={calcPropsOpen === "daylight"}
+                onToggle={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  const nextOpen = (e.target as HTMLDetailsElement).open;
+                  setCalcPropsOpen((prev) => {
+                    if (nextOpen) return "daylight";
+                    return prev === "daylight" ? null : prev;
+                  });
+                }}
+              >
+                <summary className="cursor-pointer text-xs font-semibold">{tx("Daylight / 日光採光")}</summary>
+                <div className="space-y-2 pt-1">
+              <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-daylight-settings="">
+                <p className="text-xs font-semibold">{tx("Daylight / 日光採光")}</p>
+                <label className="flex items-center gap-2 text-[11px]">
+                  <input
+                    type="checkbox"
+                    checked={daylightSettings.include}
+                    disabled={readOnly}
+                    onChange={(e) => {
+                      const include = e.target.checked;
+                      patchScene((s) => ({
+                        ...s,
+                        daylight: {
+                          ...officialDaylightOf(s),
+                          include,
+                        },
+                      }));
+                    }}
+                    data-daylight-include=""
+                  />
+                  {tx("Include daylight in Calculate / 計算時包含日光")}
+                </label>
+                <label className="label" htmlFor="officialDaylightSkyType">
+                  {tx("Sky type / 天空類型")}
+                </label>
+                <OfficialMaybeSelect
+                  readOnly={readOnly}
+                  id="officialDaylightSkyType"
+                  className="select"
+                  value={daylightSettings.skyType}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    const skyType =
+                      v === "cie_clear" || v === "cie_intermediate" || v === "cie_overcast"
+                        ? v
+                        : "cie_overcast";
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: {
+                        ...officialDaylightOf(s),
+                        skyType,
+                      },
+                    }));
+                  }}
+                >
+                  <option value="cie_overcast">{tx("CIE overcast / CIE 陰天")}</option>
+                  <option value="cie_clear">{tx("CIE clear / CIE 晴天")}</option>
+                  <option value="cie_intermediate">{tx("CIE intermediate / CIE 中間天空")}</option>
+                </OfficialMaybeSelect>
+                <label className="label" htmlFor="officialDaylightLat">
+                  {tx("Latitude (°N) / 緯度（北緯°）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightLat"
+                  className="input"
+                  type="number"
+                  step={0.0001}
+                  min={-90}
+                  max={90}
+                  value={daylightSettings.latitudeDeg ?? DEFAULT_SITE_LATITUDE_DEG}
+                  onChange={(e) => {
+                    const latitudeDeg = Number(e.target.value);
+                    if (!Number.isFinite(latitudeDeg)) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: { ...officialDaylightOf(s), latitudeDeg },
+                    }));
+                  }}
+                />
+                <label className="label" htmlFor="officialDaylightLon">
+                  {tx("Longitude (°E) / 經度（東經°）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightLon"
+                  className="input"
+                  type="number"
+                  step={0.0001}
+                  min={-180}
+                  max={180}
+                  value={daylightSettings.longitudeDeg ?? DEFAULT_SITE_LONGITUDE_DEG}
+                  onChange={(e) => {
+                    const longitudeDeg = Number(e.target.value);
+                    if (!Number.isFinite(longitudeDeg)) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: { ...officialDaylightOf(s), longitudeDeg },
+                    }));
+                  }}
+                />
+                <label className="label" htmlFor="officialDaylightNorth">
+                  {tx("North from +Y (° CW) / 北向（自 +Y 順時針°）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightNorth"
+                  className="input"
+                  type="number"
+                  step={1}
+                  min={0}
+                  max={360}
+                  value={daylightSettings.northDegCwFromPosY ?? DEFAULT_NORTH_DEG_CW_FROM_POS_Y}
+                  onChange={(e) => {
+                    const northDegCwFromPosY = Number(e.target.value);
+                    if (!Number.isFinite(northDegCwFromPosY)) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: { ...officialDaylightOf(s), northDegCwFromPosY },
+                    }));
+                  }}
+                />
+                <label className="label" htmlFor="officialDaylightDate">
+                  {tx("Date (local) / 日期（本地）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightDate"
+                  className="input"
+                  type="date"
+                  value={daylightSettings.dateLocal ?? DEFAULT_DAYLIGHT_DATE_LOCAL}
+                  onChange={(e) => {
+                    const dateLocal = e.target.value;
+                    if (!dateLocal) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: { ...officialDaylightOf(s), dateLocal },
+                    }));
+                  }}
+                />
+                <label className="label" htmlFor="officialDaylightTime">
+                  {tx("Time (local) / 時間（本地）")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightTime"
+                  className="input"
+                  type="time"
+                  value={daylightSettings.timeLocal ?? DEFAULT_DAYLIGHT_TIME_LOCAL}
+                  onChange={(e) => {
+                    const timeLocal = e.target.value;
+                    if (!timeLocal) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: { ...officialDaylightOf(s), timeLocal },
+                    }));
+                  }}
+                />
+                <label className="label" htmlFor="officialDaylightGroundRho">
+                  {tx("Ground reflectance ρ / 地面反射率 ρ")}
+                </label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  id="officialDaylightGroundRho"
+                  className="input"
+                  type="number"
+                  step={0.05}
+                  min={0}
+                  max={1}
+                  value={daylightSettings.groundReflectance ?? DEFAULT_GROUND_REFLECTANCE}
+                  onChange={(e) => {
+                    const groundReflectance = Number(e.target.value);
+                    if (!Number.isFinite(groundReflectance)) return;
+                    patchScene((s) => ({
+                      ...s,
+                      daylight: {
+                        ...officialDaylightOf(s),
+                        groundReflectance: Math.min(1, Math.max(0, groundReflectance)),
+                      },
+                    }));
+                  }}
+                  data-daylight-ground-rho=""
+                />
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Civil local time in Asia/Hong_Kong (UTC+8). Default site Hong Kong. North is degrees clockwise from scene +Y. Ground ρ (default 0.2) feeds the simplified externally reflected daylight component (ERC) from an unobstructed ground plane. DF only for CIE overcast (design Eext 10000 lx; includes IRC + ERC). Clear/intermediate include direct sun through room windows and skylights — not certified. / 本地民用時 Asia/Hong_Kong（UTC+8）。預設場地香港。北向為自場景 +Y 順時針度數。地面 ρ（預設 0.2）用於簡化室外反射分量（ERC，無遮擋地面）。DF 僅用於 CIE 陰天（設計 Eext 10000 lx；含 IRC + ERC）。晴天／中間天空含經房間窗戶與天窗的直射陽光 — 非認證。"
+                  )}
+                </p>
+              </div>
+                </div>
+              </details>
+              <div className="flex items-center justify-between gap-1">
+                <label className="label mb-0">
+                  {tx(lightingStandardAssistHeading(lightingStandardFromUi(scene.ui)))}
+                </label>
+                <HelpTip helpKey="room.en12464" />
+              </div>
+              <OfficialMaybeSelect
+                  readOnly={readOnly}
+                className="select"
+                data-help-key="room.en12464"
+                value={activeRoom.calc.en12464TemplateId ?? ""}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  patchScene((s) => ({
+                    ...s,
+                    rooms: s.rooms.map((r) =>
+                      r.id === activeRoom.id
+                        ? { ...r, calc: { ...r.calc, en12464TemplateId: id } }
+                        : r
+                    ),
+                  }));
+                }}>
+                {assistTemplatesForStandard(lightingStandardFromUi(scene.ui)).map((row) => (
+                  <option key={row.id || "none"} value={row.id}>
+                    {tx(assistTemplateBilingualLabel(row))}
+                  </option>
+                ))}
+              </OfficialMaybeSelect>
+              <p className="text-[10px] text-[var(--muted)] leading-snug">
+                {tx("Assist only — not certification. / 僅為輔助，不是認證。")}
+              </p>
+              {en12464Check && (
+                <div className="text-xs space-y-1 pt-1 border-t border-[var(--line)]">
+                  <p className="text-[var(--muted)]">
+                    {tx(`Maintained Ēm ${en12464Check.maintainedEave.toFixed(0)} lx / 維持照度 Ēm ${en12464Check.maintainedEave.toFixed(0)} lx`)}
+                  </p>
+                  <PassRow label="Task Em" check={en12464Check.checks.taskEm} />
+                  <PassRow label="Task Uo" check={en12464Check.checks.taskUo} />
+                  <PassRow label="Surr. Em" check={en12464Check.checks.surroundingEm} />
+                  <PassRow label="Background Em" check={en12464Check.checks.backgroundEm} />
+                  <PassRow label="UGR" check={en12464Check.checks.ugr} />
+                </div>
+              )}
+            </div>
+          )}
+
+          {showRightFixtureProps && (
+            <div
+              className="cad-props-card space-y-2"
+              data-fixture-properties=""
+            >
+              <p className="text-xs uppercase text-[var(--muted)]">{tx("Selected fixture / 所選燈具")}</p>
+              <OfficialMaybeInput
+                  readOnly={readOnly}
                 className="input"
                 value={selected.name}
                 onChange={(e) =>
@@ -1269,120 +9400,625 @@ export function BuildingEditor({
                     ),
                   }))
                 }
-              />
+               />
               {(["x", "y", "z"] as const).map((axis) => (
                 <div key={axis}>
-                  <label className="label">{axis.toUpperCase()} (m)</label>
-                  <input
+                  <label className="label">{tx(`${axis.toUpperCase()} (m) / ${axis.toUpperCase()}（米）`)}</label>
+                  <OfficialMaybeInput
+                  readOnly={readOnly}
                     className="input"
                     type="number"
                     step={0.1}
                     value={selected.position[axis]}
                     onChange={(e) =>
-                      patchScene((s) => ({
-                        ...s,
-                        instances: s.instances.map((i) =>
-                          i.instanceId === selected.instanceId
-                            ? {
-                                ...i,
-                                position: {
-                                  ...i.position,
-                                  [axis]: Number(e.target.value),
-                                },
-                              }
-                            : i
-                        ),
-                      }))
+                      updateInstancePosition(
+                        selected.instanceId,
+                        axis,
+                        Number(e.target.value)
+                      )
                     }
-                  />
+                   />
                 </div>
               ))}
+              <div>
+                <label className="label">{tx("Rotation (°) / 旋轉（°）")}</label>
+                <div className="flex gap-2">
+                  <OfficialMaybeInput
+                  readOnly={readOnly}
+                    className="input flex-1"
+                    type="number"
+                    step={1}
+                    min={0}
+                    max={359.999999}
+                    value={formatRotationDegDisplay(selected.rotationDeg)}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (!Number.isFinite(v)) return;
+                      updateInstanceRotation(selected.instanceId, v);
+                    }}
+                   />
+                  {!readOnly && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-secondary !px-2 !text-xs"
+                        onClick={() =>
+                          updateInstanceRotation(
+                            selected.instanceId,
+                            formatRotationDegDisplay(selected.rotationDeg) - 90
+                          )
+                        }
+                      >
+                        −90°
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary !px-2 !text-xs"
+                        onClick={() =>
+                          updateInstanceRotation(
+                            selected.instanceId,
+                            formatRotationDegDisplay(selected.rotationDeg) + 90
+                          )
+                        }
+                      >
+                        +90°
+                      </button>
+                    </>
+                  )}
+                </div>
+                <p className="text-[10px] text-[var(--muted)] mt-1">
+                  {tx(
+                    "Heading stays in 0–360°. Drag the Top-view C0 arrow to rotate; drag the fixture body to move. / 角度保持在 0–360°。拖曳俯視圖 C0 箭頭旋轉；拖曳燈具本體移動。"
+                  )}
+                </p>
+              </div>
+              <FixtureLightConePreview
+                photo={photoCache[selected.luminaireId]}
+                fixtureZ={selected.position.z}
+                room={scene.rooms.find((r) => r.id === selected.roomId) ?? null}
+              />
             </div>
           )}
 
-          <div className="border-t border-[var(--line)] pt-3 space-y-2">
-            <h3 className="font-semibold text-sm">Export</h3>
-            <button className="btn btn-secondary w-full" onClick={() => void exportFullPdf()}>
-              Full PDF report
-            </button>
-            <button
-              className="btn btn-secondary w-full"
-              onClick={async () => {
-                const photometry: Record<string, PhotometricData> = {};
-                for (const id of scene.fixtureLibraryIds) {
-                  const p = await ensurePhotometry(id);
-                  if (p) photometry[id] = p;
-                }
-                exportLuxsimFile(
-                  buildLuxsimProject({
-                    name,
-                    scene: sceneWithView(scene) as never,
-                    results: results as never,
-                    photometry,
-                    sourceFiles: sourceCache,
-                  })
-                );
-              }}
-            >
-              Save .luxsim
-            </button>
-            <button
-              className="btn btn-secondary w-full"
-              onClick={async () => {
-                for (const id of scene.fixtureLibraryIds) await ensurePhotometry(id);
-                const names: Record<string, string> = {};
-                for (const l of library) names[l.id] = l.name;
-                await exportDialuxPack({
-                  projectName: name,
-                  scene: {
-                    version: 1,
-                    room: {
-                      width: 8,
-                      depth: 6,
-                      height: 2.8,
-                      reflectance: { floor: 0.2, ceiling: 0.7, walls: 0.5 },
-                      workplaneHeight: 0.75,
-                    },
-                    gridSpacing: 0.5,
-                    luminaires: scene.instances.map((i) => ({
-                      instanceId: i.instanceId,
-                      luminaireId: i.luminaireId,
-                      name: i.name,
-                      position: i.position,
-                      rotationDeg: i.rotationDeg,
-                    })),
-                    calcOptions: {
-                      interreflection: true,
-                      bounces: 2,
-                      computeUgr: true,
-                    },
-                  },
-                  sourceFiles: sourceCache,
-                  luminaireNames: names,
-                });
-              }}
-            >
-              DIALux pack (zip)
-            </button>
+          {workflow === "light" && (
+            <div className="space-y-2" data-light-automation="">
+              <p className="cad-section-title !mt-0">{tx("Automation / 自動化")}</p>
+              {!readOnly && (
+                <PlanCodePlacePanel
+                  disabled={!underlay || !officialHasParsedCadLinework(underlay)}
+                  rooms={scene.rooms.filter((r) => r.storeyId === scene.ui.activeStoreyId)}
+                  storeyId={scene.ui.activeStoreyId}
+                  codeMapRules={scene.fixtureCodeMap ?? []}
+                  luminaireNames={codeMapLuminaireNames}
+                  rows={planCodeRows}
+                  onRowsChange={setPlanCodeRows}
+                  scanning={planCodeScanning}
+                  onScan={() => void runPlanCodeScan()}
+                  calcAfterCommit={calcAfterPlanCode}
+                  onCalcAfterCommitChange={setCalcAfterPlanCode}
+                  replaceExisting={replacePlanCodeFixtures}
+                  onReplaceExistingChange={setReplacePlanCodeFixtures}
+                  committing={planCodeCommitting}
+                  onCommit={(opts) => void runPlanCodeCommit(opts)}
+                />
+              )}
+              <RcpDetectPanel
+                disabled={!underlay || (!underlay.pageRasterAssetId && underlay.kind !== "image")}
+                detecting={rcpDetecting}
+                proposals={scene.rcpProposals ?? []}
+                codeMapRules={scene.fixtureCodeMap ?? []}
+                luminaireNames={codeMapLuminaireNames}
+                selectedId={selectedRcpId}
+                onSelectId={setSelectedRcpId}
+                onProposalsChange={(next) => patchScene((s) => ({ ...s, rcpProposals: next }))}
+                showOverlay={showRcpOverlay}
+                onShowOverlayChange={setShowRcpOverlay}
+                onDetect={() => void runRcpDetect()}
+                lastWarnings={rcpWarnings}
+                scene={scene}
+                committing={rcpCommitting}
+                onCommit={(opts) => runRcpCommit(opts)}
+              />
+              {!readOnly && (
+                <FixtureArrayPanel
+                  room={activeRoom}
+                  lightingStandard={lightingStandardFromUi(scene.ui)}
+                  existingInstances={scene.instances}
+                  luminaires={arrayLuminaireOptions}
+                  preview={arrayPreview}
+                  onPreviewChange={setArrayPreview}
+                  calcAfterPlace={calcAfterPlace}
+                  onCalcAfterPlaceChange={setCalcAfterPlace}
+                  applying={arrayApplying}
+                  onApply={(params, luminaireId) => void applyFixtureArray(params, luminaireId)}
+                  onCancel={() => {
+                    setArrayPreview(null);
+                    setLinePick(EMPTY_LINE_PICK);
+                    setCirclePick(EMPTY_CIRCLE_PICK);
+                    setPolygonPick(EMPTY_POLYGON_PATH_PICK);
+                  }}
+                  linePick={linePick}
+                  onLinePickChange={setLinePick}
+                  onLinePickActiveChange={setLinePickActive}
+                  circlePick={circlePick}
+                  onCirclePickChange={setCirclePick}
+                  onCirclePickActiveChange={setCirclePickActive}
+                  polygonPick={polygonPick}
+                  onPolygonPickChange={setPolygonPick}
+                  onPolygonPickActiveChange={setPolygonPickActive}
+                  runOfficialWait={officialWait.run}
+                  automationFirst
+                />
+              )}
+            </div>
+          )}
+
+          {workflow === "light" && (
+            <ScheduleImportPanel
+              room={activeRoom}
+              rooms={scene.rooms.filter((r) => r.storeyId === scene.ui.activeStoreyId)}
+              storeyId={scene.ui.activeStoreyId}
+              codeMapRules={scene.fixtureCodeMap ?? []}
+              luminaireNames={codeMapLuminaireNames}
+              rows={scheduleRows}
+              onRowsChange={setScheduleRows}
+              parseErrors={scheduleParseErrors}
+              onParseErrorsChange={setScheduleParseErrors}
+              calcAfterCommit={calcAfterSchedule}
+              onCalcAfterCommitChange={setCalcAfterSchedule}
+              committing={scheduleCommitting}
+              onCommit={(opts) => void runScheduleCommit(opts)}
+            />
+          )}
+
+          {workflow === "light" && (
+            <FixtureCodeMapPanel
+              rules={scene.fixtureCodeMap ?? []}
+              luminaires={codeMapLuminaires}
+              onChange={(rules) => patchScene((s) => ({ ...s, fixtureCodeMap: rules }))}
+            />
+          )}
+
+          {showRightFixtureLibrary && (
+          <div className="border-t border-[#3d5563] pt-2 space-y-2" data-fixture-library="">
+            <p className="cad-section-title">{tx("Fixture library / 燈具庫")}</p>
+{!readOnly && (
+            <>
+          <div>
+            <label className="label">{tx("Add from org library / 從機構燈具庫加入")}</label>
+            <OfficialMaybeSelect
+                  readOnly={readOnly}
+              className="select"
+              defaultValue=""
+              onChange={(e) => {
+                addFromLibrary(e.target.value);
+                e.target.value = "";
+              }}>
+              <option value="">{tx("Select… / 選擇…")}</option>
+              {library.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {luminaireListLabel(l.name, l)}
+                </option>
+              ))}
+            </OfficialMaybeSelect>
           </div>
+
+          <div className="flex flex-col gap-2">
+            <input
+              ref={fileRef}
+              className="sr-only"
+              type="file"
+              accept=".ies,.ldt,.gldf"
+              disabled={uploading}
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => void onUploadPhotometry(e.target.files?.[0] ?? null)}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary w-full !text-xs"
+              disabled={uploading}
+              onClick={() => fileRef.current?.click()}
+            >
+              {tx("Upload IES / LDT / GLDF / 上載 IES / LDT / GLDF")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full !text-xs"
+              onClick={() => setGenerateLdtOpen(true)}
+            >
+              {tx("Generate LDT / 產生 LDT")}
+            </button>
+            <p className="text-[10px] text-[var(--muted)]">
+              {tx("Adds to list only — drag to place on the plan. / 只加入列表 — 請拖到圖則上放置。")}
+            </p>
+          </div>
+
+            </>
+          )}
+          <ul className="space-y-2">
+            {projectFixtures.map((lum) => (
+              <li
+                key={lum.id}
+                draggable={!readOnly}
+                onDragStart={(e) => {
+                  if (readOnly) {
+                    e.preventDefault();
+                    return;
+                  }
+                  e.dataTransfer.setData("application/x-luxsim-luminaire", lum.id);
+                  e.dataTransfer.effectAllowed = "copy";
+                }}
+                className={`border border-[#3d5563] p-2 bg-[#243540] rounded-sm${readOnly ? "" : " cursor-grab active:cursor-grabbing"}`}
+              >
+                <div className="text-sm font-medium">{lum.name}</div>
+                <div className="text-[10px] text-[var(--muted)] mb-1">
+                  {libraryConeLabel(lum) ? `${libraryConeLabel(lum)} · ` : ""}
+                  {lum.lumens ? Math.round(lum.lumens) : "—"} lm ·{" "}
+                  {lum.watts ? Math.round(lum.watts) : "—"} W{readOnly ? "" : tx(" · drag to plan /  · 拖到圖則")}
+                </div>
+                {photoCache[lum.id] && (
+                  <>
+                    <PolarPreview photo={photoCache[lum.id]!} size={120} />
+                    <PhotometricColorQuality
+                      photo={photoCache[lum.id]!}
+                      className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]"
+                    />
+                  </>
+                )}
+              </li>
+            ))}
+            {!projectFixtures.length && (
+              <li className="text-xs text-[var(--muted)]">No fixtures in project yet.</li>
+            )}
+          </ul>
+          </div>
+          )}
+
+          </>
+          )}
         </aside>
+        )}
       </div>
 
-      {status && <p className="text-sm text-[var(--muted)]">{status}</p>}
-      {assets.length > 0 && (
-        <p className="text-xs text-[var(--muted)]">
-          Assets: {assets.map((a) => a.fileName).join(", ")}
-        </p>
+      {showResultsStrip && (
+      <div
+        className={
+          mobileReview
+            ? "cad-results-chrome cad-results-chrome--review"
+            : chromeMin.results
+            ? "cad-results-chrome cad-results-chrome--minimized"
+            : "cad-results-chrome"
+        }
+      >
+        {mobileReview ? (
+      <MobileReviewResultsPanel
+        groups={reviewResultsGroups}
+        selection={reviewSelection}
+        results={stripResultsForDisplay}
+        daylightResults={stripDaylightForDisplay}
+        combinedResults={stripCombinedForDisplay}
+        en12464Check={reviewEn12464Check}
+        annualOperatingHours={stripAnnualOperatingHoursForDisplay}
+        occupancyFactor={energySettings.occupancyFactor}
+        constantIlluminanceFactor={stripFcResolution.effectiveConstantIlluminanceFactor}
+        constantIlluminanceInfo={stripFcResolution}
+        daylightDependencyFactor={stripDaylightDependencyFactorForDisplay}
+        daylightDependencySource={stripFdResolutionForDisplay.source}
+        daylightDependencyBasis={stripFdResolutionForDisplay.daylightBasis}
+        daylightSupplyClassDisplay={stripSupplyClassDisplayForDisplay}
+        energySettings={stripEnergySettingsForDisplay}
+        occupancyRoom={stripRoomForDisplay}
+        occupancyScopeRooms={stripScopeRoomsForOccupancy}
+        daylightDependencyFactorScope={stripFdScopeForDisplay}
+        projectEnergySettings={energySettings}
+        energyMetricsOverride={stripStoreyEnergyOverride}
+        maintenanceFactor={
+          reviewSelectedRow?.mf
+            ?? (stripRoomForDisplay
+              ? resolveMaintenanceFactor({
+                  maintenanceFactor: stripRoomForDisplay.calc.maintenanceFactor,
+                  mfBreakdown: stripRoomForDisplay.calc.mfBreakdown,
+                }).mf
+              : reviewStoreyAggregate?.maintenanceFactor ?? 0.8)
+        }
+        roomName={
+          reviewSelectedRow?.name
+            ?? stripRoomForDisplay?.name
+            ?? reviewStripStorey?.name
+            ?? null
+        }
+        scope={reviewSelection?.scope ?? "room"}
+        hasAnyResults={projectHasCalcResults(results)}
+        emptyHint={tx("No calculation results in this project / 此專案尚未有計算結果")}
+        onSelect={selectMobileReviewTarget}
+      />
+        ) : (
+        <>
+        {chromeMin.results && (
+          <p className="cad-section-title cad-chrome-panel-bar__label">{tx("Calculation results / 計算結果")}</p>
+        )}
+        {!chromeMin.results && (
+      <EditorResultsStrip
+        results={stripResultsForDisplay}
+        daylightResults={stripDaylightForDisplay}
+        combinedResults={stripCombinedForDisplay}
+        en12464Check={activeRoom ? en12464Check : null}
+        annualOperatingHours={stripAnnualOperatingHoursForDisplay}
+        occupancyFactor={energySettings.occupancyFactor}
+        constantIlluminanceFactor={stripFcResolution.effectiveConstantIlluminanceFactor}
+        constantIlluminanceInfo={stripFcResolution}
+        daylightDependencyFactor={stripDaylightDependencyFactorForDisplay}
+        daylightDependencySource={stripFdResolutionForDisplay.source}
+        daylightDependencyBasis={stripFdResolutionForDisplay.daylightBasis}
+        daylightSupplyClassDisplay={stripSupplyClassDisplayForDisplay}
+        energySettings={stripEnergySettingsForDisplay}
+        occupancyRoom={stripRoomForDisplay}
+        occupancyScopeRooms={stripScopeRoomsForOccupancy}
+        daylightDependencyFactorScope={stripFdScopeForDisplay}
+        projectEnergySettings={energySettings}
+        energyMetricsOverride={stripStoreyEnergyOverride}
+        maintenanceFactor={
+          stripRoomForDisplay
+            ? resolveMaintenanceFactor({
+                maintenanceFactor: stripRoomForDisplay.calc.maintenanceFactor,
+                mfBreakdown: stripRoomForDisplay.calc.mfBreakdown,
+              }).mf
+            : storeyAggregate?.maintenanceFactor ?? 0.8
+        }
+        roomName={stripRoomForDisplay?.name ?? activeStorey?.name ?? null}
+        scope={stripRoomForDisplay ? "room" : activeStorey ? "storey" : "room"}
+        wallResults={
+          stripRoomForDisplay
+            ? results.wallsByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
+        taskAreaResults={
+          stripRoomForDisplay
+            ? results.taskAreasByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
+        verticalCalcSurfaceResults={
+          stripRoomForDisplay
+            ? results.verticalCalcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
+        selectedVerticalCalcSurfaceId={selectedVerticalCalcSurfaceId}
+        tiltedCalcSurfaceResults={
+          stripRoomForDisplay
+            ? results.tiltedCalcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
+        selectedTiltedCalcSurfaceId={selectedTiltedCalcSurfaceId}
+        calcSurfaceResults={
+          stripRoomForDisplay
+            ? results.calcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
+        ceilingResult={
+          stripRoomForDisplay
+            ? results.ceilingsByRoomId?.[stripRoomForDisplay.id] ?? null
+            : null
+        }
+        selectedTaskAreaId={selectedTaskAreaId}
+        selectedCalcSurfaceId={selectedCalcSurfaceId}
+      />
+        )}
+        <EditorChromeToggle
+          panel="results"
+          minimized={chromeMin.results}
+          onToggle={() => setChromePanelMinimized("results", !chromeMin.results)}
+        />
+        </>
+        )}
+      </div>
+      )}
+
+      {!mobileReview && (
+      <div className="cad-status-bar">
+        {tx(
+          pairOfficialEditorStatus(
+            status ||
+              (readOnly
+                ? "View only · browse this project — editing is not allowed / 唯讀 · 可以瀏覽此專案，但不能編輯"
+                : scene.ui.tool === "drawRoom"
+                  ? "Click corners to draw a room. Close on the start. Esc cancels. / 點選角點畫房。閉合起點。Esc 取消。"
+                  : scene.ui.tool === "drawStoreyContour"
+                    ? "Click corners to draw the storey contour. Close on the start. Esc cancels. / 點選角點畫樓層輪廓。閉合起點。Esc 取消。"
+                    : scene.ui.tool === "addWindow"
+                      ? ADD_WINDOW_HINT_STATUS
+                      : scene.ui.tool === "addDoor"
+                        ? ADD_DOOR_HINT_STATUS
+                        : scene.ui.tool === "addSkylight"
+                          ? ADD_SKYLIGHT_HINT_STATUS
+                          : scene.ui.tool === "calibrate"
+                            ? "Set real distance, then click two points on the plan. / 設定實際距離後，在圖則上點兩點。"
+                            : scene.ui.tool === "drawTaskArea"
+                              ? "Click corners to draw a task area. Close on the start. Esc cancels. / 點選角點畫作業區。閉合起點。Esc 取消。"
+                              : scene.ui.tool === "drawCalcSurface"
+                                ? "Click corners to draw a calculation surface. Close on the start. Esc cancels. / 點選角點畫計算面。閉合起點。Esc 取消。"
+                                : scene.ui.tool === "drawVerticalCalcSurface"
+                                  ? "Click an open plan line for a vertical calculation surface. Enter finishes. Esc cancels. / 點選開放平面線畫垂直計算面。Enter 完成。Esc 取消。"
+                                  : scene.ui.tool === "drawTiltedCalcSurface"
+                                    ? "Click corners to draw a tilted calculation surface. Close on the start. Esc cancels. / 點選角點畫傾斜計算面。閉合起點。Esc 取消。"
+                                    : scene.ui.tool === "placeUgrObserver"
+                                      ? "Click inside the room on the Top plan to place a UGR observer. Esc cancels. / 在俯視圖房間內點一下放置 UGR 觀測點。Esc 取消。"
+                                      : "Select a tool to begin. / 選取工具開始。")
+          )
+        )}
+        {assets.length > 0 && (
+          <span className="ml-3 opacity-70">{tx("Assets: / 資產：")} {assets.map((a) => a.fileName).join(", ")}</span>
+        )}
+      </div>
+      )}
+      <BuildModelFirstDialog
+        open={buildModelFirstOpen}
+        onDismiss={() => setBuildModelFirstOpen(false)}
+      />
+      <AskBuildAfterPlanDialog
+        open={askBuildAfterPlanOpen && !readOnly}
+        onSelfBuild={() => setAskBuildAfterPlanOpen(false)}
+        onCreateFromPlan={() => void createStoreyAndRoomsFromPlan()}
+      />
+      <DiscardResultsDialog
+        open={pendingDiscard != null && !readOnly}
+        onConfirm={confirmDiscardResults}
+        onCancel={cancelDiscardResults}
+        titleEn={
+          pendingDiscard?.kind === "command" ? DISCARD_RESULTS_COMMAND_TITLE_EN : undefined
+        }
+        titleZh={
+          pendingDiscard?.kind === "command" ? DISCARD_RESULTS_COMMAND_TITLE_ZH : undefined
+        }
+        bodyEn={
+          pendingDiscard?.kind === "command" ? DISCARD_RESULTS_COMMAND_BODY_EN : undefined
+        }
+        bodyZh={
+          pendingDiscard?.kind === "command" ? DISCARD_RESULTS_COMMAND_BODY_ZH : undefined
+        }
+        scopeOptions={
+          pendingDiscard?.kind === "command"
+            ? [
+                {
+                  id: "room",
+                  labelEn: DISCARD_RESULTS_SCOPE_ROOM_EN,
+                  labelZh: DISCARD_RESULTS_SCOPE_ROOM_ZH,
+                  disabled: !planDiscardResults(
+                    results,
+                    "room",
+                    scene.ui.activeRoomId
+                  ).ok,
+                },
+                {
+                  id: "all",
+                  labelEn: DISCARD_RESULTS_SCOPE_ALL_EN,
+                  labelZh: DISCARD_RESULTS_SCOPE_ALL_ZH,
+                  disabled: !planDiscardResults(results, "all", scene.ui.activeRoomId).ok,
+                },
+              ]
+            : undefined
+        }
+        scope={pendingDiscard?.kind === "command" ? pendingDiscard.scope : undefined}
+        onScopeChange={(id) =>
+          setPendingDiscard((current) =>
+            current?.kind === "command"
+              ? { kind: "command", scope: id as DiscardResultsScope }
+              : current
+          )
+        }
+        confirmDisabled={
+          pendingDiscard?.kind === "command" &&
+          !planDiscardResults(results, pendingDiscard.scope, scene.ui.activeRoomId).ok
+        }
+      />
+      <SaveReminderDialog
+        open={saveReminderOpen}
+        saving={saving}
+        onSave={saveFromReminder}
+        onLater={deferSaveReminder}
+      />
+      <UnsavedLeaveDialog
+        open={leaveGuard.leaveOpen}
+        saving={saving}
+        lastEditorLiveUnsaved={sceneSync.lastEditorLiveUnsaved}
+        onStay={leaveGuard.cancelLeave}
+        onLeave={leaveGuard.confirmLeave}
+        onSave={() => void saveFromLeave()}
+      />
+      {!readOnly && (
+        <OfficialSyncConflictDialog
+          open={syncConflictOpen}
+          overlaps={sceneSync.overlaps}
+          onClose={() => setSyncConflictOpen(false)}
+          onResolve={sceneSync.resolve}
+        />
+      )}
+      {!readOnly && (
+        <GenerateLdtDialog
+          open={generateLdtOpen}
+          onClose={() => setGenerateLdtOpen(false)}
+          onCreated={async (lum, photometric) => {
+            await loadLibrary();
+            setPhotoCache((c) => ({ ...c, [lum.id]: photometric }));
+            patchScene((s) => ({
+              ...s,
+              fixtureLibraryIds: s.fixtureLibraryIds.includes(lum.id)
+                ? s.fixtureLibraryIds
+                : [...s.fixtureLibraryIds, lum.id],
+            }));
+            setStatus(`Generated “${lum.name}” and added to project fixture list (not placed)`);
+          }}
+        />
       )}
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+
+const OFFICIAL_ROOM_ALIGN_AXIS_LABEL_ZH = {
+  left: "左",
+  right: "右",
+  top: "上",
+  bottom: "下",
+  hcentre: "水平中心",
+  vcentre: "垂直中心",
+} as const;
+
+const OFFICIAL_ROOM_DISTRIBUTE_AXIS_LABEL_ZH = {
+  horizontal: "水平",
+  vertical: "垂直",
+} as const;
+
+const PASS_ROW_LABEL_COPY: Record<string, string> = {
+  "Task Em": "Task Em / 作業面照度",
+  "Task Uo": "Task Uo / 作業面均勻度",
+  "Surr. Em": "Surr. Em / 周圍照度",
+  "Background Em": "Background Em / 背景照度",
+  UGR: "UGR / 統一眩光值",
+};
+
+function PassRow({
+  label,
+  check,
+}: {
+  label: string;
+  check: { pass: boolean | null; target: number | null; actual: number | null; note?: string };
+}) {
+  const { tx } = useLocalizedText();
+  if (check.pass === null && check.target == null && !check.note) return null;
+  const displayLabel = tx(PASS_ROW_LABEL_COPY[label] ?? label);
+  const detail =
+    check.actual != null && check.target != null
+      ? label.includes("Uo")
+        ? `${check.actual.toFixed(2)} / ${check.target}`
+        : label.includes("UGR")
+          ? `${check.actual.toFixed(1)} / ${check.target}`
+          : `${check.actual.toFixed(0)} / ${check.target} lx`
+      : check.target != null
+        ? tx(
+            `target ${check.target}${label.includes("UGR") ? "" : " lx"} / 目標 ${check.target}${label.includes("UGR") ? "" : " lx"}`
+          )
+        : "";
+  if (check.pass === null) {
+    const pending = enAssistPendingStatus(check);
+    const pendingText = tx(pairOfficialEnAssistStatus(pending.label));
+    return (
+      <div className="flex flex-col gap-0.5 text-[var(--muted)]">
+        <span>
+          {displayLabel} {detail && `(${detail})`} — {pendingText}
+        </span>
+        {pending.showNoteBelow && check.note && <span className="text-[10px]">{tx(pairOfficialEnAssistStatus(check.note))}</span>}
+      </div>
+    );
+  }
   return (
-    <div>
-      <div className="label">{label}</div>
-      <div className="text-lg font-semibold">{value}</div>
+    <div className="flex items-center justify-between gap-2">
+      <span>
+        {displayLabel} {detail && <span className="text-[var(--muted)]">({detail})</span>}
+      </span>
+      <span className={`pass-badge ${check.pass ? "ok" : "fail"}`}>
+        {check.pass ? tx("pass / 通過") : tx("fail / 不合格")}
+      </span>
     </div>
   );
 }

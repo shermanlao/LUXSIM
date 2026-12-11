@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" role="img" aria-labelledby="t d">
+  <title id="t">UGR viewing</title>
+  <desc id="d">UGR assist observers can look toward the room centre or along a shared plan heading.</desc>
+  <rect width="840" height="300" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="20" y="16" width="380" height="210" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="36" y="42" fill="#e8eef2" font-size="13">Toward room centre · 望向房間中心</text>
+    <rect x="70" y="70" width="160" height="120" rx="4" fill="#1a2c38" stroke="#8aa0ad"/>
+    <circle cx="100" cy="160" r="5" fill="#7ec8e3"/>
+    <circle cx="150" cy="160" r="5" fill="#7ec8e3"/>
+    <circle cx="200" cy="160" r="5" fill="#7ec8e3"/>
+    <circle cx="100" cy="100" r="5" fill="#7ec8e3"/>
+    <circle cx="150" cy="100" r="5" fill="#7ec8e3"/>
+    <circle cx="200" cy="100" r="5" fill="#7ec8e3"/>
+    <circle cx="150" cy="130" r="4" fill="#c45c26"/>
+    <line x1="100" y1="160" x2="150" y2="130" stroke="#c45c26" stroke-width="1.5"/>
+    <line x1="200" y1="100" x2="150" y2="130" stroke="#c45c26" stroke-width="1.5"/>
+    <text x="70" y="215" fill="#8aa0ad" font-size="11">Observers → AABB centre</text>
+
+    <rect x="420" y="16" width="400" height="210" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="436" y="42" fill="#e8eef2" font-size="13">Plan heading · 平面方位</text>
+    <rect x="470" y="70" width="160" height="120" rx="4" fill="#1a2c38" stroke="#8aa0ad"/>
+    <circle cx="500" cy="160" r="5" fill="#7ec8e3"/>
+    <circle cx="550" cy="160" r="5" fill="#7ec8e3"/>
+    <circle cx="600" cy="160" r="5" fill="#7ec8e3"/>
+    <circle cx="500" cy="100" r="5" fill="#7ec8e3"/>
+    <circle cx="550" cy="100" r="5" fill="#7ec8e3"/>
+    <circle cx="600" cy="100" r="5" fill="#7ec8e3"/>
+    <line x1="500" y1="160" x2="500" y2="130" stroke="#c45c26" stroke-width="1.5" marker-end="url(#arrow)"/>
+    <line x1="550" y1="160" x2="550" y2="130" stroke="#c45c26" stroke-width="1.5"/>
+    <line x1="600" y1="100" x2="600" y2="70" stroke="#c45c26" stroke-width="1.5"/>
+    <text x="650" y="100" fill="#7ec8e3" font-size="12">0° = +Y</text>
+    <text x="650" y="120" fill="#8aa0ad" font-size="11">clockwise in plan</text>
+    <text x="436" y="215" fill="#8aa0ad" font-size="11">Same heading for all six · assist only</text>
+
+    <text x="20" y="258" fill="#e8eef2" font-size="13">Simplified CIE 117 assist — not certified UGR. Summary UGR = max of six observers.</text>
+    <text x="20" y="280" fill="#8aa0ad" font-size="12">簡化 CIE 117 輔助估計 — 非認證 UGR。結果 UGR＝六個觀測點最大值。</text>
+  </g>
+</svg>

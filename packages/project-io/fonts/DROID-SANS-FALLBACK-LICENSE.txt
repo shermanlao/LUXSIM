@@ -1,0 +1,16 @@
+This directory includes DroidSansFallback.ttf (the complete Droid Sans Fallback
+typeface) and DroidSansFallbackReport-Regular.ttf (a small chrome-only subset,
+kept as a fallback if the full face cannot be loaded).
+
+The official Full PDF embeds a per-report subset of Droid Sans Fallback that
+covers official Traditional Chinese chrome (when the report is 繁體中文) and
+any CJK characters in user-entered names, in both English and Traditional
+Chinese reports. The complete typeface is not embedded in every PDF.
+
+Droid Sans Fallback is Copyright © 2006–2015, The Android Open Source Project,
+and is licensed under the Apache License, Version 2.0:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+A copy of the original font may be obtained from Android or Debian's
+fonts-droid-fallback package.

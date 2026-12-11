@@ -1,5 +1,15 @@
 import type { PhotometricData } from "../../photometry/src/types";
-import type { CalcResults, RoomSpec } from "../../solver/src/types";
+import type {
+  CalcResults,
+  CombinedIlluminanceResults,
+  CombinedIlluminanceSource,
+  DaylightResults,
+  OfficialSkyType,
+  RoomSpec,
+} from "../../solver/src/types";
+export type { CalcResults, CombinedIlluminanceResults, CombinedIlluminanceSource, DaylightResults, OfficialSkyType };
+import type { EditorWorkflowMode } from "./editor-workflow";
+import type { MfBreakdown } from "./maintenance-factor";
 
 /** @deprecated v1 — use ProjectSceneV2 */
 export interface SceneLuminaire {
@@ -25,10 +35,27 @@ export interface SceneJson {
 
 export type ViewMode = "top" | "bottom" | "front" | "side" | "persp3d";
 
+export type { EditorWorkflowMode } from "./editor-workflow";
+
+/** In-app / report 3D presentation: clean architecture, false-colour, or isolines. */
+export type Display3dMode = "greyscale" | "falsecolor" | "isolines";
+
+/** Auto steps isoline levels from the result range; Custom uses a user or preset list. */
+export type IsolineLevelsMode = "auto" | "custom";
+
+/** A named list of isoline illuminance levels, stored on the project. Built-in starters are not stored here. */
+export interface IsolinePreset {
+  id: string;
+  name: string;
+  levels: number[];
+}
+
 /** Three.js orbit camera pose (y-up) for persp3d restore */
 export interface Camera3dView {
   position: [number, number, number];
   target: [number, number, number];
+  /** Optional camera up. Report overviews use plan-north [0,0,1] so +X is right. */
+  up?: [number, number, number];
 }
 
 export interface Vec2 {
@@ -41,6 +68,333 @@ export interface Storey {
   name: string;
   elevationM: number;
   heightM: number;
+  /**
+   * Optional official floor-plate outline on this storey (simple polygon,
+   * no holes). Same validity rules as official rooms. This is not a room:
+   * it is not listed in the room tree, luminaire schedule, or calculation.
+   * Absent on legacy storeys.
+   */
+  outline?: Vec2[];
+}
+
+/** Host wall for an official window: a room ring or the official storey contour. */
+export type OfficialWindowHostKind = "room" | "storey";
+
+/**
+ * Official window: an opening in a wall, not a hole in the room polygon.
+ * Lengths are stored in metres; the editor types them in millimetres.
+ */
+export interface OfficialWindow {
+  id: string;
+  storeyId: string;
+  hostKind: OfficialWindowHostKind;
+  /** Room id when hostKind is "room"; storey id when hostKind is "storey". */
+  hostId: string;
+  /** 0-based wall segment index on the host polygon. */
+  wallIndex: number;
+  /** Distance along the wall from the segment start to the opening centre, in metres. */
+  offsetM: number;
+  /** Opening width in metres. */
+  widthM: number;
+  /** Opening height in metres. */
+  heightM: number;
+  /** Sill height above the finished floor of the host storey, in metres. */
+  sillHeightM: number;
+  /**
+   * Visible light transmittance τ of the glazing (fraction 0.05–1).
+   * Omitted on older projects; treated as the clear-glass default 0.75.
+   */
+  visibleLightTransmittance?: number;
+  /**
+   * Exterior horizontal overhang depth at the window head (metres).
+   * 0 / omitted = no overhang. Projects outward from the wall.
+   */
+  overhangDepthM?: number;
+  /**
+   * Exterior side-fin depth at both jambs (metres).
+   * 0 / omitted = no fins. Same depth on both sides.
+   */
+  finDepthM?: number;
+}
+
+/** Project-level official daylight settings (CIE overcast / clear / intermediate). */
+export interface OfficialDaylightSettings {
+  /** When true, Calculate also computes daylight for rooms with official room windows and/or skylights. */
+  include: boolean;
+  /** Sky model: CIE overcast, clear, or intermediate. */
+  skyType: OfficialSkyType;
+  /**
+   * Design outdoor horizontal illuminance (lux) used to report indoor daylight lux from DF.
+   * Default 10000 lx for overcast only. Not weather data; unused for clear/intermediate Eext.
+   */
+  designOutdoorHorizontalLux?: number;
+  /** Site latitude in degrees (default Hong Kong ≈ 22.3193°N). */
+  latitudeDeg?: number;
+  /** Site longitude in degrees (default Hong Kong ≈ 114.1694°E). */
+  longitudeDeg?: number;
+  /**
+   * Geographic north relative to the plan: degrees clockwise from scene +Y to north.
+   * Default 0 means scene +Y points north.
+   */
+  northDegCwFromPosY?: number;
+  /** Civil local date YYYY-MM-DD in Asia/Hong_Kong (UTC+8). */
+  dateLocal?: string;
+  /** Civil local time HH:mm in Asia/Hong_Kong (UTC+8). */
+  timeLocal?: string;
+  /** IANA zone id; official default Asia/Hong_Kong (UTC+8, no DST). */
+  timeZone?: string;
+  /**
+   * Site ground reflectance ρ_g (0–1) for the simplified externally reflected
+   * daylight component (ERC). Default 0.2. Unobstructed ground plane only —
+   * no adjacent-building model.
+   */
+  groundReflectance?: number;
+}
+
+/** Project-level official lighting energy settings (installed power × hours × Fo × Fc × Fd). */
+export interface OfficialEnergySettings {
+  /**
+   * Annual lighting operating hours (h/a). Official default 2500.
+   * Persisted with other calculation settings in scene JSON.
+   */
+  annualOperatingHours: number;
+  /**
+   * Occupancy / absence factor Fo (0–1). Official default 1.0.
+   * Multiplies annual energy and simplified LENI; not installed power or LPD.
+   */
+  occupancyFactor: number;
+  /**
+   * Constant-illuminance factor Fc (0–1). Official default 1.0.
+   * Multiplies annual energy and simplified LENI; not installed power or LPD.
+   */
+  constantIlluminanceFactor: number;
+  /**
+   * Daylight dependency factor Fd (0–1). Official default 1.0.
+   * Multiplies annual energy and simplified LENI; not installed power or LPD.
+   * When automaticDaylightDimming is false, this user-set value is used for every room.
+   * When automaticDaylightDimming is true, rooms with calculated daylight derive Fd
+   * from that daylight (simplified EN 15193-style); rooms without daylight keep this
+   * user-set value as the fallback. Not a full EN 15193 / DIN V 18599 model.
+   */
+  daylightDependencyFactor: number;
+  /**
+   * When true, derive Fd from each room's already calculated daylight (daylight Em /
+   * DF relative to the maintained target) using the official simplified daylight-
+   * dependency method. Default false — keeps existing user-set Fd behaviour.
+   */
+  automaticDaylightDimming: boolean;
+  /**
+   * Daytime operating hours tD (h/a) of the day/night split. Stored only after the
+   * user sets a split (edits tD or tN, or turns on "Use day/night split").
+   * When a split is stored, annualOperatingHours = tD + tN.
+   */
+  daytimeOperatingHours?: number;
+  /**
+   * Nighttime operating hours tN (h/a) of the day/night split. Stored together with
+   * daytimeOperatingHours. Absent on projects without a user-set split.
+   */
+  nighttimeOperatingHours?: number;
+  /**
+   * Daylight control type used by automatic daylight-linked dimming to choose the
+   * simplified daylight control factor FDC (Fd = 1 − FDS × FDC). One of
+   * "none" (no daylight control, FDC 0), "automatic-on-off" (FDC 0.6), or
+   * "automatic-continuous-dimming" (FDC 0.9, the default). Missing or unknown
+   * values normalise to "automatic-continuous-dimming". Ignored while
+   * automaticDaylightDimming is false.
+   */
+  daylightControlType?: OfficialDaylightControlType;
+  /**
+   * Control standby power density Pci (W/m²): standby power of lighting controls
+   * (sensors, dimming / daylight controls) per m² of floor area. Default 0.
+   * Used only for the simplified parasitic energy; not installed power or LPD.
+   */
+  controlStandbyPowerDensity?: number;
+  /**
+   * Emergency-lighting charging power density Pem (W/m²): charging power of
+   * emergency luminaires / batteries per m² of floor area. Default 0.
+   * Used only for the simplified parasitic energy; not installed power or LPD.
+   */
+  emergencyChargingPowerDensity?: number;
+  /**
+   * Occupancy control type that selects how the effective occupancy factor Fo is
+   * obtained. One of "manual-on-off" (default: effective Fo = user-set Fo),
+   * "automatic-on-dimmed" (simplified FOC 0.95), or "automatic-on-auto-off"
+   * (simplified FOC 0.90). Missing or unknown values normalise to "manual-on-off".
+   */
+  occupancyControlType?: OfficialOccupancyControlType;
+  /**
+   * Constant illuminance control that selects how the effective constant-illuminance
+   * factor Fc is obtained. "none" (default, off: effective Fc = user-set Fc) or
+   * "constant-illuminance" (on: simplified Fc = (1 + MF) / 2 per room). Missing or
+   * unknown values normalise to "none".
+   */
+  constantIlluminanceControl?: OfficialConstantIlluminanceControl;
+  /**
+   * Optional absence factor FA (0–1). Stored in scene.energy only when the user sets
+   * it. When set, the effective occupancy factor Fo is derived from FA with the
+   * simplified EN 15193-1 Annex E occupancy dependency curve of the selected
+   * occupancy control type, taking precedence over occupancyFactor (which is kept
+   * unchanged). Absent on projects where FA is not set (behaviour unchanged).
+   */
+  absenceFactor?: number;
+}
+
+/** Constant illuminance control choice for the effective Fc (simplified). */
+export type OfficialConstantIlluminanceControl = "none" | "constant-illuminance";
+
+/** Occupancy control type for the effective occupancy factor Fo (simplified FOC). */
+export type OfficialOccupancyControlType =
+  | "manual-on-off"
+  | "automatic-on-dimmed"
+  | "automatic-on-auto-off";
+
+/** Daylight control type for automatic daylight-linked dimming (simplified FDC). */
+export type OfficialDaylightControlType =
+  | "none"
+  | "automatic-on-off"
+  | "automatic-continuous-dimming";
+
+/**
+ * Official door: an opening in a wall, not a hole in the room polygon.
+ * Uses the same wall-opening fields as OfficialWindow. `sillHeightM` is the
+ * official threshold height above the finished floor (default 0).
+ * Lengths are stored in metres; the editor types them in millimetres.
+ */
+export interface OfficialDoor {
+  id: string;
+  storeyId: string;
+  hostKind: OfficialWindowHostKind;
+  hostId: string;
+  wallIndex: number;
+  offsetM: number;
+  widthM: number;
+  heightM: number;
+  /** Threshold height above the finished floor, in metres (same model as a window sill). */
+  sillHeightM: number;
+}
+
+/**
+ * Official skylight: a glazed rectangle in a room ceiling, not a hole in the room polygon.
+ * Lengths are stored in metres; the editor types them in millimetres.
+ * Axis-aligned in plan (scene XY). Daylight source together with official room-wall windows.
+ */
+export interface OfficialSkylight {
+  id: string;
+  storeyId: string;
+  /** Host room id — skylights are always room-ceiling openings. */
+  roomId: string;
+  /** Centre of the glazed rectangle in plan (metres, scene XY). */
+  center: Vec2;
+  /** Opening size along scene +X (metres). */
+  widthM: number;
+  /** Opening size along scene +Y (metres). */
+  depthM: number;
+  /**
+   * Visible light transmittance τ of the glazing (fraction 0.05–1).
+   * Omitted on older projects; treated as the clear-glass default 0.75.
+   */
+  visibleLightTransmittance?: number;
+  /**
+   * Exterior shade / vertical reveal depth above the skylight glass (metres).
+   * 0 / omitted = no shade. Restricts the sky view through the opening.
+   */
+  revealDepthM?: number;
+}
+
+/** Official user-drawn task area on a room workplane (simple polygon, no holes). */
+export interface OfficialTaskArea {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  /** Default "Task area N / 作業區 N"; user may rename. */
+  name: string;
+  /** Simple polygon in plan metres; height is the host room workplane. */
+  polygon: Vec2[];
+}
+
+/**
+ * Official user-drawn horizontal calculation surface at a chosen height
+ * (simple polygon, no holes). Distinct from task areas (workplane-only) and
+ * from the automatic full-room ceiling grid. Height is metres; editor types mm.
+ * Illuminance normal is upward (+Z), into the useful lit volume.
+ */
+export interface OfficialCalcSurface {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  /** Default "Calculation surface N / 計算面 N"; user may rename. */
+  name: string;
+  /** Simple polygon in plan metres. */
+  polygon: Vec2[];
+  /** Horizontal plane height in metres, clamped to [0, room.heightM]. */
+  heightM: number;
+}
+
+/**
+ * Official user-drawn vertical calculation surface (open plan polyline).
+ * One named surface may have several vertical rectangular panels (one per
+ * segment). Bottom/top heights are metres; editor types mm. Normals are
+ * horizontal and point into the lit room volume. Distinct from automatic
+ * wall surfaces — additional even when it coincides with a wall.
+ */
+export interface OfficialVerticalCalcSurface {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  /** Default "Vertical calculation surface N / 垂直計算面 N"; user may rename. */
+  name: string;
+  /** Open plan polyline in metres; at least two distinct points. */
+  polyline: Vec2[];
+  /** Lower edge height in metres, clamped to [0, room.heightM], ≤ topM. */
+  bottomM: number;
+  /** Upper edge height in metres, clamped to [0, room.heightM], ≥ bottomM. */
+  topM: number;
+}
+
+/**
+ * Official user-drawn tilted / arbitrary-plane calculation surface.
+ * Plan polygon plus reference height at the polygon centroid, tilt from
+ * horizontal (degrees), and plan heading of the slope (0° = plan +Y,
+ * clockwise — same sense as site northDegCwFromPosY). Height/tilt/heading
+ * are typed in the editor (mm / deg); scene stores metres and degrees.
+ * Illuminance normal is perpendicular to the plane and points into the
+ * useful lit volume (upward-biased: nz ≥ 0 for tilt in [0, 89°]).
+ */
+export interface OfficialTiltedCalcSurface {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  /** Default "Tilted calculation surface N / 傾斜計算面 N"; user may rename. */
+  name: string;
+  /** Simple polygon in plan metres. */
+  polygon: Vec2[];
+  /** Reference height at the polygon centroid, metres, in [0, room.heightM]. */
+  heightM: number;
+  /** Tilt from horizontal in degrees, clamped to [0, 89]. */
+  tiltDeg: number;
+  /**
+   * Plan heading of the downslope in degrees: 0° = +Y, clockwise.
+   * Normalised to [0, 360).
+   */
+  headingDeg: number;
+}
+
+/** User-placed UGR assist observer on a room (in addition to the default six). */
+export interface OfficialUgrUserObserver {
+  id: string;
+  /** Default "UGR observer N / UGR 觀測點 N"; user may rename. */
+  name: string;
+  /** Plan position in world metres; must lie in the room polygon. */
+  x: number;
+  y: number;
+  /** Eye height in metres (editor types mm). Default seated 1.2 m. */
+  heightM: number;
+  /**
+   * Optional plan heading override in degrees.
+   * 0° = look toward plan +Y (Top north), clockwise.
+   * Omitted → follow the room’s official UGR viewing mode.
+   */
+  headingDeg?: number;
 }
 
 export interface RoomV2 {
@@ -56,20 +410,143 @@ export interface RoomV2 {
     interreflection: boolean;
     bounces: number;
     computeUgr: boolean;
+    /** Maintenance factor for maintained illuminance checks (0.5–1). Default 0.8. */
+    maintenanceFactor?: number;
+    /** Assist template id for the project's lighting standard; see lighting-standards.ts */
+    en12464TemplateId?: string;
+    /** CIE 97-style MF components (product overrides overall MF when set) */
+    mfBreakdown?: Partial<MfBreakdown>;
+    /**
+     * Official simplified UGR assist viewing mode for this room.
+     * Omitted or "towardRoomCentre" = look toward the room AABB centre (legacy default).
+     * "heading" = every default observer looks along `ugrViewHeadingDeg`.
+     */
+    ugrViewMode?: "towardRoomCentre" | "heading";
+    /**
+     * Plan heading in degrees when ugrViewMode is "heading".
+     * 0° = look toward plan +Y (Top north), clockwise in plan (same sense as
+     * site northDegCwFromPosY). Normalised to [0, 360).
+     */
+    ugrViewHeadingDeg?: number;
+    /**
+     * Optional user-placed UGR assist observers for this room.
+     * Omitted or empty on older projects. Positions persist across discard;
+     * calculated UGR numbers live on results only.
+     */
+    ugrUserObservers?: OfficialUgrUserObserver[];
   };
+  /**
+   * Optional per-room lighting energy overrides. Stored on the room only when the
+   * user sets a room value, so older projects load unchanged.
+   */
+  energy?: OfficialRoomEnergyOverrides;
+}
+
+/** Optional per-room lighting energy overrides. */
+export interface OfficialRoomEnergyOverrides {
+  /**
+   * Optional room absence factor FA (0–1). Stored only when set. When set, this
+   * room's effective occupancy factor Fo is derived from this FA with the project
+   * occupancy control type, taking precedence over the project FA
+   * (scene.energy.absenceFactor) and the user-set Fo.
+   */
+  absenceFactor?: number;
+  /**
+   * Optional room annual operating hours (h/a, 0–8760). Stored only when set.
+   * When set, this room's operating energy uses these hours instead of the project
+   * annual operating hours; with the day/night split in use the room keeps the
+   * project's daytime share. The room's parasitic hours are 8760 − these hours.
+   */
+  annualOperatingHours?: number;
+  /**
+   * Optional room daylight control type. Stored only when set. When set and
+   * automatic daylight-linked dimming is on, this room's derived Fd uses the
+   * simplified FDC of this control type instead of the project control type
+   * (scene.energy.daylightControlType). With automatic dimming off it has no effect.
+   */
+  daylightControlType?: OfficialDaylightControlType;
+  /**
+   * Optional room occupancy control type. Stored only when set. When set, this
+   * room's effective occupancy factor Fo is derived with this control type (and
+   * its FOC) instead of the project occupancy control type
+   * (scene.energy.occupancyControlType), together with the FA precedence
+   * (room FA → project FA → user-set Fo logic).
+   */
+  occupancyControlType?: OfficialOccupancyControlType;
+  /**
+   * Optional room constant illuminance control ("none" = off, "constant-illuminance"
+   * = on). Stored only when set. When set, this room's effective Fc follows this
+   * choice instead of the project constant illuminance control
+   * (scene.energy.constantIlluminanceControl): on derives simplified
+   * Fc = (1 + MF) / 2 from the room's maintenance factor; off keeps the user-set Fc.
+   */
+  constantIlluminanceControl?: OfficialConstantIlluminanceControl;
+  /**
+   * Optional room daylight dependency factor Fd (0–1). Stored only when set.
+   * With automatic daylight-linked dimming off, this room uses this Fd instead of
+   * the project Fd (scene.energy.daylightDependencyFactor). With automatic dimming
+   * on, a room with calculated daylight keeps its derived Fd (this value does not
+   * override derived daylight control); a room without daylight uses this Fd
+   * instead of the project Fd fallback.
+   */
+  daylightDependencyFactor?: number;
+  /**
+   * Optional room control standby power density Pci (W/m², 0–100). Stored only
+   * when set. When set, this room's parasitic energy uses this Pci instead of the
+   * project Pci (scene.energy.controlStandbyPowerDensity).
+   */
+  controlStandbyPowerDensity?: number;
+  /**
+   * Optional room emergency-lighting charging power density Pem (W/m², 0–100).
+   * Stored only when set. When set, this room's parasitic energy uses this Pem
+   * instead of the project Pem (scene.energy.emergencyChargingPowerDensity).
+   */
+  emergencyChargingPowerDensity?: number;
+  /**
+   * Optional room daytime operating hours tD (h/a). Stored only when the user sets a
+   * room day/night split, together with nighttimeOperatingHours; tD + tN = the room's
+   * annual hours (room annualOperatingHours when set, otherwise the project annual
+   * hours). Applies only when the day/night split is in use.
+   */
+  daytimeOperatingHours?: number;
+  /**
+   * Optional room nighttime operating hours tN (h/a). Stored only when the user sets a
+   * room day/night split (see daytimeOperatingHours).
+   */
+  nighttimeOperatingHours?: number;
 }
 
 export interface Underlay {
   id: string;
   storeyId: string;
   assetId: string;
-  kind: "image" | "pdf" | "dxf" | "ifc";
+  kind: "image" | "pdf" | "dxf" | "ifc" | "dwg";
   opacity: number;
   /**
-   * Uniform meters per source pixel (same for X and Y).
-   * World size = sourceWidthPx × metersPerUnit by sourceHeightPx × metersPerUnit.
+   * Master display switch for the uploaded plan as a whole. Omitted or true
+   * means the plan is shown. false hides Top-view raster/CAD strokes (including
+   * the pre-baked static plan image) and any 3D raster plan underlay. Object
+   * snap, Calibrate scale, Create from plan, and room-analysis still use the
+   * full imported CAD source.
+   */
+  visible?: boolean;
+  /**
+   * Uniform metres per source unit on both axes (metres per pixel for a raster;
+   * metres per drawing unit for a DXF). Raster world size = sourceWidthPx ×
+   * metersPerUnit by sourceHeightPx × metersPerUnit. For a new image/PDF this
+   * is a preview scale until `scaleCalibrated` is true. A new DXF starts at 1
+   * (entities already in metres); official Calibrate scale updates this value
+   * and DXF strokes, object snap, and plan bounds use entity × metersPerUnit
+   * plus the underlay origin offset.
    */
   metersPerUnit: number;
+  /**
+   * False until the user calibrates scale on a raster/PDF underlay.
+   * DXF and a converted DWG are stored as true. An unconverted DWG is false.
+   * When omitted (legacy scenes), an image/PDF still at the default preview span
+   * is treated as uncalibrated.
+   */
+  scaleCalibrated?: boolean;
   offsetX: number;
   offsetY: number;
   rotationDeg: number;
@@ -83,13 +560,53 @@ export interface Underlay {
   flipY?: boolean;
   /** Internal: orientation defaults applied / legacy handedness undo done. */
   orientationMigrated?: boolean;
-  /** DXF entities cached for render */
+  /**
+   * Compressed visible CAD linework used for Top-view display and object snap.
+   * Hidden layers are omitted. A later layer Apply restores hidden layers from
+   * the stored plan file (or leftover `meta.entities` on older assets), not
+   * from this visible list.
+   */
   dxfEntities?: DxfEntity[];
+  /**
+   * Layer names hidden after the last official Apply. Omitted or empty means
+   * all layers are visible. Re-importing a plan clears this and shows every
+   * layer from the new file.
+   */
+  hiddenLayers?: string[];
+  /** LAYER table entries from the source file, when present. */
+  dxfLayers?: OfficialDxfLayer[];
+  /** PDF source page (0-based) used for raster underlay */
+  pageIndex?: number;
+  /** Derived PNG/WebP asset for Top/3D display */
+  pageRasterAssetId?: string;
+  /** DPI used when rasterizing the current page */
+  rasterDpi?: number;
+  /** Total pages in linked PDF asset */
+  pdfPageCount?: number;
+}
+
+export interface OfficialDxfLayer {
+  name: string;
+  /** False when the file had the layer turned off (group 62 color negative). */
+  on: boolean;
+  /** True when the file had the layer frozen (group 70 bit 0). */
+  frozen: boolean;
 }
 
 export interface DxfEntity {
   type: "line" | "polyline";
   points: Vec2[];
+  /**
+   * Closed flag from LWPOLYLINE / old POLYLINE (group 70 bit 1), a CIRCLE,
+   * a full ELLIPSE, a closed or periodic SPLINE, or a full-turn ARC, or first
+   * and last vertices coincide.
+   * Omitted on open LINE, ARC, open ELLIPSE, open SPLINE, and open polyline entities.
+   */
+  closed?: boolean;
+  /**
+   * DXF group 8 layer name. Omitted or empty is treated as layer "0".
+   */
+  layer?: string;
 }
 
 export interface FixtureInstance {
@@ -100,6 +617,41 @@ export interface FixtureInstance {
   name: string;
   position: { x: number; y: number; z: number };
   rotationDeg: number;
+  /** Present when placed via RCP detect commit (F2.4). */
+  rcpProposalId?: string;
+  /** Present when placed via Place from plan codes on this storey. */
+  planCodeId?: string;
+}
+
+/** RCP / schedule fixture code → org luminaire (exact/alias only; stored on project scene). */
+export interface FixtureCodeMapRule {
+  id: string;
+  /** Normalized primary code (see normalizeFixtureCode in app lib). */
+  codeNorm: string;
+  aliases: string[];
+  luminaireId: string;
+  match: "exact" | "alias";
+  active: boolean;
+}
+
+/** OCR / vision proposal — not a placed fixture until F2.4 commit. */
+export type RcpProposalStatus =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "edited"
+  | "committed";
+
+export interface RcpDetectionProposal {
+  id: string;
+  underlayId?: string;
+  codeRaw: string;
+  codeNorm?: string;
+  bboxPx?: { x0: number; y0: number; x1: number; y1: number };
+  pointPx?: { x: number; y: number };
+  pointM?: { x: number; y: number };
+  confidence: number;
+  status: RcpProposalStatus;
 }
 
 export interface ProjectSceneV2 {
@@ -109,19 +661,344 @@ export interface ProjectSceneV2 {
   underlays: Underlay[];
   fixtureLibraryIds: string[];
   instances: FixtureInstance[];
+  /**
+   * Official windows on room walls or the official storey contour.
+   * Omitted on older projects (treated as none). Not a door object;
+   * official doors are stored separately on `doors`.
+   */
+  windows?: OfficialWindow[];
+  /**
+   * Official doors on room walls or the official storey contour.
+   * Omitted on older projects (treated as none).
+   */
+  doors?: OfficialDoor[];
+  /**
+   * Official skylights on room ceilings.
+   * Omitted on older projects (treated as none). Ceiling openings, not room-polygon holes.
+   */
+  skylights?: OfficialSkylight[];
+  /**
+   * Official user-drawn task areas on room workplanes.
+   * Omitted on older projects (treated as none). Same height as the host room workplane.
+   */
+  taskAreas?: OfficialTaskArea[];
+  /**
+   * Official user-drawn horizontal calculation surfaces at a chosen height.
+   * Omitted on older projects (treated as none). Distinct from task areas.
+   */
+  calcSurfaces?: OfficialCalcSurface[];
+  /**
+   * Official user-drawn vertical calculation surfaces (open plan polylines).
+   * Omitted on older projects (treated as none). Distinct from automatic walls
+   * and from horizontal calculation surfaces.
+   */
+  verticalCalcSurfaces?: OfficialVerticalCalcSurface[];
+  /**
+   * Official user-drawn tilted / arbitrary-plane calculation surfaces.
+   * Omitted on older projects (treated as none). Distinct from horizontal
+   * and vertical calculation surfaces.
+   */
+  tiltedCalcSurfaces?: OfficialTiltedCalcSurface[];
+  /**
+   * Official indoor daylight settings (CIE overcast first slice).
+   * Omitted on older projects (treated as daylight off).
+   */
+  daylight?: OfficialDaylightSettings;
+  /**
+   * Official lighting energy settings (annual operating hours).
+   * Omitted on older projects (treated as default 2500 h/a).
+   */
+  energy?: OfficialEnergySettings;
+  /** Fixture code map rules for RCP/schedule import pipelines (project-scoped). */
+  fixtureCodeMap?: FixtureCodeMapRule[];
+  /** Pending RCP code detections from plan OCR (F2.2). */
+  rcpProposals?: RcpDetectionProposal[];
   ui: {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "calibrate";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
+    /** Workflow mode bar (Construction → Light → Calculation → Export) */
+    workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
     camera3d?: Camera3dView | null;
+    /** Greyscale or false-colour illuminance in the 3D view. Isolines is a legacy stored value and is treated as false colour plus the isolines overlay. */
+    display3d?: Display3dMode;
+    /** False-colour vs isolines overlay on the Top/Bottom plan (legacy exclusive mode). */
+    planIsoluxMode?: "falsecolor" | "isolines";
+    /** When set, False colour on the plan is an independent overlay (default on). */
+    planShowFalseColor?: boolean;
+    /** Isolines overlay on the plan or 3D view, independent of Greyscale / False colour. */
+    planShowIsolines?: boolean;
+    /** Show workplane value labels on the Top plan and 3D view. */
+    planValueLabels?: boolean;
+    /** Show the 3D workplane / calculation plane (default shown). */
+    showWorkplane?: boolean;
+    /** Show lighting fixture symbols on Top, Front, Side, and 3D (default shown). */
+    showFixtures?: boolean;
+    /**
+     * Lighting standard applied to this project's Calculation assist.
+     * Omitted on older projects, treated as EN 12464-1:2021.
+     */
+    lightingStandard?: string;
+    /** Auto (default) or a custom isoline level list. Absent on older projects, treated as Auto. */
+    isolineLevelsMode?: IsolineLevelsMode;
+    /** Last valid custom isoline levels in lux. Empty or absent when the project has never set Custom. */
+    isolineLevels?: number[];
+    /** User-named isoline level presets for this project. Built-in starters are not stored here. */
+    isolinePresets?: IsolinePreset[];
+    /**
+     * Snapshot of the last applied (or saved-as-template) six-number false-colour
+     * / greyscale scale. Absent on older projects, which keep the official default.
+     */
+    falseColorScale?: {
+      minLux: number;
+      maxLux: number;
+      tMin: number;
+      tMax: number;
+      winMin: number;
+      winMax: number;
+    };
+    /** Workspace template in use when the snapshot was remembered; omitted if none. */
+    falseColorScaleTemplateId?: string | null;
+    /**
+     * Official Top-view grid snap toggle. Absent on older projects, treated as off.
+     */
+    gridSnapEnabled?: boolean;
+    /**
+     * Official Top-view grid snap spacing in metres (lattice aligned to world origin).
+     * Absent or invalid on older projects, treated as 1 m. Clamped to 10 mm … 10000 mm.
+     */
+    gridSnapSpacingM?: number;
+    /**
+     * Official Top-view polar tracking toggle. Absent on older projects, treated as off.
+     */
+    polarTrackingEnabled?: boolean;
+    /**
+     * Official Top-view polar tracking angle increment in degrees.
+     * Absent or invalid on older projects, treated as 45°. Clamped to 1° … 90°.
+     */
+    polarTrackingIncrementDeg?: number;
+    /**
+     * Official Top-view perpendicular snap toggle for drawing drafts.
+     * Absent on older projects, treated as off.
+     */
+    perpendicularSnapEnabled?: boolean;
+  };
+}
+
+/** Vertical (wall) calculation surface — stored beside, not instead of, the workplane. */
+export interface WallSurfaceGrid {
+  originU: number;
+  originV: number;
+  spacing: number;
+  nu: number;
+  nv: number;
+  /** Row-major lux, nv rows of nu samples. */
+  lux: number[];
+}
+
+export interface WallSurfaceResult {
+  id: string;
+  roomId: string;
+  name: string;
+  /** Plan polyline of the wall (world XY), at least two points. */
+  polyline: Vec2[];
+  /** Inward unit normal for each segment of the polyline. */
+  normals: Vec2[];
+  heightM: number;
+  insetM: number;
+  /** Representative inward horizontal normal. */
+  normal: Vec2;
+  /** Unrolled length of the polyline (m). */
+  widthM: number;
+  curved: boolean;
+  grid: WallSurfaceGrid;
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+}
+
+/** Horizontal task-area calculation result on the room workplane. */
+export interface TaskAreaResult {
+  id: string;
+  roomId: string;
+  taskAreaId: string;
+  name: string;
+  /** Task-area polygon in world XY (same as the scene object). */
+  polygon: Vec2[];
+  /** Workplane height used (host room workplaneHeightM). */
+  workplaneHeightM: number;
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    /** Row-major lux; samples outside the task polygon are 0 and excluded from summary. */
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+}
+
+/** Horizontal user-drawn calculation surface result at a chosen height. */
+export interface CalcSurfaceResult {
+  id: string;
+  roomId: string;
+  calcSurfaceId: string;
+  name: string;
+  /** Surface polygon in world XY (same as the scene object). */
+  polygon: Vec2[];
+  /** Horizontal plane height in metres. */
+  heightM: number;
+  /** Into useful lit volume; upward for floor-like / workplane-like planes. */
+  normal: { x: number; y: number; z: number };
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    /** Row-major lux; samples outside the surface polygon are 0 and excluded from summary. */
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+}
+
+/** User-drawn vertical calculation surface result (one named open polyline). */
+export interface VerticalCalcSurfaceResult {
+  id: string;
+  roomId: string;
+  verticalCalcSurfaceId: string;
+  name: string;
+  /** Plan polyline in world XY (same as the scene object). */
+  polyline: Vec2[];
+  /** Inward / into-room unit normals, one per segment. */
+  normals: Vec2[];
+  bottomM: number;
+  topM: number;
+  insetM: number;
+  /** Representative horizontal into-room normal. */
+  normal: Vec2;
+  /** Unrolled length of the polyline (m). */
+  widthM: number;
+  grid: WallSurfaceGrid;
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+}
+
+/** User-drawn tilted / arbitrary-plane calculation surface result. */
+export interface TiltedCalcSurfaceResult {
+  id: string;
+  roomId: string;
+  tiltedCalcSurfaceId: string;
+  name: string;
+  /** Surface polygon in world XY (same as the scene object). */
+  polygon: Vec2[];
+  /** Reference height at polygon centroid (metres). */
+  heightM: number;
+  tiltDeg: number;
+  headingDeg: number;
+  /** Into useful lit volume; perpendicular to the tilted plane (nz ≥ 0). */
+  normal: { x: number; y: number; z: number };
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    /** Sample heights (row-major) on the tilted plane; metres. */
+    z: number[];
+    /** Row-major lux; samples outside the surface polygon are 0 and excluded from summary. */
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+}
+
+/** Automatic horizontal ceiling calculation surface — stored beside workplane / walls / task areas. */
+export interface CeilingSurfaceResult {
+  id: string;
+  roomId: string;
+  name: string;
+  /** Official room height (ceiling), metres. */
+  heightM: number;
+  insetM: number;
+  /** Into-room unit normal (downward). */
+  normal: { x: number; y: number; z: number };
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    /** Row-major lux; samples outside the room polygon are 0 and excluded from summary. */
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
   };
 }
 
 export interface ResultsV2 {
   version: 2;
   byRoomId: Record<string, CalcResults>;
+  /** Wall calculation surfaces keyed by roomId. Absent on older projects. */
+  wallsByRoomId?: Record<string, WallSurfaceResult[]>;
+  /** Task-area calculation results keyed by roomId. Absent on older projects. */
+  taskAreasByRoomId?: Record<string, TaskAreaResult[]>;
+  /** User-drawn calculation-surface results keyed by roomId. Absent on older projects. */
+  calcSurfacesByRoomId?: Record<string, CalcSurfaceResult[]>;
+  /** User-drawn vertical calculation-surface results keyed by roomId. Absent on older projects. */
+  verticalCalcSurfacesByRoomId?: Record<string, VerticalCalcSurfaceResult[]>;
+  /** User-drawn tilted calculation-surface results keyed by roomId. Absent on older projects. */
+  tiltedCalcSurfacesByRoomId?: Record<string, TiltedCalcSurfaceResult[]>;
+  /** Automatic ceiling calculation surfaces keyed by roomId. Absent on older projects. */
+  ceilingsByRoomId?: Record<string, CeilingSurfaceResult>;
+  /**
+   * Official daylight (CIE overcast) results keyed by roomId.
+   * Absent when daylight was never calculated. Electric byRoomId stays electric-only.
+   */
+  daylightByRoomId?: Record<string, DaylightResults>;
+  /**
+   * Official combined workplane illuminance (electric + daylight, or daylight alone).
+   * Absent when daylight was not included or was skipped. Never invents numbers when
+   * daylight is off.
+   */
+  combinedByRoomId?: Record<string, CombinedIlluminanceResults>;
 }
 
 export type AnyScene = SceneJson | ProjectSceneV2;
@@ -134,4 +1011,31 @@ export interface LuxsimProjectFile {
   results: CalcResults | ResultsV2 | null;
   photometry: Record<string, PhotometricData>;
   sourceFiles?: Record<string, { filename: string; text: string }>;
+  /**
+   * Plan / underlay source files keyed by the scene's asset ids.
+   * Absent on older files. Binary kinds use base64; DXF and IFC use text.
+   */
+  assets?: Record<string, LuxsimEmbeddedAsset>;
+  /**
+   * Optional Generate LDT / library-origin metadata keyed by luminaire id.
+   * Absent on older files. Importers must not invent these fields.
+   */
+  luminaireLibrary?: Record<string, LuxsimLuminaireLibraryEntry>;
+}
+
+/** One underlay / CAD file embedded in a .lux project. */
+export interface LuxsimEmbeddedAsset {
+  fileName: string;
+  kind: string;
+  encoding: "text" | "base64";
+  content: string;
+  /** Optional ProjectAsset.metaJson, recreated on import when present. */
+  metaJson?: string;
+}
+
+/** Library recognition fields for a luminaire stored in a .lxm / .lux / .luxsim file. */
+export interface LuxsimLuminaireLibraryEntry {
+  origin?: string;
+  libraryFamily?: string | null;
+  libraryBeamDeg?: number | null;
 }

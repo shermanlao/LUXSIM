@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 320" role="img" aria-labelledby="t d">
+  <title id="t">Official 16:9 embed window</title>
+  <desc id="d">In Documentation, choose an official 16:9 size, preview the window, and copy the iframe code. Visitors on another site first click Play, then browse the read-only project.</desc>
+  <rect width="840" height="320" fill="#0f1c24"/>
+  <g font-family="Inter, Segoe UI, sans-serif">
+    <rect x="16" y="14" width="396" height="246" rx="6" fill="#12202a" stroke="#2a3842"/>
+    <text x="32" y="36" fill="#e8eef2" font-size="13">Documentation &amp; export</text>
+    <text x="32" y="56" fill="#8aa0ad" font-size="11">Embed / 嵌入</text>
+    <text x="32" y="76" fill="#c5d0d6" font-size="11">Embed size / 嵌入尺寸</text>
+    <rect x="148" y="62" width="148" height="20" rx="3" fill="#0a1218" stroke="#3d5563"/>
+    <text x="156" y="76" fill="#e8eef2" font-size="10">Responsive (16:9)</text>
+    <polygon points="282,70 288,70 285,76" fill="#8aa0ad"/>
+
+    <rect x="32" y="90" width="264" height="148" rx="3" fill="#0a1218" stroke="#3d5563"/>
+    <rect x="32" y="90" width="264" height="22" fill="#0f171d"/>
+    <text x="40" y="105" fill="#e8eef2" font-size="10">LUX<tspan fill="#c45c26">SIM</tspan></text>
+    <text x="284" y="105" text-anchor="end" fill="#8aa0ad" font-size="8" letter-spacing="0.8">VIEW ONLY / 唯讀</text>
+    <text x="164" y="148" text-anchor="middle" fill="#e8eef2" font-size="14" font-family="Georgia, serif">Lobby</text>
+    <circle cx="164" cy="178" r="16" fill="#c45c26"/>
+    <polygon points="159,170 159,186 175,178" fill="#ffffff"/>
+    <text x="164" y="208" text-anchor="middle" fill="#c5d0d6" font-size="10">Play / 播放</text>
+    <text x="32" y="252" fill="#8aa0ad" font-size="10">Preview · scaled frame / 預覽 · 縮放外框</text>
+
+    <rect x="428" y="14" width="396" height="246" rx="6" fill="#0a1218" stroke="#2a3842"/>
+    <text x="444" y="36" fill="#8aa0ad" font-size="11">On a lighting-company site / 燈光公司網站</text>
+    <rect x="444" y="48" width="364" height="196" rx="3" fill="#0f1c24" stroke="#3d5563"/>
+    <rect x="444" y="48" width="364" height="28" fill="#12202a"/>
+    <text x="456" y="67" fill="#e8eef2" font-size="14" font-family="Georgia, serif">LUX<tspan fill="#c45c26">SIM</tspan></text>
+    <text x="792" y="66" text-anchor="end" fill="#8aa0ad" font-size="9" letter-spacing="0.8">VIEW ONLY / 唯讀</text>
+    <text x="626" y="122" text-anchor="middle" fill="#e8eef2" font-size="18" font-family="Georgia, serif">Lobby</text>
+    <circle cx="626" cy="162" r="22" fill="#c45c26"/>
+    <polygon points="619,151 619,173 641,162" fill="#ffffff"/>
+    <text x="626" y="202" text-anchor="middle" fill="#c5d0d6" font-size="12">Play / 播放</text>
+    <text x="626" y="226" text-anchor="middle" fill="#8aa0ad" font-size="10">Click to open the read-only view</text>
+
+    <text x="16" y="282" fill="#e8eef2" font-size="13">Choose a 16:9 size, preview the window, and copy the official iframe code.</text>
+    <text x="16" y="300" fill="#8aa0ad" font-size="12">選擇 16:9 尺寸、預覽視窗，並複製官方 iframe 程式碼。框內訪客先按播放才載入唯讀檢視。</text>
+  </g>
+</svg>
