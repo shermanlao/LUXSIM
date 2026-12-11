@@ -338,9 +338,11 @@ function officialScopeOperatingHoursLineText(
   if (summary.differs || summary.sharedAnnualOperatingHours == null) {
     const note =
       officialOperatingHoursScopeReportText(settings, rooms, lang) ??
-      (lang === "zh" ? "年運行時數按房間不同" : "operating hours differ by room");
+      (lang === "zh" ? "按房間不同" : "operating hours differ by room");
+    // Chinese: keep "2500 h/a" as one wrap unit (nbsp + fullwidth slash so "/" does not break).
+    const zhHours = projectHours.replace(/\s+h\/a\b/i, "\u00a0h／a");
     return lang === "zh"
-      ? `${note}（專案年運行時數 ${projectHours}）`
+      ? `${note}（專案年運行時數 ${zhHours}）`
       : `${note} (project annual operating hours ${projectHours})`;
   }
   const shared = summary.sharedAnnualOperatingHours;

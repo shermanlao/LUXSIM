@@ -687,7 +687,7 @@ export function officialDaylightControlTypeScopeReportText(
   if (!summary.hasRoomOverride) return officialDaylightControlTypeReportText(settings, lang);
   if (summary.differs || summary.sharedDaylightControlType == null) {
     return lang === "zh"
-      ? "日光控制類型按房間不同（見各房間結果）；合計能耗為各房間能耗之和"
+      ? "按房間不同（見各房間結果）；合計能耗為各房間能耗"
       : "daylight control type differs by room (see the room results); the total energy is the sum of the room energies";
   }
   const own = daylightControlTypeReportLabel(summary.sharedDaylightControlType, lang);
@@ -1022,7 +1022,7 @@ export function officialOccupancyControlScopeReportText(
   const foc = `FOC ${r.occupancyControlFactor.toFixed(2)}`;
   if (summary.differs) {
     return lang === "zh"
-      ? `${label}（${foc}）；缺席係數 FA 按房間不同（見各房間結果）；合計能耗為各房間能耗之和`
+      ? `${label}（${foc}）；缺席係數 FA 按房間不同（見各房間結果）；合計能耗為各房間能耗`
       : `${label} (${foc}); absence factor FA differs by room (see the room results); the total energy is the sum of the room energies`;
   }
   if (summary.sharedAbsenceFactor == null) return base;
@@ -1149,14 +1149,14 @@ export function officialOccupancyControlTypeScopeReportText(
       ? zh ? "；缺席係數 FA 見各房間結果" : "; see the room results for the absence factor FA"
       : "";
     return zh
-      ? `在室控制類型按房間不同（見各房間結果）${faNote}；合計能耗為各房間能耗之和`
+      ? `按房間不同（見各房間結果）${faNote}；合計能耗為各房間能耗`
       : `occupancy control type differs by room (see the room results)${faNote}; the total energy is the sum of the room energies`;
   }
   const own = occupancyControlTypeReportLabel(summary.sharedOccupancyControlType, lang);
   const same = zh ? "房間在室控制類型" : "room occupancy control type";
   if (faSummary.hasRoomOverride && faSummary.differs) {
     return zh
-      ? `${own}（${same}）；缺席係數 FA 按房間不同（見各房間結果）；合計能耗為各房間能耗之和`
+      ? `${own}（${same}）；缺席係數 FA 按房間不同（見各房間結果）；合計能耗為各房間能耗`
       : `${own} (${same}); absence factor FA differs by room (see the room results); the total energy is the sum of the room energies`;
   }
   const eff =
@@ -1252,7 +1252,7 @@ export function officialOperatingHoursScopeReportText(
   if (!summary.hasRoomOverride) return null;
   if (summary.differs) {
     return lang === "zh"
-      ? "年運行時數按房間不同（見各房間結果）；合計能耗為各房間能耗之和"
+      ? "按房間不同（見各房間結果）；合計能耗為各房間能耗"
       : "operating hours differ by room (see the room results); the total energy is the sum of the room energies";
   }
   if (summary.sharedAnnualOperatingHours == null) return null;
@@ -1822,7 +1822,7 @@ export function officialDaylightDependencyFactorScopeReportText(
   const zh = lang === "zh";
   if (summary.differs) {
     return zh
-      ? "Fd 按房間不同（見各房間結果）；合計能耗為各房間能耗之和"
+      ? "按房間不同（見各房間結果）；合計能耗為各房間能耗"
       : "Fd differs by room (see the room results); the total energy is the sum of the room energies";
   }
   const shared =
@@ -1981,7 +1981,7 @@ export function officialConstantIlluminanceControlScopeReportText(
   }
   if (summary.differs || summary.sharedConstantIlluminanceControl == null) {
     return zh
-      ? "恆照度控制按房間不同（見各房間結果）；合計能耗為各房間能耗之和"
+      ? "按房間不同（見各房間結果）；合計能耗為各房間能耗"
       : "constant illuminance control differs by room (see the room results); the total energy is the sum of the room energies";
   }
   const own = constantIlluminanceControlReportLabel(summary.sharedConstantIlluminanceControl, lang);
