@@ -480,7 +480,7 @@ export function solveDoorCoupledRadiosityByRoom(
  */
 export function worldLuminairesForRoom(
   room: RoomV2,
-  instances: { roomId: string; instanceId: string; name: string; position: { x: number; y: number; z: number }; rotationDeg: number; luminaireId: string }[],
+  instances: { roomId: string | null; instanceId: string; name: string; position: { x: number; y: number; z: number }; rotationDeg: number; luminaireId: string }[],
   photometry: Record<string, { intensities?: unknown } & object>,
   wattsById?: Record<string, number | null | undefined>
 ): LuminaireInstance[] {
