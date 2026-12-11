@@ -546,7 +546,8 @@ export function officialRoomsHaveEnergyOverride(
   return (
     officialRoomsHaveAbsenceFactorOverride(rooms) ||
     officialRoomsHaveAnnualOperatingHoursOverride(rooms) ||
-    officialRoomsHaveDaylightControlTypeOverride(rooms)
+    officialRoomsHaveDaylightControlTypeOverride(rooms) ||
+    officialRoomsHaveOccupancyControlTypeOverride(rooms)
   );
 }
 
@@ -694,6 +695,67 @@ export function officialDaylightControlTypeScopeReportText(
 }
 
 /**
+ * Optional stored room occupancy control type from room.energy.occupancyControlType,
+ * or null when the room has no override (use the project occupancy control type).
+ * Unlike the project setting, a missing or unrecognised room value is "not set",
+ * never the default control type.
+ */
+export function officialRoomOccupancyControlType(
+  room: OfficialRoomEnergyLike
+): OfficialOccupancyControlType | null {
+  const energy = room?.energy;
+  if (!energy || typeof energy !== "object") return null;
+  const raw = energy.occupancyControlType as unknown;
+  if (typeof raw !== "string") return null;
+  const v = raw.trim();
+  return (OFFICIAL_OCCUPANCY_CONTROL_TYPES as readonly string[]).includes(v)
+    ? (v as OfficialOccupancyControlType)
+    : null;
+}
+
+/** Store a room occupancy control type on the room, or remove it when null ("Use project"). */
+export function officialRoomWithOccupancyControlType<
+  T extends { energy?: OfficialRoomEnergyOverrides },
+>(room: T, occupancyControlType: OfficialOccupancyControlType | string | null): T {
+  const next =
+    occupancyControlType == null
+      ? null
+      : officialRoomOccupancyControlType({
+          energy: { occupancyControlType: occupancyControlType as OfficialOccupancyControlType },
+        });
+  const { energy: oldEnergy, ...rest } = room;
+  const { occupancyControlType: _old, ...energyRest } = oldEnergy ?? {};
+  void _old;
+  if (next == null) {
+    if (Object.keys(energyRest).length === 0) return rest as T;
+    return { ...(rest as T), energy: energyRest };
+  }
+  return { ...(rest as T), energy: { ...energyRest, occupancyControlType: next } };
+}
+
+/** True when any of the rooms stores a room occupancy control type override. */
+export function officialRoomsHaveOccupancyControlTypeOverride(
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined
+): boolean {
+  return !!rooms && rooms.some((room) => officialRoomOccupancyControlType(room) != null);
+}
+
+export type OfficialRoomOccupancyControlTypeSource = "room" | "project";
+
+/**
+ * Precedence for a room's occupancy control type:
+ * room occupancy control type if set → otherwise the project occupancy control type.
+ */
+export function officialOccupancyControlTypeForRoom(
+  settings: Pick<OfficialEnergySettings, "occupancyControlType"> | null | undefined,
+  room: OfficialRoomEnergyLike
+): { occupancyControlType: OfficialOccupancyControlType; source: OfficialRoomOccupancyControlTypeSource } {
+  const roomType = officialRoomOccupancyControlType(room);
+  if (roomType != null) return { occupancyControlType: roomType, source: "room" };
+  return { occupancyControlType: parseOfficialOccupancyControlType(settings?.occupancyControlType), source: "project" };
+}
+
+/**
  * Project energy settings as they apply to one room's annual operating hours.
  * Without a room hours override the settings are returned unchanged. With one:
  * - the annual operating hours become the room hours;
@@ -756,8 +818,10 @@ export function officialRoomUnadjustedOperatingEnergyKwh(
  * FA, that FA replaces the project FA (the occupancy control type stays the project
  * setting); when the room stores its own annual operating hours, those hours (and
  * the room day/night split) replace the project hours; when the room stores its own
- * daylight control type, that type replaces the project daylight control type.
- * Rooms without an override get the settings unchanged.
+ * daylight control type, that type replaces the project daylight control type; when
+ * the room stores its own occupancy control type, that type replaces the project
+ * occupancy control type (the FA precedence is unchanged). Rooms without an
+ * override get the settings unchanged.
  */
 export function officialEnergySettingsForRoom(
   settings: OfficialEnergySettings,
@@ -768,7 +832,10 @@ export function officialEnergySettingsForRoom(
   const roomControl = officialRoomDaylightControlType(room);
   const withControl =
     roomControl == null ? withFa : { ...withFa, daylightControlType: roomControl };
-  return officialEnergySettingsForRoomHours(withControl, room);
+  const roomOccupancy = officialRoomOccupancyControlType(room);
+  const withOccupancy =
+    roomOccupancy == null ? withControl : { ...withControl, occupancyControlType: roomOccupancy };
+  return officialEnergySettingsForRoomHours(withOccupancy, room);
 }
 
 /** True when any of the rooms stores a room FA override. */
@@ -788,6 +855,18 @@ export function officialResolveOccupancyFactorForRoom(
   room: OfficialRoomEnergyLike
 ): OfficialOccupancyFactorResolution & { absenceFactorSource: OfficialRoomAbsenceFactorSource } {
   const { absenceFactor, source } = officialAbsenceFactorForRoom(settings, room);
+  const roomOccupancy = officialRoomOccupancyControlType(room);
+  if (roomOccupancy != null) {
+    // Room occupancy control type: the room's effective Fo uses it with the same FA
+    // precedence (room FA → project FA → user-set Fo logic).
+    const r = officialResolveOccupancyFactor({
+      ...(settings ?? {}),
+      occupancyFactor: clampOfficialEnergyFactor(settings?.occupancyFactor, DEFAULT_OCCUPANCY_FACTOR),
+      occupancyControlType: roomOccupancy,
+      absenceFactor: absenceFactor ?? undefined,
+    });
+    return { ...r, absenceFactorSource: source };
+  }
   const base = officialResolveOccupancyFactor(settings);
   if (source !== "room") return { ...base, absenceFactorSource: source };
   const r = officialResolveOccupancyFactor({
@@ -953,6 +1032,155 @@ export function officialOccupancyControlScopeReportText(
   return lang === "zh"
     ? `${label}（${foc}）；房間缺席係數 FA ${fa} → 有效 Fo ${eff}（各房間相同；簡化 EN 15193-1 附錄 E 曲線）`
     : `${label} (${foc}); room absence factor FA ${fa} → effective Fo ${eff} (same for every room; simplified EN 15193-1 Annex E curve)`;
+}
+
+export type OfficialOccupancyControlTypeScopeSummary = {
+  /** True when at least one room in the scope stores a room occupancy control type. */
+  hasRoomOverride: boolean;
+  /** True when the rooms in the scope do not all use the same occupancy control type. */
+  differs: boolean;
+  /** Control type shared by every room in the scope; null when they differ or there are no rooms. */
+  sharedOccupancyControlType: OfficialOccupancyControlType | null;
+  /** Effective Fo shared by every room; null when the effective Fo differs by room or there are no rooms. */
+  sharedEffectiveOccupancyFactor: number | null;
+};
+
+/**
+ * Occupancy control type across the rooms of a storey or project, for display.
+ * Each room's type follows the room → project precedence; each room's effective Fo
+ * uses that type with the FA precedence (room FA → project FA → user-set Fo logic).
+ */
+export function officialOccupancyControlTypeScopeSummary(
+  settings: OfficialOccupancyFactorSettings | null | undefined,
+  rooms: readonly (OfficialRoomEnergyLike & object)[]
+): OfficialOccupancyControlTypeScopeSummary {
+  const hasRoomOverride = officialRoomsHaveOccupancyControlTypeOverride(rooms);
+  const types = new Set<OfficialOccupancyControlType>();
+  const fos = new Set<string>();
+  let shared: OfficialOccupancyControlType | null = null;
+  let sharedFo: number | null = null;
+  for (const room of rooms) {
+    const t = officialOccupancyControlTypeForRoom(settings, room).occupancyControlType;
+    const fo = officialResolveOccupancyFactorForRoom(settings, room).effectiveOccupancyFactor;
+    types.add(t);
+    fos.add(fo.toFixed(6));
+    shared = t;
+    sharedFo = fo;
+  }
+  const differs = types.size > 1;
+  return {
+    hasRoomOverride,
+    differs,
+    sharedOccupancyControlType: differs ? null : shared,
+    sharedEffectiveOccupancyFactor: fos.size > 1 ? null : sharedFo,
+  };
+}
+
+function occupancyControlTypeReportLabel(type: OfficialOccupancyControlType, lang: ReportLang | undefined): string {
+  const label = lang === "zh" ? officialOccupancyControlTypeLabelZh(type) : officialOccupancyControlTypeLabelEn(type);
+  return `${label}${lang === "zh" ? "（" : " ("}FOC ${officialOccupancyControlFactor(type).toFixed(2)}${lang === "zh" ? "）" : ")"}`;
+}
+
+/**
+ * Full PDF occupancy control text for one room. When the room stores its own
+ * occupancy control type, the text names the room control type, its FOC, the
+ * project type it replaces, and the room's effective Fo (with the room or project
+ * FA when one applies). Otherwise the existing room text (room FA or project
+ * text) is returned unchanged.
+ */
+export function officialOccupancyControlTypeRoomReportText(
+  settings: OfficialOccupancyFactorSettings | null | undefined,
+  room: OfficialRoomEnergyLike,
+  lang: ReportLang | undefined
+): string {
+  const roomType = officialRoomOccupancyControlType(room);
+  if (roomType == null) return officialOccupancyControlRoomReportText(settings, room, lang);
+  const r = officialResolveOccupancyFactorForRoom(settings, room);
+  const projectType = parseOfficialOccupancyControlType(settings?.occupancyControlType);
+  const own = occupancyControlTypeReportLabel(roomType, lang);
+  const project = occupancyControlTypeReportLabel(projectType, lang);
+  const eff = formatFoNumber(r.effectiveOccupancyFactor);
+  const user = formatFoNumber(r.userOccupancyFactor);
+  const zh = lang === "zh";
+  const head = zh
+    ? `${own}（房間在室控制類型；專案在室控制類型 ${project} 不適用於本房間）`
+    : `${own} (room occupancy control type; project occupancy control type ${project} does not apply to this room)`;
+  if (r.absenceFactor != null) {
+    const fa = formatFoNumber(r.absenceFactor);
+    const faName =
+      r.absenceFactorSource === "room"
+        ? zh ? "房間缺席係數 FA" : "room absence factor FA"
+        : zh ? "專案缺席係數 FA" : "project absence factor FA";
+    return zh
+      ? `${head}；${faName} ${fa} → 有效 Fo ${eff}（簡化 EN 15193-1 附錄 E 曲線）；使用者 Fo ${user} 已保留，未用於有效 Fo`
+      : `${head}; ${faName} ${fa} → effective Fo ${eff} (simplified EN 15193-1 Annex E curve); user-set Fo ${user} kept, not used for the effective Fo`;
+  }
+  if (!r.automatic) {
+    return zh
+      ? `${head}；有效 Fo ${eff}＝使用者 Fo`
+      : `${head}; effective Fo ${eff} = user-set Fo`;
+  }
+  return zh
+    ? `${head}；使用者 Fo ${user} → 有效 Fo ${eff}（簡化）`
+    : `${head}; user-set Fo ${user} → effective Fo ${eff} (simplified)`;
+}
+
+/**
+ * Full PDF occupancy control text for a storey or the project. When no room in the
+ * scope stores a room occupancy control type, the existing scope text (room FA or
+ * project text) is returned unchanged. When rooms use different occupancy control
+ * types, the text says the occupancy control type differs by room; when every room
+ * uses the same control type, that type, its FOC and the shared effective Fo (when
+ * the effective Fo is the same for every room) are shown.
+ */
+export function officialOccupancyControlTypeScopeReportText(
+  settings: OfficialOccupancyFactorSettings | null | undefined,
+  rooms: readonly (OfficialRoomEnergyLike & object)[],
+  lang: ReportLang | undefined
+): string {
+  const summary = officialOccupancyControlTypeScopeSummary(settings, rooms);
+  if (!summary.hasRoomOverride) return officialOccupancyControlScopeReportText(settings, rooms, lang);
+  const zh = lang === "zh";
+  const faSummary = officialAbsenceFactorScopeSummary(settings, rooms);
+  if (summary.differs || summary.sharedOccupancyControlType == null) {
+    const faNote = faSummary.hasRoomOverride
+      ? zh ? "；缺席係數 FA 見各房間結果" : "; see the room results for the absence factor FA"
+      : "";
+    return zh
+      ? `在室控制類型按房間不同（見各房間結果）${faNote}；合計能耗為各房間能耗之和`
+      : `occupancy control type differs by room (see the room results)${faNote}; the total energy is the sum of the room energies`;
+  }
+  const own = occupancyControlTypeReportLabel(summary.sharedOccupancyControlType, lang);
+  const same = zh ? "房間在室控制類型" : "room occupancy control type";
+  if (faSummary.hasRoomOverride && faSummary.differs) {
+    return zh
+      ? `${own}（${same}）；缺席係數 FA 按房間不同（見各房間結果）；合計能耗為各房間能耗之和`
+      : `${own} (${same}); absence factor FA differs by room (see the room results); the total energy is the sum of the room energies`;
+  }
+  const eff =
+    summary.sharedEffectiveOccupancyFactor != null
+      ? formatFoNumber(summary.sharedEffectiveOccupancyFactor)
+      : null;
+  const fa =
+    faSummary.hasRoomOverride && faSummary.sharedAbsenceFactor != null
+      ? faSummary.sharedAbsenceFactor
+      : officialAbsenceFactor(settings);
+  if (eff == null) {
+    return zh
+      ? `${own}（${same}）；有效 Fo 按房間不同（見各房間結果）`
+      : `${own} (${same}); effective Fo differs by room (see the room results)`;
+  }
+  if (fa != null) {
+    const faName = faSummary.hasRoomOverride
+      ? zh ? "房間缺席係數 FA" : "room absence factor FA"
+      : zh ? "缺席係數 FA" : "absence factor FA";
+    return zh
+      ? `${own}（${same}）；${faName} ${formatFoNumber(fa)} → 有效 Fo ${eff}（各房間相同）`
+      : `${own} (${same}); ${faName} ${formatFoNumber(fa)} → effective Fo ${eff} (same for every room)`;
+  }
+  return zh
+    ? `${own}（${same}）；有效 Fo ${eff}（各房間相同）`
+    : `${own} (${same}); effective Fo ${eff} (same for every room)`;
 }
 
 export type OfficialOperatingHoursScopeSummary = {

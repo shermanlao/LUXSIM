@@ -23,6 +23,9 @@ import {
   officialRoomsHaveDaylightControlTypeOverride,
   officialDaylightControlTypeRoomReportText,
   officialDaylightControlTypeScopeReportText,
+  officialRoomsHaveOccupancyControlTypeOverride,
+  officialOccupancyControlTypeRoomReportText,
+  officialOccupancyControlTypeScopeReportText,
   officialNormalizeEnergySettings,
   officialParasiticEnergy,
   type OfficialLightingEnergyMetrics,
@@ -918,7 +921,7 @@ class ReportPdfBuilder {
       daylightControlType: energySettings.automaticDaylightDimming
         ? officialDaylightControlTypeScopeReportText(energySettings, scene.rooms, lang)
         : undefined,
-      occupancyControl: officialOccupancyControlScopeReportText(energySettings, scene.rooms, lang),
+      occupancyControl: officialOccupancyControlTypeScopeReportText(energySettings, scene.rooms, lang),
       constantIlluminanceControl: officialConstantIlluminanceProjectReportText(
         scene.rooms,
         results,
@@ -1007,15 +1010,18 @@ class ReportPdfBuilder {
           })(),
           absenceFactorLines: officialRoomsHaveAbsenceFactorOverride(
             scene.rooms.filter((room) => room.storeyId === storey.id)
+          ) ||
+          officialRoomsHaveOccupancyControlTypeOverride(
+            scene.rooms.filter((room) => room.storeyId === storey.id)
           )
             ? [
                 lang === "zh"
-                  ? `在室控制：${officialOccupancyControlScopeReportText(
+                  ? `在室控制：${officialOccupancyControlTypeScopeReportText(
                       energySettings,
                       scene.rooms.filter((room) => room.storeyId === storey.id),
                       lang
                     )}`
-                  : `Occupancy control: ${officialOccupancyControlScopeReportText(
+                  : `Occupancy control: ${officialOccupancyControlTypeScopeReportText(
                       energySettings,
                       scene.rooms.filter((room) => room.storeyId === storey.id),
                       lang
@@ -1730,7 +1736,7 @@ class ReportPdfBuilder {
           daylightControlType: energySettings.automaticDaylightDimming
             ? officialDaylightControlTypeRoomReportText(energySettings, room, lang)
             : undefined,
-      occupancyControl: officialOccupancyControlRoomReportText(energySettings, room, lang),
+      occupancyControl: officialOccupancyControlTypeRoomReportText(energySettings, room, lang),
           constantIlluminanceControl: reportConstantIlluminanceRoomText(energySettings, room, lang),
           annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
           leni: formatLeni(energy.leni),

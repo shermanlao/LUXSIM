@@ -465,6 +465,14 @@ export interface OfficialRoomEnergyOverrides {
    * (scene.energy.daylightControlType). With automatic dimming off it has no effect.
    */
   daylightControlType?: OfficialDaylightControlType;
+  /**
+   * Optional room occupancy control type. Stored only when set. When set, this
+   * room's effective occupancy factor Fo is derived with this control type (and
+   * its FOC) instead of the project occupancy control type
+   * (scene.energy.occupancyControlType), together with the FA precedence
+   * (room FA → project FA → user-set Fo logic).
+   */
+  occupancyControlType?: OfficialOccupancyControlType;
 }
 
 export interface Underlay {

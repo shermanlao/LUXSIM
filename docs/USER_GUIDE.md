@@ -789,7 +789,7 @@ Display: when Wp is greater than 0, the storey total likewise includes that stor
 
 **房間缺席係數 FA（可選，預設使用專案）**：選取房間時，Calculation 右側 Energy 區會在專案缺席係數 FA 說明下方顯示可選的**房間缺席係數 FA**（Room absence factor FA）輸入欄，範圍 0–1，預設留空（顯示「使用專案」）。只有輸入了房間 FA 時，該值才會寫入該房間（`room.energy.absenceFactor`）；清空即移除，房間回復使用專案設定。沒有房間 FA 的舊專案載入後完全不變。
 
-- **優先次序（每個房間的有效 Fo）**：房間 FA 已設定 → 使用房間 FA；否則專案 FA 已設定 → 使用專案 FA；否則沿用原有 Fo 計算（手動開關＝使用者 Fo；自動在室偵測按使用者 Fo 推導）。在室控制類型始終是專案設定。
+- **優先次序（每個房間的有效 Fo）**：房間 FA 已設定 → 使用房間 FA；否則專案 FA 已設定 → 使用專案 FA；否則沿用原有 Fo 計算（手動開關＝使用者 Fo；自動在室偵測按使用者 Fo 推導）。在室控制類型：房間在室控制類型已設定 → 使用房間類型；否則使用專案在室控制類型。
 - 房間 FA 使用與專案 FA 相同的**簡化 EN 15193-1 附錄 E**曲線及所選在室控制，並限制在 0–1。
 - 每個房間的年照明能耗與簡化 LENI 使用該房間自己的有效 Fo。只要有任何房間設定了房間 FA，樓層合計與專案合計就改為**各房間能耗之和**（寄生能耗仍按樓層／專案面積只加一次），因此房間 FA 會一致地改變合計。沒有任何房間 FA 時，合計的計算方法與上一版本完全相同。
 - 複製樓層時，房間 FA 會一併複製。本功能**不會**按房間用途自動提供 FA 表。
@@ -798,7 +798,18 @@ Display: when Wp is greater than 0, the storey total likewise includes that stor
 
 顯示：選取房間時，輸入欄下方會顯示該房間的有效 Fo 及其來源（房間 FA、專案 FA 或專案在室設定）。計算結果列在房間有房間 FA 時，於年能耗下方顯示「有效 Fo … · 所選控制（房間缺席係數 FA …）」（專案 FA 亦已設定時附「專案 FA …」）；選取樓層時，如樓層內房間的 FA 不同，顯示「缺席係數 FA 按房間不同」，如各房間使用相同的房間 FA，則顯示該 FA 與有效 Fo。完整 PDF 的房間結果章節，「在室控制」會列出「房間缺席係數 FA … → 有效 Fo …」；專案摘要與樓層能源段落在有房間 FA 時同樣列出房間 FA，或註明「缺席係數 FA 按房間不同」。唯讀／嵌入可看到相同結果，房間 FA 欄與其他能源欄一樣只可閱讀。
 
-**房間年運行時數（可選，預設使用專案）**：選取房間時，Calculation 右側 Energy 區會在房間缺席係數 FA 下方顯示可選的**房間年運行時數**（Room annual operating hours）輸入欄，範圍 0–8760 小時／年，預設留空（顯示「使用專案」）。只有輸入了房間年運行時數時，該值才會寫入該房間（`room.energy.annualOperatingHours`）；清空即移除，房間回復使用專案年運行時數。沒有房間年運行時數的舊專案載入後完全不變。
+**房間在室控制類型（可選，預設使用專案）**：選取房間時，Calculation 右側 Energy 區會在房間缺席係數 FA 下方顯示可選的**房間在室控制類型**（Room occupancy control type）下拉選單，預設為「使用專案」。選項與專案在室控制類型相同：手動開關（FOC 1.00）、自動在室偵測：自動開啟／調暗或關閉（FOC 0.95）、自動在室偵測：自動開啟／自動關閉（FOC 0.90）。只有選擇了房間在室控制類型時，該值才會寫入該房間（`room.energy.occupancyControlType`）；選回「使用專案」即移除，房間回復使用專案在室控制類型。沒有房間在室控制類型的舊專案載入後完全不變。
+
+- **優先次序（每個房間的在室控制類型）**：房間在室控制類型已設定 → 使用房間類型；否則使用專案在室控制類型。
+- **有效 Fo**：該房間的有效 Fo 用此在室控制類型（及其 FOC），再按 FA 優先次序（房間 FA → 專案 FA → 原有使用者 Fo 邏輯）推導。房間缺席係數 FA 狀態說明亦使用該房間實際採用的在室控制類型，不會誤用專案類型。
+- **能耗合計**：只要有任何房間設定了房間在室控制類型、房間缺席係數 FA、房間年運行時數或房間日光控制類型，樓層合計與專案合計就改為**各房間能耗之和**。沒有任何房間能源覆寫時，數字與上一版本完全相同。
+- 複製樓層時，房間在室控制類型會一併複製。
+
+例子：房間 A 400 W、房間 B 80 W，2500 h/a，Fc＝Fd＝1，專案在室控制類型為手動開關，使用者 Fo 0.80。房間 A 使用專案類型：有效 Fo 0.80，年能耗 800.0 kWh/a。房間 B 設定房間在室控制類型為自動開啟／自動關閉：有效 Fo 0.70，年能耗 80 × 2500 × 0.70 ÷ 1000 ＝ 140.0 kWh/a。樓層／專案合計 ＝ 800.0 ＋ 140.0 ＝ 940.0 kWh/a（兩房都用專案手動開關時為 960.0 kWh/a）。若改為專案缺席係數 FA 0.40、專案手動開關，房間 B 改用自動開啟／調暗或關閉：房間 A 有效 Fo 0.80（1000×0.80＝800.0），房間 B 有效 Fo 0.75（200×0.75＝150.0），合計 950.0 kWh/a。
+
+顯示：選取房間時，下拉選單下方會顯示該房間實際使用的在室控制類型、其 FOC 及來源（房間或專案），以及該房間的有效 Fo 與 FA 來源。計算結果列在房間有房間在室控制類型時，於年能耗下方顯示「有效 Fo … · 所選控制（房間在室控制類型…）」；選取樓層時，如樓層內房間的在室控制類型不同，顯示「在室控制類型按房間不同」，如各房間使用相同的房間類型，則顯示該類型與有效 Fo。完整 PDF 的房間結果章節，「在室控制」會列出房間在室控制類型與其 FOC（並註明專案類型不適用於該房）；專案摘要與樓層能源段落在有房間在室控制類型時同樣列出該類型，或註明「在室控制類型按房間不同」。唯讀／嵌入可看到相同結果，房間在室控制類型選單與其他能源欄一樣只可閱讀。
+
+**房間年運行時數（可選，預設使用專案）**：選取房間時，Calculation 右側 Energy 區會在房間在室控制類型下方顯示可選的**房間年運行時數**（Room annual operating hours）輸入欄，範圍 0–8760 小時／年，預設留空（顯示「使用專案」）。只有輸入了房間年運行時數時，該值才會寫入該房間（`room.energy.annualOperatingHours`）；清空即移除，房間回復使用專案年運行時數。沒有房間年運行時數的舊專案載入後完全不變。
 
 - **優先次序（每個房間的年運行時數）**：房間年運行時數已設定 → 使用房間時數；否則使用專案年運行時數。
 - **日間／夜間劃分**：專案已設定日間／夜間運行時數（tD／tN）時，房間會**保留專案的日間比例**，按房間年運行時數重新分配：tD_房間＝房間時數 × 專案 tD ÷ 專案年運行時數，tN_房間＝房間時數 − tD_房間。專案年運行時數為 0 時，日間比例按官方預設日間比例處理。專案沒有日間／夜間劃分時，房間亦不會有劃分。
@@ -815,7 +826,7 @@ Display: when Wp is greater than 0, the storey total likewise includes that stor
 
 - **優先次序（每個房間的日光控制類型）**：房間日光控制類型已設定 → 使用房間類型；否則使用專案日光控制類型。
 - **只在自動日光聯動調光開啟時生效**：房間日光控制類型只改變該房間推導的 Fd（Fd＝1 − FDS × FDC，FDS 與 Fd 公式不變）。自動日光聯動調光關閉時，Fd 仍為使用者設定值，房間日光控制類型不改變任何數字。
-- **能耗合計**：只要有任何房間設定了房間日光控制類型、房間缺席係數 FA 或房間年運行時數，樓層合計與專案合計就改為**各房間能耗之和**。
+- **能耗合計**：只要有任何房間設定了房間日光控制類型、房間在室控制類型、房間缺席係數 FA 或房間年運行時數，樓層合計與專案合計就改為**各房間能耗之和**。
 - 複製樓層時，房間日光控制類型會一併複製。
 
 例子：房間 A、B 各 400 W，2500 h/a，Fo＝Fc＝1，開啟自動日光聯動調光（此時日間／夜間按預設比例劃分：tD 2250／tN 250，Fd 只作用於日間時數），專案日光控制類型為自動連續調光（FDC 0.9）。兩房的日光比例均為 0.5，即 FDS＝0.5 × 0.8＝0.40。房間 A 使用專案類型：Fd＝1 − 0.40 × 0.9＝0.64，年照明能耗 400 ×（2250 × 0.64＋250）÷ 1000＝676.0 kWh/a。房間 B 設定房間日光控制類型為自動開關（FDC 0.6）：Fd＝1 − 0.40 × 0.6＝0.76，年照明能耗 400 ×（2250 × 0.76＋250）÷ 1000＝784.0 kWh/a。樓層／專案合計＝676.0＋784.0＝1460.0 kWh/a（兩房都用專案類型時為 1352.0 kWh/a）。
@@ -859,7 +870,7 @@ Display (only when FA is set): below FA, the Energy section shows the effective 
 
 **Room absence factor FA (optional, default uses the project):** when a room is selected, the Calculation right-rail Energy section shows an optional **Room absence factor FA** (房間缺席係數 FA) input below the project absence factor FA note, range 0–1, empty by default (shows "Use project"). The value is stored on that room (`room.energy.absenceFactor`) only when entered; clearing it removes it and the room uses the project setting again. Older projects without room FA load unchanged.
 
-- **Precedence (each room's effective Fo):** room FA set → use the room FA; otherwise project FA set → use the project FA; otherwise the existing Fo calculation (manual on/off = user Fo; automatic presence detection derived from the user Fo). The occupancy control type is always the project setting.
+- **Precedence (each room's effective Fo):** room FA set → use the room FA; otherwise project FA set → use the project FA; otherwise the existing Fo calculation (manual on/off = user Fo; automatic presence detection derived from the user Fo). Occupancy control type: room occupancy control type set → use the room type; otherwise use the project occupancy control type.
 - The room FA uses the same **simplified EN 15193-1 Annex E** curve and the selected occupancy control as the project FA, and is clamped to 0–1.
 - Each room's annual lighting energy and simplified LENI use that room's own effective Fo. When any room has a room FA, the storey and project totals become the **sum of the room energies** (parasitic energy is still added once for the storey / project area), so a room FA changes the totals consistently. When no room has a room FA, the totals are calculated exactly as in the previous version.
 - Copying a storey also copies the room FA. This feature does **not** provide an FA table by room use.
@@ -868,7 +879,18 @@ Example: room A 400 W, room B 80 W, 2500 h/a, manual on/off, Fc = Fd = 1, projec
 
 Display: when a room is selected, the line below the input shows that room's effective Fo and its source (room FA, project FA, or the project occupancy setting). When the selected room has a room FA, the results strip shows "Effective Fo … · chosen control (room absence factor FA …)" under annual energy (plus "project FA …" when a project FA is also set). When a storey is selected and its rooms use different FA values, it shows "absence factor FA differs by room"; when every room uses the same room FA, it shows that FA and the effective Fo. In the Full PDF room-results chapter, "Occupancy control" lists "room absence factor FA … → effective Fo …"; the project summary and the storey energy blocks likewise list the room FA, or note that the absence factor FA differs by room, when a room FA exists. View-only / embed shows the same results; the room FA field is read-only like the other energy fields.
 
-**Room annual operating hours (optional, default uses the project):** when a room is selected, the Calculation right-rail Energy section shows an optional **Room annual operating hours** (房間年運行時數) input below the room absence factor FA, range 0–8760 h/a, empty by default (shows "Use project"). The value is stored on that room (`room.energy.annualOperatingHours`) only when entered; clearing it removes it and the room uses the project annual operating hours again. Older projects without room annual operating hours load unchanged.
+**Room occupancy control type (optional, default uses the project):** when a room is selected, the Calculation right-rail Energy section shows an optional **Room occupancy control type** (房間在室控制類型) list below the room absence factor FA, set to "Use project" by default. The choices are the same as the project occupancy control type: manual on/off (FOC 1.00), automatic presence detection: auto on / dimmed or off (FOC 0.95), and automatic presence detection: auto on / auto off (FOC 0.90). The value is stored on that room (`room.energy.occupancyControlType`) only when chosen; choosing "Use project" removes it and the room uses the project occupancy control type again. Older projects without a room occupancy control type load unchanged.
+
+- **Precedence (each room's occupancy control type):** room occupancy control type set → use the room type; otherwise use the project occupancy control type.
+- **Effective Fo:** that room's effective Fo is derived with this occupancy control type (and its FOC), together with the FA precedence (room FA → project FA → existing user-set Fo logic). The room absence factor FA status text also uses the occupancy control type that room actually uses, not the project type by mistake.
+- **Energy totals:** when any room has a room occupancy control type, a room absence factor FA, room annual operating hours, or a room daylight control type, the storey and project totals become the **sum of the room energies**. When no room has any room energy override, the numbers are exactly the same as in the previous version.
+- Copying a storey also copies the room occupancy control type.
+
+Example: room A 400 W, room B 80 W, 2500 h/a, Fc = Fd = 1, project occupancy control type manual on/off, user-set Fo 0.80. Room A uses the project type: effective Fo 0.80, annual energy 800.0 kWh/a. Room B has room occupancy control type auto on / auto off: effective Fo 0.70, annual energy 80 × 2500 × 0.70 / 1000 = 140.0 kWh/a. Storey / project total = 800.0 + 140.0 = 940.0 kWh/a (960.0 kWh/a when both rooms use the project manual on/off). With project absence factor FA 0.40 and project manual on/off instead, and room B set to auto on / dimmed or off: room A effective Fo 0.80 (800.0 kWh/a), room B effective Fo 0.75 (150.0 kWh/a), total 950.0 kWh/a.
+
+Display: when a room is selected, the line below the list shows the occupancy control type that room actually uses, its FOC and its source (room or project), and that room's effective Fo with the FA source. When the selected room has a room occupancy control type, the results strip shows "Effective Fo … · chosen control (room occupancy control type…)" under annual energy; when a storey is selected and its rooms use different occupancy control types, it shows "occupancy control type differs by room"; when every room uses the same room type, it shows that type and the effective Fo. In the Full PDF room-results chapter, "Occupancy control" lists the room occupancy control type and its FOC (and that the project type does not apply to that room); the project summary and the storey energy blocks likewise list the room type, or note that the occupancy control type differs by room, when a room occupancy control type exists. View-only / embed shows the same results; the room occupancy control type list is read-only like the other energy fields.
+
+**Room annual operating hours (optional, default uses the project):** when a room is selected, the Calculation right-rail Energy section shows an optional **Room annual operating hours** (房間年運行時數) input below the room occupancy control type, range 0–8760 h/a, empty by default (shows "Use project"). The value is stored on that room (`room.energy.annualOperatingHours`) only when entered; clearing it removes it and the room uses the project annual operating hours again. Older projects without room annual operating hours load unchanged.
 
 - **Precedence (each room's annual operating hours):** room annual operating hours set → use the room hours; otherwise use the project annual operating hours.
 - **Day/night split:** when the project has daytime / nighttime operating hours (tD / tN), the room **keeps the project's daytime share** and redistributes it to the room hours: tD_room = room hours × project tD / project annual hours, tN_room = room hours − tD_room. When the project annual hours are 0, the daytime share follows the official default daytime share. When the project has no day/night split, the room has none either.
@@ -885,7 +907,7 @@ Display: when a room is selected, the line below the input shows the annual oper
 
 - **Precedence (each room's daylight control type):** room daylight control type set → use the room type; otherwise use the project daylight control type.
 - **Only while automatic daylight-linked dimming is on:** the room daylight control type only changes that room's derived Fd (Fd = 1 − FDS × FDC; FDS and the Fd formula are unchanged). When automatic daylight-linked dimming is off, Fd stays the user-set value and the room daylight control type changes no numbers.
-- **Energy totals:** when any room has a room daylight control type, a room absence factor FA, or room annual operating hours, the storey and project totals become the **sum of the room energies**.
+- **Energy totals:** when any room has a room daylight control type, a room occupancy control type, a room absence factor FA, or room annual operating hours, the storey and project totals become the **sum of the room energies**.
 - Copying a storey also copies the room daylight control type.
 
 Example: rooms A and B at 400 W each, 2500 h/a, Fo = Fc = 1, automatic daylight-linked dimming on (so the day/night split is in use at the default share: tD 2250 / tN 250, and Fd applies to the daytime hours only), project daylight control type automatic continuous dimming (FDC 0.9). Both rooms have daylight ratio 0.5, so FDS = 0.5 × 0.8 = 0.40. Room A uses the project type: Fd = 1 − 0.40 × 0.9 = 0.64, annual lighting energy 400 × (2250 × 0.64 + 250) / 1000 = 676.0 kWh/a. Room B has room daylight control type automatic on/off (FDC 0.6): Fd = 1 − 0.40 × 0.6 = 0.76, annual lighting energy 400 × (2250 × 0.76 + 250) / 1000 = 784.0 kWh/a. Storey / project total = 676.0 + 784.0 = 1460.0 kWh/a (1352.0 kWh/a when both rooms use the project type).
