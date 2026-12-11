@@ -787,6 +787,17 @@ Display: when Wp is greater than 0, the storey total likewise includes that stor
 
 顯示（只在 FA 已設定時）：Energy 區的 FA 下方會顯示由 FA 推導的有效 Fo、所選控制與 FOC，並註明使用者 Fo 已保留但未使用；計算結果列的年能耗下方會顯示「有效 Fo … · 所選控制（缺席係數 FA …）」；完整 PDF 的專案摘要與房間結果章節，在室係數 Fo 之後的「在室控制」會列出「缺席係數 FA … → 有效 Fo …」。唯讀／嵌入可看到 FA 與有效 Fo，但不能修改。
 
+**房間缺席係數 FA（可選，預設使用專案）**：選取房間時，Calculation 右側 Energy 區會在專案缺席係數 FA 說明下方顯示可選的**房間缺席係數 FA**（Room absence factor FA）輸入欄，範圍 0–1，預設留空（顯示「使用專案」）。只有輸入了房間 FA 時，該值才會寫入該房間（`room.energy.absenceFactor`）；清空即移除，房間回復使用專案設定。沒有房間 FA 的舊專案載入後完全不變。
+
+- **優先次序（每個房間的有效 Fo）**：房間 FA 已設定 → 使用房間 FA；否則專案 FA 已設定 → 使用專案 FA；否則沿用原有 Fo 計算（手動開關＝使用者 Fo；自動在室偵測按使用者 Fo 推導）。在室控制類型始終是專案設定。
+- 房間 FA 使用與專案 FA 相同的**簡化 EN 15193-1 附錄 E**曲線及所選在室控制，並限制在 0–1。
+- 每個房間的年照明能耗與簡化 LENI 使用該房間自己的有效 Fo。只要有任何房間設定了房間 FA，樓層合計與專案合計就改為**各房間能耗之和**（寄生能耗仍按樓層／專案面積只加一次），因此房間 FA 會一致地改變合計。沒有任何房間 FA 時，合計的計算方法與上一版本完全相同。
+- 複製樓層時，房間 FA 會一併複製。本功能**不會**按房間用途自動提供 FA 表。
+
+例子：房間 A 400 W、房間 B 80 W，2500 h/a，手動開關，Fc＝Fd＝1，專案 FA 未設定。房間 A 沒有房間 FA：有效 Fo 1.00，年能耗 1000.0 kWh/a。房間 B 設定房間 FA 0.60：有效 Fo 0.60，年能耗 80 × 2500 × 0.60 ÷ 1000 ＝ 120.0 kWh/a。樓層／專案合計 ＝ 1000.0 ＋ 120.0 ＝ 1120.0 kWh/a（沒有房間 FA 時為 1200.0 kWh/a）。
+
+顯示：選取房間時，輸入欄下方會顯示該房間的有效 Fo 及其來源（房間 FA、專案 FA 或專案在室設定）。計算結果列在房間有房間 FA 時，於年能耗下方顯示「有效 Fo … · 所選控制（房間缺席係數 FA …）」（專案 FA 亦已設定時附「專案 FA …」）；選取樓層時，如樓層內房間的 FA 不同，顯示「缺席係數 FA 按房間不同」，如各房間使用相同的房間 FA，則顯示該 FA 與有效 Fo。完整 PDF 的房間結果章節，「在室控制」會列出「房間缺席係數 FA … → 有效 Fo …」；專案摘要與樓層能源段落在有房間 FA 時同樣列出房間 FA，或註明「缺席係數 FA 按房間不同」。唯讀／嵌入可看到相同結果，房間 FA 欄與其他能源欄一樣只可閱讀。
+
 顯示：Energy 區的在室控制類型下方會顯示有效 Fo 與所選控制的 FOC；計算結果列的年能耗下方會顯示「Fo … · 手動開關」，自動在室偵測時顯示「有效 Fo … · 所選控制（使用者 Fo …）」。完整 PDF 的專案摘要與房間結果章節，在室係數 Fo 會列出有效 Fo，並在其後列出「在室控制」（自動在室偵測時附 FOC，以及使用者 Fo → 有效 Fo）。唯讀／嵌入可看到在室控制類型與有效 Fo，但不能修改。
 
 **Occupancy control type (default: manual on/off):** below "Occupancy / absence factor Fo", the Energy section now has an **Occupancy control type** list with three choices:
@@ -821,6 +832,17 @@ Examples (effective Fo):
 This feature does **not** provide an FA table by room use; the user enters FA.
 
 Display (only when FA is set): below FA, the Energy section shows the effective Fo derived from FA, the chosen control and its FOC, and notes that the user Fo is kept but not used. Under annual energy, the results strip shows "Effective Fo … · chosen control (absence factor FA …)". In the Full PDF project-summary and room-results chapters, "Occupancy control" after the occupancy factor Fo lists "absence factor FA … → effective Fo …". View-only / embed can see FA and the effective Fo but cannot change them.
+
+**Room absence factor FA (optional, default uses the project):** when a room is selected, the Calculation right-rail Energy section shows an optional **Room absence factor FA** (房間缺席係數 FA) input below the project absence factor FA note, range 0–1, empty by default (shows "Use project"). The value is stored on that room (`room.energy.absenceFactor`) only when entered; clearing it removes it and the room uses the project setting again. Older projects without room FA load unchanged.
+
+- **Precedence (each room's effective Fo):** room FA set → use the room FA; otherwise project FA set → use the project FA; otherwise the existing Fo calculation (manual on/off = user Fo; automatic presence detection derived from the user Fo). The occupancy control type is always the project setting.
+- The room FA uses the same **simplified EN 15193-1 Annex E** curve and the selected occupancy control as the project FA, and is clamped to 0–1.
+- Each room's annual lighting energy and simplified LENI use that room's own effective Fo. When any room has a room FA, the storey and project totals become the **sum of the room energies** (parasitic energy is still added once for the storey / project area), so a room FA changes the totals consistently. When no room has a room FA, the totals are calculated exactly as in the previous version.
+- Copying a storey also copies the room FA. This feature does **not** provide an FA table by room use.
+
+Example: room A 400 W, room B 80 W, 2500 h/a, manual on/off, Fc = Fd = 1, project FA not set. Room A has no room FA: effective Fo 1.00, annual energy 1000.0 kWh/a. Room B has room FA 0.60: effective Fo 0.60, annual energy 80 × 2500 × 0.60 / 1000 = 120.0 kWh/a. Storey / project total = 1000.0 + 120.0 = 1120.0 kWh/a (1200.0 kWh/a without the room FA).
+
+Display: when a room is selected, the line below the input shows that room's effective Fo and its source (room FA, project FA, or the project occupancy setting). When the selected room has a room FA, the results strip shows "Effective Fo … · chosen control (room absence factor FA …)" under annual energy (plus "project FA …" when a project FA is also set). When a storey is selected and its rooms use different FA values, it shows "absence factor FA differs by room"; when every room uses the same room FA, it shows that FA and the effective Fo. In the Full PDF room-results chapter, "Occupancy control" lists "room absence factor FA … → effective Fo …"; the project summary and the storey energy blocks likewise list the room FA, or note that the absence factor FA differs by room, when a room FA exists. View-only / embed shows the same results; the room FA field is read-only like the other energy fields.
 
 Display: below the occupancy control type, the Energy section shows the effective Fo and the FOC of the chosen control. Under annual energy, the results strip shows "Fo … · Manual on/off", or with automatic presence detection "Effective Fo … · chosen control (user Fo …)". In the Full PDF project-summary and room-results chapters, the occupancy factor Fo lists the effective Fo, followed by "Occupancy control" (with the FOC and user-set Fo → effective Fo for automatic presence detection). View-only / embed can see the occupancy control type and effective Fo but cannot change them.
 

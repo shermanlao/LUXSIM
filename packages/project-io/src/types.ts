@@ -435,6 +435,22 @@ export interface RoomV2 {
      */
     ugrUserObservers?: OfficialUgrUserObserver[];
   };
+  /**
+   * Optional per-room lighting energy overrides. Stored on the room only when the
+   * user sets a room value, so older projects load unchanged.
+   */
+  energy?: OfficialRoomEnergyOverrides;
+}
+
+/** Optional per-room lighting energy overrides. */
+export interface OfficialRoomEnergyOverrides {
+  /**
+   * Optional room absence factor FA (0–1). Stored only when set. When set, this
+   * room's effective occupancy factor Fo is derived from this FA with the project
+   * occupancy control type, taking precedence over the project FA
+   * (scene.energy.absenceFactor) and the user-set Fo.
+   */
+  absenceFactor?: number;
 }
 
 export interface Underlay {

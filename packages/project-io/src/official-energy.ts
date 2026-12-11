@@ -22,6 +22,7 @@ import type {
   OfficialDaylightControlType,
   OfficialOccupancyControlType,
   OfficialEnergySettings,
+  OfficialRoomEnergyOverrides,
   ProjectSceneV2,
   ResultsV2,
   RoomV2,
@@ -427,6 +428,134 @@ export function officialResolveOccupancyFactor(
   };
 }
 
+/** Room shape carrying the optional per-room energy overrides. */
+export type OfficialRoomEnergyLike = { energy?: OfficialRoomEnergyOverrides | null } | null | undefined;
+
+/**
+ * Optional stored room absence factor FA (0–1) from room.energy.absenceFactor,
+ * or null when the room has no override (use the project FA / existing Fo logic).
+ */
+export function officialRoomAbsenceFactor(room: OfficialRoomEnergyLike): number | null {
+  const energy = room?.energy;
+  if (!energy || typeof energy !== "object") return null;
+  return officialAbsenceFactor(energy);
+}
+
+/** Store a room FA override (clamped 0–1) on the room, or remove it when null ("Use project"). */
+export function officialRoomWithAbsenceFactor<T extends { energy?: OfficialRoomEnergyOverrides }>(
+  room: T,
+  absenceFactor: number | null
+): T {
+  const next = absenceFactor == null ? null : officialAbsenceFactor({ absenceFactor });
+  const { energy: oldEnergy, ...rest } = room;
+  const { absenceFactor: _old, ...energyRest } = oldEnergy ?? {};
+  void _old;
+  if (next == null) {
+    if (Object.keys(energyRest).length === 0) return rest as T;
+    return { ...(rest as T), energy: energyRest };
+  }
+  return { ...(rest as T), energy: { ...energyRest, absenceFactor: next } };
+}
+
+export type OfficialRoomAbsenceFactorSource = "room" | "project" | "none";
+
+/**
+ * Precedence for a room's absence factor FA:
+ * room FA if set → project FA if set → none (existing Fo logic).
+ */
+export function officialAbsenceFactorForRoom(
+  settings: Pick<OfficialEnergySettings, "absenceFactor"> | null | undefined,
+  room: OfficialRoomEnergyLike
+): { absenceFactor: number | null; source: OfficialRoomAbsenceFactorSource } {
+  const roomFa = officialRoomAbsenceFactor(room);
+  if (roomFa != null) return { absenceFactor: roomFa, source: "room" };
+  const projectFa = officialAbsenceFactor(settings);
+  if (projectFa != null) return { absenceFactor: projectFa, source: "project" };
+  return { absenceFactor: null, source: "none" };
+}
+
+/**
+ * Project energy settings as they apply to one room: when the room stores its own
+ * FA, that FA replaces the project FA (the occupancy control type stays the project
+ * setting). Rooms without an override get the settings unchanged.
+ */
+export function officialEnergySettingsForRoom(
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike
+): OfficialEnergySettings {
+  const roomFa = officialRoomAbsenceFactor(room);
+  if (roomFa == null) return settings;
+  return { ...settings, absenceFactor: roomFa };
+}
+
+/** True when any of the rooms stores a room FA override. */
+export function officialRoomsHaveAbsenceFactorOverride(
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined
+): boolean {
+  return !!rooms && rooms.some((room) => officialRoomAbsenceFactor(room) != null);
+}
+
+/**
+ * Effective occupancy factor resolution for one room (room FA → project FA →
+ * existing Fo logic), with the FA source. Without a room override this is exactly
+ * officialResolveOccupancyFactor(settings).
+ */
+export function officialResolveOccupancyFactorForRoom(
+  settings: OfficialOccupancyFactorSettings | null | undefined,
+  room: OfficialRoomEnergyLike
+): OfficialOccupancyFactorResolution & { absenceFactorSource: OfficialRoomAbsenceFactorSource } {
+  const { absenceFactor, source } = officialAbsenceFactorForRoom(settings, room);
+  const base = officialResolveOccupancyFactor(settings);
+  if (source !== "room") return { ...base, absenceFactorSource: source };
+  const r = officialResolveOccupancyFactor({
+    occupancyFactor: base.userOccupancyFactor,
+    occupancyControlType: base.occupancyControlType,
+    absenceFactor: absenceFactor as number,
+  });
+  return { ...r, absenceFactorSource: "room" };
+}
+
+export type OfficialAbsenceFactorScopeSummary = {
+  /** True when at least one room in the scope stores a room FA override. */
+  hasRoomOverride: boolean;
+  /** True when the rooms in the scope do not all use the same FA (including "no FA"). */
+  differs: boolean;
+  /** The FA shared by every room in the scope; null when none or when it differs. */
+  sharedAbsenceFactor: number | null;
+  /** Effective Fo shared by every room; null when the effective Fo differs by room. */
+  sharedEffectiveOccupancyFactor: number | null;
+};
+
+/**
+ * Absence factor FA across the rooms of a storey or project, for display.
+ * Each room's FA follows the room → project → none precedence.
+ */
+export function officialAbsenceFactorScopeSummary(
+  settings: OfficialOccupancyFactorSettings | null | undefined,
+  rooms: readonly (OfficialRoomEnergyLike & object)[]
+): OfficialAbsenceFactorScopeSummary {
+  const hasRoomOverride = officialRoomsHaveAbsenceFactorOverride(rooms);
+  const fas = new Set<string>();
+  const fos = new Set<string>();
+  let sharedFa: number | null = null;
+  let sharedFo: number | null = null;
+  for (const room of rooms) {
+    const { absenceFactor } = officialAbsenceFactorForRoom(settings, room);
+    const fo = officialResolveOccupancyFactorForRoom(settings, room).effectiveOccupancyFactor;
+    fas.add(absenceFactor == null ? "none" : absenceFactor.toFixed(6));
+    fos.add(fo.toFixed(6));
+    sharedFa = absenceFactor;
+    sharedFo = fo;
+  }
+  const differs = fas.size > 1;
+  return {
+    hasRoomOverride,
+    differs,
+    sharedAbsenceFactor: differs ? null : sharedFa,
+    sharedEffectiveOccupancyFactor: fos.size > 1 ? null : sharedFo,
+  };
+}
+
 /** Effective Fo for the settings (user-set Fo for manual on/off). */
 export function officialEffectiveOccupancyFactor(
   settings: Pick<OfficialEnergySettings, "occupancyFactor" | "occupancyControlType"> | null | undefined
@@ -474,6 +603,73 @@ export function officialOccupancyControlReportText(
   return lang === "zh"
     ? `${label}（${foc}）；使用者 Fo ${user} → 有效 Fo ${eff}（簡化）`
     : `${label} (${foc}); user-set Fo ${user} → effective Fo ${eff} (simplified)`;
+}
+
+/**
+ * Full PDF occupancy control text for one room. When the room stores its own FA,
+ * the text names the room FA and the effective Fo derived from it. Otherwise the
+ * project text (officialOccupancyControlReportText) is returned unchanged.
+ */
+export function officialOccupancyControlRoomReportText(
+  settings: OfficialOccupancyFactorSettings | null | undefined,
+  room: OfficialRoomEnergyLike,
+  lang: ReportLang | undefined
+): string {
+  const r = officialResolveOccupancyFactorForRoom(settings, room);
+  if (r.absenceFactorSource !== "room" || r.absenceFactor == null) {
+    return officialOccupancyControlReportText(settings, lang);
+  }
+  const label =
+    lang === "zh"
+      ? officialOccupancyControlTypeLabelZh(r.occupancyControlType)
+      : officialOccupancyControlTypeLabelEn(r.occupancyControlType);
+  const foc = `FOC ${r.occupancyControlFactor.toFixed(2)}`;
+  const fa = formatFoNumber(r.absenceFactor);
+  const eff = formatFoNumber(r.effectiveOccupancyFactor);
+  const user = formatFoNumber(r.userOccupancyFactor);
+  const projectFa = officialAbsenceFactor(settings);
+  if (lang === "zh") {
+    const proj = projectFa != null ? `；專案缺席係數 FA ${formatFoNumber(projectFa)} 不適用於本房間` : "";
+    return `${label}（${foc}）；房間缺席係數 FA ${fa} → 有效 Fo ${eff}（簡化 EN 15193-1 附錄 E 曲線）${proj}；使用者 Fo ${user} 已保留，未用於有效 Fo`;
+  }
+  const proj = projectFa != null ? `; project absence factor FA ${formatFoNumber(projectFa)} does not apply to this room` : "";
+  return `${label} (${foc}); room absence factor FA ${fa} → effective Fo ${eff} (simplified EN 15193-1 Annex E curve)${proj}; user-set Fo ${user} kept, not used for the effective Fo`;
+}
+
+/**
+ * Full PDF occupancy control text for a storey or the project. When no room in the
+ * scope stores a room FA override, the project text is returned unchanged. When
+ * rooms use different FA values, the text says the absence factor differs by room;
+ * when every room uses the same room FA, that FA and its effective Fo are shown.
+ */
+export function officialOccupancyControlScopeReportText(
+  settings: OfficialOccupancyFactorSettings | null | undefined,
+  rooms: readonly (OfficialRoomEnergyLike & object)[],
+  lang: ReportLang | undefined
+): string {
+  const base = officialOccupancyControlReportText(settings, lang);
+  const summary = officialAbsenceFactorScopeSummary(settings, rooms);
+  if (!summary.hasRoomOverride) return base;
+  const r = officialResolveOccupancyFactor(settings);
+  const label =
+    lang === "zh"
+      ? officialOccupancyControlTypeLabelZh(r.occupancyControlType)
+      : officialOccupancyControlTypeLabelEn(r.occupancyControlType);
+  const foc = `FOC ${r.occupancyControlFactor.toFixed(2)}`;
+  if (summary.differs) {
+    return lang === "zh"
+      ? `${label}（${foc}）；缺席係數 FA 按房間不同（見各房間結果）；合計能耗為各房間能耗之和`
+      : `${label} (${foc}); absence factor FA differs by room (see the room results); the total energy is the sum of the room energies`;
+  }
+  if (summary.sharedAbsenceFactor == null) return base;
+  const fa = formatFoNumber(summary.sharedAbsenceFactor);
+  const eff =
+    summary.sharedEffectiveOccupancyFactor != null
+      ? formatFoNumber(summary.sharedEffectiveOccupancyFactor)
+      : "—";
+  return lang === "zh"
+    ? `${label}（${foc}）；房間缺席係數 FA ${fa} → 有效 Fo ${eff}（各房間相同；簡化 EN 15193-1 附錄 E 曲線）`
+    : `${label} (${foc}); room absence factor FA ${fa} → effective Fo ${eff} (same for every room; simplified EN 15193-1 Annex E curve)`;
 }
 
 /**
@@ -1921,10 +2117,10 @@ export function applyOfficialEnergyFactorsToCalcResults(
   results: CalcResults,
   settings: OfficialEnergySettings,
   daylightDependencyFactor: number,
-  /** Room whose MF drives Fc when constant illuminance control is on. */
-  room?: Pick<RoomV2, "calc"> | null
+  /** Room whose MF drives Fc when constant illuminance control is on (and whose room FA, if any, applies). */
+  room?: (Pick<RoomV2, "calc"> & { energy?: RoomV2["energy"] }) | null
 ): CalcResults {
-  const energy = officialNormalizeEnergySettings(settings);
+  const energy = officialEnergySettingsForRoom(officialNormalizeEnergySettings(settings), room);
   const fd = clampOfficialEnergyFactor(
     daylightDependencyFactor,
     DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
@@ -2095,7 +2291,10 @@ export function officialProjectLightingEnergyMetrics(
   const split = officialOperatingHoursSplit(energy);
   const occupancy = officialResolveOccupancyFactor(energy);
   const fcOn = officialConstantIlluminanceControlOn(energy);
-  if (!energy.automaticDaylightDimming && !fcOn) {
+  // Room FA overrides can give rooms different effective Fo, so the project total
+  // then sums the room energies (like the automatic-dimming / Fc-control paths).
+  const roomFaOverride = officialRoomsHaveAbsenceFactorOverride(scene.rooms);
+  if (!energy.automaticDaylightDimming && !fcOn && !roomFaOverride) {
     return officialLightingEnergyMetricsForSettings(
       totalWattsFallback,
       totalAreaM2,
@@ -2133,7 +2332,7 @@ export function officialProjectLightingEnergyMetrics(
     const m = officialLightingEnergyMetricsForSettings(
       watts,
       0,
-      energy,
+      officialEnergySettingsForRoom(energy, room),
       resolved.daylightDependencyFactor,
       roomFc
     );
@@ -2608,3 +2807,40 @@ export function resultsStripEnergyMetrics(
       : null,
   };
 }
+
+/**
+ * Results-strip energy presentation from already-computed metrics (e.g. a storey
+ * total that sums room energies). Same formatting as resultsStripEnergyMetrics.
+ */
+export function resultsStripEnergyMetricsFromMetrics(m: OfficialLightingEnergyMetrics): {
+  power: string;
+  energy: string;
+  leni: string;
+  parasiticSub: string | null;
+  breakdownSub: string | null;
+  hoursSub: string;
+  hoursSplitSub: string | null;
+} {
+  const parasitic = m.parasiticInUse === true && (m.parasiticEnergyKwh ?? 0) > 0;
+  const splitShown =
+    m.hoursSplitInUse === true &&
+    m.daytimeOperatingHours != null &&
+    m.nighttimeOperatingHours != null;
+  return {
+    power: formatInstalledPowerW(m.installedPowerW > 0 ? m.installedPowerW : null),
+    energy: formatAnnualEnergyKwh(m.annualEnergyKwh),
+    leni: formatLeni(m.leni),
+    parasiticSub: parasitic
+      ? formatOfficialParasiticEnergySub(
+          m.operatingEnergyKwh ?? null,
+          m.parasiticEnergyKwh as number
+        )
+      : null,
+    breakdownSub: formatOfficialEnergyBreakdownSub(m),
+    hoursSub: `${m.annualOperatingHours.toFixed(0)} h/a`,
+    hoursSplitSub: splitShown
+      ? formatOfficialHoursSplit(m.daytimeOperatingHours as number, m.nighttimeOperatingHours as number)
+      : null,
+  };
+}
+

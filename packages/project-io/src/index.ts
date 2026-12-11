@@ -282,6 +282,15 @@ export {
   officialAbsenceFactor,
   parseOfficialAbsenceFactorInput,
   officialEnergyWithAbsenceFactor,
+  officialRoomAbsenceFactor,
+  officialRoomWithAbsenceFactor,
+  officialAbsenceFactorForRoom,
+  officialEnergySettingsForRoom,
+  officialRoomsHaveAbsenceFactorOverride,
+  officialResolveOccupancyFactorForRoom,
+  officialAbsenceFactorScopeSummary,
+  officialOccupancyControlRoomReportText,
+  officialOccupancyControlScopeReportText,
   officialEffectiveOccupancyFactor,
   parseOfficialOccupancyControlType,
   OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS,
@@ -380,6 +389,7 @@ export {
   officialResolveDaylightDependencyFactor,
   officialResolveDaylightDependencyForRoom,
   resultsStripEnergyMetrics,
+  resultsStripEnergyMetricsFromMetrics,
 } from "./official-energy";
 export type {
   OfficialDaylightControlType,

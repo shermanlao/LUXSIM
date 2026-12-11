@@ -56,6 +56,12 @@ import {
   parseOfficialOccupancyControlType,
   officialAbsenceFactor,
   officialEnergyWithAbsenceFactor,
+  officialRoomAbsenceFactor,
+  officialRoomWithAbsenceFactor,
+  officialEnergySettingsForRoom,
+  officialRoomsHaveAbsenceFactorOverride,
+  officialResolveOccupancyFactorForRoom,
+  officialEnergyMetricsForBreakdownPresentation,
   parseOfficialAbsenceFactorInput,
   OFFICIAL_OCCUPANCY_CONTROL_TYPES,
   OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS,
@@ -5257,6 +5263,38 @@ export function BuildingEditor({
     };
   })();
   const stripResultsForDisplay = mobileReview ? reviewStripResults : stripResults;
+  // Room absence factor FA: the room shown by the strip, and the rooms of the shown storey.
+  const stripStoreyIdForOccupancy = mobileReview
+    ? reviewStripStorey?.id ?? scene.ui.activeStoreyId
+    : scene.ui.activeStoreyId;
+  const stripScopeRoomsForOccupancy = stripRoomForDisplay
+    ? null
+    : scene.rooms.filter((r) => r.storeyId === stripStoreyIdForOccupancy);
+  const stripStoreyAggregateForDisplay = mobileReview ? reviewStoreyAggregate : storeyAggregate;
+  const stripEnergySettingsForDisplay =
+    stripRoomForDisplay != null
+      ? officialEnergySettingsForRoom(energySettings, stripRoomForDisplay)
+      : energySettings;
+  // Storey scope with room FA overrides: the storey total sums the room energies
+  // (aggregateStoreyResults), so show that sum instead of recomputing from total power.
+  const stripStoreyEnergyOverride =
+    !stripRoomForDisplay &&
+    stripScopeRoomsForOccupancy &&
+    officialRoomsHaveAbsenceFactorOverride(stripScopeRoomsForOccupancy) &&
+    stripStoreyAggregateForDisplay
+      ? officialEnergyMetricsForBreakdownPresentation(
+          stripStoreyAggregateForDisplay.results.summary,
+          stripStoreyAggregateForDisplay.results.meta,
+          stripStoreyAggregateForDisplay.parasiticMetrics,
+          hoursSplit.inUse
+            ? {
+                daytimeOperatingHours: hoursSplit.daytimeOperatingHours,
+                nighttimeOperatingHours: hoursSplit.nighttimeOperatingHours,
+                inUse: true,
+              }
+            : null
+        )
+      : null;
   const stripDaylightForDisplay = mobileReview
     ? (reviewStripRoom ? results.daylightByRoomId?.[reviewStripRoom.id] ?? null : null)
     : activeDaylightResults;
@@ -8144,6 +8182,55 @@ export function BuildingEditor({
                     );
                   })()}
                 </p>
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-absence-factor-group="">
+                    <label className="label" htmlFor="officialRoomAbsenceFactor">
+                      {tx("Room absence factor FA / 房間缺席係數 FA")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomAbsenceFactor"
+                      className="input"
+                      step={0.01}
+                      min={0}
+                      max={1}
+                      inputMode="decimal"
+                      placeholder={tx("Use project / 使用專案")}
+                      value={officialRoomAbsenceFactor(activeRoom)}
+                      parse={(raw) => parseOfficialAbsenceFactorInput(raw)}
+                      onCommit={(absenceFactor) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId ? officialRoomWithAbsenceFactor(r, absenceFactor) : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-absence-factor=""
+                    />
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-fo-effective="">
+                      {(() => {
+                        const occ = officialResolveOccupancyFactorForRoom(energySettings, activeRoom);
+                        const eff = occ.effectiveOccupancyFactor.toFixed(2);
+                        const control = tx(officialOccupancyControlTypeLabel(occ.occupancyControlType));
+                        if (occ.absenceFactorSource === "room" && occ.absenceFactor != null) {
+                          return tx(
+                            `Effective Fo ${eff} for this room from room absence factor FA ${occ.absenceFactor.toFixed(2)} (${control}). Clear the field to use the project setting. / 本房間有效 Fo ${eff}，由房間缺席係數 FA ${occ.absenceFactor.toFixed(2)} 推導（${control}）。清空此欄即使用專案設定。`
+                          );
+                        }
+                        if (occ.absenceFactorSource === "project" && occ.absenceFactor != null) {
+                          return tx(
+                            `This room uses the project absence factor FA ${occ.absenceFactor.toFixed(2)} (effective Fo ${eff}). Enter a room FA to override it for this room only. / 本房間使用專案缺席係數 FA ${occ.absenceFactor.toFixed(2)}（有效 Fo ${eff}）。輸入房間 FA 可只覆寫本房間。`
+                          );
+                        }
+                        return tx(
+                          `This room uses the project occupancy setting (effective Fo ${eff}, ${control}). Enter a room FA to override it for this room only. / 本房間使用專案在室設定（有效 Fo ${eff}，${control}）。輸入房間 FA 可只覆寫本房間。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
                 <label className="label" htmlFor="officialConstantIlluminanceFactor">
                   {tx("Constant illuminance factor Fc / 恆照度係數 Fc")}
                 </label>
@@ -9010,7 +9097,10 @@ export function BuildingEditor({
         daylightDependencySource={stripFdResolution.source}
         daylightDependencyBasis={stripFdResolution.daylightBasis}
         daylightSupplyClassDisplay={stripSupplyClassDisplay}
-        energySettings={energySettings}
+        energySettings={stripEnergySettingsForDisplay}
+        occupancyRoom={stripRoomForDisplay}
+        occupancyScopeRooms={stripScopeRoomsForOccupancy}
+        energyMetricsOverride={stripStoreyEnergyOverride}
         maintenanceFactor={
           reviewSelectedRow?.mf
             ?? (stripRoomForDisplay
@@ -9050,7 +9140,10 @@ export function BuildingEditor({
         daylightDependencySource={stripFdResolution.source}
         daylightDependencyBasis={stripFdResolution.daylightBasis}
         daylightSupplyClassDisplay={stripSupplyClassDisplay}
-        energySettings={energySettings}
+        energySettings={stripEnergySettingsForDisplay}
+        occupancyRoom={stripRoomForDisplay}
+        occupancyScopeRooms={stripScopeRoomsForOccupancy}
+        energyMetricsOverride={stripStoreyEnergyOverride}
         maintenanceFactor={
           stripRoomForDisplay
             ? resolveMaintenanceFactor({

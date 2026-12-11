@@ -15,6 +15,8 @@ import {
   officialConstantIlluminanceControlOn,
   officialEffectiveConstantIlluminanceFactorForRoom,
   officialNormalizeEnergySettings,
+  officialEnergySettingsForRoom,
+  officialRoomsHaveAbsenceFactorOverride,
   officialOperatingHoursSplit,
   officialResolveDaylightDependencyForRoom,
 } from "./official-energy";
@@ -116,8 +118,12 @@ export function aggregateStoreyResults(
 
   const splitInUse = energy ? officialOperatingHoursSplit(energy).inUse : false;
   const parasiticSet = energy ? officialEnergyHasParasiticInputs(energy) : false;
+  // Room FA overrides can give rooms different effective Fo: sum the room energies.
+  const roomFaOverride = energy
+    ? officialRoomsHaveAbsenceFactorOverride(parts.map((p) => p.room))
+    : false;
 
-  if (energy && (energy.automaticDaylightDimming || splitInUse || fcOn)) {
+  if (energy && (energy.automaticDaylightDimming || splitInUse || fcOn || roomFaOverride)) {
     let energySum = 0;
     let wattsForFd = 0;
     let weightedFd = 0;
@@ -143,7 +149,13 @@ export function aggregateStoreyResults(
       const roomFc = fcOn
         ? officialEffectiveConstantIlluminanceFactorForRoom(energy, p.room)
         : energy.constantIlluminanceFactor;
-      const m = officialLightingEnergyMetricsForSettings(watts, 0, energy, fd, roomFc);
+      const m = officialLightingEnergyMetricsForSettings(
+        watts,
+        0,
+        officialEnergySettingsForRoom(energy, p.room),
+        fd,
+        roomFc
+      );
       resolvedFdForWeight = fd;
       if (fcOn) {
         fcCount += 1;
