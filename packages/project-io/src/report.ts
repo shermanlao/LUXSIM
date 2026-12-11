@@ -111,6 +111,7 @@ import {
   attachReportCjkTextFallback,
   reportNeededCjkText,
   reportNeedsCjkFont,
+  textNeedsCjkFont,
 } from "./report-cjk-subset";
 import {
   reportCalcType,
@@ -138,7 +139,7 @@ import {
   resolveReportLang,
   type ReportLang,
 } from "./report-lang";
-import { attachReportTextLog } from "./report-text-log";
+import { attachReportTextLog, reportPdfPlainText } from "./report-text-log";
 import {
   buildOfficialStoreyRoomEnergyTables,
   reportRoomEnergyTableParasiticFootnote,
@@ -418,10 +419,13 @@ class ReportPdfBuilder {
   private contentsPage = 0;
   private contentsRows: { id: OfficialFullPdfSectionId; y: number }[] = [];
 
-  constructor(input: ReportInput) {
+  constructor(input: ReportInput, extraCjkText = "") {
     this.doc = new jsPDF({ compress: true });
     this.input = input;
+    this.extraCjkText = extraCjkText;
   }
+
+  private extraCjkText: string;
 
   private markSectionStart(id: OfficialFullPdfSectionId) {
     if (!this.sectionFirstPage.has(id)) this.sectionFirstPage.set(id, Math.max(1, this.page));
@@ -457,7 +461,7 @@ class ReportPdfBuilder {
   private applyFonts(fonts: Parameters<typeof registerReportFonts>[1]) {
     const lang = this.reportLang();
     const useCjk = reportNeedsCjkFont(this.input, lang);
-    const needed = useCjk ? reportNeededCjkText(this.input, lang) : "";
+    const needed = useCjk ? reportNeededCjkText(this.input, lang) + this.extraCjkText : "";
     const prepared = prepareReportFontBinaries(fonts, needed, useCjk);
     const ok = registerReportFonts(this.doc, prepared, lang, useCjk);
     const hasCjk = Boolean(prepared?.cjkRegular);
@@ -2568,8 +2572,28 @@ class ReportPdfBuilder {
   }
 }
 
+/**
+ * CJK characters the finished report drew (via doc.text) that the first-pass
+ * subset did not request. Generated sentences (for example the occupancy / FA
+ * lines from official-energy) are not part of the static chrome list, so their
+ * characters are only known once the report has been laid out.
+ */
+function drawnCjkMissingFromSubset(doc: jsPDF, input: ReportInput, extraCjkText: string): string {
+  const lang = resolveReportLang(input.lang);
+  if (!reportNeedsCjkFont(input, lang)) return "";
+  const requested = new Set(reportNeededCjkText(input, lang) + extraCjkText);
+  let missing = "";
+  for (const ch of new Set(reportPdfPlainText(doc))) {
+    if (textNeedsCjkFont(ch) && !requested.has(ch)) missing += ch;
+  }
+  return missing;
+}
+
 export function buildFullReportPdf(input: ReportInput): jsPDF {
-  return new ReportPdfBuilder(input).build();
+  const first = new ReportPdfBuilder(input).build();
+  const missing = drawnCjkMissingFromSubset(first, input, "");
+  if (!missing) return first;
+  return new ReportPdfBuilder(input, missing).build();
 }
 
 /** Same official report as `buildFullReportPdf`, yielding between chapters and rooms. */
@@ -2578,7 +2602,11 @@ export async function buildFullReportPdfAsync(
   yieldTo: () => Promise<void> = () => Promise.resolve(),
   onProgress?: (update: { stageEn: string; stageZh: string }) => void | Promise<void>
 ): Promise<jsPDF> {
-  return new ReportPdfBuilder(input).buildAsync(yieldTo, onProgress);
+  const first = await new ReportPdfBuilder(input).buildAsync(yieldTo, onProgress);
+  const missing = drawnCjkMissingFromSubset(first, input, "");
+  if (!missing) return first;
+  // Second pass embeds the characters the first pass drew but did not subset.
+  return new ReportPdfBuilder(input, missing).buildAsync(yieldTo);
 }
 
 function drawPlanSymbol(
