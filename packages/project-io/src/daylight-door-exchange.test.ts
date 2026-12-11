@@ -139,11 +139,11 @@ function nearFar(scene: ProjectSceneV2, roomId: string) {
   return { near: near / nn, far: far / fn, mean: f.res.meta.ircBoostLux ?? 0 };
 }
 
-// Baselines recorded from 92d29b9 (before daylight door exchange).
-const BASE_A_IRC_NO_DOOR = 114.38579031031666;
+// Baselines at finer-mesh / exact form-factor slice (daylight IRC enclosure mesh).
+const BASE_A_IRC_NO_DOOR = 131.60685261594259;
 
 describe("daylight IRC exchange through official doors — app calc path", () => {
-  it("official client calc gives room B a daylight result from door IRC; electric unchanged vs 92d29b9", async () => {
+  it("official client calc gives room B a daylight result from door IRC; electric matches finer-mesh eave", async () => {
     const { data } = parseIes(readFileSync(path.join(process.cwd(), "fixtures/sample-downlight.ies"), "utf8"));
     const scene = twoRoomScene({ withDoor: true });
     const storeyId = scene.storeys[0]!.id;
@@ -160,8 +160,8 @@ describe("daylight IRC exchange through official doors — app calc path", () =>
     expect(db).toBeTruthy();
     expect(db!.meta.ircBoostLux!).toBeGreaterThan(0);
     expect(db!.meta.ercBoostLux ?? 0).toBeCloseTo(0, 9);
-    expect(res.byRoomId.room_a!.summary.eave).toBeCloseTo(142.389754, 5);
-    expect(res.byRoomId.room_b!.summary.eave).toBeCloseTo(142.389754, 5);
+    expect(res.byRoomId.room_a!.summary.eave).toBeCloseTo(140.681567, 5);
+    expect(res.byRoomId.room_b!.summary.eave).toBeCloseTo(140.681567, 5);
   });
 });
 

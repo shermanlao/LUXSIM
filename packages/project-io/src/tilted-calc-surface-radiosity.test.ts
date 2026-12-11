@@ -182,8 +182,8 @@ describe("tilted calc surfaces gather from enclosure radiosity", () => {
     }
   });
 
-  it("electric workplane, wall, vertical, and ceiling radiosity numbers are unchanged from c93eaef", () => {
-    // Recorded at c93eaef (6×5 m room, one downlight at (3, 2.5, 2.6), bounces 2).
+  it("electric workplane, wall, vertical, and ceiling radiosity numbers match the finer-mesh signatures", () => {
+    // Recorded at finer-mesh / exact form-factor slice (6×5 m room, one downlight at (3, 2.5, 2.6), bounces 2).
     const base = otherSurfaces(room());
     const shifted = otherSurfaces(room({}, 10, 20), 10, 20);
     // Same fixture set-up as calc-surface-radiosity.test.ts: offset room must match.
@@ -217,10 +217,10 @@ describe("tilted calc surfaces gather from enclosure radiosity", () => {
   });
 });
 
-// Recorded at commit c93eaef: cell count, sum, Σ v_i·sin(i+1) (order-sensitive), min, max.
+// Recorded at finer-mesh / exact form-factor slice: cell count, sum, Σ v_i·sin(i+1), min, max.
 const EXPECTED = {
-  workplane: { n: 120, sum: 8021.210716030596, weighted: -550.8187091296214, min: 9.476269657131121, max: 304.5309318820701 },
-  walls: { n: 264, sum: 4554.092019279123, weighted: -10.235563655634985, min: 4.601319926726777, max: 38.19707129995699 },
-  ceiling: { n: 120, sum: 1479.3900087250856, weighted: -141.42758460069174, min: 5.356215996329963, max: 71.52634022940424 },
-  vertical: { n: 72, sum: 1331.5618811387324, weighted: 11.765037131753255, min: 4.601319926726777, max: 38.19707129995699 },
+  workplane: { n: 120, sum: 8009.995894605088, weighted: -556.0031667160533, min: 10.991302655640686, max: 302.4142586458982 },
+  walls: { n: 264, sum: 4500.873251016694, weighted: -15.976020760563951, min: 5.56502831511061, max: 37.265926592200074 },
+  ceiling: { n: 120, sum: 1456.6305197063439, weighted: -141.96943838262777, min: 5.1551083669248055, max: 71.35470876837223 },
+  vertical: { n: 72, sum: 1316.809170909702, weighted: 10.507589749880271, min: 5.565028315110612, max: 37.265926592200074 },
 };
