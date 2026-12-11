@@ -17,6 +17,7 @@ import {
   lightingStandardFromUi,
 } from "./lighting-standards";
 import { resolveMaintenanceFactor } from "./maintenance-factor";
+import { roomAreaM2 } from "./geometry";
 import type {
   OfficialConstantIlluminanceControl,
   OfficialDaylightControlType,
@@ -475,17 +476,151 @@ export function officialAbsenceFactorForRoom(
 }
 
 /**
+ * Optional stored room annual operating hours (0–8760 h/a) from
+ * room.energy.annualOperatingHours, or null when the room has no override
+ * (use the project annual operating hours).
+ */
+export function officialRoomAnnualOperatingHours(room: OfficialRoomEnergyLike): number | null {
+  const energy = room?.energy;
+  if (!energy || typeof energy !== "object") return null;
+  const raw = energy.annualOperatingHours as unknown;
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "string" && raw.trim() === "") return null;
+  if (typeof raw !== "number" && typeof raw !== "string") return null;
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(MAX_ANNUAL_OPERATING_HOURS, Math.max(MIN_ANNUAL_OPERATING_HOURS, n));
+}
+
+/**
+ * Optional room annual hours field parse for the editor: blank / in-progress sign →
+ * null (not set, clears the room hours); typed negatives → 0; otherwise clamp 0–8760.
+ * Non-numeric text → null (not set).
+ */
+export function parseOfficialRoomAnnualOperatingHoursInput(raw: unknown): number | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (trimmed === "" || trimmed === "-" || trimmed === "+") return null;
+    if (/^-/.test(trimmed)) return MIN_ANNUAL_OPERATING_HOURS;
+    if (!Number.isFinite(Number(trimmed))) return null;
+  }
+  if (typeof raw === "number" && Number.isFinite(raw) && raw < 0) {
+    return MIN_ANNUAL_OPERATING_HOURS;
+  }
+  return officialRoomAnnualOperatingHours({ energy: { annualOperatingHours: raw as number } });
+}
+
+/** Store a room annual hours override (clamped 0–8760) on the room, or remove it when null ("Use project"). */
+export function officialRoomWithAnnualOperatingHours<
+  T extends { energy?: OfficialRoomEnergyOverrides },
+>(room: T, annualOperatingHours: number | null): T {
+  const next =
+    annualOperatingHours == null
+      ? null
+      : officialRoomAnnualOperatingHours({ energy: { annualOperatingHours } });
+  const { energy: oldEnergy, ...rest } = room;
+  const { annualOperatingHours: _old, ...energyRest } = oldEnergy ?? {};
+  void _old;
+  if (next == null) {
+    if (Object.keys(energyRest).length === 0) return rest as T;
+    return { ...(rest as T), energy: energyRest };
+  }
+  return { ...(rest as T), energy: { ...energyRest, annualOperatingHours: next } };
+}
+
+/** True when any of the rooms stores a room annual operating hours override. */
+export function officialRoomsHaveAnnualOperatingHoursOverride(
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined
+): boolean {
+  return !!rooms && rooms.some((room) => officialRoomAnnualOperatingHours(room) != null);
+}
+
+/**
+ * True when any of the rooms stores a room energy override that makes the storey /
+ * project totals sum the room energies (room FA or room annual operating hours).
+ */
+export function officialRoomsHaveEnergyOverride(
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined
+): boolean {
+  return (
+    officialRoomsHaveAbsenceFactorOverride(rooms) ||
+    officialRoomsHaveAnnualOperatingHoursOverride(rooms)
+  );
+}
+
+/**
+ * Project energy settings as they apply to one room's annual operating hours.
+ * Without a room hours override the settings are returned unchanged. With one:
+ * - the annual operating hours become the room hours;
+ * - when the day/night split is in use (including whenever automatic daylight
+ *   dimming is on), the room keeps the project's daytime share:
+ *   tD_room = room hours × project tD / project annual hours, tN_room = room hours − tD_room.
+ *   When the project annual hours are 0 the share is undefined; the documented
+ *   default daytime share (90 %) is used instead.
+ * - when the split is not in use, any stored split is dropped so the annual hours
+ *   are exactly the room hours.
+ */
+export function officialEnergySettingsForRoomHours(
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike
+): OfficialEnergySettings {
+  const roomHours = officialRoomAnnualOperatingHours(room);
+  if (roomHours == null) return settings;
+  const energy = officialNormalizeEnergySettings(settings);
+  const split = officialOperatingHoursSplit(energy);
+  if (!split.inUse) {
+    return { ...withoutHoursSplit(energy), annualOperatingHours: roomHours };
+  }
+  const share =
+    split.annualOperatingHours > 0
+      ? split.daytimeOperatingHours / split.annualOperatingHours
+      : DEFAULT_DAYTIME_HOURS_SHARE;
+  const tD = roundHours(roomHours * Math.min(1, Math.max(0, share)));
+  return {
+    ...energy,
+    annualOperatingHours: roomHours,
+    daytimeOperatingHours: tD,
+    nighttimeOperatingHours: roundHours(roomHours - tD),
+  };
+}
+
+/**
+ * Unadjusted operating energy (kWh/a) for one room: installed power × that room's
+ * annual operating hours / 1000 (room hours when set, otherwise project hours).
+ */
+export function officialRoomUnadjustedOperatingEnergyKwh(
+  installedPowerW: number,
+  room: OfficialRoomEnergyLike,
+  settings: OfficialEnergySettings | null | undefined
+): number {
+  const watts =
+    typeof installedPowerW === "number" && Number.isFinite(installedPowerW)
+      ? Math.max(0, installedPowerW)
+      : 0;
+  if (!(watts > 0)) return 0;
+  const hours = officialEnergySettingsForRoomHours(
+    officialNormalizeEnergySettings(settings),
+    room
+  ).annualOperatingHours;
+  return (watts * clampAnnualOperatingHours(hours)) / 1000;
+}
+
+
+/**
  * Project energy settings as they apply to one room: when the room stores its own
  * FA, that FA replaces the project FA (the occupancy control type stays the project
- * setting). Rooms without an override get the settings unchanged.
+ * setting); when the room stores its own annual operating hours, those hours (and
+ * the room day/night split) replace the project hours. Rooms without an override
+ * get the settings unchanged.
  */
 export function officialEnergySettingsForRoom(
   settings: OfficialEnergySettings,
   room: OfficialRoomEnergyLike
 ): OfficialEnergySettings {
   const roomFa = officialRoomAbsenceFactor(room);
-  if (roomFa == null) return settings;
-  return { ...settings, absenceFactor: roomFa };
+  const withFa = roomFa == null ? settings : { ...settings, absenceFactor: roomFa };
+  return officialEnergySettingsForRoomHours(withFa, room);
 }
 
 /** True when any of the rooms stores a room FA override. */
@@ -670,6 +805,83 @@ export function officialOccupancyControlScopeReportText(
   return lang === "zh"
     ? `${label}（${foc}）；房間缺席係數 FA ${fa} → 有效 Fo ${eff}（各房間相同；簡化 EN 15193-1 附錄 E 曲線）`
     : `${label} (${foc}); room absence factor FA ${fa} → effective Fo ${eff} (same for every room; simplified EN 15193-1 Annex E curve)`;
+}
+
+export type OfficialOperatingHoursScopeSummary = {
+  /** True when at least one room in the scope stores a room annual hours override. */
+  hasRoomOverride: boolean;
+  /** True when the rooms in the scope do not all use the same annual operating hours. */
+  differs: boolean;
+  /** Annual hours shared by every room in the scope; null when they differ or there are no rooms. */
+  sharedAnnualOperatingHours: number | null;
+};
+
+/**
+ * Annual operating hours across the rooms of a storey or project, for display.
+ * Each room uses its own room hours when set, otherwise the project annual hours.
+ */
+export function officialOperatingHoursScopeSummary(
+  settings: OfficialEnergySettings,
+  rooms: readonly (OfficialRoomEnergyLike & object)[]
+): OfficialOperatingHoursScopeSummary {
+  const projectHours = officialNormalizeEnergySettings(settings).annualOperatingHours;
+  const hasRoomOverride = officialRoomsHaveAnnualOperatingHoursOverride(rooms);
+  const hours = new Set<string>();
+  let shared: number | null = null;
+  for (const room of rooms) {
+    const h = officialRoomAnnualOperatingHours(room) ?? projectHours;
+    hours.add(h.toFixed(3));
+    shared = h;
+  }
+  const differs = hours.size > 1;
+  return {
+    hasRoomOverride,
+    differs,
+    sharedAnnualOperatingHours: differs ? null : shared,
+  };
+}
+
+/**
+ * Full PDF annual operating hours text for one room. When the room stores its own
+ * hours, the text names the room hours (and the project hours it replaces).
+ * Otherwise null (the room line stays as before).
+ */
+export function officialRoomOperatingHoursReportText(
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike,
+  lang: ReportLang | undefined
+): string | null {
+  const roomHours = officialRoomAnnualOperatingHours(room);
+  if (roomHours == null) return null;
+  const projectHours = officialNormalizeEnergySettings(settings).annualOperatingHours;
+  const h = formatOfficialOperatingHours(roomHours);
+  const p = formatOfficialOperatingHours(projectHours);
+  return lang === "zh"
+    ? `${h} h/a（房間年運行時數；專案年運行時數 ${p} h/a 不適用於本房間）`
+    : `${h} h/a (room annual operating hours; project annual operating hours ${p} h/a do not apply to this room)`;
+}
+
+/**
+ * Full PDF annual operating hours note for a storey or the project when rooms use
+ * different annual operating hours; otherwise null (lines stay as before).
+ */
+export function officialOperatingHoursScopeReportText(
+  settings: OfficialEnergySettings,
+  rooms: readonly (OfficialRoomEnergyLike & object)[],
+  lang: ReportLang | undefined
+): string | null {
+  const summary = officialOperatingHoursScopeSummary(settings, rooms);
+  if (!summary.hasRoomOverride) return null;
+  if (summary.differs) {
+    return lang === "zh"
+      ? "年運行時數按房間不同（見各房間結果）；合計能耗為各房間能耗之和"
+      : "operating hours differ by room (see the room results); the total energy is the sum of the room energies";
+  }
+  if (summary.sharedAnnualOperatingHours == null) return null;
+  const h = formatOfficialOperatingHours(summary.sharedAnnualOperatingHours);
+  return lang === "zh"
+    ? `${h} h/a（房間年運行時數，各房間相同）`
+    : `${h} h/a (room annual operating hours, same for every room)`;
 }
 
 /**
@@ -1045,6 +1257,13 @@ export type OfficialLightingEnergyMetrics = {
   parasiticEnergyKwh?: number | null;
   /** True when parasitic energy > 0 was added to annualEnergyKwh and leni. */
   parasiticInUse?: boolean;
+  /**
+   * Unadjusted operating energy (kWh/a) when it cannot be recovered as
+   * installedPowerW × annualOperatingHours / 1000 (for example when rooms use
+   * different annual operating hours and the total is the sum of the room
+   * unadjusted energies). Presentation only.
+   */
+  unadjustedOperatingEnergyKwh?: number | null;
 };
 
 export type OfficialOperatingHoursSplit = {
@@ -2291,10 +2510,12 @@ export function officialProjectLightingEnergyMetrics(
   const split = officialOperatingHoursSplit(energy);
   const occupancy = officialResolveOccupancyFactor(energy);
   const fcOn = officialConstantIlluminanceControlOn(energy);
-  // Room FA overrides can give rooms different effective Fo, so the project total
-  // then sums the room energies (like the automatic-dimming / Fc-control paths).
-  const roomFaOverride = officialRoomsHaveAbsenceFactorOverride(scene.rooms);
-  if (!energy.automaticDaylightDimming && !fcOn && !roomFaOverride) {
+  // Room FA / room annual hours overrides can give rooms different effective Fo or
+  // hours, so the project total then sums the room energies (like the
+  // automatic-dimming / Fc-control paths).
+  const roomOverride = officialRoomsHaveEnergyOverride(scene.rooms);
+  const roomHoursOverride = officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms);
+  if (!energy.automaticDaylightDimming && !fcOn && !roomOverride) {
     return officialLightingEnergyMetricsForSettings(
       totalWattsFallback,
       totalAreaM2,
@@ -2305,20 +2526,33 @@ export function officialProjectLightingEnergyMetrics(
 
   let wattsSum = 0;
   let energySum = 0;
+  let unadjustedSum = 0;
   let weightedFd = 0;
   let weightedFc = 0;
   let anyRoom = false;
+  let roomParasiticSum = 0;
   const lightingStandardId = scene.ui?.lightingStandard;
 
   for (const room of scene.rooms) {
     const calc = results.byRoomId[room.id];
-    if (!calc) continue;
+    if (!calc) {
+      // Not calculated: no operating energy, but its floor area still has parasitic energy.
+      if (roomHoursOverride) {
+        roomParasiticSum += officialParasiticEnergyForRoom(room, null, energy);
+      }
+      continue;
+    }
     const watts =
       typeof calc.summary.totalWatts === "number" && Number.isFinite(calc.summary.totalWatts)
         ? Math.max(0, calc.summary.totalWatts)
         : 0;
+    if (watts <= 0 && !roomHoursOverride) continue;
+    if (watts > 0) anyRoom = true;
+    if (roomHoursOverride) {
+      // Per-room parasitic: each room's floor area × its own tp (room hours when set).
+      roomParasiticSum += officialParasiticEnergyForRoom(room, calc, energy);
+    }
     if (watts <= 0) continue;
-    anyRoom = true;
     const daylight = results.daylightByRoomId?.[room.id];
     const resolved = officialResolveDaylightDependencyForRoom(
       energy,
@@ -2341,16 +2575,34 @@ export function officialProjectLightingEnergyMetrics(
     weightedFd += watts * m.daylightDependencyFactor;
     // Operating energy only: with area 0 no parasitic is added here.
     energySum += m.operatingEnergyKwh !== undefined ? m.operatingEnergyKwh ?? 0 : m.annualEnergyKwh ?? 0;
+    if (roomHoursOverride) {
+      unadjustedSum += officialRoomUnadjustedOperatingEnergyKwh(watts, room, energy);
+    }
   }
 
   if (!anyRoom) {
     // No calculated rooms: no room MF to derive Fc from, so the user-set Fc is kept.
-    return officialLightingEnergyMetricsForSettings(
+    const fallback = officialLightingEnergyMetricsForSettings(
       totalWattsFallback,
       totalAreaM2,
       energy,
       energy.daylightDependencyFactor
     );
+    if (!roomHoursOverride) return fallback;
+    // Room hours set but no calculated room power: operating energy as above (project
+    // hours), parasitic per room from each room's floor area and its own tp.
+    const operatingOnly: OfficialLightingEnergyMetrics = { ...fallback };
+    if (fallback.parasiticInUse) {
+      operatingOnly.annualEnergyKwh = fallback.operatingEnergyKwh ?? null;
+      operatingOnly.leni =
+        operatingOnly.annualEnergyKwh != null && totalAreaM2 > 0
+          ? operatingOnly.annualEnergyKwh / totalAreaM2
+          : fallback.leni;
+      delete operatingOnly.operatingEnergyKwh;
+      delete operatingOnly.parasiticEnergyKwh;
+      delete operatingOnly.parasiticInUse;
+    }
+    return officialApplySummedParasiticEnergy(operatingOnly, energy, roomParasiticSum, totalAreaM2);
   }
 
   const area =
@@ -2387,9 +2639,63 @@ export function officialProjectLightingEnergyMetrics(
     daytimeOperatingHours: split.inUse ? split.daytimeOperatingHours : null,
     nighttimeOperatingHours: split.inUse ? split.nighttimeOperatingHours : null,
     hoursSplitInUse: split.inUse,
+    ...(roomHoursOverride && wattsSum > 0
+      ? { unadjustedOperatingEnergyKwh: unadjustedSum }
+      : {}),
   };
+  if (roomHoursOverride) {
+    // Rooms with their own hours can have different parasitic hours: sum per room.
+    return officialApplySummedParasiticEnergy(operating, energy, roomParasiticSum, totalAreaM2);
+  }
   // Rooms above were summed with area 0 (operating energy only); add project parasitic once.
   return officialApplyParasiticEnergy(operating, energy, totalAreaM2);
+}
+
+/**
+ * Simplified parasitic energy (kWh/a) of one room: (Pci + Pem) × room floor area ×
+ * tp_room / 1000, with tp_room = max(0, 8760 − room annual hours) using the room's
+ * own annual hours when set, otherwise the project annual hours. Power densities
+ * stay the project settings. The room floor area is the calculated area when
+ * available, otherwise the polygon area.
+ */
+export function officialParasiticEnergyForRoom(
+  room: RoomV2,
+  calc: Pick<CalcResults, "summary"> | null | undefined,
+  settings: OfficialEnergySettings
+): number {
+  const roomSettings = officialEnergySettingsForRoomHours(settings, room);
+  const calcArea = calc?.summary?.areaM2;
+  const area =
+    typeof calcArea === "number" && Number.isFinite(calcArea) && calcArea > 0
+      ? calcArea
+      : roomAreaM2(room);
+  return officialParasiticEnergy(roomSettings, area).parasiticEnergyKwh;
+}
+
+/**
+ * Add an already-summed per-room parasitic energy to operating metrics.
+ * Same rules as officialApplyParasiticEnergy: unchanged when the parasitic sum is 0.
+ */
+export function officialApplySummedParasiticEnergy(
+  metrics: OfficialLightingEnergyMetrics,
+  settings: OfficialEnergySettings | null | undefined,
+  parasiticEnergyKwh: number,
+  areaM2: number
+): OfficialLightingEnergyMetrics {
+  if (!settings) return metrics;
+  if (!officialEnergyHasParasiticInputs(settings)) return metrics;
+  if (!(parasiticEnergyKwh > 0)) return metrics;
+  const operating = metrics.annualEnergyKwh;
+  const total = (operating ?? 0) + parasiticEnergyKwh;
+  const area = typeof areaM2 === "number" && Number.isFinite(areaM2) && areaM2 > 0 ? areaM2 : 0;
+  return {
+    ...metrics,
+    annualEnergyKwh: total,
+    leni: area > 0 ? total / area : metrics.leni,
+    operatingEnergyKwh: operating,
+    parasiticEnergyKwh,
+    parasiticInUse: true,
+  };
 }
 
 export type OfficialParasiticEnergy = {
@@ -2516,6 +2822,28 @@ export function officialEnergyMetricsForBreakdownPresentation(
   if (parasiticMetrics?.parasiticInUse === true) {
     return parasiticMetrics;
   }
+  // Room-hours totals may store unadjustedOperatingEnergyKwh even when there is
+  // no parasitic energy; use that full metrics object for the breakdown.
+  if (
+    parasiticMetrics != null &&
+    typeof parasiticMetrics.unadjustedOperatingEnergyKwh === "number" &&
+    Number.isFinite(parasiticMetrics.unadjustedOperatingEnergyKwh)
+  ) {
+    if (hoursSplit?.inUse) {
+      return {
+        ...parasiticMetrics,
+        daytimeOperatingHours: hoursSplit.daytimeOperatingHours,
+        nighttimeOperatingHours: hoursSplit.nighttimeOperatingHours,
+        hoursSplitInUse: true,
+      };
+    }
+    return {
+      ...parasiticMetrics,
+      daytimeOperatingHours: parasiticMetrics.daytimeOperatingHours ?? null,
+      nighttimeOperatingHours: parasiticMetrics.nighttimeOperatingHours ?? null,
+      hoursSplitInUse: parasiticMetrics.hoursSplitInUse ?? false,
+    };
+  }
   const hours = clampAnnualOperatingHours(
     meta?.annualOperatingHours ?? DEFAULT_ANNUAL_OPERATING_HOURS
   );
@@ -2565,6 +2893,10 @@ export function officialEnergyMetricsForBreakdownPresentation(
 export function officialUnadjustedOperatingEnergyKwh(
   metrics: OfficialLightingEnergyMetrics
 ): number | null {
+  const stored = metrics.unadjustedOperatingEnergyKwh;
+  if (typeof stored === "number" && Number.isFinite(stored)) {
+    return stored;
+  }
   if (!(metrics.installedPowerW > 0)) return null;
   const hours = clampAnnualOperatingHours(metrics.annualOperatingHours);
   return (metrics.installedPowerW * hours) / 1000;

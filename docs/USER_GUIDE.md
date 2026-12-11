@@ -798,6 +798,19 @@ Display: when Wp is greater than 0, the storey total likewise includes that stor
 
 顯示：選取房間時，輸入欄下方會顯示該房間的有效 Fo 及其來源（房間 FA、專案 FA 或專案在室設定）。計算結果列在房間有房間 FA 時，於年能耗下方顯示「有效 Fo … · 所選控制（房間缺席係數 FA …）」（專案 FA 亦已設定時附「專案 FA …」）；選取樓層時，如樓層內房間的 FA 不同，顯示「缺席係數 FA 按房間不同」，如各房間使用相同的房間 FA，則顯示該 FA 與有效 Fo。完整 PDF 的房間結果章節，「在室控制」會列出「房間缺席係數 FA … → 有效 Fo …」；專案摘要與樓層能源段落在有房間 FA 時同樣列出房間 FA，或註明「缺席係數 FA 按房間不同」。唯讀／嵌入可看到相同結果，房間 FA 欄與其他能源欄一樣只可閱讀。
 
+**房間年運行時數（可選，預設使用專案）**：選取房間時，Calculation 右側 Energy 區會在房間缺席係數 FA 下方顯示可選的**房間年運行時數**（Room annual operating hours）輸入欄，範圍 0–8760 小時／年，預設留空（顯示「使用專案」）。只有輸入了房間年運行時數時，該值才會寫入該房間（`room.energy.annualOperatingHours`）；清空即移除，房間回復使用專案年運行時數。沒有房間年運行時數的舊專案載入後完全不變。
+
+- **優先次序（每個房間的年運行時數）**：房間年運行時數已設定 → 使用房間時數；否則使用專案年運行時數。
+- **日間／夜間劃分**：專案已設定日間／夜間運行時數（tD／tN）時，房間會**保留專案的日間比例**，按房間年運行時數重新分配：tD_房間＝房間時數 × 專案 tD ÷ 專案年運行時數，tN_房間＝房間時數 − tD_房間。專案年運行時數為 0 時，日間比例按官方預設日間比例處理。專案沒有日間／夜間劃分時，房間亦不會有劃分。
+- **能耗合計**：每個房間的年照明能耗使用該房間自己的年運行時數（及對應的日間／夜間分配）。只要有任何房間設定了房間年運行時數，樓層合計與專案合計就改為**各房間能耗之和**。
+- **未調整運行能耗**：有房間年運行時數時，結果列與完整 PDF 的「未調整運行能耗」改為各房間「裝置功率 × 該房間年運行時數 ÷ 1000」之和，與調整後運行能耗一致；沒有房間年運行時數時仍為「專案裝置功率 × 專案年運行時數 ÷ 1000」。
+- **寄生／待機能耗**：有房間年運行時數時，寄生能耗按房間計算後加總：每個房間的 tp＝8760 − 該房間年運行時數（房間未設定時用專案年運行時數）；Pci、Pem 仍用專案設定。沒有房間年運行時數時，寄生能耗仍按樓層／專案面積只加一次。
+- 複製樓層時，房間年運行時數會一併複製。
+
+例子：房間 A 400 W、房間 B 80 W，專案 2500 h/a（tD 2000／tN 500），Fo＝Fc＝Fd＝1。房間 A 沒有房間時數：年運行時數 2500 h/a，未調整／調整後運行能耗 1000.0 kWh/a。房間 B 設定房間年運行時數 1000 h/a：日間／夜間為 tD 800／tN 200，未調整／調整後運行能耗 80.0 kWh/a。樓層／專案未調整運行能耗合計＝1000.0＋80.0＝1080.0 kWh/a（沒有房間時數時為 1200.0 kWh/a）；調整後運行能耗合計同樣為 1080.0 kWh/a。
+
+顯示：選取房間時，輸入欄下方會顯示該房間實際使用的年運行時數（有日間／夜間時附 tD／tN），以及專案年運行時數。計算結果列在房間有房間時數時，於年運行時數旁標明「房間時數」；選取樓層時，如樓層內房間時數不同，標明「按房間不同」，如各房間使用相同的房間時數，則顯示該時數並標明「房間時數」。完整 PDF 的房間結果章節會列出房間年運行時數（並註明專案時數不適用於該房）；專案摘要與樓層能源段落在有房間時數時同樣說明時數按房間不同或各房相同，並註明合計為各房間能耗之和。唯讀／嵌入可看到相同結果，房間年運行時數欄與房間 FA 欄一樣只可閱讀。
+
 顯示：Energy 區的在室控制類型下方會顯示有效 Fo 與所選控制的 FOC；計算結果列的年能耗下方會顯示「Fo … · 手動開關」，自動在室偵測時顯示「有效 Fo … · 所選控制（使用者 Fo …）」。完整 PDF 的專案摘要與房間結果章節，在室係數 Fo 會列出有效 Fo，並在其後列出「在室控制」（自動在室偵測時附 FOC，以及使用者 Fo → 有效 Fo）。唯讀／嵌入可看到在室控制類型與有效 Fo，但不能修改。
 
 **Occupancy control type (default: manual on/off):** below "Occupancy / absence factor Fo", the Energy section now has an **Occupancy control type** list with three choices:
@@ -843,6 +856,19 @@ Display (only when FA is set): below FA, the Energy section shows the effective 
 Example: room A 400 W, room B 80 W, 2500 h/a, manual on/off, Fc = Fd = 1, project FA not set. Room A has no room FA: effective Fo 1.00, annual energy 1000.0 kWh/a. Room B has room FA 0.60: effective Fo 0.60, annual energy 80 × 2500 × 0.60 / 1000 = 120.0 kWh/a. Storey / project total = 1000.0 + 120.0 = 1120.0 kWh/a (1200.0 kWh/a without the room FA).
 
 Display: when a room is selected, the line below the input shows that room's effective Fo and its source (room FA, project FA, or the project occupancy setting). When the selected room has a room FA, the results strip shows "Effective Fo … · chosen control (room absence factor FA …)" under annual energy (plus "project FA …" when a project FA is also set). When a storey is selected and its rooms use different FA values, it shows "absence factor FA differs by room"; when every room uses the same room FA, it shows that FA and the effective Fo. In the Full PDF room-results chapter, "Occupancy control" lists "room absence factor FA … → effective Fo …"; the project summary and the storey energy blocks likewise list the room FA, or note that the absence factor FA differs by room, when a room FA exists. View-only / embed shows the same results; the room FA field is read-only like the other energy fields.
+
+**Room annual operating hours (optional, default uses the project):** when a room is selected, the Calculation right-rail Energy section shows an optional **Room annual operating hours** (房間年運行時數) input below the room absence factor FA, range 0–8760 h/a, empty by default (shows "Use project"). The value is stored on that room (`room.energy.annualOperatingHours`) only when entered; clearing it removes it and the room uses the project annual operating hours again. Older projects without room annual operating hours load unchanged.
+
+- **Precedence (each room's annual operating hours):** room annual operating hours set → use the room hours; otherwise use the project annual operating hours.
+- **Day/night split:** when the project has daytime / nighttime operating hours (tD / tN), the room **keeps the project's daytime share** and redistributes it to the room hours: tD_room = room hours × project tD / project annual hours, tN_room = room hours − tD_room. When the project annual hours are 0, the daytime share follows the official default daytime share. When the project has no day/night split, the room has none either.
+- **Energy totals:** each room's annual lighting energy uses that room's own annual operating hours (and the matching day/night split). When any room has room annual operating hours, the storey and project totals become the **sum of the room energies**.
+- **Unadjusted operating energy:** when any room has room annual operating hours, the results strip and Full PDF "Unadjusted operating energy" become the sum over rooms of installed power × that room's annual hours / 1000, so the breakdown stays consistent with the after-factors operating energy; when no room has room hours it remains installed power × project annual hours / 1000.
+- **Parasitic / standby energy:** when any room has room annual operating hours, parasitic energy is calculated per room and summed: each room's tp = 8760 − that room's annual operating hours (project annual operating hours when the room has none); Pci and Pem stay the project settings. When no room has room hours, parasitic energy is still added once for the storey / project area.
+- Copying a storey also copies the room annual operating hours.
+
+Example: room A 400 W, room B 80 W, project 2500 h/a (tD 2000 / tN 500), Fo = Fc = Fd = 1. Room A has no room hours: annual operating hours 2500 h/a, unadjusted / after-factors operating energy 1000.0 kWh/a. Room B has room annual operating hours 1000 h/a: day/night tD 800 / tN 200, unadjusted / after-factors operating energy 80.0 kWh/a. Storey / project unadjusted operating energy total = 1000.0 + 80.0 = 1080.0 kWh/a (1200.0 kWh/a without room hours); after-factors operating energy total is likewise 1080.0 kWh/a.
+
+Display: when a room is selected, the line below the input shows the annual operating hours that room actually uses (with tD / tN when the split is in use) and the project annual operating hours. When the selected room has room hours, the results strip marks "room hours" beside the annual operating hours; when a storey is selected and its rooms use different hours, it marks "differ by room"; when every room uses the same room hours, it shows those hours and marks "room hours". In the Full PDF room-results chapter, the annual operating hours line names the room hours (and that the project hours do not apply to that room); the project summary and the storey energy blocks likewise note that hours differ by room or are the same for every room, and that the total energy is the sum of the room energies. View-only / embed shows the same results; the room annual operating hours field is read-only like the room FA field.
 
 Display: below the occupancy control type, the Energy section shows the effective Fo and the FOC of the chosen control. Under annual energy, the results strip shows "Fo … · Manual on/off", or with automatic presence detection "Effective Fo … · chosen control (user Fo …)". In the Full PDF project-summary and room-results chapters, the occupancy factor Fo lists the effective Fo, followed by "Occupancy control" (with the FOC and user-set Fo → effective Fo for automatic presence detection). View-only / embed can see the occupancy control type and effective Fo but cannot change them.
 

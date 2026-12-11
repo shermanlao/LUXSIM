@@ -15,6 +15,16 @@ import {
   officialOccupancyControlScopeReportText,
   officialEnergySettingsForRoom,
   officialRoomsHaveAbsenceFactorOverride,
+  officialRoomAnnualOperatingHours,
+  officialRoomsHaveAnnualOperatingHoursOverride,
+  officialRoomOperatingHoursReportText,
+  officialOperatingHoursScopeReportText,
+  officialOperatingHoursScopeSummary,
+  officialEnergySettingsForRoomHours,
+  officialNormalizeEnergySettings,
+  officialParasiticEnergy,
+  type OfficialLightingEnergyMetrics,
+  type OfficialEnergySettings,
   officialConstantIlluminanceControlOn,
   officialEffectiveConstantIlluminanceFactorForRoom,
   officialConstantIlluminanceRoomReportText,
@@ -269,6 +279,66 @@ function reportDaylightControlTypeText(
 ): string | undefined {
   if (!settings.automaticDaylightDimming) return undefined;
   return officialDaylightControlTypeReportText(settings, lang);
+}
+
+/**
+ * Full PDF parasitic input lines for a storey / project total when some rooms store
+ * their own annual operating hours: parasitic energy is then summed per room with
+ * each room's own tp = 8760 − room annual hours. [] when parasitic is not included.
+ */
+function officialRoomHoursParasiticReportLines(
+  metrics: OfficialLightingEnergyMetrics,
+  settings: OfficialEnergySettings,
+  lang: ReportLang | undefined
+): string[] {
+  if (metrics.parasiticInUse !== true || !((metrics.parasiticEnergyKwh ?? 0) > 0)) return [];
+  const p = officialParasiticEnergy(settings, 0);
+  const pci = p.controlStandbyPowerDensity.toFixed(2);
+  const pem = p.emergencyChargingPowerDensity.toFixed(2);
+  if (lang === "zh") {
+    return [
+      `控制待機功率 Pci：${pci} W/m² · 應急照明充電功率 Pem：${pem} W/m²`,
+      `寄生能耗按房間計算後相加：每個房間 tp＝8760 − 該房間年運行時數（房間未設定時用專案年運行時數）`,
+    ];
+  }
+  return [
+    `Control standby power Pci: ${pci} W/m² · Emergency-lighting charging power Pem: ${pem} W/m²`,
+    `Parasitic energy is calculated per room and summed: each room tp = 8760 − that room's annual operating hours (project annual operating hours when the room has none)`,
+  ];
+}
+
+/**
+ * Full PDF annual operating hours text for a storey / project when some rooms store
+ * their own annual operating hours: when the rooms differ, "operating hours differ by
+ * room (...)" with the project hours for reference; when every room uses the same
+ * hours, those hours (with the shared room tD / tN when the day/night split is in use).
+ */
+function officialScopeOperatingHoursLineText(
+  settings: OfficialEnergySettings,
+  rooms: RoomV2[],
+  lang: ReportLang | undefined
+): string {
+  const summary = officialOperatingHoursScopeSummary(settings, rooms);
+  const projectHours = formatReportOperatingHours(
+    officialNormalizeEnergySettings(settings).annualOperatingHours
+  );
+  if (summary.differs || summary.sharedAnnualOperatingHours == null) {
+    const note =
+      officialOperatingHoursScopeReportText(settings, rooms, lang) ??
+      (lang === "zh" ? "年運行時數按房間不同" : "operating hours differ by room");
+    return lang === "zh"
+      ? `${note}（專案年運行時數 ${projectHours}）`
+      : `${note} (project annual operating hours ${projectHours})`;
+  }
+  const shared = summary.sharedAnnualOperatingHours;
+  const rep = rooms.find((room) => officialRoomAnnualOperatingHours(room) != null);
+  const splitText = rep
+    ? reportHoursSplitText(officialEnergySettingsForRoomHours(settings, rep))
+    : undefined;
+  const note = officialOperatingHoursScopeReportText(settings, rooms, lang);
+  return `${formatReportOperatingHours(shared)}${splitText ? ` · ${splitText}` : ""}${
+    note ? ` · ${note}` : ""
+  }`;
 }
 
 function reportHoursSplitText(settings: ReturnType<typeof officialEnergyOf>): string | undefined {
@@ -827,7 +897,12 @@ class ReportPdfBuilder {
       installedPower: formatInstalledPowerW(
         energy.installedPowerW > 0 ? energy.installedPowerW : null
       ),
-      annualOperatingHours: formatReportOperatingHours(energy.annualOperatingHours),
+      annualOperatingHours: (() => {
+        if (officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms)) {
+          return officialScopeOperatingHoursLineText(energySettings, scene.rooms, lang);
+        }
+        return formatReportOperatingHours(energy.annualOperatingHours);
+      })(),
       occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
       constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
       daylightDependencyFactor: formatReportFdWithBasis(
@@ -842,7 +917,9 @@ class ReportPdfBuilder {
         );
         return t || undefined;
       })(),
-      hoursSplit: reportHoursSplitText(energySettings),
+      hoursSplit: officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms)
+        ? undefined
+        : reportHoursSplitText(energySettings),
       daylightControlType: reportDaylightControlTypeText(energySettings, lang),
       occupancyControl: officialOccupancyControlScopeReportText(energySettings, scene.rooms, lang),
       constantIlluminanceControl: officialConstantIlluminanceProjectReportText(
@@ -854,7 +931,9 @@ class ReportPdfBuilder {
       annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
       leni: formatLeni(energy.leni),
       energyBreakdownLines: officialEnergyBreakdownReportLines(energy, lang),
-      parasiticLines: officialParasiticEnergyReportLines(energy, energySettings, totalArea, lang),
+      parasiticLines: officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms)
+        ? officialRoomHoursParasiticReportLines(energy, energySettings, lang)
+        : officialParasiticEnergyReportLines(energy, energySettings, totalArea, lang),
       totalFlux: totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : null,
       efficacy: totals.efficacy != null ? `${totals.efficacy.toFixed(1)} lm/W` : null,
     });
@@ -882,7 +961,7 @@ class ReportPdfBuilder {
             officialEnergyMetricsForBreakdownPresentation(
               summary,
               storeyAgg.results.meta,
-              storeyAgg.parasiticMetrics,
+              storeyAgg.energyMetrics ?? storeyAgg.parasiticMetrics,
               (() => {
                 const split = officialOperatingHoursSplit(energySettings);
                 return split.inUse
@@ -897,13 +976,27 @@ class ReportPdfBuilder {
             lang
           ),
           parasiticLines: storeyAgg.parasiticMetrics
-            ? officialParasiticEnergyReportLines(
-                storeyAgg.parasiticMetrics,
-                energySettings,
-                summary.areaM2,
-                lang
+            ? officialRoomsHaveAnnualOperatingHoursOverride(
+                scene.rooms.filter((room) => room.storeyId === storey.id)
               )
+              ? officialRoomHoursParasiticReportLines(
+                  storeyAgg.parasiticMetrics,
+                  energySettings,
+                  lang
+                )
+              : officialParasiticEnergyReportLines(
+                  storeyAgg.parasiticMetrics,
+                  energySettings,
+                  summary.areaM2,
+                  lang
+                )
             : [],
+          operatingHoursLines: (() => {
+            const storeyRooms = scene.rooms.filter((room) => room.storeyId === storey.id);
+            if (!officialRoomsHaveAnnualOperatingHoursOverride(storeyRooms)) return [];
+            const text = officialScopeOperatingHoursLineText(energySettings, storeyRooms, lang);
+            return [lang === "zh" ? `年運行時數：${text}` : `Annual operating hours: ${text}`];
+          })(),
           absenceFactorLines: officialRoomsHaveAbsenceFactorOverride(
             scene.rooms.filter((room) => room.storeyId === storey.id)
           )
@@ -1600,7 +1693,9 @@ class ReportPdfBuilder {
           installedPower: formatInstalledPowerW(
             energy.installedPowerW > 0 ? energy.installedPowerW : null
           ),
-          annualOperatingHours: formatReportOperatingHours(energy.annualOperatingHours),
+          annualOperatingHours:
+            officialRoomOperatingHoursReportText(energySettings, room, lang) ??
+            formatReportOperatingHours(energy.annualOperatingHours),
           occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
           constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
           daylightDependencyFactor: formatReportFdWithBasis(
@@ -1620,7 +1715,10 @@ class ReportPdfBuilder {
             );
             return t || undefined;
           })(),
-          hoursSplit: reportHoursSplitText(energySettings),
+          hoursSplit:
+            officialRoomAnnualOperatingHours(room) != null
+              ? reportHoursSplitText(officialEnergySettingsForRoomHours(energySettings, room))
+              : reportHoursSplitText(energySettings),
           daylightControlType: reportDaylightControlTypeText(energySettings, lang),
       occupancyControl: officialOccupancyControlRoomReportText(energySettings, room, lang),
           constantIlluminanceControl: reportConstantIlluminanceRoomText(energySettings, room, lang),
@@ -1629,7 +1727,9 @@ class ReportPdfBuilder {
           energyBreakdownLines: officialEnergyBreakdownReportLines(energy, lang),
           parasiticLines: officialParasiticEnergyReportLines(
             energy,
-            energySettings,
+            officialRoomAnnualOperatingHours(room) != null
+              ? officialEnergySettingsForRoomHours(energySettings, room)
+              : energySettings,
             summary.areaM2,
             lang
           ),
