@@ -776,6 +776,19 @@ export type OfficialDaylightDependencySource =
   | "automatic-daylight"
   | "user-fallback-no-daylight";
 
+/**
+ * Which daylight figure the derived Fd ratio γ is based on:
+ * - "daylight-factor": average daylight factor DF_avg × design outdoor illuminance
+ *   (an annual, overcast-based daylight basis; preferred whenever DF is available)
+ * - "daylight-mean": the calculated daylight mean illuminance (used only when no
+ *   average daylight factor is available, e.g. clear / intermediate sky)
+ * - "mixed": aggregated rooms use both bases
+ */
+export type OfficialDaylightDependencyBasis =
+  | "daylight-factor"
+  | "daylight-mean"
+  | "mixed";
+
 export type OfficialDaylightDependencyResolution = {
   daylightDependencyFactor: number;
   source: OfficialDaylightDependencySource;
@@ -787,6 +800,8 @@ export type OfficialDaylightDependencyResolution = {
   daylightRatio: number | null;
   /** Maintained target Ēm (lx) used for the ratio; otherwise null. */
   maintainedTargetLux: number | null;
+  /** Daylight basis of the derived ratio γ; null when Fd is not derived from daylight. */
+  daylightBasis: OfficialDaylightDependencyBasis | null;
 };
 
 export function clampAnnualOperatingHours(raw: unknown): number {
@@ -1287,10 +1302,12 @@ function finiteNonNeg(raw: unknown): number | null {
  *         dimming (default), 0.6 automatic on/off, 0 no daylight control
  *   Fd  = clamp(1 − FDS × FDC, 0, 1)
  *
- * daylightRatio uses max(
- *   daylightMeanLux / Em,
- *   DF_avg × E_outdoor / Em   when DF is available (overcast)
- * ).
+ * daylightRatio (annual daylight basis):
+ *   DF_avg × E_design,outdoor / Em   when the daylight result has an average
+ *                                   daylight factor (overcast DF)
+ *   daylightMeanLux / Em             otherwise (no DF, e.g. clear / intermediate sky)
+ * A sunny or clear-sky instantaneous mean therefore no longer raises the annual
+ * daylight saving when an average daylight factor is available.
  * When automatic dimming is off, or when no usable daylight has been calculated,
  * the user-set Fd is kept (no invented daylight saving).
  */
@@ -1300,6 +1317,11 @@ export function officialResolveDaylightDependencyFactor(input: {
   daylightMeanLux?: number | null;
   daylightFactorAve?: number | null;
   outdoorHorizontalLux?: number | null;
+  /**
+   * Design outdoor horizontal illuminance (overcast design Eext, lx) used with
+   * the average daylight factor. Missing → outdoorHorizontalLux.
+   */
+  designOutdoorHorizontalLux?: number | null;
   maintainedTargetLux?: number | null;
   /**
    * Daylight control type that selects the simplified FDC. Missing → automatic
@@ -1319,6 +1341,7 @@ export function officialResolveDaylightDependencyFactor(input: {
       daylightControlFactor: null,
       daylightRatio: null,
       maintainedTargetLux: null,
+      daylightBasis: null,
     };
   }
 
@@ -1328,16 +1351,21 @@ export function officialResolveDaylightDependencyFactor(input: {
       : DEFAULT_MAINTAINED_TARGET_LUX;
 
   const meanLux = finiteNonNeg(input.daylightMeanLux);
-  const dfAve = finiteNonNeg(input.daylightFactorAve);
-  const outdoor = finiteNonNeg(input.outdoorHorizontalLux);
+  // Only a real numeric DF counts; null (clear / intermediate sky) is not DF 0.
+  const dfAve =
+    typeof input.daylightFactorAve === "number" ? finiteNonNeg(input.daylightFactorAve) : null;
+  const designOutdoor =
+    positiveOrNull(input.designOutdoorHorizontalLux) ??
+    positiveOrNull(input.outdoorHorizontalLux);
 
   let ratio: number | null = null;
-  if (meanLux != null) {
+  let basis: OfficialDaylightDependencyBasis | null = null;
+  if (dfAve != null && designOutdoor != null) {
+    ratio = (dfAve * designOutdoor) / maintained;
+    basis = "daylight-factor";
+  } else if (meanLux != null) {
     ratio = meanLux / maintained;
-  }
-  if (dfAve != null && outdoor != null) {
-    const fromDf = (dfAve * outdoor) / maintained;
-    ratio = ratio == null ? fromDf : Math.max(ratio, fromDf);
+    basis = "daylight-mean";
   }
 
   if (ratio == null) {
@@ -1348,6 +1376,7 @@ export function officialResolveDaylightDependencyFactor(input: {
       daylightControlFactor: null,
       daylightRatio: null,
       maintainedTargetLux: maintained,
+      daylightBasis: null,
     };
   }
 
@@ -1363,7 +1392,40 @@ export function officialResolveDaylightDependencyFactor(input: {
     daylightControlFactor: fdc,
     daylightRatio: clampedRatio,
     maintainedTargetLux: maintained,
+    daylightBasis: basis,
   };
+}
+
+function positiveOrNull(raw: unknown): number | null {
+  const n = finiteNonNeg(raw);
+  return n != null && n > 0 ? n : null;
+}
+
+/** Bilingual label for a daylight basis, e.g. "Daylight factor DF / 日光係數 DF". */
+export function officialDaylightDependencyBasisLabel(
+  basis: OfficialDaylightDependencyBasis | null | undefined
+): string {
+  switch (basis) {
+    case "daylight-factor":
+      return "Daylight factor DF / 日光係數 DF";
+    case "daylight-mean":
+      return "Daylight mean / 日光平均照度";
+    case "mixed":
+      return "Daylight factor DF and daylight mean / 日光係數 DF 及日光平均照度";
+    default:
+      return "";
+  }
+}
+
+/** Report label for a daylight basis in one language; empty when there is no basis. */
+export function officialDaylightDependencyBasisReportText(
+  basis: OfficialDaylightDependencyBasis | null | undefined,
+  lang: "zh" | "en" | undefined
+): string {
+  const label = officialDaylightDependencyBasisLabel(basis);
+  if (!label) return "";
+  const [en, zh] = label.split(" / ");
+  return lang === "zh" ? zh! : en!;
 }
 
 export function officialResolveDaylightDependencyForRoom(
@@ -1387,8 +1449,8 @@ export function officialResolveDaylightDependencyForRoom(
     userDaylightDependencyFactor: energy.daylightDependencyFactor,
     daylightMeanLux: daylight.summary?.eave,
     daylightFactorAve: daylight.summary?.dfAve,
-    outdoorHorizontalLux:
-      daylight.outdoorHorizontalLux ?? daylight.designOutdoorHorizontalLux,
+    outdoorHorizontalLux: daylight.outdoorHorizontalLux,
+    designOutdoorHorizontalLux: daylight.designOutdoorHorizontalLux,
     maintainedTargetLux,
     daylightControlType: energy.daylightControlType,
   });
@@ -1518,6 +1580,7 @@ export function officialEffectiveDaylightDependencyFactorForRooms(
   let anyAuto = false;
   let anyFallback = false;
   let lastAuto: OfficialDaylightDependencyResolution | null = null;
+  const bases = new Set<OfficialDaylightDependencyBasis>();
 
   for (const room of rooms) {
     if (options?.storeyId && room.storeyId !== options.storeyId) continue;
@@ -1537,6 +1600,7 @@ export function officialEffectiveDaylightDependencyFactorForRooms(
     if (resolved.source === "automatic-daylight") {
       anyAuto = true;
       lastAuto = resolved;
+      if (resolved.daylightBasis) bases.add(resolved.daylightBasis);
     } else if (resolved.source === "user-fallback-no-daylight") {
       anyFallback = true;
     }
@@ -1547,7 +1611,7 @@ export function officialEffectiveDaylightDependencyFactorForRooms(
   }
 
   if (wattsSum <= 0) {
-    if (anyAuto && lastAuto) return lastAuto;
+    if (anyAuto && lastAuto) return { ...lastAuto, daylightBasis: aggregateDaylightBasis(bases) };
     return officialResolveDaylightDependencyFactor({
       automaticDaylightDimming: true,
       userDaylightDependencyFactor: energy.daylightDependencyFactor,
@@ -1564,6 +1628,7 @@ export function officialEffectiveDaylightDependencyFactorForRooms(
       daylightControlFactor: officialDaylightControlFactor(energy.daylightControlType),
       daylightRatio: lastAuto?.daylightRatio ?? null,
       maintainedTargetLux: lastAuto?.maintainedTargetLux ?? DEFAULT_MAINTAINED_TARGET_LUX,
+      daylightBasis: aggregateDaylightBasis(bases),
     };
   }
   return {
@@ -1573,7 +1638,43 @@ export function officialEffectiveDaylightDependencyFactorForRooms(
     daylightControlFactor: null,
     daylightRatio: null,
     maintainedTargetLux: anyFallback ? DEFAULT_MAINTAINED_TARGET_LUX : null,
+    daylightBasis: null,
   };
+}
+
+function aggregateDaylightBasis(
+  bases: Set<OfficialDaylightDependencyBasis>
+): OfficialDaylightDependencyBasis | null {
+  if (bases.size === 0) return null;
+  if (bases.size > 1 || bases.has("mixed")) return "mixed";
+  return [...bases][0]!;
+}
+
+/**
+ * Daylight basis of the project-level effective Fd across all calculated rooms
+ * (for the Full PDF project summary). Null when automatic dimming is off or no
+ * room derives Fd from daylight.
+ */
+export function officialProjectDaylightDependencyBasis(
+  scene: ProjectSceneV2,
+  results: ResultsV2
+): OfficialDaylightDependencyBasis | null {
+  const energy = officialEnergyOf(scene);
+  if (!energy.automaticDaylightDimming) return null;
+  const bases = new Set<OfficialDaylightDependencyBasis>();
+  for (const room of scene.rooms) {
+    if (!results.byRoomId[room.id]) continue;
+    const resolved = officialResolveDaylightDependencyForRoom(
+      energy,
+      room,
+      results.daylightByRoomId?.[room.id],
+      scene.ui?.lightingStandard
+    );
+    if (resolved.source === "automatic-daylight" && resolved.daylightBasis) {
+      bases.add(resolved.daylightBasis);
+    }
+  }
+  return aggregateDaylightBasis(bases);
 }
 
 /**

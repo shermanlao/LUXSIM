@@ -8,12 +8,14 @@ import {
   DEFAULT_OCCUPANCY_FACTOR,
   resultsStripEnergyMetrics,
   officialDaylightControlFactor,
+  officialDaylightDependencyBasisLabel,
   officialDaylightControlTypeLabel,
   officialOccupancyControlTypeLabel,
   officialResolveOccupancyFactor,
   resultsStripLpdMetric,
   type En12464Check,
   type OfficialEnergySettings,
+  type OfficialDaylightDependencyBasis,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
 import type { CalcSurfaceResult, CeilingSurfaceResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
@@ -50,6 +52,8 @@ type Props = {
   daylightDependencyFactor?: number;
   /** How the strip Fd was obtained (user-set, derived, or fallback). */
   daylightDependencySource?: "user" | "automatic-daylight" | "user-fallback-no-daylight";
+  /** Daylight basis used for a derived Fd (daylight factor, daylight mean, or mixed). */
+  daylightDependencyBasis?: OfficialDaylightDependencyBasis | null;
   /** Project energy settings, used to apply and show the day/night hours split when in use. */
   energySettings?: OfficialEnergySettings | null;
   /** When set, replaces the editor "run Calc" hint (used on the phone review path). */
@@ -86,6 +90,7 @@ export function EditorResultsStrip({
   constantIlluminanceInfo = null,
   daylightDependencyFactor = DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   daylightDependencySource = "user",
+  daylightDependencyBasis = null,
   energySettings = null,
   emptyHint,
   wallResults = null,
@@ -235,6 +240,10 @@ export function EditorResultsStrip({
                     : daylightDependencySource === "user-fallback-no-daylight"
                       ? tx("no daylight · user Fd / 未有日光 · 使用者 Fd")
                       : tx("user-set / 使用者設定")
+                }${
+                  daylightDependencySource === "automatic-daylight" && daylightDependencyBasis
+                    ? ` · ${tx(officialDaylightDependencyBasisLabel(daylightDependencyBasis))}`
+                    : ""
                 }${
                   energySettings?.automaticDaylightDimming
                     ? ` · ${tx(officialDaylightControlTypeLabel(energySettings.daylightControlType))} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`
