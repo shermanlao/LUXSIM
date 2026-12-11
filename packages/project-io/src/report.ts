@@ -25,6 +25,9 @@ import {
   officialResolveDaylightDependencyForRoom,
   officialProjectDaylightDependencyBasis,
   officialDaylightDependencyBasisReportText,
+  officialProjectDaylightSupplyClassDisplay,
+  officialDaylightSupplyClassDisplayForRoom,
+  officialDaylightSupplyClassReportText,
 } from "./official-energy";
 import { aggregateStoreyResults } from "./storey-results";
 import { falseColorBarTicks, luxToGrey, luxToRgb, normalizeFalseColorMapping, OFFICIAL_FALSE_COLOR_SCALE, type FalseColorScale } from "./isolux-map";
@@ -828,6 +831,13 @@ class ReportPdfBuilder {
         officialProjectDaylightDependencyBasis(scene, results),
         lang
       ),
+      daylightSupplyClass: (() => {
+        const t = officialDaylightSupplyClassReportText(
+          officialProjectDaylightSupplyClassDisplay(scene, results),
+          lang
+        );
+        return t || undefined;
+      })(),
       hoursSplit: reportHoursSplitText(energySettings),
       daylightControlType: reportDaylightControlTypeText(energySettings, lang),
       occupancyControl: reportOccupancyControlText(energySettings, lang),
@@ -1577,6 +1587,18 @@ class ReportPdfBuilder {
             resolvedFd.source === "automatic-daylight" ? resolvedFd.daylightBasis : null,
             lang
           ),
+          daylightSupplyClass: (() => {
+            const t = officialDaylightSupplyClassReportText(
+              officialDaylightSupplyClassDisplayForRoom(
+                energySettings,
+                room,
+                daylight,
+                this.input.scene.ui?.lightingStandard
+              ),
+              lang
+            );
+            return t || undefined;
+          })(),
           hoursSplit: reportHoursSplitText(energySettings),
           daylightControlType: reportDaylightControlTypeText(energySettings, lang),
       occupancyControl: reportOccupancyControlText(energySettings, lang),

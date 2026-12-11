@@ -64,6 +64,8 @@ import {
   formatOfficialOperatingHours,
   officialResolveDaylightDependencyForRoom,
   officialEffectiveDaylightDependencyFactorForRooms,
+  officialDaylightSupplyClassDisplayForRoom,
+  officialDaylightSupplyClassDisplayForRooms,
   DEFAULT_ANNUAL_OPERATING_HOURS,
   DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING,
   DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
@@ -876,6 +878,21 @@ export function BuildingEditor({
     );
   }, [activeRoom, activeDaylightResults, results, scene]);
   const stripDaylightDependencyFactor = stripFdResolution.daylightDependencyFactor;
+  const stripSupplyClassDisplay = useMemo(() => {
+    const energy = officialEnergyOf(scene);
+    if (activeRoom) {
+      return officialDaylightSupplyClassDisplayForRoom(
+        energy,
+        activeRoom,
+        activeDaylightResults,
+        scene.ui.lightingStandard
+      );
+    }
+    return officialDaylightSupplyClassDisplayForRooms(scene.rooms, results, energy, {
+      storeyId: scene.ui.activeStoreyId,
+      lightingStandardId: scene.ui.lightingStandard,
+    });
+  }, [activeRoom, activeDaylightResults, results, scene]);
   const en12464Check = useMemo(() => {
     if (!activeRoom || !activeResults) return null;
     return evaluateEn12464({
@@ -8956,6 +8973,7 @@ export function BuildingEditor({
         daylightDependencyFactor={stripDaylightDependencyFactor}
         daylightDependencySource={stripFdResolution.source}
         daylightDependencyBasis={stripFdResolution.daylightBasis}
+        daylightSupplyClassDisplay={stripSupplyClassDisplay}
         energySettings={energySettings}
         maintenanceFactor={
           reviewSelectedRow?.mf
@@ -8995,6 +9013,7 @@ export function BuildingEditor({
         daylightDependencyFactor={stripDaylightDependencyFactor}
         daylightDependencySource={stripFdResolution.source}
         daylightDependencyBasis={stripFdResolution.daylightBasis}
+        daylightSupplyClassDisplay={stripSupplyClassDisplay}
         energySettings={energySettings}
         maintenanceFactor={
           stripRoomForDisplay
