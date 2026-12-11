@@ -34,6 +34,8 @@ import {
   officialConstantIlluminanceControlForRoom,
   officialConstantIlluminanceControlScopeSummary,
   officialConstantIlluminanceControlLabel,
+  officialRoomDaylightDependencyFactor,
+  officialDaylightDependencyFactorSourceForRoom,
   DEFAULT_DAYTIME_HOURS_SHARE,
   type OfficialLightingEnergyMetrics,
   type RoomV2,
@@ -42,6 +44,7 @@ import {
   type OfficialEnergySettings,
   type OfficialDaylightDependencyBasis,
   type OfficialDaylightSupplyClassDisplay,
+  type OfficialDaylightDependencyFactorScopeSummary,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
 import type { CalcSurfaceResult, CeilingSurfaceResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
@@ -98,6 +101,11 @@ type Props = {
    */
   occupancyScopeRooms?: RoomV2[] | null;
   /**
+   * Effective-Fd summary of the shown storey's rooms, used when a room on the
+   * storey stores a room Fd ("Fd differs by room").
+   */
+  daylightDependencyFactorScope?: OfficialDaylightDependencyFactorScopeSummary | null;
+  /**
    * Project energy settings without room overrides, used for annual operating hours
    * display (room hours / "operating hours differ by room"). Defaults to energySettings.
    */
@@ -146,6 +154,7 @@ export function EditorResultsStrip({
   energySettings = null,
   occupancyRoom = null,
   occupancyScopeRooms = null,
+  daylightDependencyFactorScope = null,
   projectEnergySettings = null,
   energyMetricsOverride = null,
   emptyHint,
@@ -483,12 +492,28 @@ export function EditorResultsStrip({
                         })
                       : { kind: "hidden" as const });
                   const supplyLabel = officialDaylightSupplyClassDisplayLabel(supply);
+                  // A room Fd used by the shown room (dimming off, or the no-daylight
+                  // fallback with dimming on) is labelled "room Fd", not "user Fd".
+                  const stripRoomFdUsed = (() => {
+                    if (!occupancyRoom) return false;
+                    if (officialRoomDaylightDependencyFactor(occupancyRoom) == null) return false;
+                    const src = officialDaylightDependencyFactorSourceForRoom(
+                      projectEnergySettings ?? energySettings,
+                      occupancyRoom,
+                      daylightDependencySource
+                    );
+                    return src === "room" || src === "room-fallback-no-daylight";
+                  })();
                   return `${
                     daylightDependencySource === "automatic-daylight"
                       ? tx("from daylight / 由日光推導")
                       : daylightDependencySource === "user-fallback-no-daylight"
-                        ? tx("no daylight · user Fd / 未有日光 · 使用者 Fd")
-                        : tx("user-set / 使用者設定")
+                        ? stripRoomFdUsed
+                          ? tx("no daylight · room Fd / 未有日光 · 房間 Fd")
+                          : tx("no daylight · user Fd / 未有日光 · 使用者 Fd")
+                        : stripRoomFdUsed
+                          ? tx("room Fd / 房間 Fd")
+                          : tx("user-set / 使用者設定")
                   }${
                     daylightDependencySource === "automatic-daylight" && daylightDependencyBasis
                       ? ` · ${tx(officialDaylightDependencyBasisLabel(daylightDependencyBasis))}`
@@ -529,7 +554,36 @@ export function EditorResultsStrip({
                           return ` · ${tx(officialDaylightControlTypeLabel(energySettings.daylightControlType))} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`;
                         })()
                       : ""
-                  }${supplyLabel ? ` · ${tx(supplyLabel)}` : ""}`;
+                  }${(() => {
+                    const projectSettings = projectEnergySettings ?? energySettings;
+                    if (occupancyRoom) {
+                      const roomFd = officialRoomDaylightDependencyFactor(occupancyRoom);
+                      if (roomFd == null) return "";
+                      const src = officialDaylightDependencyFactorSourceForRoom(
+                        projectSettings,
+                        occupancyRoom,
+                        daylightDependencySource
+                      );
+                      if (src === "derived") {
+                        return ` · ${tx(
+                          "room Fd / 房間 Fd"
+                        )} ${roomFd.toFixed(2)} ${tx(
+                          "not used — derived from daylight / 不使用 — 由日光推導"
+                        )}`;
+                      }
+                      return ` · ${tx("room Fd / 房間 Fd")}`;
+                    }
+                    const scope = daylightDependencyFactorScope;
+                    if (!scope?.hasRoomOverride) return "";
+                    if (scope.differs) {
+                      return ` · ${tx("Fd differs by room / Fd 按房間不同")}`;
+                    }
+                    const notUsed =
+                      scope.roomFdNotUsedRooms > 0
+                        ? ` ${tx("(not used — derived from daylight) / （不使用 — 由日光推導）")}`
+                        : "";
+                    return ` · ${tx("room Fd / 房間 Fd")}${notUsed}`;
+                  })()}${supplyLabel ? ` · ${tx(supplyLabel)}` : ""}`;
                 })()
           }
         />

@@ -481,6 +481,15 @@ export interface OfficialRoomEnergyOverrides {
    * Fc = (1 + MF) / 2 from the room's maintenance factor; off keeps the user-set Fc.
    */
   constantIlluminanceControl?: OfficialConstantIlluminanceControl;
+  /**
+   * Optional room daylight dependency factor Fd (0–1). Stored only when set.
+   * With automatic daylight-linked dimming off, this room uses this Fd instead of
+   * the project Fd (scene.energy.daylightDependencyFactor). With automatic dimming
+   * on, a room with calculated daylight keeps its derived Fd (this value does not
+   * override derived daylight control); a room without daylight uses this Fd
+   * instead of the project Fd fallback.
+   */
+  daylightDependencyFactor?: number;
 }
 
 export interface Underlay {

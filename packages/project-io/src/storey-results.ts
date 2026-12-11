@@ -19,6 +19,8 @@ import {
   officialRoomsHaveEnergyOverride,
   officialRoomsHaveAnnualOperatingHoursOverride,
   officialRoomsHaveConstantIlluminanceControlOverride,
+  officialRoomDaylightDependencyFactor,
+  officialRoomsHaveDaylightDependencyFactorOverride,
   officialParasiticEnergyForRoom,
   officialApplySummedParasiticEnergy,
   officialOperatingHoursSplit,
@@ -167,12 +169,14 @@ export function aggregateStoreyResults(
         daylight,
         energyContext?.lightingStandardId
       );
-      const fd = energy.automaticDaylightDimming
-        ? resolved.daylightDependencyFactor
-        : clampOfficialEnergyFactor(
-            energy.daylightDependencyFactor,
-            DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
-          );
+      // Dimming off: the resolved Fd is the room Fd when set, otherwise the project Fd.
+      const fd =
+        energy.automaticDaylightDimming || officialRoomDaylightDependencyFactor(p.room) != null
+          ? resolved.daylightDependencyFactor
+          : clampOfficialEnergyFactor(
+              energy.daylightDependencyFactor,
+              DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+            );
       const roomFc =
         fcOn || roomFcOverride
           ? officialEffectiveConstantIlluminanceFactorForRoom(energy, p.room)
@@ -218,7 +222,10 @@ export function aggregateStoreyResults(
         DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
       );
     }
-    if (!energy.automaticDaylightDimming) {
+    if (
+      !energy.automaticDaylightDimming &&
+      !officialRoomsHaveDaylightDependencyFactorOverride(parts.map((p) => p.room))
+    ) {
       daylightDependencyFactor = clampOfficialEnergyFactor(
         energy.daylightDependencyFactor,
         DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR

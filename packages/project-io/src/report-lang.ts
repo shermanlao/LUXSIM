@@ -461,6 +461,8 @@ export function reportStoreyEnergyBlock(
     daylightControlTypeLines?: string[];
     /** Constant illuminance control line, only when a room on the storey stores a room choice. */
     constantIlluminanceControlLines?: string[];
+    /** Fd line, only when a room on the storey stores a room Fd. */
+    daylightDependencyFactorLines?: string[];
     calculated: boolean;
   }
 ): string[] {
@@ -504,6 +506,9 @@ export function reportStoreyEnergyBlock(
   if (args.constantIlluminanceControlLines?.length) {
     lines.push(...args.constantIlluminanceControlLines);
   }
+  if (args.daylightDependencyFactorLines?.length) {
+    lines.push(...args.daylightDependencyFactorLines);
+  }
   return lines;
 }
 
@@ -527,6 +532,8 @@ export function reportStoreyEnergySectionLines(
     daylightControlTypeLines?: string[];
     /** Constant illuminance control line, only when a room on the storey stores a room choice. */
     constantIlluminanceControlLines?: string[];
+    /** Fd line, only when a room on the storey stores a room Fd. */
+    daylightDependencyFactorLines?: string[];
     calculated: boolean;
   }>
 ): string[] {
