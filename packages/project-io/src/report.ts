@@ -132,6 +132,14 @@ import {
   type ReportLang,
 } from "./report-lang";
 import { attachReportTextLog } from "./report-text-log";
+import {
+  buildOfficialStoreyRoomEnergyTables,
+  reportRoomEnergyProjectTotalLine,
+  reportRoomEnergyTableCellValues,
+  reportRoomEnergyTableColumns,
+  reportRoomEnergyTableHeading,
+  reportRoomEnergyTableHoursFootnote,
+} from "./report-room-energy-table";
 import { wrapOfficialPdfText } from "./official-table-wrap";
 import { drawQrCode } from "./qr-code";
 import {
@@ -614,7 +622,10 @@ class ReportPdfBuilder {
       let x = MARGIN;
       cols.forEach((col, i) => {
         const tx = col.align === "right" ? x + col.w - 1.5 : x + 1.5;
-        this.doc.text(lines[i]!, tx, top, { align: col.align === "right" ? "right" : "left" });
+        const align = col.align === "right" ? "right" : "left";
+        lines[i]!.forEach((line, li) => {
+          this.doc.text(line, tx, top + li * REPORT_TABLE_LINE_H, { align });
+        });
         x += col.w;
       });
       this.font("normal", TYPE.table);
@@ -622,13 +633,24 @@ class ReportPdfBuilder {
     };
     const headProbe = cols.map((col) => officialTableCellLines(this.doc, col.label, col.w - 3));
     const headH = officialTableRowHeight(Math.max(...headProbe.map((line) => line.length)));
-    y = this.ensureY(y, headH + 2, sectionTitle, contextLine);
+    // Reserve header + first data row so an orphan header is not left on the previous page.
+    this.font("normal", TYPE.table);
+    const firstRowH =
+      rows.length > 0
+        ? officialTableRowHeight(
+            Math.max(
+              ...rows[0]!.map((value, i) => officialTableCellLines(this.doc, value, cols[i]!.w - 3).length)
+            )
+          )
+        : 0;
+    y = this.ensureY(y, headH + firstRowH + 2, sectionTitle, contextLine);
     y = paintHead(y);
     rows.forEach((row, idx) => {
       this.font("normal", TYPE.table);
       const wrapped = row.map((value, i) => officialTableCellLines(this.doc, value, cols[i]!.w - 3));
       const needed = officialTableRowHeight(Math.max(...wrapped.map((lines) => lines.length)));
       const before = y;
+      // Later rows: if the row alone does not fit, move page and repaint the header.
       y = this.ensureY(y, needed + 2, sectionTitle, contextLine);
       if (y !== before) y = paintHead(y);
       if (idx % 2 === 0) {
@@ -643,7 +665,10 @@ class ReportPdfBuilder {
       wrapped.forEach((lines, i) => {
         const col = cols[i]!;
         const tx = col.align === "right" ? x + col.w - 1.5 : x + 1.5;
-        this.doc.text(lines, tx, y, { align: col.align === "right" ? "right" : "left" });
+        const align = col.align === "right" ? "right" : "left";
+        lines.forEach((line, li) => {
+          this.doc.text(line, tx, y + li * REPORT_TABLE_LINE_H, { align });
+        });
         x += col.w;
       });
       y += needed;
@@ -1080,10 +1105,94 @@ class ReportPdfBuilder {
     const allLines = [...lines, ...storeyEnergy];
     this.doc.setFontSize(TYPE.body);
     for (const t of allLines) {
-      y = this.ensureY(y, 8, this.chrome("projectSummary"));
-      this.doc.text(t, MARGIN, y);
-      y += 7;
+      this.font("normal", TYPE.body);
+      const wrapped = wrapOfficialPdfText(
+        (value) => this.doc.getTextWidth(value),
+        t,
+        this.contentWidth()
+      );
+      for (const line of wrapped) {
+        y = this.ensureY(y, 8, this.chrome("projectSummary"));
+        this.doc.text(line, MARGIN, y);
+        y += 6;
+      }
+      y += 1;
     }
+
+    // Room energy tables (presentation only): one per calculated storey, only in
+    // the project-summary / energy content. Values match room-results energy.
+    const roomEnergyTables = buildOfficialStoreyRoomEnergyTables(
+      scene,
+      results,
+      energySettings,
+      photometry,
+      wattsById
+    );
+    if (roomEnergyTables.length) {
+      y += 4;
+      for (const table of roomEnergyTables) {
+        const heading = reportRoomEnergyTableHeading(lang, table.storeyName);
+        const cols = reportRoomEnergyTableColumns(lang, table.includeParasitic);
+        // Fit exactly to content width so nothing clips the page edge.
+        const colSum = cols.reduce((s, c) => s + c.w, 0);
+        const contentW = this.contentWidth();
+        if (Math.abs(colSum - contentW) > 0.01 && colSum > 0) {
+          const scale = contentW / colSum;
+          for (const col of cols) col.w = Math.round(col.w * scale * 10) / 10;
+          const drift = contentW - cols.reduce((s, c) => s + c.w, 0);
+          cols[0]!.w = Math.round((cols[0]!.w + drift) * 10) / 10;
+        }
+        const tableRows = table.rows.map((row) =>
+          reportRoomEnergyTableCellValues(lang, row, table.includeParasitic)
+        );
+        // Keep heading with the start of the table (header + first data row).
+        this.font("normal", TYPE.table);
+        const headProbe = cols.map((col) => officialTableCellLines(this.doc, col.label, col.w - 3));
+        const headH = officialTableRowHeight(Math.max(...headProbe.map((line) => line.length)));
+        const firstH =
+          tableRows.length > 0
+            ? officialTableRowHeight(
+                Math.max(
+                  ...tableRows[0]!.map((value, i) =>
+                    officialTableCellLines(this.doc, value, cols[i]!.w - 3).length
+                  )
+                )
+              )
+            : 0;
+        y = this.ensureY(y, 8 + headH + firstH + 4, this.chrome("projectSummary"));
+        this.font("bold", TYPE.body);
+        setReportRgb(this.doc, "text", INK);
+        this.doc.text(heading, MARGIN, y);
+        this.font("normal", TYPE.body);
+        y += 8;
+        y = this.drawOfficialTable(y, cols, tableRows, this.chrome("projectSummary"));
+        if (table.hasRoomHoursMark) {
+          y = this.ensureY(y, 8, this.chrome("projectSummary"));
+          this.font("normal", TYPE.caption);
+          setReportRgb(this.doc, "text", MUTED);
+          this.doc.text(reportRoomEnergyTableHoursFootnote(lang), MARGIN, y + 2);
+          setReportRgb(this.doc, "text", INK);
+          this.font("normal", TYPE.body);
+          y += 7;
+        } else {
+          y += 4;
+        }
+      }
+      if (scene.storeys.length > 1) {
+        const totalLine = reportRoomEnergyProjectTotalLine(
+          lang,
+          energy.annualEnergyKwh ?? null,
+          energy.leni ?? null
+        );
+        y = this.ensureY(y, 10, this.chrome("projectSummary"));
+        this.font("bold", TYPE.body);
+        setReportRgb(this.doc, "text", INK);
+        this.doc.text(totalLine, MARGIN, y);
+        this.font("normal", TYPE.body);
+        y += 7;
+      }
+    }
+
     this.finishPage(this.chrome("projectSummary"));
   }
 
@@ -1829,10 +1938,21 @@ class ReportPdfBuilder {
     this.doc.text(this.chrome("results"), MARGIN, y);
     this.font("normal");
     y += 8;
-    rows.forEach((t, i) => {
-      this.doc.text(t, MARGIN, y + i * 7);
-    });
-    y += rows.length * 7 + 6;
+    for (const t of rows) {
+      this.font("normal", TYPE.body);
+      const wrapped = wrapOfficialPdfText(
+        (value) => this.doc.getTextWidth(value),
+        t,
+        this.contentWidth()
+      );
+      for (const line of wrapped) {
+        y = this.ensureY(y, 8, this.chrome("summaryResults"), ctx);
+        this.doc.text(line, MARGIN, y);
+        y += 6;
+      }
+      y += 1;
+    }
+    y += 5;
     const walls = this.input.results.wallsByRoomId?.[room.id] ?? [];
     if (walls.length) {
       y = this.ensureY(y, 16, this.chrome("summaryResults"), ctx);
