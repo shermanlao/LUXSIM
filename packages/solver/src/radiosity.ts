@@ -6,9 +6,10 @@
  *
  * The electric workplane, automatic wall / user vertical calc surfaces,
  * ceiling and tilted calc surfaces, and daylight IRC (workplane) all use
- * this one enclosure mesh. Electric room-to-room exchange through official
- * doors is modelled as transmitting aperture sources (see apertures on the
- * solve / gather path); daylight IRC stays single-room. Design-assist only.
+ * this one enclosure mesh. Room-to-room exchange through official doors is
+ * modelled as transmitting aperture sources (see apertures on the solve /
+ * gather path), for electric interreflection and for daylight IRC.
+ * Design-assist only.
  */
 import { totalDirectIlluminance } from "./direct";
 import type { LuminaireInstance, RoomSpec } from "./types";
@@ -712,13 +713,20 @@ export function solveEnclosureRadiosityFromDirect(input: {
   bounces: number;
   polygon?: PlanPoint[] | null;
   patchDirect: (point: Vec3, normal: Vec3) => number;
+  /**
+   * Optional door apertures transferring daylight from a neighbouring room
+   * into this enclosure (daylight IRC door exchange). Omitted / empty keeps
+   * the single-room solve exactly.
+   */
+  apertures?: RadiosityApertureSource[] | null;
 }): EnclosureRadiosity | null {
   const { room, bounces } = input;
   const allRhoZero =
     clamp01(room.reflectance.floor) <= 0 &&
     clamp01(room.reflectance.ceiling) <= 0 &&
     clamp01(room.reflectance.walls) <= 0;
-  if (allRhoZero) return null;
+  // Apertures can still light a zero-ρ room (through the door only).
+  if (allRhoZero && !(input.apertures && input.apertures.length)) return null;
 
   const polygon = resolveRoomPolygon(room, input.polygon);
   const patches = buildEnclosurePatches(room, polygon);
@@ -733,7 +741,17 @@ export function solveEnclosureRadiosityFromDirect(input: {
     }
     return pts.length ? sum / pts.length : 0;
   });
-  return solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
+  if (!input.apertures?.length) {
+    return solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
+  }
+  addApertureIrradianceToPatches(patches, eDirect, input.apertures, polygon);
+  const solved = solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
+  solved.apertures = input.apertures.map((a) => ({
+    ...a,
+    centroid: { ...a.centroid },
+    normal: { ...a.normal },
+  }));
+  return solved;
 }
 
 export interface CalcSurfaceReceiver {

@@ -13,6 +13,7 @@ import {
   solarPosition,
 } from "../../solver/src/solar";
 import type {
+  DaylightCalcOptions,
   DaylightResults,
   DaylightSkylightSpec,
   DaylightWindowSpec,
@@ -37,6 +38,10 @@ import type {
   ProjectSceneV2,
   RoomV2,
 } from "./types";
+import {
+  solveDaylightDoorCoupledIrcByRoom,
+  type RoomDaylightIrcBundle,
+} from "./daylight-door-exchange";
 
 export { DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX };
 export { DEFAULT_GROUND_REFLECTANCE };
@@ -236,18 +241,18 @@ export function officialDaylightWindowSpec(
 }
 
 /**
- * Official daylight on the same workplane grid frame as electric calc.
- * Overcast / clear / intermediate per scene.daylight settings.
- * Always includes simplified IRC (room ρ) and simplified ERC (site ground ρ).
+ * Official daylight options for one room (AABB-local frame), whether or not the
+ * room has its own windows / skylights. Returns null only when the room's
+ * windows / skylights exist but none can be turned into a solver spec.
+ * `hasSources` is false when the room has no official daylight openings.
  */
-export function calculateOfficialRoomDaylight(
+export function officialRoomDaylightOptions(
   scene: ProjectSceneV2,
   room: RoomV2
-): DaylightResults | null {
+): { options: DaylightCalcOptions; hasSources: boolean } | null {
   const settings = officialDaylightOf(scene);
   const windows = officialRoomDaylightWindows(scene, room.id);
   const skylights = officialRoomDaylightSkylights(scene, room.id);
-  if (!windows.length && !skylights.length) return null;
   const b = roomBounds(room);
   const specs: DaylightWindowSpec[] = [];
   for (const w of windows) {
@@ -259,7 +264,7 @@ export function calculateOfficialRoomDaylight(
     const spec = officialDaylightSkylightSpec(scene, s, b, room.heightM);
     if (spec) skySpecs.push(spec);
   }
-  if (!specs.length && !skySpecs.length) return null;
+  if ((windows.length || skylights.length) && !specs.length && !skySpecs.length) return null;
 
   const solar =
     settings.skyType === "cie_overcast"
@@ -272,7 +277,7 @@ export function calculateOfficialRoomDaylight(
           utcOffsetHours: 8,
         });
 
-  return calculateDaylight({
+  const options: DaylightCalcOptions = {
     room: {
       width: b.width,
       depth: b.depth,
@@ -299,5 +304,66 @@ export function calculateOfficialRoomDaylight(
     // Same AABB-local frame as the windows and as room-adapter's electric polygon.
     // Daylight IRC enclosure radiosity follows this polygon (L-shaped rooms etc.).
     polygon: room.polygon.map((p) => ({ x: p.x - b.minX, y: p.y - b.minY })),
+  };
+  return { options, hasSources: specs.length > 0 || skySpecs.length > 0 };
+}
+
+/** Daylight door-exchange bundles for every room on a storey (only receivers appear). */
+export function officialDaylightDoorBundlesForStorey(
+  scene: ProjectSceneV2,
+  storeyId: string
+): Map<string, RoomDaylightIrcBundle> {
+  return solveDaylightDoorCoupledIrcByRoom({
+    scene,
+    storeyId,
+    optionsForRoom: (r) =>
+      officialRoomDaylightOptions(scene, r)?.options ?? fallbackDaylightOptions(r),
+    hasDaylightSources: (r) => roomHasOfficialDaylightSources(scene, r.id),
   });
+}
+
+function fallbackDaylightOptions(room: RoomV2): DaylightCalcOptions {
+  const b = roomBounds(room);
+  return {
+    room: {
+      width: b.width,
+      depth: b.depth,
+      height: room.heightM,
+      reflectance: room.reflectance ?? { floor: 0.2, ceiling: 0.7, walls: 0.5 },
+      workplaneHeight: room.workplaneHeightM,
+    },
+    windows: [],
+    skylights: [],
+    grid: { spacing: room.calc.gridSpacing },
+    designOutdoorHorizontalLux: DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
+    bounces: room.calc?.bounces ?? 2,
+  };
+}
+
+/**
+ * Official daylight on the same workplane grid frame as electric calc.
+ * Overcast / clear / intermediate per scene.daylight settings.
+ * Always includes simplified IRC (room ρ) and simplified ERC (site ground ρ).
+ *
+ * Daylight IRC door exchange: when an official door on a shared wall couples
+ * this room to a neighbouring room on the same storey, the door apertures that
+ * carry daylight IRC into this room are passed to `calculateDaylight`. A room
+ * with no windows / skylights of its own still gets a daylight result (direct
+ * daylight and ERC 0) when it receives daylight IRC through such a door.
+ * Rooms that receive no door daylight are computed exactly as before.
+ * Not gated by the electric Interreflection flag.
+ */
+export function calculateOfficialRoomDaylight(
+  scene: ProjectSceneV2,
+  room: RoomV2,
+  doorBundles?: Map<string, RoomDaylightIrcBundle> | null
+): DaylightResults | null {
+  const built = officialRoomDaylightOptions(scene, room);
+  if (!built) return null;
+  const bundles = doorBundles ?? officialDaylightDoorBundlesForStorey(scene, room.storeyId);
+  const bundle = bundles.get(room.id);
+  const apertures = bundle?.apertures.length ? bundle.apertures : undefined;
+  if (!built.hasSources && !apertures) return null;
+  if (!apertures) return calculateDaylight(built.options);
+  return calculateDaylight({ ...built.options, ircDoorApertures: apertures });
 }

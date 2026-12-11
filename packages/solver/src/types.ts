@@ -209,6 +209,18 @@ export interface DaylightCalcOptions {
    * When omitted, the rectangle [0, width] × [0, depth] is used.
    */
   polygon?: Array<{ x: number; y: number }>;
+  /**
+   * Optional transmitting door apertures (official doors to a neighbouring
+   * room on the same storey) in the same AABB-local frame, carrying daylight
+   * IRC into this room. Daylight IRC door exchange; not gated by the electric
+   * Interreflection flag. Omitted / empty keeps single-room daylight IRC.
+   */
+  ircDoorApertures?: Array<{
+    centroid: { x: number; y: number; z: number };
+    normal: { x: number; y: number; z: number };
+    area: number;
+    exitance: number;
+  }>;
 }
 
 export interface DaylightResults {
