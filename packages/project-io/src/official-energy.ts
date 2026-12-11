@@ -11,11 +11,20 @@
  */
 
 import type { CalcResults, DaylightResults } from "../../solver/src/types";
+import type { ReportLang } from "./report-lang";
 import {
   getAssistTemplate,
   lightingStandardFromUi,
 } from "./lighting-standards";
-import type { OfficialEnergySettings, ProjectSceneV2, ResultsV2, RoomV2 } from "./types";
+import type {
+  OfficialDaylightControlType,
+  OfficialEnergySettings,
+  ProjectSceneV2,
+  ResultsV2,
+  RoomV2,
+} from "./types";
+
+export type { OfficialDaylightControlType };
 
 export type { OfficialEnergySettings };
 
@@ -56,6 +65,92 @@ export const AUTOMATIC_DAYLIGHT_CONTROL_FACTOR = 0.9;
  * annual operating hours can be treated as daylit savings in this first slice.
  */
 export const AUTOMATIC_DAYLIGHT_SUPPLY_CAP = 0.8;
+
+/**
+ * Daylight control types offered for automatic daylight-linked dimming, in UI order.
+ * Each maps to one documented simplified daylight control factor FDC:
+ * - "none": no daylight-responsive control → FDC 0, so Fd = 1 − FDS × 0 = 1
+ *   (no daylight saving from control).
+ * - "automatic-on-off": automatic switching → FDC 0.6, lower than continuous
+ *   dimming because switching only turns lamps off once daylight alone reaches
+ *   the target and does not dim the electric light gradually.
+ * - "automatic-continuous-dimming": FDC 0.9, the value used since the first
+ *   automatic-dimming slice (simplified continuous constant-illuminance dimming).
+ * Simplified constants, not the tabulated per-class FDC values of a full standard.
+ */
+export const OFFICIAL_DAYLIGHT_CONTROL_TYPES: readonly OfficialDaylightControlType[] = [
+  "none",
+  "automatic-on-off",
+  "automatic-continuous-dimming",
+];
+
+/** Official default daylight control type: automatic continuous dimming (FDC 0.9). */
+export const DEFAULT_DAYLIGHT_CONTROL_TYPE: OfficialDaylightControlType =
+  "automatic-continuous-dimming";
+
+/** Simplified FDC for "no daylight control": 0 → derived Fd = 1. */
+export const NO_DAYLIGHT_CONTROL_FACTOR = 0;
+
+/** Simplified FDC for automatic on/off daylight control: 0.6 (lower than continuous dimming 0.9). */
+export const AUTOMATIC_ON_OFF_DAYLIGHT_CONTROL_FACTOR = 0.6;
+
+export function parseOfficialDaylightControlType(raw: unknown): OfficialDaylightControlType {
+  if (typeof raw === "string") {
+    const v = raw.trim();
+    if ((OFFICIAL_DAYLIGHT_CONTROL_TYPES as readonly string[]).includes(v)) {
+      return v as OfficialDaylightControlType;
+    }
+  }
+  return DEFAULT_DAYLIGHT_CONTROL_TYPE;
+}
+
+/** Simplified daylight control factor FDC for a daylight control type. */
+export function officialDaylightControlFactor(type: unknown): number {
+  switch (parseOfficialDaylightControlType(type)) {
+    case "none":
+      return NO_DAYLIGHT_CONTROL_FACTOR;
+    case "automatic-on-off":
+      return AUTOMATIC_ON_OFF_DAYLIGHT_CONTROL_FACTOR;
+    default:
+      return AUTOMATIC_DAYLIGHT_CONTROL_FACTOR;
+  }
+}
+
+/** Bilingual label "English / 中文" for a daylight control type. */
+export function officialDaylightControlTypeLabel(type: unknown): string {
+  switch (parseOfficialDaylightControlType(type)) {
+    case "none":
+      return "No daylight control / 無日光控制";
+    case "automatic-on-off":
+      return "Automatic on/off / 自動開關";
+    default:
+      return "Automatic continuous dimming / 自動連續調光";
+  }
+}
+
+/** English label for a daylight control type (Full PDF). */
+export function officialDaylightControlTypeLabelEn(type: unknown): string {
+  switch (parseOfficialDaylightControlType(type)) {
+    case "none":
+      return "No daylight control";
+    case "automatic-on-off":
+      return "Automatic on/off";
+    default:
+      return "Automatic continuous dimming";
+  }
+}
+
+/** Chinese label for a daylight control type (Full PDF). */
+export function officialDaylightControlTypeLabelZh(type: unknown): string {
+  switch (parseOfficialDaylightControlType(type)) {
+    case "none":
+      return "無日光控制";
+    case "automatic-on-off":
+      return "自動開關";
+    default:
+      return "自動連續調光";
+  }
+}
 
 /**
  * Documented default daytime share of the annual operating hours when the user has
@@ -192,6 +287,7 @@ export function defaultOfficialEnergySettings(): OfficialEnergySettings {
     constantIlluminanceFactor: DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
     daylightDependencyFactor: DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
     automaticDaylightDimming: DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING,
+    daylightControlType: DEFAULT_DAYLIGHT_CONTROL_TYPE,
   };
 }
 
@@ -217,6 +313,7 @@ export function officialNormalizeEnergySettings(raw: unknown): OfficialEnergySet
       rec.automaticDaylightDimming === undefined
         ? DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING
         : parseOfficialAutomaticDaylightDimming(rec.automaticDaylightDimming),
+    daylightControlType: parseOfficialDaylightControlType(rec.daylightControlType),
   };
   const split = storedHoursSplit(rec, out.annualOperatingHours);
   if (!split) return out;
@@ -496,6 +593,29 @@ export function officialAutomaticDaylightDimming(scene: ProjectSceneV2): boolean
   return officialEnergyOf(scene).automaticDaylightDimming;
 }
 
+export function officialDaylightControlType(
+  settings: OfficialEnergySettings | null | undefined
+): OfficialDaylightControlType {
+  return parseOfficialDaylightControlType(settings?.daylightControlType);
+}
+
+/**
+ * Full PDF text for the daylight control type, e.g.
+ * "Automatic continuous dimming (FDC 0.90)". Only meaningful while automatic
+ * daylight-linked dimming is on; callers omit it when automatic dimming is off.
+ */
+export function officialDaylightControlTypeReportText(
+  settings: OfficialEnergySettings | null | undefined,
+  lang: ReportLang | undefined
+): string {
+  const type = officialDaylightControlType(settings);
+  const label =
+    lang === "zh"
+      ? officialDaylightControlTypeLabelZh(type)
+      : officialDaylightControlTypeLabelEn(type);
+  return `${label} (FDC ${officialDaylightControlFactor(type).toFixed(2)})`;
+}
+
 /**
  * Maintained target Ēm (lx) for simplified Fd derivation: room lighting-standard
  * assist template when set, otherwise the official 500 lx fallback.
@@ -524,7 +644,8 @@ function finiteNonNeg(raw: unknown): number | null {
  * Simplified EN 15193-style daylight dependency:
  *   FDS = min(supplyCap, daylightRatio) × supplyCap / supplyCap
  *       = clamp(daylightRatio, 0, 1) × AUTOMATIC_DAYLIGHT_SUPPLY_CAP
- *   FDC = AUTOMATIC_DAYLIGHT_CONTROL_FACTOR (automatic continuous dimming)
+ *   FDC = officialDaylightControlFactor(daylightControlType): 0.9 continuous
+ *         dimming (default), 0.6 automatic on/off, 0 no daylight control
  *   Fd  = clamp(1 − FDS × FDC, 0, 1)
  *
  * daylightRatio uses max(
@@ -541,6 +662,11 @@ export function officialResolveDaylightDependencyFactor(input: {
   daylightFactorAve?: number | null;
   outdoorHorizontalLux?: number | null;
   maintainedTargetLux?: number | null;
+  /**
+   * Daylight control type that selects the simplified FDC. Missing → automatic
+   * continuous dimming (FDC 0.9), matching earlier slices.
+   */
+  daylightControlType?: OfficialDaylightControlType | string | null;
 }): OfficialDaylightDependencyResolution {
   const userFd = clampOfficialEnergyFactor(
     input.userDaylightDependencyFactor,
@@ -588,7 +714,7 @@ export function officialResolveDaylightDependencyFactor(input: {
 
   const clampedRatio = Math.min(1, Math.max(0, ratio));
   const fds = clampedRatio * AUTOMATIC_DAYLIGHT_SUPPLY_CAP;
-  const fdc = AUTOMATIC_DAYLIGHT_CONTROL_FACTOR;
+  const fdc = officialDaylightControlFactor(input.daylightControlType);
   const fd = clampOfficialEnergyFactor(1 - fds * fdc, DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR);
 
   return {
@@ -614,6 +740,7 @@ export function officialResolveDaylightDependencyForRoom(
       automaticDaylightDimming: energy.automaticDaylightDimming,
       userDaylightDependencyFactor: energy.daylightDependencyFactor,
       maintainedTargetLux,
+      daylightControlType: energy.daylightControlType,
     });
   }
   return officialResolveDaylightDependencyFactor({
@@ -624,6 +751,7 @@ export function officialResolveDaylightDependencyForRoom(
     outdoorHorizontalLux:
       daylight.outdoorHorizontalLux ?? daylight.designOutdoorHorizontalLux,
     maintainedTargetLux,
+    daylightControlType: energy.daylightControlType,
   });
 }
 
@@ -784,7 +912,7 @@ export function officialEffectiveDaylightDependencyFactorForRooms(
       daylightDependencyFactor: fd,
       source: "automatic-daylight",
       daylightSupplyFactor: lastAuto?.daylightSupplyFactor ?? null,
-      daylightControlFactor: AUTOMATIC_DAYLIGHT_CONTROL_FACTOR,
+      daylightControlFactor: officialDaylightControlFactor(energy.daylightControlType),
       daylightRatio: lastAuto?.daylightRatio ?? null,
       maintainedTargetLux: lastAuto?.maintainedTargetLux ?? DEFAULT_MAINTAINED_TARGET_LUX,
     };

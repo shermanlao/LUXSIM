@@ -259,6 +259,17 @@ export {
 export type { OfficialDaylightSettings } from "./types";
 export {
   AUTOMATIC_DAYLIGHT_CONTROL_FACTOR,
+  AUTOMATIC_ON_OFF_DAYLIGHT_CONTROL_FACTOR,
+  DEFAULT_DAYLIGHT_CONTROL_TYPE,
+  NO_DAYLIGHT_CONTROL_FACTOR,
+  OFFICIAL_DAYLIGHT_CONTROL_TYPES,
+  officialDaylightControlFactor,
+  officialDaylightControlType,
+  officialDaylightControlTypeLabel,
+  officialDaylightControlTypeLabelEn,
+  officialDaylightControlTypeLabelZh,
+  officialDaylightControlTypeReportText,
+  parseOfficialDaylightControlType,
   AUTOMATIC_DAYLIGHT_SUPPLY_CAP,
   DEFAULT_ANNUAL_OPERATING_HOURS,
   DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING,
@@ -308,6 +319,7 @@ export {
   resultsStripEnergyMetrics,
 } from "./official-energy";
 export type {
+  OfficialDaylightControlType,
   OfficialDaylightDependencyResolution,
   OfficialDaylightDependencySource,
   OfficialEnergySettings,

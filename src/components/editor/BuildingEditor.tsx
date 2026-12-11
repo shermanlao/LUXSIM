@@ -43,6 +43,12 @@ import {
   officialEnergyWithHoursSplitEnabled,
   officialEnergyWithNighttimeOperatingHours,
   officialOperatingHoursSplit,
+  officialDaylightControlFactor,
+  officialDaylightControlTypeLabel,
+  officialDaylightControlTypeLabelEn,
+  officialDaylightControlTypeLabelZh,
+  parseOfficialDaylightControlType,
+  OFFICIAL_DAYLIGHT_CONTROL_TYPES,
   formatOfficialOperatingHours,
   officialResolveDaylightDependencyForRoom,
   officialEffectiveDaylightDependencyFactorForRooms,
@@ -8049,6 +8055,44 @@ export function BuildingEditor({
                     )}
                   </span>
                 </label>
+                <label className="label" htmlFor="officialDaylightControlType">
+                  {tx("Daylight control type / 日光控制類型")}
+                </label>
+                <select
+                  id="officialDaylightControlType"
+                  className="select"
+                  disabled={readOnly}
+                  value={parseOfficialDaylightControlType(energySettings.daylightControlType)}
+                  onChange={(e) => {
+                    const daylightControlType = parseOfficialDaylightControlType(e.target.value);
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        daylightControlType,
+                      },
+                    }));
+                  }}
+                  data-energy-daylight-control-type=""
+                >
+                  {OFFICIAL_DAYLIGHT_CONTROL_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {tx(officialDaylightControlTypeLabel(type))}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-[var(--muted)]" data-energy-daylight-control-type-status="">
+                  {tx(
+                    `FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)} (continuous dimming 0.9, automatic on/off 0.6, no daylight control 0). / FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}（連續調光 0.9、自動開關 0.6、無日光控制 0）。`
+                  )}{" "}
+                  {energySettings.automaticDaylightDimming
+                    ? tx(
+                        "Used by automatic daylight-linked dimming: Fd = 1 − FDS × FDC. / 供自動日光聯動調光使用：Fd＝1 − FDS × FDC。"
+                      )
+                    : tx(
+                        "Automatic daylight-linked dimming is off, so the control type does not change annual energy or LENI. / 自動日光聯動調光已關閉，控制類型不會改變年能耗或 LENI。"
+                      )}
+                </p>
                 <label className="label" htmlFor="officialDaylightDependencyFactor">
                   {tx(
                     energySettings.automaticDaylightDimming
@@ -8097,6 +8141,13 @@ export function BuildingEditor({
                           " (no daylight — user Fd) / （未有日光 — 用使用者 Fd）"
                         )
                       : tx(" (user-set) / （使用者設定）")}
+                  {energySettings.automaticDaylightDimming
+                    ? tx(
+                        lang === "zh"
+                          ? ` · 控制：${officialDaylightControlTypeLabelZh(energySettings.daylightControlType)} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`
+                          : ` · Control: ${officialDaylightControlTypeLabelEn(energySettings.daylightControlType)} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`
+                      )
+                    : ""}
                 </p>
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
