@@ -30,7 +30,7 @@ Electric workplane interreflection is **diffuse radiosity** among that one room�
 - Uses the actual room polygon (AABB-local), not the bounding box. No inter-room light exchange.
 - Still **design-assist only** — not tender-certified.
 
-Daylight IRC still uses the previous uniform boost helper until a later slice.
+Daylight IRC (workplane) now also uses this enclosure mesh, driven by daylight instead of luminaires (see below).
 
 ### UGR (CIE 117 assist)
 
@@ -70,7 +70,16 @@ Wall and ceiling **calculation surfaces** now gather indirect illuminance from t
 
 Design-assist only — centroid-approximation radiosity, not certified, not a DIN 18599 or flux-balance calculation, and no inter-room light exchange.
 
-Daylight IRC still calls `interreflectedWorkplaneBoost` (uniform box-room) and is intentionally unchanged in this slice.
+### Daylight IRC (internally reflected component)
+
+Daylight IRC on the workplane now uses the **same enclosure radiosity mesh** as the electric workplane (`solveEnclosureRadiosityFromDirect` in `radiosity.ts`): same room polygon (AABB-local, passed by `calculateOfficialRoomDaylight`; the rectangle \[0, width\] × \[0, depth\] when omitted), same coarse patches, form factors and bounce count (clamped 1–5). The old uniform `interreflectedWorkplaneBoost` is no longer used for daylight.
+
+- Each patch is driven by the **daylight** arriving on it — sky through windows and skylights, plus direct sun for CIE clear / intermediate — evaluated with the **patch's own inward normal** (floor up, ceiling down, walls inward). The window / skylight sky integrals and the direct-sun term take an optional receiver normal; without it they keep the horizontal upward workplane cosine, so workplane direct numbers are unchanged. A patch does not receive sky through an opening it faces away from.
+- ERC: IRC is still applied after ERC. The simplified ERC is a uniform workplane value, so every enclosure patch additionally receives that same uniform ERC illuminance as incident light. ERC is therefore reflected by IRC, counted once, and never added to the workplane again. The ERC model itself and the workplane direct + ERC values before IRC are unchanged.
+- Each inside workplane point gathers its IRC from the solved patch radiosities with the upward normal, so daylight IRC varies across the workplane and follows the real room polygon. Outside-polygon samples stay 0.
+- `includeInternallyReflected: false` gives no IRC; all reflectances 0 give zero IRC. Official daylight always includes IRC and is not gated by the electric **Interreflection** flag.
+- `meta.ircBoostLux` is a single number: now the **mean** IRC over inside workplane samples.
+- Design-assist only — centroid-approximation radiosity, not certified, and no light exchange between rooms.
 
 ## Non-claims
 

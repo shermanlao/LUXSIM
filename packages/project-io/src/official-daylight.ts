@@ -296,5 +296,8 @@ export function calculateOfficialRoomDaylight(
     includeExternallyReflected: true,
     groundReflectance: settings.groundReflectance ?? DEFAULT_GROUND_REFLECTANCE,
     pointInside: (lx, ly) => pointInPolygon({ x: b.minX + lx, y: b.minY + ly }, room.polygon),
+    // Same AABB-local frame as the windows and as room-adapter's electric polygon.
+    // Daylight IRC enclosure radiosity follows this polygon (L-shaped rooms etc.).
+    polygon: room.polygon.map((p) => ({ x: p.x - b.minX, y: p.y - b.minY })),
   });
 }
