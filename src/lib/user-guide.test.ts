@@ -371,11 +371,11 @@ describe("user guide", () => {
     expect(POLYGON_ARRAY_ROTATION_REASON).toMatch(/added offset/);
   });
 
-  it("documents Automatic placement in Light mode Arrange", () => {
+  it("documents Automatic placement in Light mode Automation", () => {
     const tips = read("src/lib/ui-tips.ts");
     expect(guide).toMatch(/自動佈燈 \/ Automatic placement/);
-    expect(guide).toMatch(/choose \*\*Automatic placement\*\* in \*\*Arrange\*/);
-    expect(guide).toMatch(/再開右側 \*\*Arrange\*\* 的 \*\*Automatic placement\*\*（自動佈燈）/);
+    expect(guide).toMatch(/open \*\*Automatic placement\*\* in the Light right-rail \*\*Automation \/ 自動化\*\* group/);
+    expect(guide).toMatch(/再開右側 \*\*Automation \/ 自動化\*\* 分組的 \*\*Automatic placement\*\*（自動佈燈）/);
     expect(guide).toMatch(/hidden on a view-only project/i);
     expect(guide).toMatch(/唯讀專案會隱藏此操作/);
     expect(guide).toMatch(/lumen method/i);

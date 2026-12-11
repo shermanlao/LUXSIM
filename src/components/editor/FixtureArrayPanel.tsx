@@ -90,6 +90,8 @@ type Props = {
   onPolygonPickChange: (next: PolygonPathPickState) => void;
   onPolygonPickActiveChange: (active: boolean) => void;
   runOfficialWait?: <T>(copy: OfficialWaitCopy, work: () => Promise<T> | T) => Promise<T>;
+  /** Show Automatic placement as a visible control above Arrange modes (not only a chip). */
+  automationFirst?: boolean;
 };
 
 export function FixtureArrayPanel({
@@ -114,9 +116,10 @@ export function FixtureArrayPanel({
   onPolygonPickChange,
   onPolygonPickActiveChange,
   runOfficialWait,
+  automationFirst = false,
 }: Props) {
   const { lang, tx } = useLocalizedText();
-  const [mode, setMode] = useState<PanelMode>("rect");
+  const [mode, setMode] = useState<PanelMode>(automationFirst ? "automatic" : "rect");
   const [luminaireId, setLuminaireId] = useState(luminaires[0]?.id ?? "");
   const [rows, setRows] = useState("2");
   const [cols, setCols] = useState("3");
@@ -402,42 +405,79 @@ export function FixtureArrayPanel({
   const fluxBlocked = mode === "automatic" && (!selectedFlux || selectedFlux <= 0);
   const placementDefaults = room ? automaticPlacementDefaultsFromRoom(room, lightingStandard) : null;
 
+  function selectMode(next: PanelMode) {
+    setMode(next);
+    setEmEstimate(null);
+    setPlacementRefusal(null);
+    setPreviewSkippedOccupied(0);
+    onPreviewChange(null);
+    if (next !== "line") onLinePickChange(EMPTY_LINE_PICK);
+    if (next !== "circle") onCirclePickChange(EMPTY_CIRCLE_PICK);
+  }
+
+  const modeEntries: readonly (readonly [PanelMode, string, string])[] = automationFirst
+    ? (
+        [
+          ["rect", "Rectangular", "矩形"],
+          ["line", "Line", "直線"],
+          ["circle", "Circle", "圓形"],
+          ["polygon", "Polygon", "多邊形"],
+        ] as const
+      )
+    : (
+        [
+          ["rect", "Rectangular", "矩形"],
+          ["line", "Line", "直線"],
+          ["circle", "Circle", "圓形"],
+          ["polygon", "Polygon", "多邊形"],
+          ["automatic", "Automatic placement", "自動佈燈"],
+        ] as const
+      );
+
   return (
-    <div className="cad-props-card space-y-2">
-      <p className="cad-section-title !mt-0 flex items-center gap-1">
-        {tx("Arrange · array / 排列")}
-        {mode === "line" && <HelpTip helpKey="tool.lineArray" />}
-        {mode === "circle" && <HelpTip helpKey="tool.circleArray" />}
-        {mode === "polygon" && <HelpTip helpKey="tool.polygonArray" />}
-        {mode === "automatic" && <HelpTip helpKey="tool.automaticPlacement" />}
-      </p>
+    <div className="cad-props-card space-y-2" data-fixture-array-panel={automationFirst ? "automation-first" : "default"}>
+      {automationFirst ? (
+        <>
+          <p className="cad-section-title !mt-0 flex items-center gap-1">
+            {tx("Automatic placement / 自動佈燈")}
+            <HelpTip helpKey="tool.automaticPlacement" />
+          </p>
+          <button
+            type="button"
+            data-help-key="tool.automaticPlacement"
+            data-automatic-placement-open=""
+            className={`btn w-full !text-xs justify-start ${mode === "automatic" ? "btn-accent" : "btn-secondary"}`}
+            onClick={() => selectMode("automatic")}
+          >
+            {tx("Automatic placement / 自動佈燈")}
+          </button>
+          <p className="cad-section-title flex items-center gap-1 pt-1">
+            {tx("Arrange · array / 排列")}
+            {mode === "line" && <HelpTip helpKey="tool.lineArray" />}
+            {mode === "circle" && <HelpTip helpKey="tool.circleArray" />}
+            {mode === "polygon" && <HelpTip helpKey="tool.polygonArray" />}
+          </p>
+        </>
+      ) : (
+        <p className="cad-section-title !mt-0 flex items-center gap-1">
+          {tx("Arrange · array / 排列")}
+          {mode === "line" && <HelpTip helpKey="tool.lineArray" />}
+          {mode === "circle" && <HelpTip helpKey="tool.circleArray" />}
+          {mode === "polygon" && <HelpTip helpKey="tool.polygonArray" />}
+          {mode === "automatic" && <HelpTip helpKey="tool.automaticPlacement" />}
+        </p>
+      )}
       {!room && (
         <p className="text-xs text-[#8fa3ad]">{tx("Select a room in the building tree first. / 請先在左側選房間。")}</p>
       )}
 
       <div className="flex flex-wrap gap-1">
-        {(
-          [
-            ["rect", "Rectangular", "矩形"],
-            ["line", "Line", "直線"],
-            ["circle", "Circle", "圓形"],
-            ["polygon", "Polygon", "多邊形"],
-            ["automatic", "Automatic placement", "自動佈燈"],
-          ] as const
-        ).map(([m, en, zh]) => (
+        {modeEntries.map(([m, en, zh]) => (
           <button
             key={m}
             type="button"
             className={`btn !text-[10px] flex-1 min-w-[18%] ${mode === m ? "btn-accent" : "btn-secondary"}`}
-            onClick={() => {
-              setMode(m);
-              setEmEstimate(null);
-              setPlacementRefusal(null);
-              setPreviewSkippedOccupied(0);
-              onPreviewChange(null);
-              if (m !== "line") onLinePickChange(EMPTY_LINE_PICK);
-              if (m !== "circle") onCirclePickChange(EMPTY_CIRCLE_PICK);
-            }}
+            onClick={() => selectMode(m)}
           >
             {lang === "zh" ? zh : en}
           </button>
