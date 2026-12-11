@@ -222,7 +222,17 @@ export interface OfficialEnergySettings {
    * (simplified FOC 0.90). Missing or unknown values normalise to "manual-on-off".
    */
   occupancyControlType?: OfficialOccupancyControlType;
+  /**
+   * Constant illuminance control that selects how the effective constant-illuminance
+   * factor Fc is obtained. "none" (default, off: effective Fc = user-set Fc) or
+   * "constant-illuminance" (on: simplified Fc = (1 + MF) / 2 per room). Missing or
+   * unknown values normalise to "none".
+   */
+  constantIlluminanceControl?: OfficialConstantIlluminanceControl;
 }
+
+/** Constant illuminance control choice for the effective Fc (simplified). */
+export type OfficialConstantIlluminanceControl = "none" | "constant-illuminance";
 
 /** Occupancy control type for the effective occupancy factor Fo (simplified FOC). */
 export type OfficialOccupancyControlType =

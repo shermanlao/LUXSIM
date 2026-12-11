@@ -54,6 +54,12 @@ import {
   officialResolveOccupancyFactor,
   parseOfficialOccupancyControlType,
   OFFICIAL_OCCUPANCY_CONTROL_TYPES,
+  OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS,
+  officialConstantIlluminanceControlLabel,
+  officialConstantIlluminanceControlOn,
+  officialResolveConstantIlluminanceForRoom,
+  officialEffectiveConstantIlluminanceFactorForRooms,
+  parseOfficialConstantIlluminanceControl,
   formatOfficialOperatingHours,
   officialResolveDaylightDependencyForRoom,
   officialEffectiveDaylightDependencyFactorForRooms,
@@ -5199,6 +5205,35 @@ export function BuildingEditor({
         : reviewStoreyAggregate?.results ?? null)
     : null;
   const stripRoomForDisplay = mobileReview ? reviewStripRoom : activeRoom;
+  // Effective Fc shown / used by the results strip: per room when a room is shown,
+  // power-weighted across the shown storey's calculated rooms otherwise.
+  const stripFcResolution = (() => {
+    if (stripRoomForDisplay) {
+      const r = officialResolveConstantIlluminanceForRoom(energySettings, stripRoomForDisplay);
+      return {
+        effectiveConstantIlluminanceFactor: r.effectiveConstantIlluminanceFactor,
+        userConstantIlluminanceFactor: r.userConstantIlluminanceFactor,
+        on: officialConstantIlluminanceControlOn(energySettings),
+        fallback: r.source === "user-fallback-no-mf",
+        maintenanceFactor: r.maintenanceFactor,
+        scope: "room" as const,
+      };
+    }
+    const storeyId = mobileReview
+      ? reviewStripStorey?.id ?? scene.ui.activeStoreyId
+      : scene.ui.activeStoreyId;
+    const r = officialEffectiveConstantIlluminanceFactorForRooms(scene.rooms, results, energySettings, {
+      storeyId,
+    });
+    return {
+      effectiveConstantIlluminanceFactor: r.effectiveConstantIlluminanceFactor,
+      userConstantIlluminanceFactor: r.userConstantIlluminanceFactor,
+      on: r.on,
+      fallback: r.on && r.derivedRooms === 0 && r.fallbackRooms > 0,
+      maintenanceFactor: null,
+      scope: "storey" as const,
+    };
+  })();
   const stripResultsForDisplay = mobileReview ? reviewStripResults : stripResults;
   const stripDaylightForDisplay = mobileReview
     ? (reviewStripRoom ? results.daylightByRoomId?.[reviewStripRoom.id] ?? null : null)
@@ -8086,6 +8121,75 @@ export function BuildingEditor({
                   }}
                   data-energy-constant-illuminance-factor=""
                 />
+                <label className="label" htmlFor="officialConstantIlluminanceControl">
+                  {tx("Constant illuminance control / 恆照度控制")}
+                </label>
+                <select
+                  id="officialConstantIlluminanceControl"
+                  className="select"
+                  disabled={readOnly}
+                  value={parseOfficialConstantIlluminanceControl(
+                    energySettings.constantIlluminanceControl
+                  )}
+                  onChange={(e) => {
+                    const constantIlluminanceControl = parseOfficialConstantIlluminanceControl(
+                      e.target.value
+                    );
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        constantIlluminanceControl,
+                      },
+                    }));
+                  }}
+                  data-energy-constant-illuminance-control=""
+                >
+                  {OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS.map((control) => (
+                    <option key={control} value={control}>
+                      {tx(officialConstantIlluminanceControlLabel(control))}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-[var(--muted)]" data-energy-fc-effective="">
+                  {(() => {
+                    const userFc = (
+                      energySettings.constantIlluminanceFactor ?? DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+                    ).toFixed(2);
+                    if (!officialConstantIlluminanceControlOn(energySettings)) {
+                      return tx(
+                        `Effective Fc ${userFc} = user-set Fc (constant illuminance control none / off, default). Turn on constant illuminance control to derive Fc = (1 + MF) / 2 from each room's maintenance factor. / 有效 Fc ${userFc}＝使用者 Fc（恆照度控制：無／關閉，預設）。開啟恆照度控制後，會按各房維護係數以 Fc＝（1＋MF）÷2 推導。`
+                      );
+                    }
+                    if (activeRoom) {
+                      const r = officialResolveConstantIlluminanceForRoom(energySettings, activeRoom);
+                      const eff = r.effectiveConstantIlluminanceFactor.toFixed(2);
+                      if (r.source === "user-fallback-no-mf") {
+                        return tx(
+                          `${activeRoom.name}: no usable maintenance factor — user-set Fc ${userFc} kept. / ${activeRoom.name}：沒有可用的維護係數 — 沿用使用者 Fc ${userFc}。`
+                        );
+                      }
+                      return tx(
+                        `${activeRoom.name}: effective Fc ${eff} = (1 + MF ${(r.maintenanceFactor ?? 0).toFixed(2)}) / 2 (simplified, not a full EN 15193 model). User-set Fc ${userFc} is kept in the settings. / ${activeRoom.name}：有效 Fc ${eff}＝（1＋MF ${(r.maintenanceFactor ?? 0).toFixed(2)}）÷2（簡化，不是完整 EN 15193 模型）。設定中保留使用者 Fc ${userFc}。`
+                      );
+                    }
+                    const all = officialEffectiveConstantIlluminanceFactorForRooms(
+                      scene.rooms,
+                      results,
+                      energySettings
+                    );
+                    const eff = all.effectiveConstantIlluminanceFactor.toFixed(2);
+                    const fb =
+                      all.fallbackRooms > 0
+                        ? tx(
+                            ` ${all.fallbackRooms} room(s) without a usable maintenance factor keep the user-set Fc. / ${all.fallbackRooms} 個房間沒有可用的維護係數，沿用使用者 Fc。`
+                          )
+                        : "";
+                    return tx(
+                      `Effective Fc ${eff} (power-weighted across calculated rooms; simplified Fc = (1 + MF) / 2 per room, not a full EN 15193 model). User-set Fc ${userFc} is kept in the settings. / 有效 Fc ${eff}（已計算房間按功率加權；每房簡化 Fc＝（1＋MF）÷2，不是完整 EN 15193 模型）。設定中保留使用者 Fc ${userFc}。`
+                    ) + fb;
+                  })()}
+                </p>
                 <label className="flex items-center gap-2 text-xs" htmlFor="officialAutomaticDaylightDimming">
                   <input
                     id="officialAutomaticDaylightDimming"
@@ -8843,7 +8947,8 @@ export function BuildingEditor({
         en12464Check={reviewEn12464Check}
         annualOperatingHours={energySettings.annualOperatingHours}
         occupancyFactor={energySettings.occupancyFactor}
-        constantIlluminanceFactor={energySettings.constantIlluminanceFactor}
+        constantIlluminanceFactor={stripFcResolution.effectiveConstantIlluminanceFactor}
+        constantIlluminanceInfo={stripFcResolution}
         daylightDependencyFactor={stripDaylightDependencyFactor}
         daylightDependencySource={stripFdResolution.source}
         energySettings={energySettings}
@@ -8880,7 +8985,8 @@ export function BuildingEditor({
         en12464Check={activeRoom ? en12464Check : null}
         annualOperatingHours={energySettings.annualOperatingHours}
         occupancyFactor={energySettings.occupancyFactor}
-        constantIlluminanceFactor={energySettings.constantIlluminanceFactor}
+        constantIlluminanceFactor={stripFcResolution.effectiveConstantIlluminanceFactor}
+        constantIlluminanceInfo={stripFcResolution}
         daylightDependencyFactor={stripDaylightDependencyFactor}
         daylightDependencySource={stripFdResolution.source}
         energySettings={energySettings}

@@ -408,7 +408,8 @@ export async function runClientCalcForRooms(
       nextByRoom[room.id] = applyOfficialEnergyFactorsToCalcResults(
         nextByRoom[room.id]!,
         energySettings,
-        resolved.daylightDependencyFactor
+        resolved.daylightDependencyFactor,
+        room
       );
     }
   }

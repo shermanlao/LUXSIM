@@ -12,6 +12,8 @@ import {
   officialApplyParasiticEnergy,
   officialEnergyHasParasiticInputs,
   officialEffectiveOccupancyFactor,
+  officialConstantIlluminanceControlOn,
+  officialEffectiveConstantIlluminanceFactorForRoom,
   officialNormalizeEnergySettings,
   officialOperatingHoursSplit,
   officialResolveDaylightDependencyForRoom,
@@ -98,7 +100,10 @@ export function aggregateStoreyResults(
   const fcList = parts
     .map((p) => p.meta.constantIlluminanceFactor)
     .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
-  const constantIlluminanceFactor = clampOfficialEnergyFactor(
+  // Constant illuminance control on: each room's effective Fc from its MF; the storey
+  // value is the power-weighted effective Fc. Off: the user-set Fc, unchanged.
+  const fcOn = energy ? officialConstantIlluminanceControlOn(energy) : false;
+  let constantIlluminanceFactor = clampOfficialEnergyFactor(
     energy?.constantIlluminanceFactor ??
       (fcList.length ? fcList[fcList.length - 1]! : DEFAULT_CONSTANT_ILLUMINANCE_FACTOR),
     DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
@@ -112,11 +117,14 @@ export function aggregateStoreyResults(
   const splitInUse = energy ? officialOperatingHoursSplit(energy).inUse : false;
   const parasiticSet = energy ? officialEnergyHasParasiticInputs(energy) : false;
 
-  if (energy && (energy.automaticDaylightDimming || splitInUse)) {
+  if (energy && (energy.automaticDaylightDimming || splitInUse || fcOn)) {
     let energySum = 0;
     let wattsForFd = 0;
     let weightedFd = 0;
     let resolvedFdForWeight = energy.daylightDependencyFactor;
+    let weightedFc = 0;
+    let fcCount = 0;
+    let fcPlainSum = 0;
     for (const p of parts) {
       const watts = p.summary.totalWatts;
       const daylight = results.daylightByRoomId?.[p.room.id];
@@ -132,11 +140,19 @@ export function aggregateStoreyResults(
             energy.daylightDependencyFactor,
             DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
           );
-      const m = officialLightingEnergyMetricsForSettings(watts, 0, energy, fd);
+      const roomFc = fcOn
+        ? officialEffectiveConstantIlluminanceFactorForRoom(energy, p.room)
+        : energy.constantIlluminanceFactor;
+      const m = officialLightingEnergyMetricsForSettings(watts, 0, energy, fd, roomFc);
       resolvedFdForWeight = fd;
+      if (fcOn) {
+        fcCount += 1;
+        fcPlainSum += roomFc;
+      }
       if (watts > 0) {
         wattsForFd += watts;
         weightedFd += watts * resolvedFdForWeight;
+        weightedFc += watts * roomFc;
         // Operating energy only: with area 0 no parasitic is added here.
         energySum += m.operatingEnergyKwh !== undefined ? m.operatingEnergyKwh ?? 0 : m.annualEnergyKwh ?? 0;
       }
@@ -147,6 +163,18 @@ export function aggregateStoreyResults(
     );
     annualEnergyKwh = totalWatts > 0 ? energySum : null;
     leni = annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
+    if (fcOn) {
+      constantIlluminanceFactor = clampOfficialEnergyFactor(
+        Math.round(
+          (wattsForFd > 0
+            ? weightedFc / wattsForFd
+            : fcCount > 0
+              ? fcPlainSum / fcCount
+              : energy.constantIlluminanceFactor) * 1e6
+        ) / 1e6,
+        DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+      );
+    }
     if (!energy.automaticDaylightDimming) {
       daylightDependencyFactor = clampOfficialEnergyFactor(
         energy.daylightDependencyFactor,

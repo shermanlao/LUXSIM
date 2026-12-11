@@ -11,6 +11,10 @@ import {
   formatOfficialOperatingHours,
   officialDaylightControlTypeReportText,
   officialOccupancyControlReportText,
+  officialConstantIlluminanceControlOn,
+  officialEffectiveConstantIlluminanceFactorForRoom,
+  officialConstantIlluminanceRoomReportText,
+  officialConstantIlluminanceProjectReportText,
   officialEnergyOf,
   officialLightingEnergyMetricsForSettings,
   officialOperatingHoursSplit,
@@ -238,6 +242,14 @@ function reportOccupancyControlText(
   lang: ReportLang | undefined
 ): string {
   return officialOccupancyControlReportText(settings, lang);
+}
+
+function reportConstantIlluminanceRoomText(
+  settings: ReturnType<typeof officialEnergyOf>,
+  room: RoomV2,
+  lang: ReportLang | undefined
+): string {
+  return officialConstantIlluminanceRoomReportText(settings, room, lang);
 }
 
 function reportDaylightControlTypeText(
@@ -800,6 +812,12 @@ class ReportPdfBuilder {
       hoursSplit: reportHoursSplitText(energySettings),
       daylightControlType: reportDaylightControlTypeText(energySettings, lang),
       occupancyControl: reportOccupancyControlText(energySettings, lang),
+      constantIlluminanceControl: officialConstantIlluminanceProjectReportText(
+        scene.rooms,
+        results,
+        energySettings,
+        lang
+      ),
       annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
       leni: formatLeni(energy.leni),
       parasiticLines: officialParasiticEnergyReportLines(energy, energySettings, totalArea, lang),
@@ -1497,7 +1515,10 @@ class ReportPdfBuilder {
         summary.totalWatts,
         summary.areaM2,
         energySettings,
-        resolvedFd.daylightDependencyFactor
+        resolvedFd.daylightDependencyFactor,
+        officialConstantIlluminanceControlOn(energySettings)
+          ? officialEffectiveConstantIlluminanceFactorForRoom(energySettings, room)
+          : undefined
       );
       rows.push(
         ...reportResultsRows(lang, {
@@ -1517,6 +1538,7 @@ class ReportPdfBuilder {
           hoursSplit: reportHoursSplitText(energySettings),
           daylightControlType: reportDaylightControlTypeText(energySettings, lang),
       occupancyControl: reportOccupancyControlText(energySettings, lang),
+          constantIlluminanceControl: reportConstantIlluminanceRoomText(energySettings, room, lang),
           annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
           leni: formatLeni(energy.leni),
           parasiticLines: officialParasiticEnergyReportLines(
