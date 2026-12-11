@@ -11,8 +11,13 @@ import { WORKPLANE_CLEARANCE_M, clampGridSpacingM } from "./grid-spacing";
 import {
   DEFAULT_GROUND_REFLECTANCE,
   externallyReflectedWorkplaneBoost,
-  interreflectedWorkplaneBoost,
 } from "./interreflect";
+import {
+  gatherIndirectAtPoint,
+  solveEnclosureRadiosityFromDirect,
+  type PlanPoint,
+} from "./radiosity";
+import type { Vec3 } from "./geometry";
 import { sunDirectionScene, type SolarPosition } from "./solar";
 import {
   skylightRevealBlocksOutgoing,
@@ -74,11 +79,26 @@ export function directSkyIlluminanceOverLz(
   return integrateWindowSky(point, window, (elev) => cieOvercastRelativeLuminance(elev), opts);
 }
 
+/**
+ * Receiver cosine for a ray direction from the receiver toward an opening.
+ * Without a receiver normal the receiver is the horizontal upward workplane,
+ * so the cosine is exactly `dir.z` (unchanged workplane numbers). With a
+ * normal (enclosure patch inward normal) it is dir · normal.
+ */
+function receiverCosine(
+  dir: { x: number; y: number; z: number },
+  receiverNormal?: Vec3
+): number {
+  if (!receiverNormal) return dir.z;
+  return dir.x * receiverNormal.x + dir.y * receiverNormal.y + dir.z * receiverNormal.z;
+}
+
 function integrateWindowSky(
   point: { x: number; y: number; z: number },
   window: DaylightWindowSpec,
   relativeL: (elev: number, azFromSun: number) => number,
-  opts?: { widthDivs?: number; heightDivs?: number }
+  opts?: { widthDivs?: number; heightDivs?: number },
+  receiverNormal?: Vec3
 ): number {
   const widthDivs = Math.max(2, Math.min(24, opts?.widthDivs ?? 8));
   const heightDivs = Math.max(2, Math.min(24, opts?.heightDivs ?? 6));
@@ -122,7 +142,8 @@ function integrateWindowSky(
       const diry = dy * inv;
       const dirz = dz * inv;
 
-      const cosTheta = dirz;
+      // Workplane horizontal: cosΘ = dir·up; patches: cosΘ = dir·patch normal.
+      const cosTheta = receiverCosine({ x: dirx, y: diry, z: dirz }, receiverNormal);
       if (!(cosTheta > 0)) continue;
 
       const cosAlpha = -(inx * dirx + iny * diry);
@@ -227,7 +248,8 @@ function integrateSkylightSky(
   point: { x: number; y: number; z: number },
   skylight: DaylightSkylightSpec,
   relativeL: (elev: number, azFromSun: number) => number,
-  opts?: { widthDivs?: number; depthDivs?: number }
+  opts?: { widthDivs?: number; depthDivs?: number },
+  receiverNormal?: Vec3
 ): number {
   const widthDivs = Math.max(2, Math.min(24, opts?.widthDivs ?? 8));
   const depthDivs = Math.max(2, Math.min(24, opts?.depthDivs ?? 8));
@@ -258,8 +280,9 @@ function integrateSkylightSky(
       const dirx = dx * inv;
       const diry = dy * inv;
       const dirz = dz * inv;
-      // Workplane horizontal: cosΘ = dir·up
-      if (!(dirz > 0)) continue;
+      // Workplane horizontal: cosΘ = dir·up; patches: cosΘ = dir·patch normal.
+      const cosTheta = receiverCosine({ x: dirx, y: diry, z: dirz }, receiverNormal);
+      if (!(cosTheta > 0)) continue;
       if (
         skylightRevealBlocksOutgoing(
           { x: wx, y: wy, z: zOpen },
@@ -277,7 +300,7 @@ function integrateSkylightSky(
       const relL = relativeL(elev, az);
       if (!(relL > 0)) continue;
       const dOmega = (areaPatch * cosAlpha) / distSq;
-      sum += relL * tau * dirz * dOmega;
+      sum += relL * tau * cosTheta * dOmega;
     }
   }
   return sum;
@@ -318,20 +341,48 @@ function directSunIlluminance(
   windows: DaylightWindowSpec[],
   sunDir: { x: number; y: number; z: number },
   Ebn: number,
-  skylights: DaylightSkylightSpec[] = []
+  skylights: DaylightSkylightSpec[] = [],
+  receiverNormal?: Vec3
 ): number {
   if (!(Ebn > 0) || !(sunDir.z > 0)) return 0;
+  // Workplane horizontal: cosΘ = sunDir·up; patches: cosΘ = sunDir·patch normal.
+  const cosTheta = receiverCosine(sunDir, receiverNormal);
+  if (!(cosTheta > 0)) return 0;
   for (const w of windows) {
     if (!sunRayHitsWindow(point, sunDir, w)) continue;
     const tau = clampTau(w.visibleLightTransmittance);
-    return Ebn * tau * sunDir.z;
+    return Ebn * tau * cosTheta;
   }
   for (const s of skylights) {
     if (!sunRayHitsSkylight(point, sunDir, s)) continue;
     const tau = clampTau(s.visibleLightTransmittance);
-    return Ebn * tau * sunDir.z;
+    return Ebn * tau * cosTheta;
   }
   return 0;
+}
+
+/**
+ * Daylight source that drives the enclosure radiosity for IRC.
+ * `directAt(point, normal)` is the daylight (sky, plus sun for clear /
+ * intermediate) arriving at `point` on a surface with that receiver normal.
+ */
+interface DaylightIrcSource {
+  directAt: (point: { x: number; y: number; z: number }, normal?: Vec3) => number;
+  /** Workplane ERC boost (lux) already added before IRC; 0 when ERC off. */
+  ercBoostLux: number;
+  polygon?: PlanPoint[] | null;
+  /** Workplane grid sample points (AABB-local), row-major like the lux array. */
+  points: Array<{ x: number; y: number; z: number }>;
+}
+
+function gridPoints(g: ReturnType<typeof buildGrid>): Array<{ x: number; y: number; z: number }> {
+  const pts: Array<{ x: number; y: number; z: number }> = [];
+  for (let j = 0; j < g.ny; j += 1) {
+    for (let i = 0; i < g.nx; i += 1) {
+      pts.push({ x: g.xs[i]!, y: g.ys[j]!, z: g.z });
+    }
+  }
+  return pts;
 }
 
 function summarize(
@@ -393,41 +444,76 @@ function summarize(
 
 
 /**
- * Apply the simplified box-room IRC boost to direct daylight lux on the workplane.
- * Daylight IRC still uses uniform `interreflectedWorkplaneBoost` (electric workplane
- * now uses enclosure radiosity). Uniform additive boost from
- * the masked direct mean and room surface reflectances. Does not alter the direct field
- * shape beyond the uniform add — no double-counting of the direct component.
- * Earlier official overcast daylight was direct-through-glazing only; DF now includes IRC
- * (and ERC when applied before this helper). Call after applyDaylightErc so IRC bounces ERC too.
+ * Apply daylight IRC (internally reflected component) to the workplane field
+ * that already contains direct daylight + ERC.
+ *
+ * IRC is now per-point enclosure radiosity driven by daylight, on the same
+ * room mesh as the electric workplane (floor polygon, ceiling polygon, vertical
+ * walls on the polygon edges; `solveEnclosureRadiosityFromDirect`).
+ *
+ * Patch direct: each patch receives the daylight (sky, plus sun for clear /
+ * intermediate) arriving on it with the patch's own inward normal, so a patch
+ * does not receive sky through an opening it faces away from. ERC: the
+ * simplified ERC model is a uniform workplane value with no surface
+ * distribution. To keep the previous intent that IRC also bounces ERC, and to
+ * count it once, every enclosure patch additionally receives the same uniform
+ * ERC illuminance that the workplane received (E_erc). It is not added to the
+ * workplane again.
+ * The ERC model itself is unchanged, and the workplane direct + ERC values
+ * before IRC are unchanged.
+ *
+ * Each inside workplane point gathers its IRC from the solved patch
+ * radiosities with the upward normal, so IRC varies across the room and follows
+ * the real room polygon. Outside-polygon masked points stay unchanged (0).
+ * `includeInternallyReflected: false` → no IRC. All reflectances 0 → zero IRC.
+ *
+ * `ircBoostLux` is the mean IRC over inside points (single number kept for
+ * compatibility; IRC itself is no longer uniform).
  */
 export function applyDaylightIrc(
   room: DaylightCalcOptions["room"],
   luxDirect: number[],
-  opts?: { includeInternallyReflected?: boolean; bounces?: number; mask?: boolean[] }
+  opts?: {
+    includeInternallyReflected?: boolean;
+    bounces?: number;
+    mask?: boolean[];
+    source?: DaylightIrcSource;
+  }
 ): { lux: number[]; ircBoostLux: number; includesIrc: boolean } {
   const include = opts?.includeInternallyReflected !== false;
   const lux = luxDirect.slice();
   if (!include) {
     return { lux, ircBoostLux: 0, includesIrc: false };
   }
-  let sum = 0;
-  let n = 0;
-  for (let i = 0; i < luxDirect.length; i += 1) {
-    if (opts?.mask && !opts.mask[i]) continue;
-    sum += luxDirect[i]!;
-    n += 1;
-  }
-  const eDirectMean = n > 0 ? sum / n : 0;
-  const bounces = opts?.bounces ?? 2;
-  const ircBoostLux = interreflectedWorkplaneBoost(room, eDirectMean, bounces);
-  if (!(ircBoostLux > 0)) {
+  const source = opts?.source;
+  if (!source) {
     return { lux, ircBoostLux: 0, includesIrc: true };
   }
+  const bounces = opts?.bounces ?? 2;
+  const ercPatch = source.ercBoostLux > 0 ? source.ercBoostLux : 0;
+  const solved = solveEnclosureRadiosityFromDirect({
+    room,
+    bounces,
+    polygon: source.polygon,
+    patchDirect: (point, normal) => source.directAt(point, normal) + ercPatch,
+  });
+  if (!solved) {
+    return { lux, ircBoostLux: 0, includesIrc: true };
+  }
+  let sum = 0;
+  let inside = 0;
   for (let i = 0; i < lux.length; i += 1) {
     if (opts?.mask && !opts.mask[i]) continue;
-    lux[i] = luxDirect[i]! + ircBoostLux;
+    inside += 1;
+    const p = source.points[i];
+    if (!p) continue;
+    const irc = gatherIndirectAtPoint(p, solved.patches, solved.B, solved.polygon);
+    if (!(irc > 0)) continue;
+    lux[i] = luxDirect[i]! + irc;
+    sum += irc;
   }
+  // meta.ircBoostLux is a single number: the mean IRC over inside points.
+  const ircBoostLux = inside > 0 ? sum / inside : 0;
   return { lux, ircBoostLux, includesIrc: true };
 }
 
@@ -565,10 +651,39 @@ function calculateOvercast(options: DaylightCalcOptions): DaylightResults {
     groundReflectance: options.groundReflectance,
     mask: g.mask,
   });
+  const luxPerOverLz = eExt / eExtOverLz;
   const { lux, ircBoostLux, includesIrc } = applyDaylightIrc(options.room, luxWithErc, {
     includeInternallyReflected: options.includeInternallyReflected,
     bounces: options.bounces,
     mask: g.mask,
+    source: {
+      ercBoostLux,
+      polygon: options.polygon,
+      points: gridPoints(g),
+      // Same conversion as the workplane: (E / Lz) / (E_h / Lz) · E_ext.
+      directAt: (p, normal) => {
+        let sum = 0;
+        for (const w of windows) {
+          sum += integrateWindowSky(
+            p,
+            w,
+            (elev) => cieOvercastRelativeLuminance(elev),
+            undefined,
+            normal
+          );
+        }
+        for (const sk of options.skylights ?? []) {
+          sum += integrateSkylightSky(
+            p,
+            sk,
+            (elev) => cieOvercastRelativeLuminance(elev),
+            undefined,
+            normal
+          );
+        }
+        return sum * luxPerOverLz;
+      },
+    },
   });
   // Standard DF includes ERC + IRC: Ein / Eext with Ein = direct + ERC + IRC.
   const df = lux.map((e) => e / eExt);
@@ -710,6 +825,13 @@ function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
     groundReflectance: options.groundReflectance,
     mask: g.mask,
   });
+  const relClearPatch = (elev: number, azFromPosY: number) => {
+    const viewAzGeo = azFromPosY + (north * Math.PI) / 180;
+    let dAz = viewAzGeo - sunAz;
+    while (dAz > Math.PI) dAz -= 2 * Math.PI;
+    while (dAz < -Math.PI) dAz += 2 * Math.PI;
+    return cieClearFamilyRelativeLuminance(elev, sunElev, dAz, cfg.params);
+  };
   const { lux: luxWithIrc, ircBoostLux, includesIrc } = applyDaylightIrc(
     options.room,
     luxWithErc,
@@ -717,6 +839,34 @@ function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
       includeInternallyReflected: options.includeInternallyReflected,
       bounces: options.bounces,
       mask: g.mask,
+      source: {
+        ercBoostLux,
+        polygon: options.polygon,
+        points: gridPoints(g),
+        directAt: (p, normal) => {
+          let eSky = 0;
+          if (Lz > 0 && sunElev > 0) {
+            for (const w of options.windows) {
+              eSky += Lz * integrateWindowSky(p, w, relClearPatch, undefined, normal);
+            }
+            for (const sk of options.skylights ?? []) {
+              eSky += Lz * integrateSkylightSky(p, sk, relClearPatch, undefined, normal);
+            }
+          }
+          const eSun =
+            sunDir && Ebn > 0
+              ? directSunIlluminance(
+                  p,
+                  options.windows,
+                  sunDir,
+                  Ebn,
+                  options.skylights ?? [],
+                  normal
+                )
+              : 0;
+          return eSky + eSun;
+        },
+      },
     }
   );
 
@@ -767,7 +917,7 @@ function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
  * Official daylight through vertical windows onto a rectangular workplane grid.
  * Overcast: DF + design 10000 lx (DF includes ERC + IRC). Clear/intermediate: sky vault +
  * direct sun + ERC + IRC; no DF. Direct through glazing applies simple exterior overhang/fin/reveal shading; ERC is simplified
- * unobstructed-ground reflection into windows; IRC is the existing indoor bounce boost.
+ * unobstructed-ground reflection into windows; IRC is daylight-driven enclosure radiosity.
  */
 export function calculateDaylight(options: DaylightCalcOptions): DaylightResults {
   const skyType: OfficialSkyType = options.skyType ?? "cie_overcast";

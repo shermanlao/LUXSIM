@@ -2,8 +2,8 @@ import type { RoomSpec } from "./types";
 
 /**
  * Uniform box-room workplane boost (area-weighted mean ρ + bounce decay).
- * Still used by daylight IRC and as a legacy helper. Electric workplane
- * interreflection now uses enclosure radiosity in radiosity.ts instead.
+ * Legacy helper only: daylight IRC and electric interreflection now use
+ * enclosure radiosity in radiosity.ts instead.
  * Design-assist only — not a full radiosity mesh.
  */
 export function interreflectedWorkplaneBoost(

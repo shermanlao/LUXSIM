@@ -5,10 +5,9 @@
  * extruded polygon. Design-assist only — not a certified radiosity kernel,
  * not light exchange between rooms.
  *
- * Electric workplane, automatic wall / user vertical calc surfaces, and
- * ceiling calc surfaces gather from this one enclosure mesh. Daylight IRC and
- * tilted calc surfaces still use the older uniform boost helpers in
- * interreflect.ts.
+ * The electric workplane, automatic wall / user vertical calc surfaces,
+ * ceiling and tilted calc surfaces, and daylight IRC (workplane) all use
+ * this one enclosure mesh. No light exchange between rooms.
  */
 import { totalDirectIlluminance } from "./direct";
 import type { LuminaireInstance, RoomSpec } from "./types";
@@ -592,9 +591,73 @@ export function solveEnclosureRadiosity(input: {
   if (!patches.length) return null;
 
   const eDirect = patches.map((p) => sampleDirectOnPatch(p, luminaires));
+  return solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
+}
+
+function solveEnclosureFromPatchDirect(
+  polygon: PlanPoint[],
+  patches: RadiosityPatch[],
+  eDirect: number[],
+  bounces: number
+): EnclosureRadiosity {
   const F = buildFormFactorMatrix(patches, polygon);
   const B = solvePatchRadiosity(patches, F, eDirect, bounces);
   return { polygon, patches, B };
+}
+
+/** Same multi-sample offsets as the electric patch direct (centroid + 4 in-plane). */
+function patchSamplePoints(patch: RadiosityPatch): Vec3[] {
+  const offsets: Array<[number, number]> = [
+    [0, 0],
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  return offsets.slice(0, RADIOSITY_DIRECT_SAMPLES).map(([su, sv]) => ({
+    x: patch.centroid.x + su * patch.halfU * patch.uDir.x + sv * patch.halfV * patch.vDir.x,
+    y: patch.centroid.y + su * patch.halfU * patch.uDir.y + sv * patch.halfV * patch.vDir.y,
+    z: patch.centroid.z + su * patch.halfU * patch.uDir.z + sv * patch.halfV * patch.vDir.z,
+  }));
+}
+
+/**
+ * Solve the same enclosure radiosity mesh driven by an external direct source
+ * (daylight IRC) instead of luminaires.
+ *
+ * `patchDirect(point, patchNormal)` returns the direct illuminance (lux) of
+ * that source at `point` on a surface with the given inward normal. Each patch
+ * averages it over the same sample offsets as the electric patch direct.
+ * Patches, form factors, and the bounce solve are identical to the electric
+ * enclosure. Returns null when every reflectance is 0 or no patches exist.
+ */
+export function solveEnclosureRadiosityFromDirect(input: {
+  room: RoomSpec;
+  bounces: number;
+  polygon?: PlanPoint[] | null;
+  patchDirect: (point: Vec3, normal: Vec3) => number;
+}): EnclosureRadiosity | null {
+  const { room, bounces } = input;
+  const allRhoZero =
+    clamp01(room.reflectance.floor) <= 0 &&
+    clamp01(room.reflectance.ceiling) <= 0 &&
+    clamp01(room.reflectance.walls) <= 0;
+  if (allRhoZero) return null;
+
+  const polygon = resolveRoomPolygon(room, input.polygon);
+  const patches = buildEnclosurePatches(room, polygon);
+  if (!patches.length) return null;
+
+  const eDirect = patches.map((p) => {
+    const pts = patchSamplePoints(p);
+    let sum = 0;
+    for (const q of pts) {
+      const e = input.patchDirect(q, p.normal);
+      if (Number.isFinite(e) && e > 0) sum += e;
+    }
+    return pts.length ? sum / pts.length : 0;
+  });
+  return solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
 }
 
 export interface CalcSurfaceReceiver {

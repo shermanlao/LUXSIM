@@ -192,6 +192,12 @@ export interface DaylightCalcOptions {
    * Exterior samples are zeroed and excluded from the summary mean.
    */
   pointInside?: (localX: number, localY: number) => boolean;
+  /**
+   * Optional floor polygon in the same AABB-local frame as the windows
+   * (world XY minus room AABB min), used by daylight IRC enclosure radiosity.
+   * When omitted, the rectangle [0, width] × [0, depth] is used.
+   */
+  polygon?: Array<{ x: number; y: number }>;
 }
 
 export interface DaylightResults {
@@ -242,9 +248,12 @@ export interface DaylightResults {
       | "direct_sky_sun_irc_erc_cie_intermediate";
     calculatedAt: string;
     disclaimer: string;
-    /** True when the simplified IRC boost was added to direct daylight. */
+    /** True when the daylight IRC (enclosure radiosity) was added to direct daylight. */
     includesIrc?: boolean;
-    /** Uniform workplane IRC boost (lux) added to every interior sample; 0 when IRC off or zero reflectance. */
+    /**
+     * Mean daylight IRC (lux) over interior workplane samples. IRC is per-point
+     * enclosure radiosity and varies across the workplane; 0 when IRC off or zero reflectance.
+     */
     ircBoostLux?: number;
     /** True when the simplified ERC path ran (even if ρ_g = 0 yielded a zero boost). */
     includesErc?: boolean;
