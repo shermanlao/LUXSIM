@@ -77,6 +77,12 @@ import {
   officialConstantIlluminanceControlForRoom,
   officialRoomDaylightDependencyFactor,
   officialRoomWithDaylightDependencyFactor,
+  officialRoomControlStandbyPowerDensity,
+  officialRoomEmergencyChargingPowerDensity,
+  officialRoomWithControlStandbyPowerDensity,
+  officialRoomWithEmergencyChargingPowerDensity,
+  parseOfficialRoomParasiticPowerDensityInput,
+  officialEnergySettingsForRoomParasitic,
   parseOfficialRoomDaylightDependencyFactorInput,
   officialDaylightDependencyFactorSourceForRoom,
   officialRoomsHaveDaylightDependencyFactorOverride,
@@ -8934,6 +8940,89 @@ export function BuildingEditor({
                   }}
                   data-energy-emergency-charging-power=""
                 />
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-parasitic-power-group="">
+                    <label className="label" htmlFor="officialRoomControlStandbyPowerDensity">
+                      {tx("Room control standby power Pci (W/m²) / 房間控制待機功率 Pci（W／m²）")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomControlStandbyPowerDensity"
+                      className="input"
+                      step={0.01}
+                      min={0}
+                      max={MAX_PARASITIC_POWER_DENSITY}
+                      inputMode="decimal"
+                      placeholder={tx("Use project / 使用專案")}
+                      value={officialRoomControlStandbyPowerDensity(activeRoom)}
+                      parse={(raw) => parseOfficialRoomParasiticPowerDensityInput(raw)}
+                      onCommit={(controlStandbyPowerDensity) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithControlStandbyPowerDensity(r, controlStandbyPowerDensity)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-control-standby-power=""
+                    />
+                    <label className="label" htmlFor="officialRoomEmergencyChargingPowerDensity">
+                      {tx(
+                        "Room emergency charging power Pem (W/m²) / 房間應急充電功率 Pem（W／m²）"
+                      )} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomEmergencyChargingPowerDensity"
+                      className="input"
+                      step={0.01}
+                      min={0}
+                      max={MAX_PARASITIC_POWER_DENSITY}
+                      inputMode="decimal"
+                      placeholder={tx("Use project / 使用專案")}
+                      value={officialRoomEmergencyChargingPowerDensity(activeRoom)}
+                      parse={(raw) => parseOfficialRoomParasiticPowerDensityInput(raw)}
+                      onCommit={(emergencyChargingPowerDensity) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithEmergencyChargingPowerDensity(r, emergencyChargingPowerDensity)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-emergency-charging-power=""
+                    />
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-parasitic-power-status="">
+                      {(() => {
+                        const rs = officialEnergySettingsForRoomParasitic(energySettings, activeRoom);
+                        const info = officialParasiticEnergy(rs, 0);
+                        const roomPci = officialRoomControlStandbyPowerDensity(activeRoom);
+                        const roomPem = officialRoomEmergencyChargingPowerDensity(activeRoom);
+                        const pci = info.controlStandbyPowerDensity.toFixed(2);
+                        const pem = info.emergencyChargingPowerDensity.toFixed(2);
+                        const pciSrc =
+                          roomPci != null ? tx("room Pci / 房間 Pci") : tx("project Pci / 專案 Pci");
+                        const pemSrc =
+                          roomPem != null ? tx("room Pem / 房間 Pem") : tx("project Pem / 專案 Pem");
+                        const roomHours = officialRoomAnnualOperatingHours(activeRoom);
+                        const tp = formatOfficialOperatingHours(info.parasiticHours);
+                        return tx(
+                          `This room uses Pci ${pci} W/m² (${pciSrc}) and Pem ${pem} W/m² (${pemSrc}); parasitic hours tp = ${tp} h/a${
+                            roomHours != null ? " (room hours)" : ""
+                          }. Room parasitic energy = (Pci + Pem) × room floor area × tp ÷ 1000 (kWh/a). When any room sets a room Pci or Pem, storey and project parasitic energy are the sum of the room parasitic energies. Clear a field to use the project value. / 本房間使用 Pci ${pci} W／m²（${pciSrc}）、Pem ${pem} W／m²（${pemSrc}）；寄生時數 tp＝${tp} 小時／年${
+                            roomHours != null ? "（房間時數）" : ""
+                          }。房間寄生能耗＝（Pci＋Pem）×房間樓面面積×tp÷1000（kWh／年）。任何房間設定了房間 Pci 或 Pem 時，樓層與專案寄生能耗為各房間寄生能耗之和。清空欄位即使用專案值。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
                 <p className="text-[10px] text-[var(--muted)]" data-energy-parasitic-status="">
                   {tx(
                     `Defaults Pci 0, Pem 0 W/m² (range 0–${MAX_PARASITIC_POWER_DENSITY}). Parasitic hours tp = 8760 − annual operating hours = ${formatOfficialOperatingHours(parasiticInfo.parasiticHours)} h/a. Parasitic energy = (Pci + Pem) × floor area × tp ÷ 1000 (kWh/a), added to annual lighting energy and simplified LENI when greater than 0. / 預設 Pci 0、Pem 0 W／m²（範圍 0–${MAX_PARASITIC_POWER_DENSITY}）。寄生時數 tp＝8760 − 年運行時數＝${formatOfficialOperatingHours(parasiticInfo.parasiticHours)} 小時／年。寄生能耗＝（Pci＋Pem）×樓面面積×tp÷1000（kWh／年），大於 0 時加入年照明能耗與簡化 LENI。`

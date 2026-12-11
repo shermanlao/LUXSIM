@@ -14,6 +14,8 @@ import {
   officialResolveDaylightDependencyForRoom,
   officialRoomAnnualOperatingHours,
   officialRoomConstantIlluminanceControl,
+  officialRoomHasParasiticPowerOverride,
+  officialEnergySettingsForRoomParasitic,
   type OfficialLightingEnergyMetrics,
 } from "./official-energy";
 import { enrichSummaryWithPolygonArea } from "./report-model";
@@ -31,6 +33,12 @@ export type OfficialRoomEnergyTableRow = {
   constantIlluminanceFactor: number;
   daylightDependencyFactor: number;
   parasiticEnergyKwh: number | null;
+  /** True when the room stores a room Pci or a room Pem. */
+  roomParasiticPower?: boolean;
+  /** Effective room Pci (W/m²), shown in the † footnote when roomParasiticPower. */
+  pci?: number;
+  /** Effective room Pem (W/m²), shown in the † footnote when roomParasiticPower. */
+  pem?: number;
   annualEnergyKwh: number | null;
   leni: number | null;
   isTotal: boolean;
@@ -43,6 +51,8 @@ export type OfficialStoreyRoomEnergyTable = {
   rows: OfficialRoomEnergyTableRow[];
   /** Any room row uses room annual operating hours (for the * footnote). */
   hasRoomHoursMark: boolean;
+  /** Any room row stores a room Pci / Pem (for the † footnote). */
+  hasRoomParasiticPowerMark?: boolean;
 };
 
 function factorText(v: number): string {
@@ -87,6 +97,27 @@ export function reportRoomEnergyTableHoursFootnote(lang: ReportLang | undefined)
     lang,
     "* Room annual operating hours",
     "* 房間年運行時數"
+  );
+}
+
+/** Footnote when any room parasitic cell is marked with †. */
+export function reportRoomEnergyTableParasiticFootnote(
+  lang: ReportLang | undefined,
+  rows: OfficialRoomEnergyTableRow[]
+): string {
+  const parts = rows
+    .filter((r) => !r.isTotal && r.roomParasiticPower)
+    .map((r) => {
+      const name = r.roomName.trim() || reportText(lang, "Room", "房間");
+      const pci = (r.pci ?? 0).toFixed(2);
+      const pem = (r.pem ?? 0).toFixed(2);
+      return `${name} Pci ${pci} · Pem ${pem} W/m²`;
+    });
+  const list = parts.join(lang === "zh" ? "；" : "; ");
+  return reportText(
+    lang,
+    `† Room parasitic power (room Pci / Pem): ${list}`,
+    `† 房間寄生功率（房間 Pci／Pem）：${list}`
   );
 }
 
@@ -165,7 +196,8 @@ export function reportRoomEnergyTableCellValues(
     fd,
   ];
   if (includeParasitic) {
-    base.push(energyText(row.parasiticEnergyKwh));
+    const par = energyText(row.parasiticEnergyKwh);
+    base.push(!row.isTotal && row.roomParasiticPower ? `${par}†` : par);
   }
   base.push(energyText(row.annualEnergyKwh), leniText(row.leni));
   return base;
@@ -204,6 +236,10 @@ function roomEnergyMetricsForTable(
     energy.parasiticInUse === true && (energy.parasiticEnergyKwh ?? 0) > 0
       ? energy.parasiticEnergyKwh ?? 0
       : null;
+  const roomParasiticPower = officialRoomHasParasiticPowerOverride(room);
+  const roomParasiticSettings = roomParasiticPower
+    ? officialEnergySettingsForRoomParasitic(energySettings, room)
+    : null;
   return {
     roomName: room.name || "",
     areaM2: summary.areaM2,
@@ -214,6 +250,13 @@ function roomEnergyMetricsForTable(
     constantIlluminanceFactor: energy.constantIlluminanceFactor,
     daylightDependencyFactor: energy.daylightDependencyFactor,
     parasiticEnergyKwh: parasitic,
+    ...(roomParasiticPower && roomParasiticSettings
+      ? {
+          roomParasiticPower: true,
+          pci: roomParasiticSettings.controlStandbyPowerDensity ?? 0,
+          pem: roomParasiticSettings.emergencyChargingPowerDensity ?? 0,
+        }
+      : {}),
     annualEnergyKwh: energy.annualEnergyKwh,
     leni: energy.leni,
     isTotal: false,
@@ -248,9 +291,10 @@ export function buildOfficialStoreyRoomEnergyTables(
     }
     if (!roomRows.length) continue;
 
-    const includeParasitic = roomRows.some(
-      (r) => r.parasiticEnergyKwh != null && r.parasiticEnergyKwh > 0
-    );
+    const hasRoomParasiticPowerMark = roomRows.some((r) => r.roomParasiticPower);
+    const includeParasitic =
+      roomRows.some((r) => r.parasiticEnergyKwh != null && r.parasiticEnergyKwh > 0) ||
+      hasRoomParasiticPowerMark;
     const storeyAgg = aggregateStoreyResults(scene.rooms, results, storey.id, {
       settings: energySettings,
       lightingStandardId: scene.ui?.lightingStandard,
@@ -300,6 +344,7 @@ export function buildOfficialStoreyRoomEnergyTables(
       includeParasitic,
       rows: [...roomRows, totalRow],
       hasRoomHoursMark: roomRows.some((r) => r.roomHours),
+      hasRoomParasiticPowerMark,
     });
   }
   return tables;

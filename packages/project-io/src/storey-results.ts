@@ -18,6 +18,7 @@ import {
   officialEnergySettingsForRoom,
   officialRoomsHaveEnergyOverride,
   officialRoomsHaveAnnualOperatingHoursOverride,
+  officialRoomsHaveParasiticPowerOverride,
   officialRoomsHaveConstantIlluminanceControlOverride,
   officialRoomDaylightDependencyFactor,
   officialRoomsHaveDaylightDependencyFactorOverride,
@@ -142,6 +143,13 @@ export function aggregateStoreyResults(
   const roomHoursOverride = energy
     ? officialRoomsHaveAnnualOperatingHoursOverride(parts.map((p) => p.room))
     : false;
+  // Room Pci / Pem on this storey: parasitic per room with each room's own densities.
+  const roomParasiticPowerOverride = energy
+    ? officialRoomsHaveParasiticPowerOverride(parts.map((p) => p.room))
+    : false;
+  const perRoomParasitic = roomHoursOverride || roomParasiticPowerOverride;
+  // Project parasitic set, or a room on this storey sets its own Pci / Pem.
+  const parasiticMaybe = parasiticSet || roomParasiticPowerOverride;
   let roomParasiticSum = 0;
   let unadjustedSum = 0;
 
@@ -155,7 +163,7 @@ export function aggregateStoreyResults(
     let fcPlainSum = 0;
     for (const p of parts) {
       const watts = p.summary.totalWatts;
-      if (roomHoursOverride) {
+      if (perRoomParasitic) {
         roomParasiticSum += officialParasiticEnergyForRoom(
           p.room,
           { summary: { ...p.summary, areaM2: p.area } },
@@ -248,7 +256,7 @@ export function aggregateStoreyResults(
       annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
   }
   let storeyEnergyMetrics: OfficialLightingEnergyMetrics | null = null;
-  if (energy && parasiticSet && roomHoursOverride) {
+  if (energy && parasiticMaybe && perRoomParasitic) {
     // Rooms with their own hours can have different parasitic hours: sum per room.
     const withParasitic = officialApplySummedParasiticEnergy(
       {
@@ -260,17 +268,20 @@ export function aggregateStoreyResults(
         occupancyFactor,
         constantIlluminanceFactor,
         daylightDependencyFactor,
-        ...(totalWatts > 0 ? { unadjustedOperatingEnergyKwh: unadjustedSum } : {}),
+        // Only room annual hours change the unadjusted operating energy; with only room
+        // Pci / Pem the unadjusted energy stays installed power × project hours / 1000.
+        ...(roomHoursOverride && totalWatts > 0 ? { unadjustedOperatingEnergyKwh: unadjustedSum } : {}),
       },
       energy,
       roomParasiticSum,
-      areaM2
+      areaM2,
+      roomParasiticPowerOverride
     );
     annualEnergyKwh = withParasitic.annualEnergyKwh;
     leni = withParasitic.leni;
     storeyParasitic = withParasitic;
     storeyEnergyMetrics = withParasitic;
-  } else if (energy && parasiticSet) {
+  } else if (energy && parasiticMaybe) {
     // Rooms were summed with area 0 (operating energy only); add the storey parasitic once.
     const withParasitic = officialApplyParasiticEnergy(
       {

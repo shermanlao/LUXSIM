@@ -490,6 +490,18 @@ export interface OfficialRoomEnergyOverrides {
    * instead of the project Fd fallback.
    */
   daylightDependencyFactor?: number;
+  /**
+   * Optional room control standby power density Pci (W/m², 0–100). Stored only
+   * when set. When set, this room's parasitic energy uses this Pci instead of the
+   * project Pci (scene.energy.controlStandbyPowerDensity).
+   */
+  controlStandbyPowerDensity?: number;
+  /**
+   * Optional room emergency-lighting charging power density Pem (W/m², 0–100).
+   * Stored only when set. When set, this room's parasitic energy uses this Pem
+   * instead of the project Pem (scene.energy.emergencyChargingPowerDensity).
+   */
+  emergencyChargingPowerDensity?: number;
 }
 
 export interface Underlay {

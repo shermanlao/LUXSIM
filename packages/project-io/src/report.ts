@@ -16,6 +16,9 @@ import {
   officialRoomsHaveAbsenceFactorOverride,
   officialRoomAnnualOperatingHours,
   officialRoomsHaveAnnualOperatingHoursOverride,
+  officialRoomsHaveParasiticPowerOverride,
+  officialRoomParasiticPowerReportLines,
+  officialParasiticPowerScopeReportLines,
   officialRoomOperatingHoursReportText,
   officialOperatingHoursScopeReportText,
   officialOperatingHoursScopeSummary,
@@ -134,6 +137,7 @@ import {
 import { attachReportTextLog } from "./report-text-log";
 import {
   buildOfficialStoreyRoomEnergyTables,
+  reportRoomEnergyTableParasiticFootnote,
   reportRoomEnergyProjectTotalLine,
   reportRoomEnergyTableCellValues,
   reportRoomEnergyTableColumns,
@@ -978,9 +982,17 @@ class ReportPdfBuilder {
       annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
       leni: formatLeni(energy.leni),
       energyBreakdownLines: officialEnergyBreakdownReportLines(energy, lang),
-      parasiticLines: officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms)
-        ? officialRoomHoursParasiticReportLines(energy, energySettings, lang)
-        : officialParasiticEnergyReportLines(energy, energySettings, totalArea, lang),
+      parasiticLines: officialRoomsHaveParasiticPowerOverride(scene.rooms)
+        ? officialParasiticPowerScopeReportLines(
+            energy,
+            energySettings,
+            scene.rooms,
+            lang,
+            officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms)
+          ) ?? []
+        : officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms)
+          ? officialRoomHoursParasiticReportLines(energy, energySettings, lang)
+          : officialParasiticEnergyReportLines(energy, energySettings, totalArea, lang),
       totalFlux: totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : null,
       efficacy: totals.efficacy != null ? `${totals.efficacy.toFixed(1)} lm/W` : null,
     });
@@ -1023,20 +1035,32 @@ class ReportPdfBuilder {
             lang
           ),
           parasiticLines: storeyAgg.parasiticMetrics
-            ? officialRoomsHaveAnnualOperatingHoursOverride(
+            ? officialRoomsHaveParasiticPowerOverride(
                 scene.rooms.filter((room) => room.storeyId === storey.id)
               )
-              ? officialRoomHoursParasiticReportLines(
+              ? officialParasiticPowerScopeReportLines(
                   storeyAgg.parasiticMetrics,
                   energySettings,
-                  lang
+                  scene.rooms.filter((room) => room.storeyId === storey.id),
+                  lang,
+                  officialRoomsHaveAnnualOperatingHoursOverride(
+                    scene.rooms.filter((room) => room.storeyId === storey.id)
+                  )
+                ) ?? []
+              : officialRoomsHaveAnnualOperatingHoursOverride(
+                  scene.rooms.filter((room) => room.storeyId === storey.id)
                 )
-              : officialParasiticEnergyReportLines(
-                  storeyAgg.parasiticMetrics,
-                  energySettings,
-                  summary.areaM2,
-                  lang
-                )
+                ? officialRoomHoursParasiticReportLines(
+                    storeyAgg.parasiticMetrics,
+                    energySettings,
+                    lang
+                  )
+                : officialParasiticEnergyReportLines(
+                    storeyAgg.parasiticMetrics,
+                    energySettings,
+                    summary.areaM2,
+                    lang
+                  )
             : [],
           operatingHoursLines: (() => {
             const storeyRooms = scene.rooms.filter((room) => room.storeyId === storey.id);
@@ -1176,7 +1200,19 @@ class ReportPdfBuilder {
           setReportRgb(this.doc, "text", INK);
           this.font("normal", TYPE.body);
           y += 7;
-        } else {
+        }
+        if (table.hasRoomParasiticPowerMark) {
+          y = this.ensureY(y, 8, this.chrome("projectSummary"));
+          this.font("normal", TYPE.caption);
+          setReportRgb(this.doc, "text", MUTED);
+          const note = reportRoomEnergyTableParasiticFootnote(lang, table.rows);
+          const noteLines = this.doc.splitTextToSize(note, this.contentWidth()) as string[];
+          this.doc.text(noteLines, MARGIN, y + 2);
+          setReportRgb(this.doc, "text", INK);
+          this.font("normal", TYPE.body);
+          y += 3 + 4 * noteLines.length;
+        }
+        if (!table.hasRoomHoursMark && !table.hasRoomParasiticPowerMark) {
           y += 4;
         }
       }
@@ -1901,14 +1937,16 @@ class ReportPdfBuilder {
           annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
           leni: formatLeni(energy.leni),
           energyBreakdownLines: officialEnergyBreakdownReportLines(energy, lang),
-          parasiticLines: officialParasiticEnergyReportLines(
-            energy,
-            officialRoomAnnualOperatingHours(room) != null
-              ? officialEnergySettingsForRoomHours(energySettings, room)
-              : energySettings,
-            summary.areaM2,
-            lang
-          ),
+          parasiticLines:
+            officialRoomParasiticPowerReportLines(energy, energySettings, room, summary.areaM2, lang) ??
+            officialParasiticEnergyReportLines(
+              energy,
+              officialRoomAnnualOperatingHours(room) != null
+                ? officialEnergySettingsForRoomHours(energySettings, room)
+                : energySettings,
+              summary.areaM2,
+              lang
+            ),
           ugr: summary.ugr != null ? summary.ugr.toFixed(1) : undefined,
         })
       );

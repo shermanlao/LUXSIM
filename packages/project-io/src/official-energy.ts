@@ -549,7 +549,8 @@ export function officialRoomsHaveEnergyOverride(
     officialRoomsHaveDaylightControlTypeOverride(rooms) ||
     officialRoomsHaveOccupancyControlTypeOverride(rooms) ||
     officialRoomsHaveConstantIlluminanceControlOverride(rooms) ||
-    officialRoomsHaveDaylightDependencyFactorOverride(rooms)
+    officialRoomsHaveDaylightDependencyFactorOverride(rooms) ||
+    officialRoomsHaveParasiticPowerOverride(rooms)
   );
 }
 
@@ -837,7 +838,16 @@ export function officialEnergySettingsForRoom(
   const roomOccupancy = officialRoomOccupancyControlType(room);
   const withOccupancy =
     roomOccupancy == null ? withControl : { ...withControl, occupancyControlType: roomOccupancy };
-  return officialEnergySettingsForRoomHours(withOccupancy, room);
+  const withHours = officialEnergySettingsForRoomHours(withOccupancy, room);
+  // Room Pci / Pem affect parasitic energy only (not the operating energy factors).
+  const pci = officialRoomControlStandbyPowerDensity(room);
+  const pem = officialRoomEmergencyChargingPowerDensity(room);
+  if (pci == null && pem == null) return withHours;
+  return {
+    ...(withHours === withOccupancy ? { ...officialNormalizeEnergySettings(withHours) } : withHours),
+    ...(pci != null ? { controlStandbyPowerDensity: pci } : {}),
+    ...(pem != null ? { emergencyChargingPowerDensity: pem } : {}),
+  };
 }
 
 /** True when any of the rooms stores a room FA override. */
@@ -3370,6 +3380,9 @@ export function officialProjectLightingEnergyMetrics(
   const roomOverride = officialRoomsHaveEnergyOverride(scene.rooms);
   const roomHoursOverride = officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms);
   const roomFcOverride = officialRoomsHaveConstantIlluminanceControlOverride(scene.rooms);
+  // Room Pci / Pem: parasitic per room with each room's own densities (and tp).
+  const roomParasiticPowerOverride = officialRoomsHaveParasiticPowerOverride(scene.rooms);
+  const perRoomParasitic = roomHoursOverride || roomParasiticPowerOverride;
   if (!energy.automaticDaylightDimming && !fcOn && !roomOverride) {
     return officialLightingEnergyMetricsForSettings(
       totalWattsFallback,
@@ -3392,7 +3405,7 @@ export function officialProjectLightingEnergyMetrics(
     const calc = results.byRoomId[room.id];
     if (!calc) {
       // Not calculated: no operating energy, but its floor area still has parasitic energy.
-      if (roomHoursOverride) {
+      if (perRoomParasitic) {
         roomParasiticSum += officialParasiticEnergyForRoom(room, null, energy);
       }
       continue;
@@ -3401,9 +3414,9 @@ export function officialProjectLightingEnergyMetrics(
       typeof calc.summary.totalWatts === "number" && Number.isFinite(calc.summary.totalWatts)
         ? Math.max(0, calc.summary.totalWatts)
         : 0;
-    if (watts <= 0 && !roomHoursOverride) continue;
+    if (watts <= 0 && !perRoomParasitic) continue;
     if (watts > 0) anyRoom = true;
-    if (roomHoursOverride) {
+    if (perRoomParasitic) {
       // Per-room parasitic: each room's floor area × its own tp (room hours when set).
       roomParasiticSum += officialParasiticEnergyForRoom(room, calc, energy);
     }
@@ -3444,7 +3457,7 @@ export function officialProjectLightingEnergyMetrics(
       energy,
       energy.daylightDependencyFactor
     );
-    if (!roomHoursOverride) return fallback;
+    if (!perRoomParasitic) return fallback;
     // Room hours set but no calculated room power: operating energy as above (project
     // hours), parasitic per room from each room's floor area and its own tp.
     const operatingOnly: OfficialLightingEnergyMetrics = { ...fallback };
@@ -3458,7 +3471,13 @@ export function officialProjectLightingEnergyMetrics(
       delete operatingOnly.parasiticEnergyKwh;
       delete operatingOnly.parasiticInUse;
     }
-    return officialApplySummedParasiticEnergy(operatingOnly, energy, roomParasiticSum, totalAreaM2);
+    return officialApplySummedParasiticEnergy(
+      operatingOnly,
+      energy,
+      roomParasiticSum,
+      totalAreaM2,
+      roomParasiticPowerOverride
+    );
   }
 
   const area =
@@ -3499,12 +3518,172 @@ export function officialProjectLightingEnergyMetrics(
       ? { unadjustedOperatingEnergyKwh: unadjustedSum }
       : {}),
   };
-  if (roomHoursOverride) {
-    // Rooms with their own hours can have different parasitic hours: sum per room.
-    return officialApplySummedParasiticEnergy(operating, energy, roomParasiticSum, totalAreaM2);
+  if (perRoomParasitic) {
+    // Rooms with their own hours can have different parasitic hours, and rooms with
+    // their own Pci / Pem different densities: sum per room.
+    return officialApplySummedParasiticEnergy(
+      operating,
+      energy,
+      roomParasiticSum,
+      totalAreaM2,
+      roomParasiticPowerOverride
+    );
   }
   // Rooms above were summed with area 0 (operating energy only); add project parasitic once.
   return officialApplyParasiticEnergy(operating, energy, totalAreaM2);
+}
+
+function officialRoomParasiticDensity(room: OfficialRoomEnergyLike, key: "controlStandbyPowerDensity" | "emergencyChargingPowerDensity"): number | null {
+  const energy = room?.energy;
+  if (!energy || typeof energy !== "object") return null;
+  const raw = (energy as Record<string, unknown>)[key];
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "string" && raw.trim() === "") return null;
+  if (typeof raw !== "number" && typeof raw !== "string") return null;
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(MAX_PARASITIC_POWER_DENSITY, Math.max(MIN_PARASITIC_POWER_DENSITY, n));
+}
+
+/**
+ * Optional stored room control standby power density Pci (0–100 W/m²) from
+ * room.energy.controlStandbyPowerDensity, or null when the room has no override
+ * ("Use project"). A missing, blank, or non-numeric room value is "not set".
+ */
+export function officialRoomControlStandbyPowerDensity(room: OfficialRoomEnergyLike): number | null {
+  return officialRoomParasiticDensity(room, "controlStandbyPowerDensity");
+}
+
+/**
+ * Optional stored room emergency-lighting charging power density Pem (0–100 W/m²)
+ * from room.energy.emergencyChargingPowerDensity, or null when not set.
+ */
+export function officialRoomEmergencyChargingPowerDensity(room: OfficialRoomEnergyLike): number | null {
+  return officialRoomParasiticDensity(room, "emergencyChargingPowerDensity");
+}
+
+/**
+ * Optional room Pci / Pem field parse for the editor: blank / in-progress sign →
+ * null (not set, clears the room value); typed negatives → 0; otherwise clamp 0–100.
+ * Non-numeric text → null (not set).
+ */
+export function parseOfficialRoomParasiticPowerDensityInput(raw: unknown): number | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (trimmed === "" || trimmed === "-" || trimmed === "+") return null;
+    if (/^-/.test(trimmed)) return MIN_PARASITIC_POWER_DENSITY;
+    if (!Number.isFinite(Number(trimmed))) return null;
+  }
+  if (typeof raw === "number" && Number.isFinite(raw) && raw < 0) {
+    return MIN_PARASITIC_POWER_DENSITY;
+  }
+  return officialRoomParasiticDensity(
+    { energy: { controlStandbyPowerDensity: raw as number } },
+    "controlStandbyPowerDensity"
+  );
+}
+
+function officialRoomWithParasiticDensity<T extends { energy?: OfficialRoomEnergyOverrides }>(
+  room: T,
+  key: "controlStandbyPowerDensity" | "emergencyChargingPowerDensity",
+  value: number | null
+): T {
+  const next = value == null ? null : officialRoomParasiticDensity({ energy: { [key]: value } }, key);
+  const { energy: oldEnergy, ...rest } = room;
+  const old = (oldEnergy ?? {}) as Record<string, unknown>;
+  const energyRest: Record<string, unknown> = { ...old };
+  delete energyRest[key];
+  if (next == null) {
+    if (Object.keys(energyRest).length === 0) return rest as T;
+    return { ...(rest as T), energy: energyRest as OfficialRoomEnergyOverrides };
+  }
+  return { ...(rest as T), energy: { ...energyRest, [key]: next } as OfficialRoomEnergyOverrides };
+}
+
+/** Store a room Pci override (clamped 0–100) on the room, or remove it when null ("Use project"). */
+export function officialRoomWithControlStandbyPowerDensity<
+  T extends { energy?: OfficialRoomEnergyOverrides },
+>(room: T, controlStandbyPowerDensity: number | null): T {
+  return officialRoomWithParasiticDensity(room, "controlStandbyPowerDensity", controlStandbyPowerDensity);
+}
+
+/** Store a room Pem override (clamped 0–100) on the room, or remove it when null ("Use project"). */
+export function officialRoomWithEmergencyChargingPowerDensity<
+  T extends { energy?: OfficialRoomEnergyOverrides },
+>(room: T, emergencyChargingPowerDensity: number | null): T {
+  return officialRoomWithParasiticDensity(room, "emergencyChargingPowerDensity", emergencyChargingPowerDensity);
+}
+
+/** True when the room stores a room Pci or a room Pem. */
+export function officialRoomHasParasiticPowerOverride(room: OfficialRoomEnergyLike): boolean {
+  return (
+    officialRoomControlStandbyPowerDensity(room) != null ||
+    officialRoomEmergencyChargingPowerDensity(room) != null
+  );
+}
+
+/** True when any of the rooms stores a room Pci or a room Pem override. */
+export function officialRoomsHaveParasiticPowerOverride(
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined
+): boolean {
+  return !!rooms && rooms.some((room) => officialRoomHasParasiticPowerOverride(room));
+}
+
+/**
+ * Settings used for one room's parasitic energy: the room's Pci when set, otherwise
+ * the project Pci; the same for Pem; plus the room's annual hours when set. Rooms
+ * without room Pci / Pem get the hours-adjusted settings unchanged.
+ */
+export function officialEnergySettingsForRoomParasitic(
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike
+): OfficialEnergySettings {
+  const withHours = officialEnergySettingsForRoomHours(settings, room);
+  const pci = officialRoomControlStandbyPowerDensity(room);
+  const pem = officialRoomEmergencyChargingPowerDensity(room);
+  if (pci == null && pem == null) return withHours;
+  const base = withHours === settings ? officialNormalizeEnergySettings(settings) : withHours;
+  return {
+    ...base,
+    ...(pci != null ? { controlStandbyPowerDensity: pci } : {}),
+    ...(pem != null ? { emergencyChargingPowerDensity: pem } : {}),
+  };
+}
+
+export type OfficialParasiticPowerScopeSummary = {
+  /** True when at least one room in the scope stores a room Pci or Pem. */
+  hasRoomOverride: boolean;
+  /** True when the rooms in the scope do not all use the same effective Pci + Pem pair. */
+  differs: boolean;
+  /** Effective Pci shared by every room; null when they differ or there are no rooms. */
+  sharedControlStandbyPowerDensity: number | null;
+  /** Effective Pem shared by every room; null when they differ or there are no rooms. */
+  sharedEmergencyChargingPowerDensity: number | null;
+};
+
+/** Effective Pci / Pem across the rooms of a storey or project, for display. */
+export function officialParasiticPowerScopeSummary(
+  settings: OfficialEnergySettings,
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined
+): OfficialParasiticPowerScopeSummary {
+  const energy = officialNormalizeEnergySettings(settings);
+  const list = rooms ?? [];
+  const hasRoomOverride = officialRoomsHaveParasiticPowerOverride(list);
+  const pairs = list.map((room) => ({
+    pci: officialRoomControlStandbyPowerDensity(room) ?? energy.controlStandbyPowerDensity ?? 0,
+    pem: officialRoomEmergencyChargingPowerDensity(room) ?? energy.emergencyChargingPowerDensity ?? 0,
+  }));
+  const first = pairs[0];
+  const same =
+    !!first &&
+    pairs.every((p) => Math.abs(p.pci - first.pci) < 1e-9 && Math.abs(p.pem - first.pem) < 1e-9);
+  return {
+    hasRoomOverride,
+    differs: hasRoomOverride && !same,
+    sharedControlStandbyPowerDensity: same && first ? first.pci : null,
+    sharedEmergencyChargingPowerDensity: same && first ? first.pem : null,
+  };
 }
 
 /**
@@ -3519,7 +3698,8 @@ export function officialParasiticEnergyForRoom(
   calc: Pick<CalcResults, "summary"> | null | undefined,
   settings: OfficialEnergySettings
 ): number {
-  const roomSettings = officialEnergySettingsForRoomHours(settings, room);
+  // Room Pci / Pem when set, otherwise the project densities; room hours when set.
+  const roomSettings = officialEnergySettingsForRoomParasitic(settings, room);
   const calcArea = calc?.summary?.areaM2;
   const area =
     typeof calcArea === "number" && Number.isFinite(calcArea) && calcArea > 0
@@ -3536,10 +3716,15 @@ export function officialApplySummedParasiticEnergy(
   metrics: OfficialLightingEnergyMetrics,
   settings: OfficialEnergySettings | null | undefined,
   parasiticEnergyKwh: number,
-  areaM2: number
+  areaM2: number,
+  /**
+   * True when some room stores a room Pci / Pem: the summed parasitic may then be
+   * > 0 even when the project Pci and Pem are 0.
+   */
+  roomParasiticPowerOverride = false
 ): OfficialLightingEnergyMetrics {
   if (!settings) return metrics;
-  if (!officialEnergyHasParasiticInputs(settings)) return metrics;
+  if (!roomParasiticPowerOverride && !officialEnergyHasParasiticInputs(settings)) return metrics;
   if (!(parasiticEnergyKwh > 0)) return metrics;
   const operating = metrics.annualEnergyKwh;
   const total = (operating ?? 0) + parasiticEnergyKwh;
@@ -3906,6 +4091,103 @@ export function officialParasiticEnergyReportLines(
     `Control standby power Pci: ${pci} W/m² · Emergency-lighting charging power Pem: ${pem} W/m²`,
     `Parasitic hours tp: 8760 − ${annual} = ${tp} h/a (hours outside lighting operation)`,
   ];
+}
+
+function formatParasiticDensity(v: number): string {
+  return v.toFixed(2);
+}
+
+/**
+ * Full PDF parasitic lines for one room when the room stores a room Pci or Pem.
+ * Null when the room has no room Pci / Pem (the lines stay as before).
+ */
+export function officialRoomParasiticPowerReportLines(
+  metrics: OfficialLightingEnergyMetrics,
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike,
+  areaM2: number,
+  lang: ReportLang | undefined
+): string[] | null {
+  const roomPci = officialRoomControlStandbyPowerDensity(room);
+  const roomPem = officialRoomEmergencyChargingPowerDensity(room);
+  if (roomPci == null && roomPem == null) return null;
+  const zh = lang === "zh";
+  const project = officialNormalizeEnergySettings(settings);
+  const roomSettings = officialEnergySettingsForRoomParasitic(settings, room);
+  const p = officialParasiticEnergy(roomSettings, areaM2);
+  const pci = formatParasiticDensity(p.controlStandbyPowerDensity);
+  const pem = formatParasiticDensity(p.emergencyChargingPowerDensity);
+  const projPci = formatParasiticDensity(project.controlStandbyPowerDensity ?? 0);
+  const projPem = formatParasiticDensity(project.emergencyChargingPowerDensity ?? 0);
+  const tp = formatOfficialOperatingHours(p.parasiticHours);
+  const annual = formatOfficialOperatingHours(p.annualOperatingHours);
+  const par = metrics.parasiticInUse === true && (metrics.parasiticEnergyKwh ?? 0) > 0
+    ? (metrics.parasiticEnergyKwh as number)
+    : 0;
+  const pciNote = roomPci != null
+    ? zh ? `（房間 Pci；專案 Pci ${projPci} 不適用於本房間）` : ` (room Pci; project Pci ${projPci} does not apply to this room)`
+    : zh ? "（專案 Pci）" : " (project Pci)";
+  const pemNote = roomPem != null
+    ? zh ? `（房間 Pem；專案 Pem ${projPem} 不適用於本房間）` : ` (room Pem; project Pem ${projPem} does not apply to this room)`
+    : zh ? "（專案 Pem）" : " (project Pem)";
+  if (zh) {
+    return [
+      `控制待機功率 Pci：${pci} W/m²${pciNote} · 應急照明充電功率 Pem：${pem} W/m²${pemNote}`,
+      `寄生時數 tp：8760 − ${annual} = ${tp} h/a（照明不運行的時間）`,
+      `房間寄生能耗：（Pci ＋ Pem）× 樓面面積 × tp ÷ 1000 ＝ ${par.toFixed(1)} kWh/a`,
+    ];
+  }
+  return [
+    `Control standby power Pci: ${pci} W/m²${pciNote} · Emergency-lighting charging power Pem: ${pem} W/m²${pemNote}`,
+    `Parasitic hours tp: 8760 − ${annual} = ${tp} h/a (hours outside lighting operation)`,
+    `Room parasitic energy: (Pci + Pem) × floor area × tp ÷ 1000 = ${par.toFixed(1)} kWh/a`,
+  ];
+}
+
+/**
+ * Full PDF parasitic lines for a storey / project total when some room in the scope
+ * stores a room Pci or Pem. Null when no room in the scope stores one.
+ */
+export function officialParasiticPowerScopeReportLines(
+  metrics: OfficialLightingEnergyMetrics,
+  settings: OfficialEnergySettings,
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined,
+  lang: ReportLang | undefined,
+  roomHoursInScope = false
+): string[] | null {
+  const summary = officialParasiticPowerScopeSummary(settings, rooms);
+  if (!summary.hasRoomOverride) return null;
+  if (metrics.parasiticInUse !== true || !((metrics.parasiticEnergyKwh ?? 0) > 0)) return [];
+  const zh = lang === "zh";
+  const project = officialNormalizeEnergySettings(settings);
+  const projPci = formatParasiticDensity(project.controlStandbyPowerDensity ?? 0);
+  const projPem = formatParasiticDensity(project.emergencyChargingPowerDensity ?? 0);
+  const lines: string[] = [];
+  if (summary.differs || summary.sharedControlStandbyPowerDensity == null) {
+    lines.push(
+      zh
+        ? `控制待機功率 Pci／應急照明充電功率 Pem：按房間不同（見各房間結果；專案 Pci ${projPci} W/m² · Pem ${projPem} W/m²）`
+        : `Control standby power Pci / Emergency-lighting charging power Pem: parasitic power differs by room (see the room results; project Pci ${projPci} W/m² · Pem ${projPem} W/m²)`
+    );
+  } else {
+    const pci = formatParasiticDensity(summary.sharedControlStandbyPowerDensity);
+    const pem = formatParasiticDensity(summary.sharedEmergencyChargingPowerDensity ?? 0);
+    lines.push(
+      zh
+        ? `控制待機功率 Pci：${pci} W/m² · 應急照明充電功率 Pem：${pem} W/m²（各房間相同；部分房間使用房間 Pci／Pem）`
+        : `Control standby power Pci: ${pci} W/m² · Emergency-lighting charging power Pem: ${pem} W/m² (same for every room; some rooms use a room Pci / Pem)`
+    );
+  }
+  lines.push(
+    roomHoursInScope
+      ? zh
+        ? "寄生能耗按房間計算後相加：每個房間用該房間的 Pci、Pem、樓面面積及 tp＝8760 − 該房間年運行時數（房間未設定時用專案值）"
+        : "Parasitic energy is calculated per room and summed: each room uses its own Pci, Pem, floor area and tp = 8760 − that room's annual operating hours (project values when the room has none)"
+      : zh
+        ? "寄生能耗按房間計算後相加：每個房間用該房間的 Pci、Pem 及樓面面積（房間未設定 Pci／Pem 時用專案值）× tp"
+        : "Parasitic energy is calculated per room and summed: each room uses its own Pci, Pem and floor area (project Pci / Pem when the room has none) × tp"
+  );
+  return lines;
 }
 
 export function formatInstalledPowerW(watts: number | null | undefined): string {
