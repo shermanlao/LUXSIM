@@ -2,6 +2,11 @@
  * Full PDF room energy table (presentation only): one table per storey in the
  * project-summary energy part. Values reuse the same room energy path as the
  * room-results chapter — no calculation changes.
+ *
+ * Page breaks for this table are handled in report.ts: prefer moving the whole
+ * table (heading + rows + footnotes) to the next page when it fits there; a
+ * continued long table may split but repeats its header and must not leave a
+ * header with only one data row at the bottom or only the total row at the top.
  */
 import type { PhotometricData } from "../../photometry/src/types";
 import type { OfficialEnergySettings, ProjectSceneV2, ResultsV2, RoomV2 } from "./types";
