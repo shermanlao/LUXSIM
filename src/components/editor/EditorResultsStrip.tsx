@@ -19,6 +19,17 @@ import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@
 import type { CalcSurfaceResult, CeilingSurfaceResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
+/** Effective Fc for the results strip (constant illuminance control). */
+export type ConstantIlluminanceStripInfo = {
+  effectiveConstantIlluminanceFactor: number;
+  userConstantIlluminanceFactor: number;
+  on: boolean;
+  /** True when the control is on but no usable maintenance factor was available. */
+  fallback: boolean;
+  maintenanceFactor: number | null;
+  scope: "room" | "storey";
+};
+
 type Props = {
   results: CalcResults | null;
   daylightResults?: DaylightResults | null;
@@ -31,8 +42,10 @@ type Props = {
   annualOperatingHours?: number;
   /** Official occupancy / absence factor Fo (0–1). */
   occupancyFactor?: number;
-  /** Official constant-illuminance factor Fc (0–1). */
+  /** Official constant-illuminance factor Fc (0–1); effective Fc when the control is on. */
   constantIlluminanceFactor?: number;
+  /** Constant illuminance control details for the Fc sub-label. */
+  constantIlluminanceInfo?: ConstantIlluminanceStripInfo | null;
   /** Official daylight dependency factor Fd (0–1). */
   daylightDependencyFactor?: number;
   /** How the strip Fd was obtained (user-set, derived, or fallback). */
@@ -70,6 +83,7 @@ export function EditorResultsStrip({
   annualOperatingHours = DEFAULT_ANNUAL_OPERATING_HOURS,
   occupancyFactor = DEFAULT_OCCUPANCY_FACTOR,
   constantIlluminanceFactor = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+  constantIlluminanceInfo = null,
   daylightDependencyFactor = DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   daylightDependencySource = "user",
   energySettings = null,
@@ -164,6 +178,27 @@ export function EditorResultsStrip({
                     ? `${energyMetric.hoursSub} · ${energyMetric.hoursSplitSub}`
                     : energyMetric.hoursSub,
                   energyMetric.parasiticSub ? tx(energyMetric.parasiticSub) : null,
+                  constantIlluminanceInfo
+                    ? (() => {
+                        const fc = constantIlluminanceInfo;
+                        const eff = fc.effectiveConstantIlluminanceFactor.toFixed(2);
+                        if (!fc.on) return `${tx("Fc")} ${eff}`;
+                        if (fc.fallback) {
+                          return `${tx("Effective Fc / 有效 Fc")} ${eff} · ${tx(
+                            "constant illuminance control · no usable MF · user Fc / 恆照度控制 · 沒有可用 MF · 使用者 Fc"
+                          )}`;
+                        }
+                        const mf =
+                          fc.maintenanceFactor != null
+                            ? ` · MF ${fc.maintenanceFactor.toFixed(2)}`
+                            : fc.scope === "storey"
+                              ? ` · ${tx("power-weighted / 按功率加權")}`
+                              : "";
+                        return `${tx("Effective Fc / 有效 Fc")} ${eff} · ${tx(
+                          "constant illuminance control / 恆照度控制"
+                        )}${mf} (${tx("user Fc / 使用者 Fc")} ${fc.userConstantIlluminanceFactor.toFixed(2)})`;
+                      })()
+                    : null,
                   energySettings
                     ? (() => {
                         const occ = officialResolveOccupancyFactor(energySettings);

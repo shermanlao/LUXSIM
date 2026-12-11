@@ -13,7 +13,7 @@ import {
   type MobileReviewScope,
   type MobileReviewSelection,
 } from "@/lib/mobile-review-results";
-import { EditorResultsStrip } from "./EditorResultsStrip";
+import { EditorResultsStrip, type ConstantIlluminanceStripInfo } from "./EditorResultsStrip";
 
 type Props = {
   groups: MobileReviewResultsGroup[];
@@ -28,6 +28,7 @@ type Props = {
   annualOperatingHours?: number;
   occupancyFactor?: number;
   constantIlluminanceFactor?: number;
+  constantIlluminanceInfo?: ConstantIlluminanceStripInfo | null;
   daylightDependencyFactor?: number;
   daylightDependencySource?: "user" | "automatic-daylight" | "user-fallback-no-daylight";
   energySettings?: OfficialEnergySettings | null;
@@ -49,6 +50,7 @@ export function MobileReviewResultsPanel({
   annualOperatingHours,
   occupancyFactor,
   constantIlluminanceFactor,
+  constantIlluminanceInfo,
   daylightDependencyFactor,
   daylightDependencySource,
   energySettings,
@@ -90,6 +92,7 @@ export function MobileReviewResultsPanel({
         annualOperatingHours={annualOperatingHours}
         occupancyFactor={occupancyFactor}
         constantIlluminanceFactor={constantIlluminanceFactor}
+        constantIlluminanceInfo={constantIlluminanceInfo}
         daylightDependencyFactor={daylightDependencyFactor}
         daylightDependencySource={daylightDependencySource}
         energySettings={energySettings}

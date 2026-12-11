@@ -11,6 +11,7 @@ import {
   clampAnnualOperatingHours,
   clampOfficialEnergyFactor,
   officialEffectiveOccupancyFactor,
+  officialEffectiveConstantIlluminanceFactorForRoom,
   officialNormalizeEnergySettings,
 } from "./official-energy";
 import { ugrAllObserverPositionsInRoom } from "./official-ugr-user-observers";
@@ -85,7 +86,11 @@ export function roomToCalcOptions(
     computeUgr: room.calc.computeUgr,
     annualOperatingHours: energySettings.annualOperatingHours,
     occupancyFactor: officialEffectiveOccupancyFactor(energySettings),
-    constantIlluminanceFactor: energySettings.constantIlluminanceFactor,
+    // User-set Fc when constant illuminance control is off; simplified (1 + MF) / 2 when on.
+    constantIlluminanceFactor: officialEffectiveConstantIlluminanceFactorForRoom(
+      energySettings,
+      room
+    ),
     daylightDependencyFactor: energySettings.daylightDependencyFactor,
   };
 }

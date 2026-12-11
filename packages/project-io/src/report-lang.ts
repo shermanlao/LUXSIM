@@ -184,6 +184,11 @@ export function reportEnergySettingsLines(
      * simplified FOC with user-set → effective Fo).
      */
     occupancyControl?: string;
+    /**
+     * Constant illuminance control text (choice, and when on the simplified
+     * Fc = (1 + MF) / 2 derivation or the no-usable-MF fallback).
+     */
+    constantIlluminanceControl?: string;
   }
 ): string[] {
   const lines = [
@@ -217,6 +222,18 @@ export function reportEnergySettingsLines(
     );
     if (idx >= 0) lines.splice(idx + 1, 0, occ);
     else lines.push(occ);
+  }
+  if (args.constantIlluminanceControl) {
+    const idx = lines.findIndex((l) =>
+      /^(Constant-illuminance factor Fc: |恆照度係數 Fc：)/.test(l)
+    );
+    const fc = reportText(
+      lang,
+      `Constant illuminance control: ${args.constantIlluminanceControl}`,
+      `恆照度控制：${args.constantIlluminanceControl}`
+    );
+    if (idx >= 0) lines.splice(idx + 1, 0, fc);
+    else lines.push(fc);
   }
   if (args.daylightControlType) {
     lines.push(
@@ -328,6 +345,8 @@ export function reportProjectSummaryLines(
     daylightControlType?: string;
     /** Occupancy control text. */
     occupancyControl?: string;
+    /** Constant illuminance control text. */
+    constantIlluminanceControl?: string;
     /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
     parasiticLines?: string[];
     totalFlux: string | null;
@@ -369,6 +388,7 @@ export function reportProjectSummaryLines(
         hoursSplit: args.hoursSplit,
         daylightControlType: args.daylightControlType,
         occupancyControl: args.occupancyControl,
+        constantIlluminanceControl: args.constantIlluminanceControl,
       })
     );
   }
@@ -544,6 +564,8 @@ export function reportResultsRows(
     daylightControlType?: string;
     /** Occupancy control text. */
     occupancyControl?: string;
+    /** Constant illuminance control text. */
+    constantIlluminanceControl?: string;
     /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
     parasiticLines?: string[];
   }
@@ -583,6 +605,7 @@ export function reportResultsRows(
         hoursSplit: args.hoursSplit,
         daylightControlType: args.daylightControlType,
         occupancyControl: args.occupancyControl,
+        constantIlluminanceControl: args.constantIlluminanceControl,
       })
     );
   }

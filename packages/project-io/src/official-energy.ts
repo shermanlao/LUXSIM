@@ -16,7 +16,9 @@ import {
   getAssistTemplate,
   lightingStandardFromUi,
 } from "./lighting-standards";
+import { resolveMaintenanceFactor } from "./maintenance-factor";
 import type {
+  OfficialConstantIlluminanceControl,
   OfficialDaylightControlType,
   OfficialOccupancyControlType,
   OfficialEnergySettings,
@@ -27,6 +29,7 @@ import type {
 
 export type { OfficialDaylightControlType };
 export type { OfficialOccupancyControlType };
+export type { OfficialConstantIlluminanceControl };
 
 export type { OfficialEnergySettings };
 
@@ -381,6 +384,312 @@ export function officialOccupancyControlReportText(
 }
 
 /**
+ * Constant illuminance control choices for the effective constant-illuminance
+ * factor Fc, in UI order:
+ * - "none": off (default) → effective Fc = user-set Fc exactly.
+ * - "constant-illuminance": on → effective Fc derived per room from the room's
+ *   maintenance factor with the simplified relation Fc = (1 + MF) / 2.
+ * Simplified, not a full EN 15193 constant-illuminance model.
+ */
+export const OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS: readonly OfficialConstantIlluminanceControl[] = [
+  "none",
+  "constant-illuminance",
+];
+
+/** Official default constant illuminance control: none / off (user-set Fc kept exactly). */
+export const DEFAULT_CONSTANT_ILLUMINANCE_CONTROL: OfficialConstantIlluminanceControl = "none";
+
+export function parseOfficialConstantIlluminanceControl(
+  raw: unknown
+): OfficialConstantIlluminanceControl {
+  if (typeof raw === "string") {
+    const v = raw.trim();
+    if ((OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS as readonly string[]).includes(v)) {
+      return v as OfficialConstantIlluminanceControl;
+    }
+  }
+  return DEFAULT_CONSTANT_ILLUMINANCE_CONTROL;
+}
+
+export function officialConstantIlluminanceControl(
+  settings: Pick<OfficialEnergySettings, "constantIlluminanceControl"> | null | undefined
+): OfficialConstantIlluminanceControl {
+  return parseOfficialConstantIlluminanceControl(settings?.constantIlluminanceControl);
+}
+
+/** True when constant illuminance control is on. */
+export function officialConstantIlluminanceControlOn(
+  settings: Pick<OfficialEnergySettings, "constantIlluminanceControl"> | null | undefined
+): boolean {
+  return officialConstantIlluminanceControl(settings) === "constant-illuminance";
+}
+
+/** Bilingual label "English / 中文" for a constant illuminance control choice. */
+export function officialConstantIlluminanceControlLabel(control: unknown): string {
+  return parseOfficialConstantIlluminanceControl(control) === "constant-illuminance"
+    ? "Constant illuminance control / 恆照度控制"
+    : "None (off) / 無（關閉）";
+}
+
+/** English label for a constant illuminance control choice (Full PDF). */
+export function officialConstantIlluminanceControlLabelEn(control: unknown): string {
+  return parseOfficialConstantIlluminanceControl(control) === "constant-illuminance"
+    ? "Constant illuminance control"
+    : "None (off)";
+}
+
+/** Chinese label for a constant illuminance control choice (Full PDF). */
+export function officialConstantIlluminanceControlLabelZh(control: unknown): string {
+  return parseOfficialConstantIlluminanceControl(control) === "constant-illuminance"
+    ? "恆照度控制"
+    : "無（關閉）";
+}
+
+/**
+ * Room maintenance factor used by constant illuminance control, from the official
+ * MF resolution (CIE 97 breakdown when active, otherwise the stored overall MF).
+ * Null when the room stores no usable MF (the official resolution would fall back
+ * to its built-in default, which is not used here, so no saving is invented).
+ */
+export function officialUsableRoomMaintenanceFactor(
+  room: Pick<RoomV2, "calc"> | null | undefined
+): number | null {
+  const calc = room?.calc;
+  if (!calc) return null;
+  const resolved = resolveMaintenanceFactor({
+    maintenanceFactor: calc.maintenanceFactor,
+    mfBreakdown: calc.mfBreakdown,
+  });
+  if (resolved.source === "default") return null;
+  if (!Number.isFinite(resolved.mf) || resolved.mf <= 0) return null;
+  return resolved.mf;
+}
+
+export type OfficialConstantIlluminanceSource =
+  /** Control off: user-set Fc. */
+  | "user"
+  /** Control on and room MF usable: Fc = (1 + MF) / 2. */
+  | "constant-illuminance"
+  /** Control on but the room has no usable MF: user-set Fc kept. */
+  | "user-fallback-no-mf";
+
+export type OfficialConstantIlluminanceResolution = {
+  /** Effective Fc used for annual energy and simplified LENI. */
+  effectiveConstantIlluminanceFactor: number;
+  /** User-set Fc from scene.energy (never overwritten by the control). */
+  userConstantIlluminanceFactor: number;
+  constantIlluminanceControl: OfficialConstantIlluminanceControl;
+  /** Room MF used for the derivation; null when not derived. */
+  maintenanceFactor: number | null;
+  source: OfficialConstantIlluminanceSource;
+};
+
+/**
+ * Simplified constant-illuminance factor: Fc = (1 + MF) / 2, clamped to 0–1.
+ * (EN 15193-style relation between the maintenance factor and Fc.)
+ */
+export function officialConstantIlluminanceFactorFromMaintenanceFactor(mf: number): number {
+  return clampOfficialEnergyFactor(
+    Math.round(((1 + mf) / 2) * 1e6) / 1e6,
+    DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+  );
+}
+
+/**
+ * Effective Fc for one room.
+ * - Control none / off (default): effective Fc = user-set Fc exactly.
+ * - Control on: Fc = (1 + MF) / 2 from the room's usable MF, clamped to 0–1.
+ * - Control on, room without a usable MF: user-set Fc kept (no invented saving).
+ * Simplified; not a full EN 15193 constant-illuminance / dimming-curve model.
+ */
+export function officialResolveConstantIlluminanceForRoom(
+  settings:
+    | Pick<OfficialEnergySettings, "constantIlluminanceFactor" | "constantIlluminanceControl">
+    | null
+    | undefined,
+  room: Pick<RoomV2, "calc"> | null | undefined
+): OfficialConstantIlluminanceResolution {
+  const userFc = clampOfficialEnergyFactor(
+    settings?.constantIlluminanceFactor,
+    DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+  );
+  const control = officialConstantIlluminanceControl(settings);
+  if (control !== "constant-illuminance") {
+    return {
+      effectiveConstantIlluminanceFactor: userFc,
+      userConstantIlluminanceFactor: userFc,
+      constantIlluminanceControl: control,
+      maintenanceFactor: null,
+      source: "user",
+    };
+  }
+  const mf = officialUsableRoomMaintenanceFactor(room);
+  if (mf == null) {
+    return {
+      effectiveConstantIlluminanceFactor: userFc,
+      userConstantIlluminanceFactor: userFc,
+      constantIlluminanceControl: control,
+      maintenanceFactor: null,
+      source: "user-fallback-no-mf",
+    };
+  }
+  return {
+    effectiveConstantIlluminanceFactor: officialConstantIlluminanceFactorFromMaintenanceFactor(mf),
+    userConstantIlluminanceFactor: userFc,
+    constantIlluminanceControl: control,
+    maintenanceFactor: mf,
+    source: "constant-illuminance",
+  };
+}
+
+/** Effective Fc for one room (user-set Fc when the control is off). */
+export function officialEffectiveConstantIlluminanceFactorForRoom(
+  settings:
+    | Pick<OfficialEnergySettings, "constantIlluminanceFactor" | "constantIlluminanceControl">
+    | null
+    | undefined,
+  room: Pick<RoomV2, "calc"> | null | undefined
+): number {
+  return officialResolveConstantIlluminanceForRoom(settings, room)
+    .effectiveConstantIlluminanceFactor;
+}
+
+export type OfficialConstantIlluminanceRoomsResolution = {
+  /** Power-weighted effective Fc across the calculated rooms. */
+  effectiveConstantIlluminanceFactor: number;
+  userConstantIlluminanceFactor: number;
+  constantIlluminanceControl: OfficialConstantIlluminanceControl;
+  /** True when the control is on. */
+  on: boolean;
+  /** Calculated rooms whose Fc was derived from MF. */
+  derivedRooms: number;
+  /** Calculated rooms without a usable MF (user-set Fc kept). */
+  fallbackRooms: number;
+};
+
+/**
+ * Power-weighted effective Fc across calculated rooms (one storey when storeyId is
+ * given). Control off → user-set Fc. Control on with no calculated rooms → user-set Fc.
+ */
+export function officialEffectiveConstantIlluminanceFactorForRooms(
+  rooms: RoomV2[],
+  results: ResultsV2,
+  settings: OfficialEnergySettings,
+  options?: { storeyId?: string }
+): OfficialConstantIlluminanceRoomsResolution {
+  const energy = officialNormalizeEnergySettings(settings);
+  const userFc = energy.constantIlluminanceFactor;
+  const control = officialConstantIlluminanceControl(energy);
+  const base = {
+    userConstantIlluminanceFactor: userFc,
+    constantIlluminanceControl: control,
+  };
+  if (control !== "constant-illuminance") {
+    return { ...base, effectiveConstantIlluminanceFactor: userFc, on: false, derivedRooms: 0, fallbackRooms: 0 };
+  }
+  let wattsSum = 0;
+  let weighted = 0;
+  let count = 0;
+  let plainSum = 0;
+  let derivedRooms = 0;
+  let fallbackRooms = 0;
+  for (const room of rooms) {
+    if (options?.storeyId && room.storeyId !== options.storeyId) continue;
+    const calc = results.byRoomId[room.id];
+    if (!calc) continue;
+    const r = officialResolveConstantIlluminanceForRoom(energy, room);
+    if (r.source === "constant-illuminance") derivedRooms += 1;
+    else fallbackRooms += 1;
+    count += 1;
+    plainSum += r.effectiveConstantIlluminanceFactor;
+    const watts =
+      typeof calc.summary.totalWatts === "number" && Number.isFinite(calc.summary.totalWatts)
+        ? Math.max(0, calc.summary.totalWatts)
+        : 0;
+    if (watts > 0) {
+      wattsSum += watts;
+      weighted += watts * r.effectiveConstantIlluminanceFactor;
+    }
+  }
+  const fc =
+    wattsSum > 0 ? weighted / wattsSum : count > 0 ? plainSum / count : userFc;
+  return {
+    ...base,
+    effectiveConstantIlluminanceFactor: clampOfficialEnergyFactor(
+      Math.round(fc * 1e6) / 1e6,
+      DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+    ),
+    on: true,
+    derivedRooms,
+    fallbackRooms,
+  };
+}
+
+function formatFcNumber(v: number): string {
+  return (Math.round(v * 1000) / 1000).toFixed(2);
+}
+
+/**
+ * Full PDF text for constant illuminance control of one room, e.g.
+ * "None (off)" or
+ * "Constant illuminance control (simplified Fc = (1 + MF) / 2): MF 0.80 → effective Fc 0.90"
+ * or "Constant illuminance control: no usable maintenance factor — user-set Fc 1.00 kept".
+ */
+export function officialConstantIlluminanceRoomReportText(
+  settings: OfficialEnergySettings,
+  room: Pick<RoomV2, "calc"> | null | undefined,
+  lang: ReportLang | undefined
+): string {
+  const r = officialResolveConstantIlluminanceForRoom(settings, room);
+  const zh = lang === "zh";
+  const label = zh
+    ? officialConstantIlluminanceControlLabelZh(r.constantIlluminanceControl)
+    : officialConstantIlluminanceControlLabelEn(r.constantIlluminanceControl);
+  if (r.source === "user") return label;
+  if (r.source === "user-fallback-no-mf") {
+    const user = formatFcNumber(r.userConstantIlluminanceFactor);
+    return zh
+      ? `${label}：沒有可用的維護係數 — 沿用使用者 Fc ${user}`
+      : `${label}: no usable maintenance factor — user-set Fc ${user} kept`;
+  }
+  const mf = (r.maintenanceFactor ?? 0).toFixed(2);
+  const eff = formatFcNumber(r.effectiveConstantIlluminanceFactor);
+  return zh
+    ? `${label}（簡化 Fc＝（1＋MF）÷2）：MF ${mf} → 有效 Fc ${eff}`
+    : `${label} (simplified Fc = (1 + MF) / 2): MF ${mf} → effective Fc ${eff}`;
+}
+
+/**
+ * Full PDF text for constant illuminance control at project level, e.g.
+ * "Constant illuminance control (simplified Fc = (1 + MF) / 2 per room); user-set Fc 1.00;
+ *  effective Fc 0.90 (power-weighted)".
+ */
+export function officialConstantIlluminanceProjectReportText(
+  rooms: RoomV2[],
+  results: ResultsV2,
+  settings: OfficialEnergySettings,
+  lang: ReportLang | undefined
+): string {
+  const r = officialEffectiveConstantIlluminanceFactorForRooms(rooms, results, settings);
+  const zh = lang === "zh";
+  const label = zh
+    ? officialConstantIlluminanceControlLabelZh(r.constantIlluminanceControl)
+    : officialConstantIlluminanceControlLabelEn(r.constantIlluminanceControl);
+  if (!r.on) return label;
+  const user = formatFcNumber(r.userConstantIlluminanceFactor);
+  const eff = formatFcNumber(r.effectiveConstantIlluminanceFactor);
+  const fb =
+    r.fallbackRooms > 0
+      ? zh
+        ? `；${r.fallbackRooms} 個房間沒有可用的維護係數，沿用使用者 Fc`
+        : `; ${r.fallbackRooms} room(s) without a usable maintenance factor keep the user-set Fc`
+      : "";
+  return zh
+    ? `${label}（每房簡化 Fc＝（1＋MF）÷2）；使用者 Fc ${user}；有效 Fc ${eff}（按功率加權）${fb}`
+    : `${label} (simplified Fc = (1 + MF) / 2 per room); user-set Fc ${user}; effective Fc ${eff} (power-weighted)${fb}`;
+}
+
+/**
  * Documented default daytime share of the annual operating hours when the user has
  * not entered a day/night split: 90 % daytime (tD), 10 % nighttime (tN).
  * For the official 2500 h/a default this is tD 2250 h / tN 250 h, the typical
@@ -548,6 +857,7 @@ export function defaultOfficialEnergySettings(): OfficialEnergySettings {
     controlStandbyPowerDensity: DEFAULT_CONTROL_STANDBY_POWER_DENSITY,
     emergencyChargingPowerDensity: DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY,
     occupancyControlType: DEFAULT_OCCUPANCY_CONTROL_TYPE,
+    constantIlluminanceControl: DEFAULT_CONSTANT_ILLUMINANCE_CONTROL,
   };
 }
 
@@ -608,6 +918,9 @@ export function officialNormalizeEnergySettings(raw: unknown): OfficialEnergySet
       DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY
     ),
     occupancyControlType: parseOfficialOccupancyControlType(rec.occupancyControlType),
+    constantIlluminanceControl: parseOfficialConstantIlluminanceControl(
+      rec.constantIlluminanceControl
+    ),
   };
   const split = storedHoursSplit(rec, out.annualOperatingHours);
   if (!split) return out;
@@ -808,9 +1121,25 @@ export function officialLightingEnergyMetricsForSettings(
   totalWatts: number,
   areaM2: number,
   settings: OfficialEnergySettings,
-  daylightDependencyFactor: number
+  daylightDependencyFactor: number,
+  /**
+   * Effective Fc to use instead of settings.constantIlluminanceFactor (constant
+   * illuminance control derived per room). Omitted → the settings Fc, unchanged.
+   */
+  constantIlluminanceFactorOverride?: number
 ): OfficialLightingEnergyMetrics {
-  const energy = officialNormalizeEnergySettings(settings);
+  const normalized = officialNormalizeEnergySettings(settings);
+  const energy: OfficialEnergySettings =
+    typeof constantIlluminanceFactorOverride === "number" &&
+    Number.isFinite(constantIlluminanceFactorOverride)
+      ? {
+          ...normalized,
+          constantIlluminanceFactor: clampOfficialEnergyFactor(
+            constantIlluminanceFactorOverride,
+            DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+          ),
+        }
+      : normalized;
   const { split } = officialEnergyHoursFactorForSettings(energy, daylightDependencyFactor);
   const occupancy = officialResolveOccupancyFactor(energy);
   const withOccupancyControl = (
@@ -1128,7 +1457,9 @@ export function officialLightingEnergyMetrics(
 export function applyOfficialEnergyFactorsToCalcResults(
   results: CalcResults,
   settings: OfficialEnergySettings,
-  daylightDependencyFactor: number
+  daylightDependencyFactor: number,
+  /** Room whose MF drives Fc when constant illuminance control is on. */
+  room?: Pick<RoomV2, "calc"> | null
 ): CalcResults {
   const energy = officialNormalizeEnergySettings(settings);
   const fd = clampOfficialEnergyFactor(
@@ -1137,7 +1468,15 @@ export function applyOfficialEnergyFactorsToCalcResults(
   );
   const watts = results.summary.totalWatts;
   const area = results.summary.areaM2;
-  const metrics = officialLightingEnergyMetricsForSettings(watts, area, energy, fd);
+  const metrics = officialLightingEnergyMetricsForSettings(
+    watts,
+    area,
+    energy,
+    fd,
+    room && officialConstantIlluminanceControlOn(energy)
+      ? officialEffectiveConstantIlluminanceFactorForRoom(energy, room)
+      : undefined
+  );
   return {
     ...results,
     summary: {
@@ -1253,7 +1592,8 @@ export function officialProjectLightingEnergyMetrics(
   const energy = officialEnergyOf(scene);
   const split = officialOperatingHoursSplit(energy);
   const occupancy = officialResolveOccupancyFactor(energy);
-  if (!energy.automaticDaylightDimming) {
+  const fcOn = officialConstantIlluminanceControlOn(energy);
+  if (!energy.automaticDaylightDimming && !fcOn) {
     return officialLightingEnergyMetricsForSettings(
       totalWattsFallback,
       totalAreaM2,
@@ -1265,6 +1605,7 @@ export function officialProjectLightingEnergyMetrics(
   let wattsSum = 0;
   let energySum = 0;
   let weightedFd = 0;
+  let weightedFc = 0;
   let anyRoom = false;
   const lightingStandardId = scene.ui?.lightingStandard;
 
@@ -1284,19 +1625,25 @@ export function officialProjectLightingEnergyMetrics(
       daylight,
       lightingStandardId
     );
+    const roomFc = fcOn
+      ? officialEffectiveConstantIlluminanceFactorForRoom(energy, room)
+      : energy.constantIlluminanceFactor;
     const m = officialLightingEnergyMetricsForSettings(
       watts,
       0,
       energy,
-      resolved.daylightDependencyFactor
+      resolved.daylightDependencyFactor,
+      roomFc
     );
     wattsSum += watts;
+    weightedFc += watts * roomFc;
     weightedFd += watts * m.daylightDependencyFactor;
     // Operating energy only: with area 0 no parasitic is added here.
     energySum += m.operatingEnergyKwh !== undefined ? m.operatingEnergyKwh ?? 0 : m.annualEnergyKwh ?? 0;
   }
 
   if (!anyRoom) {
+    // No calculated rooms: no room MF to derive Fc from, so the user-set Fc is kept.
     return officialLightingEnergyMetricsForSettings(
       totalWattsFallback,
       totalAreaM2,
@@ -1328,7 +1675,13 @@ export function officialProjectLightingEnergyMetrics(
           occupancyControlType: occupancy.occupancyControlType,
         }
       : {}),
-    constantIlluminanceFactor: energy.constantIlluminanceFactor,
+    constantIlluminanceFactor:
+      fcOn && wattsSum > 0
+        ? clampOfficialEnergyFactor(
+            Math.round((weightedFc / wattsSum) * 1e6) / 1e6,
+            DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+          )
+        : energy.constantIlluminanceFactor,
     daylightDependencyFactor: effectiveFd,
     daytimeOperatingHours: split.inUse ? split.daytimeOperatingHours : null,
     nighttimeOperatingHours: split.inUse ? split.nighttimeOperatingHours : null,
