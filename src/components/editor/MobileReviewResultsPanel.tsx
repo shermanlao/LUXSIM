@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { En12464Check, OfficialEnergySettings } from "@luxsim/project-io";
+import type { En12464Check, OfficialDaylightDependencyBasis, OfficialEnergySettings } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
 import { useLocalizedText } from "@/components/AppLangProvider";
 import {
@@ -31,6 +31,7 @@ type Props = {
   constantIlluminanceInfo?: ConstantIlluminanceStripInfo | null;
   daylightDependencyFactor?: number;
   daylightDependencySource?: "user" | "automatic-daylight" | "user-fallback-no-daylight";
+  daylightDependencyBasis?: OfficialDaylightDependencyBasis | null;
   energySettings?: OfficialEnergySettings | null;
   hasAnyResults: boolean;
   emptyHint: string;
@@ -53,6 +54,7 @@ export function MobileReviewResultsPanel({
   constantIlluminanceInfo,
   daylightDependencyFactor,
   daylightDependencySource,
+  daylightDependencyBasis,
   energySettings,
   hasAnyResults,
   emptyHint,
@@ -95,6 +97,7 @@ export function MobileReviewResultsPanel({
         constantIlluminanceInfo={constantIlluminanceInfo}
         daylightDependencyFactor={daylightDependencyFactor}
         daylightDependencySource={daylightDependencySource}
+        daylightDependencyBasis={daylightDependencyBasis}
         energySettings={energySettings}
         emptyHint={emptyHint}
       />

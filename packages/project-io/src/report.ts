@@ -21,6 +21,8 @@ import {
   officialParasiticEnergyReportLines,
   officialProjectLightingEnergyMetrics,
   officialResolveDaylightDependencyForRoom,
+  officialProjectDaylightDependencyBasis,
+  officialDaylightDependencyBasisReportText,
 } from "./official-energy";
 import { aggregateStoreyResults } from "./storey-results";
 import { falseColorBarTicks, luxToGrey, luxToRgb, normalizeFalseColorMapping, OFFICIAL_FALSE_COLOR_SCALE, type FalseColorScale } from "./isolux-map";
@@ -268,6 +270,17 @@ function reportHoursSplitText(settings: ReturnType<typeof officialEnergyOf>): st
 
 function formatReportOperatingHours(hours: number): string {
   return `${hours.toFixed(0)} h/a`;
+}
+
+/** Effective Fd with the daylight basis used to derive it, when there is one. */
+function formatReportFdWithBasis(
+  fd: string,
+  basis: Parameters<typeof officialDaylightDependencyBasisReportText>[0],
+  lang: ReportLang | undefined
+): string {
+  const text = officialDaylightDependencyBasisReportText(basis, lang);
+  if (!text) return fd;
+  return lang === "zh" ? `${fd}（依據：${text}）` : `${fd} (basis: ${text})`;
 }
 
 function formatReportEnergyFactor(factor: number): string {
@@ -808,7 +821,11 @@ class ReportPdfBuilder {
       annualOperatingHours: formatReportOperatingHours(energy.annualOperatingHours),
       occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
       constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
-      daylightDependencyFactor: formatReportEnergyFactor(energy.daylightDependencyFactor),
+      daylightDependencyFactor: formatReportFdWithBasis(
+        formatReportEnergyFactor(energy.daylightDependencyFactor),
+        officialProjectDaylightDependencyBasis(scene, results),
+        lang
+      ),
       hoursSplit: reportHoursSplitText(energySettings),
       daylightControlType: reportDaylightControlTypeText(energySettings, lang),
       occupancyControl: reportOccupancyControlText(energySettings, lang),
@@ -1534,7 +1551,11 @@ class ReportPdfBuilder {
           annualOperatingHours: formatReportOperatingHours(energy.annualOperatingHours),
           occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
           constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
-          daylightDependencyFactor: formatReportEnergyFactor(energy.daylightDependencyFactor),
+          daylightDependencyFactor: formatReportFdWithBasis(
+            formatReportEnergyFactor(energy.daylightDependencyFactor),
+            resolvedFd.source === "automatic-daylight" ? resolvedFd.daylightBasis : null,
+            lang
+          ),
           hoursSplit: reportHoursSplitText(energySettings),
           daylightControlType: reportDaylightControlTypeText(energySettings, lang),
       occupancyControl: reportOccupancyControlText(energySettings, lang),

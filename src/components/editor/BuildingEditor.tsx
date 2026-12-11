@@ -44,6 +44,7 @@ import {
   officialEnergyWithNighttimeOperatingHours,
   officialOperatingHoursSplit,
   officialDaylightControlFactor,
+  officialDaylightDependencyBasisLabel,
   officialDaylightControlTypeLabel,
   officialDaylightControlTypeLabelEn,
   officialDaylightControlTypeLabelZh,
@@ -8303,6 +8304,9 @@ export function BuildingEditor({
                           " (no daylight — user Fd) / （未有日光 — 用使用者 Fd）"
                         )
                       : tx(" (user-set) / （使用者設定）")}
+                  {stripFdResolution.source === "automatic-daylight" && stripFdResolution.daylightBasis
+                    ? `${tx(" · Basis: / · 依據：")}${tx(officialDaylightDependencyBasisLabel(stripFdResolution.daylightBasis))}`
+                    : ""}
                   {energySettings.automaticDaylightDimming
                     ? tx(
                         lang === "zh"
@@ -8951,6 +8955,7 @@ export function BuildingEditor({
         constantIlluminanceInfo={stripFcResolution}
         daylightDependencyFactor={stripDaylightDependencyFactor}
         daylightDependencySource={stripFdResolution.source}
+        daylightDependencyBasis={stripFdResolution.daylightBasis}
         energySettings={energySettings}
         maintenanceFactor={
           reviewSelectedRow?.mf
@@ -8989,6 +8994,7 @@ export function BuildingEditor({
         constantIlluminanceInfo={stripFcResolution}
         daylightDependencyFactor={stripDaylightDependencyFactor}
         daylightDependencySource={stripFdResolution.source}
+        daylightDependencyBasis={stripFdResolution.daylightBasis}
         energySettings={energySettings}
         maintenanceFactor={
           stripRoomForDisplay
