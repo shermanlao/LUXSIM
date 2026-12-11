@@ -258,10 +258,12 @@ export interface DaylightResults {
   };
   /**
    * Energy-only CIE overcast average daylight factor (fraction, DF including
-   * ERC + IRC), stored on clear / intermediate sky results so the annual
-   * energy daylight-linked Fd can use an overcast daylight-factor basis.
-   * Never displayed as the room DF; absent on overcast results and on
-   * clear / intermediate results calculated before this field existed.
+   * ERC + IRC), stored on clear / intermediate sky results when automatic
+   * daylight-linked dimming is on, so the annual energy daylight-linked Fd
+   * can use an overcast daylight-factor basis. Never displayed as the room
+   * DF; absent on overcast results, when automatic dimming is off at
+   * calculation time, and on clear / intermediate results calculated before
+   * this field existed.
    */
   energyOvercastDfAve?: number;
   /**

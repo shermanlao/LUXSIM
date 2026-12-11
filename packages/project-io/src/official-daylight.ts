@@ -42,6 +42,7 @@ import {
   solveDaylightDoorCoupledIrcByRoom,
   type RoomDaylightIrcBundle,
 } from "./daylight-door-exchange";
+import { officialAutomaticDaylightDimming } from "./official-energy";
 
 export { DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX };
 export { DEFAULT_GROUND_REFLECTANCE };
@@ -342,10 +343,11 @@ function fallbackDaylightOptions(room: RoomV2): DaylightCalcOptions {
 
 /**
  * Official daylight for one room (same sky-specific calculation as before).
- * For clear / intermediate skies the result additionally carries the
- * energy-only overcast average daylight factor (`energyOvercastDfAve`), used
- * only by the annual energy daylight-linked Fd. Displayed daylight values and
- * the DF display are unchanged.
+ * For clear / intermediate skies, when automatic daylight-linked dimming is
+ * on, the result additionally carries the energy-only overcast average
+ * daylight factor (`energyOvercastDfAve`), used only by the annual energy
+ * daylight-linked Fd. When automatic dimming is off, that extra overcast
+ * pass is skipped. Displayed daylight values and the DF display are unchanged.
  */
 export function calculateOfficialRoomDaylight(
   scene: ProjectSceneV2,
@@ -387,16 +389,21 @@ function calculateOfficialRoomDaylightForSky(
 
 /**
  * Clear / intermediate sky daylight results carry no daylight factor (DF is
- * overcast-only). For the annual energy daylight-linked Fd only, compute the
- * same room's CIE overcast daylight factor — same windows, skylights,
- * reflectances, shading, grid, ERC / IRC and daylight door exchange, under
- * the CIE overcast sky with the project's design outdoor horizontal
- * illuminance — and store its average as `energyOvercastDfAve`.
+ * overcast-only). When automatic daylight-linked dimming is on, for the annual
+ * energy daylight-linked Fd only, compute the same room's CIE overcast
+ * daylight factor — same windows, skylights, reflectances, shading, grid,
+ * ERC / IRC and daylight door exchange, under the CIE overcast sky with the
+ * project's design outdoor horizontal illuminance — and store its average as
+ * `energyOvercastDfAve`. When automatic dimming is off, skip that extra
+ * overcast pass so clear / intermediate daylight calculation is not doubled.
  *
  * The displayed / stored daylight illuminance, DF display (summary.dfAve
  * stays null), grid, IRC, ERC and radiosity values of `result` are not
- * changed; only the two energy-only fields are added. Overcast results are
- * returned unchanged (their own dfAve is the DF basis).
+ * changed; only the two energy-only fields are added when the pass runs.
+ * Overcast results are returned unchanged (their own dfAve is the DF basis).
+ * Turning automatic dimming on after a clear / intermediate result was
+ * calculated without this energy DF does not invent a DF here — energy keeps
+ * the daylight-mean basis until daylight is calculated again.
  */
 function withEnergyOvercastDaylightFactor(
   scene: ProjectSceneV2,
@@ -404,6 +411,8 @@ function withEnergyOvercastDaylightFactor(
   result: DaylightResults
 ): DaylightResults {
   if (result.skyType === "cie_overcast") return result;
+  // Extra overcast DF is only for annual energy Fd under automatic dimming.
+  if (!officialAutomaticDaylightDimming(scene)) return result;
   try {
     const overcastScene: ProjectSceneV2 = {
       ...scene,

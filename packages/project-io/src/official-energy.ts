@@ -784,7 +784,8 @@ export type OfficialDaylightDependencySource =
  *   stored with the result when it is available.
  * - "daylight-mean": the calculated daylight mean illuminance (used only when no
  *   average daylight factor is available at all, e.g. a clear / intermediate
- *   result calculated before the energy-only overcast DF existed)
+ *   result calculated with automatic dimming off, or before the energy-only
+ *   overcast DF existed — recalculate daylight with dimming on to get DF)
  * - "mixed": aggregated rooms use both bases
  */
 export type OfficialDaylightDependencyBasis =
@@ -1314,8 +1315,10 @@ function finiteNonNeg(raw: unknown): number | null {
  *                                   DF (energyOvercastDfAve), × its overcast
  *                                   design outdoor illuminance
  *   daylightMeanLux / Em             otherwise (no DF at all, e.g. a clear /
- *                                   intermediate result calculated before the
- *                                   energy-only overcast DF existed)
+ *                                   intermediate result calculated with
+ *                                   automatic dimming off, or before the
+ *                                   energy-only overcast DF existed —
+ *                                   recalculate with dimming on for DF)
  * A sunny or clear-sky instantaneous mean therefore no longer raises the annual
  * daylight saving when an average daylight factor is available.
  * When automatic dimming is off, or when no usable daylight has been calculated,
@@ -1441,9 +1444,9 @@ export function officialDaylightDependencyBasisLabel(
     case "daylight-factor":
       return "Daylight factor DF / 日光係數 DF";
     case "daylight-mean":
-      return "Daylight mean / 日光平均照度";
+      return "Daylight mean (recalculate for DF) / 日光平均照度（重新計算以取得 DF）";
     case "mixed":
-      return "Daylight factor DF and daylight mean / 日光係數 DF 及日光平均照度";
+      return "Daylight factor DF and daylight mean (recalculate for DF) / 日光係數 DF 及日光平均照度（重新計算以取得 DF）";
     default:
       return "";
   }
