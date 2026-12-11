@@ -9,6 +9,7 @@ import {
   formatInstalledPowerW,
   formatLeni,
   formatOfficialOperatingHours,
+  officialDaylightControlTypeReportText,
   officialEnergyOf,
   officialLightingEnergyMetricsForSettings,
   officialOperatingHoursSplit,
@@ -230,6 +231,14 @@ function rasterInfo(dataUrl: string): { format: "PNG" | "JPEG"; width: number; h
 
 
 /** "tD 2250 h/a · tN 250 h/a" when the day/night split is in use; otherwise undefined. */
+function reportDaylightControlTypeText(
+  settings: ReturnType<typeof officialEnergyOf>,
+  lang: ReportLang | undefined
+): string | undefined {
+  if (!settings.automaticDaylightDimming) return undefined;
+  return officialDaylightControlTypeReportText(settings, lang);
+}
+
 function reportHoursSplitText(settings: ReturnType<typeof officialEnergyOf>): string | undefined {
   const split = officialOperatingHoursSplit(settings);
   if (!split.inUse) return undefined;
@@ -780,6 +789,7 @@ class ReportPdfBuilder {
       constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
       daylightDependencyFactor: formatReportEnergyFactor(energy.daylightDependencyFactor),
       hoursSplit: reportHoursSplitText(energySettings),
+      daylightControlType: reportDaylightControlTypeText(energySettings, lang),
       annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
       leni: formatLeni(energy.leni),
       totalFlux: totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : null,
@@ -1486,6 +1496,7 @@ class ReportPdfBuilder {
           constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
           daylightDependencyFactor: formatReportEnergyFactor(energy.daylightDependencyFactor),
           hoursSplit: reportHoursSplitText(energySettings),
+          daylightControlType: reportDaylightControlTypeText(energySettings, lang),
           annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
           leni: formatLeni(energy.leni),
           ugr: summary.ugr != null ? summary.ugr.toFixed(1) : undefined,

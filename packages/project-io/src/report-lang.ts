@@ -174,6 +174,11 @@ export function reportEnergySettingsLines(
     daylightDependencyFactor: string;
     /** Day/night hours split text when the split is in use. */
     hoursSplit?: string;
+    /**
+     * Daylight control type text (with its simplified FDC) when automatic
+     * daylight-linked dimming is on; omitted when it is off.
+     */
+    daylightControlType?: string;
   }
 ): string[] {
   const lines = [
@@ -198,6 +203,15 @@ export function reportEnergySettingsLines(
       `日光依存係數 Fd：${args.daylightDependencyFactor}`
     ),
   ];
+  if (args.daylightControlType) {
+    lines.push(
+      reportText(
+        lang,
+        `Daylight control type: ${args.daylightControlType}`,
+        `日光控制類型：${args.daylightControlType}`
+      )
+    );
+  }
   if (args.hoursSplit) {
     lines.splice(
       1,
@@ -295,6 +309,8 @@ export function reportProjectSummaryLines(
     constantIlluminanceFactor?: string;
     daylightDependencyFactor?: string;
     hoursSplit?: string;
+    /** Daylight control type text when automatic daylight-linked dimming is on. */
+    daylightControlType?: string;
     totalFlux: string | null;
     efficacy: string | null;
   }
@@ -332,6 +348,7 @@ export function reportProjectSummaryLines(
         constantIlluminanceFactor: args.constantIlluminanceFactor,
         daylightDependencyFactor: args.daylightDependencyFactor,
         hoursSplit: args.hoursSplit,
+        daylightControlType: args.daylightControlType,
       })
     );
   }
@@ -493,6 +510,8 @@ export function reportResultsRows(
     constantIlluminanceFactor?: string;
     daylightDependencyFactor?: string;
     hoursSplit?: string;
+    /** Daylight control type text when automatic daylight-linked dimming is on. */
+    daylightControlType?: string;
   }
 ): string[] {
   const rows = [
@@ -528,6 +547,7 @@ export function reportResultsRows(
         constantIlluminanceFactor: args.constantIlluminanceFactor,
         daylightDependencyFactor: args.daylightDependencyFactor,
         hoursSplit: args.hoursSplit,
+        daylightControlType: args.daylightControlType,
       })
     );
   }

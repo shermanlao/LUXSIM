@@ -7,6 +7,8 @@ import {
   DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   DEFAULT_OCCUPANCY_FACTOR,
   resultsStripEnergyMetrics,
+  officialDaylightControlFactor,
+  officialDaylightControlTypeLabel,
   resultsStripLpdMetric,
   type En12464Check,
   type OfficialEnergySettings,
@@ -172,11 +174,17 @@ export function EditorResultsStrip({
           sub={
             !s
               ? undefined
-              : daylightDependencySource === "automatic-daylight"
-                ? tx("from daylight / 由日光推導")
-                : daylightDependencySource === "user-fallback-no-daylight"
-                  ? tx("no daylight · user Fd / 未有日光 · 使用者 Fd")
-                  : tx("user-set / 使用者設定")
+              : `${
+                  daylightDependencySource === "automatic-daylight"
+                    ? tx("from daylight / 由日光推導")
+                    : daylightDependencySource === "user-fallback-no-daylight"
+                      ? tx("no daylight · user Fd / 未有日光 · 使用者 Fd")
+                      : tx("user-set / 使用者設定")
+                }${
+                  energySettings?.automaticDaylightDimming
+                    ? ` · ${tx(officialDaylightControlTypeLabel(energySettings.daylightControlType))} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`
+                    : ""
+                }`
           }
         />
         {en12464Check && (

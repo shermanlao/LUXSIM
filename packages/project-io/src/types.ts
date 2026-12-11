@@ -194,7 +194,22 @@ export interface OfficialEnergySettings {
    * daytimeOperatingHours. Absent on projects without a user-set split.
    */
   nighttimeOperatingHours?: number;
+  /**
+   * Daylight control type used by automatic daylight-linked dimming to choose the
+   * simplified daylight control factor FDC (Fd = 1 − FDS × FDC). One of
+   * "none" (no daylight control, FDC 0), "automatic-on-off" (FDC 0.6), or
+   * "automatic-continuous-dimming" (FDC 0.9, the default). Missing or unknown
+   * values normalise to "automatic-continuous-dimming". Ignored while
+   * automaticDaylightDimming is false.
+   */
+  daylightControlType?: OfficialDaylightControlType;
 }
+
+/** Daylight control type for automatic daylight-linked dimming (simplified FDC). */
+export type OfficialDaylightControlType =
+  | "none"
+  | "automatic-on-off"
+  | "automatic-continuous-dimming";
 
 /**
  * Official door: an opening in a wall, not a hole in the room polygon.
