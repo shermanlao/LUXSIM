@@ -349,6 +349,8 @@ export function reportProjectSummaryLines(
     constantIlluminanceControl?: string;
     /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
     parasiticLines?: string[];
+    /** Readable energy breakdown (unadjusted / after factors / parasitic / total / LENI). */
+    energyBreakdownLines?: string[];
     totalFlux: string | null;
     efficacy: string | null;
   }
@@ -392,15 +394,19 @@ export function reportProjectSummaryLines(
       })
     );
   }
-  if (args.annualEnergy) {
-    lines.push(
-      reportText(lang, `Annual lighting energy: ${args.annualEnergy}`, `年照明能耗：${args.annualEnergy}`)
-    );
-  }
-  if (args.leni) {
-    lines.push(
-      reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`)
-    );
+  if (args.energyBreakdownLines?.length) {
+    lines.push(...args.energyBreakdownLines);
+  } else {
+    if (args.annualEnergy) {
+      lines.push(
+        reportText(lang, `Annual lighting energy: ${args.annualEnergy}`, `年照明能耗：${args.annualEnergy}`)
+      );
+    }
+    if (args.leni) {
+      lines.push(
+        reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`)
+      );
+    }
   }
   if (args.parasiticLines?.length) {
     lines.push(...args.parasiticLines);
@@ -428,6 +434,8 @@ export function reportStoreyEnergyBlock(
     leni?: string;
     /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
     parasiticLines?: string[];
+    /** Readable energy breakdown (unadjusted / after factors / parasitic / total / LENI). */
+    energyBreakdownLines?: string[];
     calculated: boolean;
   }
 ): string[] {
@@ -444,13 +452,17 @@ export function reportStoreyEnergyBlock(
   if (args.lpd) {
     lines.push(reportText(lang, `LPD: ${args.lpd}`, `LPD：${args.lpd}`));
   }
-  if (args.annualEnergy) {
-    lines.push(
-      reportText(lang, `Annual lighting energy: ${args.annualEnergy}`, `年照明能耗：${args.annualEnergy}`)
-    );
-  }
-  if (args.leni) {
-    lines.push(reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`));
+  if (args.energyBreakdownLines?.length) {
+    lines.push(...args.energyBreakdownLines);
+  } else {
+    if (args.annualEnergy) {
+      lines.push(
+        reportText(lang, `Annual lighting energy: ${args.annualEnergy}`, `年照明能耗：${args.annualEnergy}`)
+      );
+    }
+    if (args.leni) {
+      lines.push(reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`));
+    }
   }
   if (args.parasiticLines?.length) {
     lines.push(...args.parasiticLines);
@@ -468,6 +480,8 @@ export function reportStoreyEnergySectionLines(
     leni?: string;
     /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
     parasiticLines?: string[];
+    /** Readable energy breakdown (unadjusted / after factors / parasitic / total / LENI). */
+    energyBreakdownLines?: string[];
     calculated: boolean;
   }>
 ): string[] {
@@ -568,6 +582,8 @@ export function reportResultsRows(
     constantIlluminanceControl?: string;
     /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
     parasiticLines?: string[];
+    /** Readable energy breakdown (unadjusted / after factors / parasitic / total / LENI). */
+    energyBreakdownLines?: string[];
   }
 ): string[] {
   const rows = [
@@ -609,15 +625,19 @@ export function reportResultsRows(
       })
     );
   }
-  if (args.annualEnergy) {
-    rows.push(
-      reportText(lang, `Annual lighting energy: ${args.annualEnergy}`, `年照明能耗：${args.annualEnergy}`)
-    );
-  }
-  if (args.leni) {
-    rows.push(
-      reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`)
-    );
+  if (args.energyBreakdownLines?.length) {
+    rows.push(...args.energyBreakdownLines);
+  } else {
+    if (args.annualEnergy) {
+      rows.push(
+        reportText(lang, `Annual lighting energy: ${args.annualEnergy}`, `年照明能耗：${args.annualEnergy}`)
+      );
+    }
+    if (args.leni) {
+      rows.push(
+        reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`)
+      );
+    }
   }
   if (args.parasiticLines?.length) {
     rows.push(...args.parasiticLines);
@@ -682,6 +702,13 @@ export function reportChromeCjkText(): string {
       occupancyFactor: "1",
       constantIlluminanceFactor: "1",
       daylightDependencyFactor: "1",
+      energyBreakdownLines: [
+        "未調整運行能耗：1（裝置功率 × 年運行時數 ÷ 1000）",
+        "調整後運行能耗（有效 Fo · Fc · Fd）：1",
+        "寄生／待機能耗：1",
+        "年照明能耗（合計）：1",
+        "簡化 LENI：1",
+      ],
       totalFlux: null,
       efficacy: null,
     }),
@@ -732,6 +759,14 @@ export function reportChromeCjkText(): string {
       constantIlluminanceFactor: "1",
       daylightDependencyFactor: "1",
       ugr: "1",
+      energyBreakdownLines: [
+        "未調整運行能耗：1（裝置功率 × 年運行時數 ÷ 1000）",
+        "調整後運行能耗（有效 Fo · Fc · Fd）：1",
+        "調整後運行能耗（有效 Fo · Fc · Fd，日間／夜間）：1",
+        "寄生／待機能耗：1",
+        "年照明能耗（合計）：1",
+        "簡化 LENI：1",
+      ],
     }),
     ...reportDaylightResultRows("zh", {
       daylightEm: "1",

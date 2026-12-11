@@ -182,7 +182,7 @@ export function EditorResultsStrip({
                   energyMetric.hoursSplitSub
                     ? `${energyMetric.hoursSub} · ${energyMetric.hoursSplitSub}`
                     : energyMetric.hoursSub,
-                  energyMetric.parasiticSub ? tx(energyMetric.parasiticSub) : null,
+                  energyMetric.breakdownSub ? tx(energyMetric.breakdownSub) : null,
                   constantIlluminanceInfo
                     ? (() => {
                         const fc = constantIlluminanceInfo;

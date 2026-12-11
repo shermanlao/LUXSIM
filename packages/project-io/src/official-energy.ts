@@ -1924,6 +1924,193 @@ function formatKwhNumber(kwh: number | null | undefined): string {
   return kwh.toFixed(1);
 }
 
+/**
+ * Build energy metrics for breakdown presentation from already-calculated
+ * summary totals. Does not recompute annual energy or LENI. When parasitic
+ * metrics are present they are returned unchanged.
+ */
+export function officialEnergyMetricsForBreakdownPresentation(
+  summary: {
+    totalWatts: number;
+    areaM2: number;
+    lpd?: number | null;
+    annualEnergyKwh?: number | null;
+    leni?: number | null;
+  },
+  meta?: {
+    annualOperatingHours?: number;
+    occupancyFactor?: number;
+    constantIlluminanceFactor?: number;
+    daylightDependencyFactor?: number;
+  } | null,
+  parasiticMetrics?: OfficialLightingEnergyMetrics | null,
+  hoursSplit?: {
+    daytimeOperatingHours: number;
+    nighttimeOperatingHours: number;
+    inUse: boolean;
+  } | null
+): OfficialLightingEnergyMetrics {
+  if (parasiticMetrics?.parasiticInUse === true) {
+    return parasiticMetrics;
+  }
+  const hours = clampAnnualOperatingHours(
+    meta?.annualOperatingHours ?? DEFAULT_ANNUAL_OPERATING_HOURS
+  );
+  const base: OfficialLightingEnergyMetrics = {
+    installedPowerW:
+      typeof summary.totalWatts === "number" && Number.isFinite(summary.totalWatts) && summary.totalWatts > 0
+        ? summary.totalWatts
+        : 0,
+    lpd: summary.lpd ?? null,
+    annualEnergyKwh: summary.annualEnergyKwh ?? null,
+    leni: summary.leni ?? null,
+    annualOperatingHours: hours,
+    occupancyFactor: clampOfficialEnergyFactor(
+      meta?.occupancyFactor ?? DEFAULT_OCCUPANCY_FACTOR,
+      DEFAULT_OCCUPANCY_FACTOR
+    ),
+    constantIlluminanceFactor: clampOfficialEnergyFactor(
+      meta?.constantIlluminanceFactor ?? DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
+      DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+    ),
+    daylightDependencyFactor: clampOfficialEnergyFactor(
+      meta?.daylightDependencyFactor ?? DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
+      DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+    ),
+  };
+  if (hoursSplit?.inUse) {
+    return {
+      ...base,
+      daytimeOperatingHours: hoursSplit.daytimeOperatingHours,
+      nighttimeOperatingHours: hoursSplit.nighttimeOperatingHours,
+      hoursSplitInUse: true,
+    };
+  }
+  return {
+    ...base,
+    daytimeOperatingHours: null,
+    nighttimeOperatingHours: null,
+    hoursSplitInUse: false,
+  };
+}
+
+/**
+ * Unadjusted operating energy (kWh/a) = installed power × annual hours / 1000.
+ * Presentation only — does not change annualEnergyKwh or LENI. Null when there
+ * is no calculated installed power.
+ */
+export function officialUnadjustedOperatingEnergyKwh(
+  metrics: OfficialLightingEnergyMetrics
+): number | null {
+  if (!(metrics.installedPowerW > 0)) return null;
+  const hours = clampAnnualOperatingHours(metrics.annualOperatingHours);
+  return (metrics.installedPowerW * hours) / 1000;
+}
+
+/**
+ * Operating energy after effective Fo, Fc and Fd (and the day/night split when
+ * in use). Presentation only. When parasitic energy is included, uses the
+ * stored operatingEnergyKwh; otherwise uses annualEnergyKwh. Null when there
+ * is no calculated installed power.
+ */
+export function officialOperatingEnergyAfterFactorsKwh(
+  metrics: OfficialLightingEnergyMetrics
+): number | null {
+  if (!(metrics.installedPowerW > 0)) return null;
+  if (metrics.parasiticInUse === true) {
+    const op = metrics.operatingEnergyKwh;
+    return op != null && Number.isFinite(op) ? op : null;
+  }
+  const annual = metrics.annualEnergyKwh;
+  return annual != null && Number.isFinite(annual) ? annual : null;
+}
+
+/** Parasitic energy for presentation; null when not included or not positive. */
+export function officialParasiticEnergyForBreakdown(
+  metrics: OfficialLightingEnergyMetrics
+): number | null {
+  if (metrics.parasiticInUse !== true) return null;
+  const p = metrics.parasiticEnergyKwh;
+  return p != null && Number.isFinite(p) && p > 0 ? p : null;
+}
+
+/**
+ * Compact bilingual energy breakdown for the Calculation results strip.
+ * Returns null when there is no calculated power and no parasitic total
+ * (keeps the existing "—" behaviour).
+ */
+export function formatOfficialEnergyBreakdownSub(
+  metrics: OfficialLightingEnergyMetrics
+): string | null {
+  const unadj = officialUnadjustedOperatingEnergyKwh(metrics);
+  const after = officialOperatingEnergyAfterFactorsKwh(metrics);
+  const parasitic = officialParasiticEnergyForBreakdown(metrics);
+  const total = metrics.annualEnergyKwh;
+  if (unadj == null && after == null && parasitic == null && (total == null || !Number.isFinite(total))) {
+    return null;
+  }
+  const u = formatKwhNumber(unadj);
+  const a = formatKwhNumber(after);
+  const t = formatKwhNumber(total);
+  const partsEn = [`Unadjusted ${u}`, `After Fo·Fc·Fd ${a}`];
+  const partsZh = [`未調整 ${u}`, `調整後 ${a}`];
+  if (parasitic != null) {
+    const p = formatKwhNumber(parasitic);
+    partsEn.push(`Parasitic ${p}`);
+    partsZh.push(`寄生 ${p}`);
+  }
+  partsEn.push(`Total ${t} kWh/a`);
+  partsZh.push(`合計 ${t} kWh/a`);
+  return `${partsEn.join(" · ")} / ${partsZh.join(" · ")}`;
+}
+
+/**
+ * Full PDF energy-breakdown lines (presentation only). Empty when there is no
+ * calculated power and no parasitic total. Does not change annual energy or LENI.
+ */
+export function officialEnergyBreakdownReportLines(
+  metrics: OfficialLightingEnergyMetrics,
+  lang: ReportLang | undefined
+): string[] {
+  const unadj = officialUnadjustedOperatingEnergyKwh(metrics);
+  const after = officialOperatingEnergyAfterFactorsKwh(metrics);
+  const parasitic = officialParasiticEnergyForBreakdown(metrics);
+  const total = metrics.annualEnergyKwh;
+  if (unadj == null && after == null && parasitic == null && (total == null || !Number.isFinite(total))) {
+    return [];
+  }
+  const zh = lang === "zh";
+  const lines: string[] = [];
+  if (zh) {
+    lines.push(`未調整運行能耗：${formatAnnualEnergyKwh(unadj)}（裝置功率 × 年運行時數 ÷ 1000）`);
+    lines.push(
+      metrics.hoursSplitInUse === true
+        ? `調整後運行能耗（有效 Fo · Fc · Fd，日間／夜間）：${formatAnnualEnergyKwh(after)}`
+        : `調整後運行能耗（有效 Fo · Fc · Fd）：${formatAnnualEnergyKwh(after)}`
+    );
+    if (parasitic != null) {
+      lines.push(`寄生／待機能耗：${formatAnnualEnergyKwh(parasitic)}`);
+    }
+    lines.push(`年照明能耗（合計）：${formatAnnualEnergyKwh(total)}`);
+    lines.push(`簡化 LENI：${formatLeni(metrics.leni)}`);
+  } else {
+    lines.push(
+      `Unadjusted operating energy: ${formatAnnualEnergyKwh(unadj)} (installed power × annual hours / 1000)`
+    );
+    lines.push(
+      metrics.hoursSplitInUse === true
+        ? `Operating energy after Fo · Fc · Fd (day/night split): ${formatAnnualEnergyKwh(after)}`
+        : `Operating energy after Fo · Fc · Fd: ${formatAnnualEnergyKwh(after)}`
+    );
+    if (parasitic != null) {
+      lines.push(`Parasitic / standby energy: ${formatAnnualEnergyKwh(parasitic)}`);
+    }
+    lines.push(`Annual lighting energy (total): ${formatAnnualEnergyKwh(total)}`);
+    lines.push(`Simplified LENI: ${formatLeni(metrics.leni)}`);
+  }
+  return lines;
+}
+
 /** Compact parasitic breakdown, e.g. "Operating 123.4 + parasitic 5.6 kWh/a". */
 export function formatOfficialParasiticEnergySub(
   operatingEnergyKwh: number | null,
@@ -1940,9 +2127,9 @@ function formatDensity(v: number): string {
 }
 
 /**
- * Full PDF lines for parasitic energy, or [] when parasitic energy is not included.
- * Lists the two inputs (W/m²), the hours assumption, operating energy, parasitic
- * energy, and the total annual lighting energy.
+ * Full PDF lines for parasitic energy inputs, or [] when parasitic energy is not included.
+ * Lists the two inputs (W/m²) and the hours assumption. Operating / parasitic /
+ * total amounts are shown by officialEnergyBreakdownReportLines.
  */
 export function officialParasiticEnergyReportLines(
   metrics: OfficialLightingEnergyMetrics,
@@ -1957,20 +2144,16 @@ export function officialParasiticEnergyReportLines(
   const pem = formatDensity(p.emergencyChargingPowerDensity);
   const tp = formatOfficialOperatingHours(p.parasiticHours);
   const annual = formatOfficialOperatingHours(p.annualOperatingHours);
-  const op = formatAnnualEnergyKwh(metrics.operatingEnergyKwh ?? 0);
-  const par = formatAnnualEnergyKwh(metrics.parasiticEnergyKwh);
-  const total = formatAnnualEnergyKwh(metrics.annualEnergyKwh);
+  // Amounts (operating / parasitic / total / LENI) are shown by the energy breakdown.
   if (zh) {
     return [
       `控制待機功率 Pci：${pci} W/m² · 應急照明充電功率 Pem：${pem} W/m²`,
       `寄生時數 tp：8760 − ${annual} = ${tp} h/a（照明不運行的時間）`,
-      `運行照明能耗：${op} · 寄生／待機能耗：${par} · 年照明能耗（含寄生）：${total}`,
     ];
   }
   return [
     `Control standby power Pci: ${pci} W/m² · Emergency-lighting charging power Pem: ${pem} W/m²`,
     `Parasitic hours tp: 8760 − ${annual} = ${tp} h/a (hours outside lighting operation)`,
-    `Operating lighting energy: ${op} · Parasitic / standby energy: ${par} · Annual lighting energy (incl. parasitic): ${total}`,
   ];
 }
 
@@ -2008,6 +2191,11 @@ export function resultsStripEnergyMetrics(
   leni: string;
   /** "Operating … + parasitic …" when parasitic energy > 0 is included; otherwise null. */
   parasiticSub: string | null;
+  /**
+   * Readable energy breakdown (unadjusted · after Fo·Fc·Fd · parasitic · total).
+   * Null when there is no calculated power and no parasitic total ("—" behaviour).
+   */
+  breakdownSub: string | null;
   hoursSub: string;
   hoursSplitSub: string | null;
 } {
@@ -2049,6 +2237,7 @@ export function resultsStripEnergyMetrics(
           m.parasiticEnergyKwh as number
         )
       : null,
+    breakdownSub: formatOfficialEnergyBreakdownSub(m),
     hoursSub: `${m.annualOperatingHours.toFixed(0)} h/a`,
     hoursSplitSub: splitShown
       ? formatOfficialHoursSplit(m.daytimeOperatingHours as number, m.nighttimeOperatingHours as number)
