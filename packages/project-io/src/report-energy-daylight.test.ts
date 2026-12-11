@@ -578,3 +578,189 @@ describe("Full PDF storey energy totals in project summary", () => {
     expect(zh).toContain("年運行時數：2500 h/a");
   });
 });
+
+describe("Full PDF room energy table in project summary", () => {
+  it("prints one row per calculated room with storey total and marks room hours in EN and ZH", () => {
+    const scene = {
+      ...baseScene,
+      storeys: [
+        { id: "s1", name: "GF", elevationM: 0, heightM: 2.8 },
+        { id: "s2", name: "1F", elevationM: 2.8, heightM: 2.8 },
+      ],
+      rooms: [
+        {
+          ...baseScene.rooms[0]!,
+          id: "r-office",
+          storeyId: "s1",
+          name: "Open Office Very Long Name That Should Wrap",
+          polygon: [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 10, y: 8 },
+            { x: 0, y: 8 },
+          ],
+        },
+        {
+          ...baseScene.rooms[0]!,
+          id: "r-meet",
+          storeyId: "s1",
+          name: "Meeting",
+          polygon: [
+            { x: 0, y: 0 },
+            { x: 5, y: 0 },
+            { x: 5, y: 4 },
+            { x: 0, y: 4 },
+          ],
+          energy: { annualOperatingHours: 1000 },
+        },
+        {
+          ...baseScene.rooms[0]!,
+          id: "r-empty",
+          storeyId: "s2",
+          name: "Empty",
+          polygon: [
+            { x: 0, y: 0 },
+            { x: 6, y: 0 },
+            { x: 6, y: 6 },
+            { x: 0, y: 6 },
+          ],
+        },
+      ],
+      instances: [
+        {
+          instanceId: "i-office",
+          luminaireId: "lum1",
+          storeyId: "s1",
+          roomId: "r-office",
+          name: "L1",
+          position: { x: 5, y: 4, z: 2.6 },
+          rotationDeg: 0,
+        },
+        {
+          instanceId: "i-meet",
+          luminaireId: "lum1",
+          storeyId: "s1",
+          roomId: "r-meet",
+          name: "L2",
+          position: { x: 2.5, y: 2, z: 2.6 },
+          rotationDeg: 0,
+        },
+      ],
+      energy: {
+        annualOperatingHours: 2500,
+        occupancyFactor: 1,
+        constantIlluminanceFactor: 1,
+        daylightDependencyFactor: 1,
+      },
+      ui: { activeStoreyId: "s1", activeRoomId: null, viewMode: "top" as const, tool: "select" as const },
+    };
+    const results: ResultsV2 = {
+      version: 2,
+      byRoomId: {
+        "r-office": {
+          ...electricResults(),
+          summary: {
+            eave: 500,
+            emin: 400,
+            emax: 600,
+            uo: 0.8,
+            ugr: 16,
+            lpd: 5,
+            totalWatts: 400,
+            areaM2: 80,
+            annualEnergyKwh: 1000,
+            leni: 12.5,
+          },
+          meta: {
+            interreflection: false,
+            bounces: 0,
+            calculatedAt: "2026-12-05T00:00:00.000Z",
+            disclaimer: "electric",
+            annualOperatingHours: 2500,
+            occupancyFactor: 1,
+            constantIlluminanceFactor: 1,
+            daylightDependencyFactor: 1,
+          },
+        },
+        "r-meet": {
+          ...electricResults(),
+          summary: {
+            eave: 300,
+            emin: 180,
+            emax: 420,
+            uo: 0.6,
+            ugr: 19,
+            lpd: 4,
+            totalWatts: 80,
+            areaM2: 20,
+            annualEnergyKwh: 80,
+            leni: 4,
+          },
+          meta: {
+            interreflection: false,
+            bounces: 0,
+            calculatedAt: "2026-12-05T00:00:00.000Z",
+            disclaimer: "electric",
+            annualOperatingHours: 1000,
+            occupancyFactor: 1,
+            constantIlluminanceFactor: 1,
+            daylightDependencyFactor: 1,
+          },
+        },
+      },
+    };
+
+    const en = pdfText(
+      buildFullReportPdf({
+        projectName: "Room energy table",
+        scene,
+        results,
+        photometry: {},
+        wattsById: { lum1: 240 },
+        lang: "en",
+        sections: ["projectSummary"],
+      })
+    );
+    expect(en).toContain("Room energy — GF");
+    // Long names wrap across PDF text operators; match fragments.
+    expect(en).toContain("Open Office");
+    expect(en).toContain("Wrap");
+    expect(en).toContain("Meeting");
+    expect(en).toContain("1000*");
+    expect(en).toContain("* Room annual operating hours");
+    expect(en).toContain("Total");
+    expect(en).toContain("Project total:");
+    // Room B 80 W × 1000 h = 80.0; Room A 400 W × 2500 h = 1000.0; total 1080.0
+    expect(en).toContain("1080.0");
+    // Omitting projectSummary omits the table.
+    const noSummary = pdfText(
+      buildFullReportPdf({
+        projectName: "No summary",
+        scene,
+        results,
+        photometry: {},
+        wattsById: { lum1: 240 },
+        lang: "en",
+        sections: ["cover"],
+      })
+    );
+    expect(noSummary).not.toContain("Room energy — GF");
+
+    const zh = pdfText(
+      buildFullReportPdf({
+        projectName: "房間能源表",
+        scene,
+        results,
+        photometry: {},
+        wattsById: { lum1: 240 },
+        lang: "zh",
+        sections: ["projectSummary"],
+      })
+    );
+    expect(zh).toContain("房間能源 — GF");
+    expect(zh).toContain("合計");
+    expect(zh).toContain("專案合計：");
+    expect(zh).toContain("1000*");
+    expect(zh).toContain("* 房間年運行時數");
+  });
+});
