@@ -6,6 +6,8 @@ import type {
   OfficialDaylightDependencyBasis,
   OfficialDaylightSupplyClassDisplay,
   OfficialEnergySettings,
+  OfficialLightingEnergyMetrics,
+  RoomV2,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
 import { useLocalizedText } from "@/components/AppLangProvider";
@@ -39,6 +41,9 @@ type Props = {
   daylightDependencyBasis?: OfficialDaylightDependencyBasis | null;
   daylightSupplyClassDisplay?: OfficialDaylightSupplyClassDisplay | null;
   energySettings?: OfficialEnergySettings | null;
+  occupancyRoom?: RoomV2 | null;
+  occupancyScopeRooms?: RoomV2[] | null;
+  energyMetricsOverride?: OfficialLightingEnergyMetrics | null;
   hasAnyResults: boolean;
   emptyHint: string;
   onSelect: (scope: MobileReviewScope, id: string) => void;
@@ -63,6 +68,9 @@ export function MobileReviewResultsPanel({
   daylightDependencyBasis,
   daylightSupplyClassDisplay,
   energySettings,
+  occupancyRoom = null,
+  occupancyScopeRooms = null,
+  energyMetricsOverride = null,
   hasAnyResults,
   emptyHint,
   onSelect,
@@ -107,6 +115,9 @@ export function MobileReviewResultsPanel({
         daylightDependencyBasis={daylightDependencyBasis}
         daylightSupplyClassDisplay={daylightSupplyClassDisplay}
         energySettings={energySettings}
+        occupancyRoom={occupancyRoom}
+        occupancyScopeRooms={occupancyScopeRooms}
+        energyMetricsOverride={energyMetricsOverride}
         emptyHint={emptyHint}
       />
       {listOpen && hasRows && (

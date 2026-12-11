@@ -453,6 +453,8 @@ export function reportStoreyEnergyBlock(
     parasiticLines?: string[];
     /** Readable energy breakdown (unadjusted / after factors / parasitic / total / LENI). */
     energyBreakdownLines?: string[];
+    /** Occupancy / absence factor FA line, only when a room on the storey stores a room FA. */
+    absenceFactorLines?: string[];
     calculated: boolean;
   }
 ): string[] {
@@ -484,6 +486,9 @@ export function reportStoreyEnergyBlock(
   if (args.parasiticLines?.length) {
     lines.push(...args.parasiticLines);
   }
+  if (args.absenceFactorLines?.length) {
+    lines.push(...args.absenceFactorLines);
+  }
   return lines;
 }
 
@@ -499,6 +504,8 @@ export function reportStoreyEnergySectionLines(
     parasiticLines?: string[];
     /** Readable energy breakdown (unadjusted / after factors / parasitic / total / LENI). */
     energyBreakdownLines?: string[];
+    /** Occupancy / absence factor FA line, only when a room on the storey stores a room FA. */
+    absenceFactorLines?: string[];
     calculated: boolean;
   }>
 ): string[] {

@@ -7,6 +7,7 @@ import {
   DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   DEFAULT_OCCUPANCY_FACTOR,
   resultsStripEnergyMetrics,
+  resultsStripEnergyMetricsFromMetrics,
   officialDaylightControlFactor,
   officialDaylightDependencyBasisLabel,
   officialDaylightControlTypeLabel,
@@ -15,6 +16,11 @@ import {
   officialResolveDaylightSupplyClassDisplay,
   officialOccupancyControlTypeLabel,
   officialResolveOccupancyFactor,
+  officialResolveOccupancyFactorForRoom,
+  officialAbsenceFactorScopeSummary,
+  officialAbsenceFactor,
+  type OfficialLightingEnergyMetrics,
+  type RoomV2,
   resultsStripLpdMetric,
   type En12464Check,
   type OfficialEnergySettings,
@@ -65,6 +71,21 @@ type Props = {
   daylightSupplyClassDisplay?: OfficialDaylightSupplyClassDisplay | null;
   /** Project energy settings, used to apply and show the day/night hours split when in use. */
   energySettings?: OfficialEnergySettings | null;
+  /**
+   * Room shown by the strip (room scope). When it stores a room absence factor FA,
+   * the energy line shows that room FA and its effective Fo.
+   */
+  occupancyRoom?: RoomV2 | null;
+  /**
+   * Rooms of the shown storey (storey scope). When any of them stores a room FA,
+   * the energy line says whether the absence factor differs by room.
+   */
+  occupancyScopeRooms?: RoomV2[] | null;
+  /**
+   * Already-summed storey energy metrics, used instead of recomputing from total
+   * power when rooms on the storey store different room FA overrides.
+   */
+  energyMetricsOverride?: OfficialLightingEnergyMetrics | null;
   /** When set, replaces the editor "run Calc" hint (used on the phone review path). */
   emptyHint?: string;
   /** Wall surface summaries for the active room (optional; workplane metrics stay). */
@@ -102,6 +123,9 @@ export function EditorResultsStrip({
   daylightDependencyBasis = null,
   daylightSupplyClassDisplay = null,
   energySettings = null,
+  occupancyRoom = null,
+  occupancyScopeRooms = null,
+  energyMetricsOverride = null,
   emptyHint,
   wallResults = null,
   taskAreaResults = null,
@@ -120,7 +144,7 @@ export function EditorResultsStrip({
   const d = daylightResults?.summary;
   const c = combinedResults?.summary;
   const lpdMetric = resultsStripLpdMetric(s?.lpd, s?.eave);
-  const energyMetric = resultsStripEnergyMetrics(
+  const computedEnergyMetric = resultsStripEnergyMetrics(
     s?.totalWatts,
     s?.areaM2,
     annualOperatingHours,
@@ -129,6 +153,9 @@ export function EditorResultsStrip({
     daylightDependencyFactor,
     energySettings
   );
+  const energyMetric = energyMetricsOverride
+    ? resultsStripEnergyMetricsFromMetrics(energyMetricsOverride)
+    : computedEnergyMetric;
 
   return (
     <div className="cad-results-strip" role="region" aria-label={tx("Calculation results / 計算結果")}>
@@ -216,6 +243,48 @@ export function EditorResultsStrip({
                     : null,
                   energySettings
                     ? (() => {
+                        if (occupancyRoom) {
+                          const roomOcc = officialResolveOccupancyFactorForRoom(
+                            energySettings,
+                            occupancyRoom
+                          );
+                          if (roomOcc.absenceFactorSource === "room" && roomOcc.absenceFactor != null) {
+                            const projectFa = officialAbsenceFactor(energySettings);
+                            return `${tx("Effective Fo / 有效 Fo")} ${roomOcc.effectiveOccupancyFactor.toFixed(2)} · ${tx(
+                              officialOccupancyControlTypeLabel(roomOcc.occupancyControlType)
+                            )} (${tx("room absence factor FA / 房間缺席係數 FA")} ${roomOcc.absenceFactor.toFixed(2)}${
+                              projectFa != null
+                                ? `; ${tx("project FA / 專案 FA")} ${projectFa.toFixed(2)}`
+                                : ""
+                            })`;
+                          }
+                        } else if (occupancyScopeRooms) {
+                          const scope = officialAbsenceFactorScopeSummary(
+                            energySettings,
+                            occupancyScopeRooms
+                          );
+                          if (scope.hasRoomOverride) {
+                            const control = tx(
+                              officialOccupancyControlTypeLabel(
+                                officialResolveOccupancyFactor(energySettings).occupancyControlType
+                              )
+                            );
+                            if (scope.differs) {
+                              return `${control} · ${tx(
+                                "absence factor FA differs by room / 缺席係數 FA 按房間不同"
+                              )}`;
+                            }
+                            if (scope.sharedAbsenceFactor != null) {
+                              const eff =
+                                scope.sharedEffectiveOccupancyFactor != null
+                                  ? scope.sharedEffectiveOccupancyFactor.toFixed(2)
+                                  : "—";
+                              return `${tx("Effective Fo / 有效 Fo")} ${eff} · ${control} (${tx(
+                                "room absence factor FA / 房間缺席係數 FA"
+                              )} ${scope.sharedAbsenceFactor.toFixed(2)})`;
+                            }
+                          }
+                        }
                         const occ = officialResolveOccupancyFactor(energySettings);
                         const eff = occ.effectiveOccupancyFactor.toFixed(2);
                         if (occ.absenceFactor != null) {

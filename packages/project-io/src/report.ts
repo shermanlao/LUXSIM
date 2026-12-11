@@ -11,6 +11,10 @@ import {
   formatOfficialOperatingHours,
   officialDaylightControlTypeReportText,
   officialOccupancyControlReportText,
+  officialOccupancyControlRoomReportText,
+  officialOccupancyControlScopeReportText,
+  officialEnergySettingsForRoom,
+  officialRoomsHaveAbsenceFactorOverride,
   officialConstantIlluminanceControlOn,
   officialEffectiveConstantIlluminanceFactorForRoom,
   officialConstantIlluminanceRoomReportText,
@@ -840,7 +844,7 @@ class ReportPdfBuilder {
       })(),
       hoursSplit: reportHoursSplitText(energySettings),
       daylightControlType: reportDaylightControlTypeText(energySettings, lang),
-      occupancyControl: reportOccupancyControlText(energySettings, lang),
+      occupancyControl: officialOccupancyControlScopeReportText(energySettings, scene.rooms, lang),
       constantIlluminanceControl: officialConstantIlluminanceProjectReportText(
         scene.rooms,
         results,
@@ -899,6 +903,23 @@ class ReportPdfBuilder {
                 summary.areaM2,
                 lang
               )
+            : [],
+          absenceFactorLines: officialRoomsHaveAbsenceFactorOverride(
+            scene.rooms.filter((room) => room.storeyId === storey.id)
+          )
+            ? [
+                lang === "zh"
+                  ? `在室控制：${officialOccupancyControlScopeReportText(
+                      energySettings,
+                      scene.rooms.filter((room) => room.storeyId === storey.id),
+                      lang
+                    )}`
+                  : `Occupancy control: ${officialOccupancyControlScopeReportText(
+                      energySettings,
+                      scene.rooms.filter((room) => room.storeyId === storey.id),
+                      lang
+                    )}`,
+              ]
             : [],
         };
       })
@@ -1562,7 +1583,7 @@ class ReportPdfBuilder {
       const energy = officialLightingEnergyMetricsForSettings(
         summary.totalWatts,
         summary.areaM2,
-        energySettings,
+        officialEnergySettingsForRoom(energySettings, room),
         resolvedFd.daylightDependencyFactor,
         officialConstantIlluminanceControlOn(energySettings)
           ? officialEffectiveConstantIlluminanceFactorForRoom(energySettings, room)
@@ -1601,7 +1622,7 @@ class ReportPdfBuilder {
           })(),
           hoursSplit: reportHoursSplitText(energySettings),
           daylightControlType: reportDaylightControlTypeText(energySettings, lang),
-      occupancyControl: reportOccupancyControlText(energySettings, lang),
+      occupancyControl: officialOccupancyControlRoomReportText(energySettings, room, lang),
           constantIlluminanceControl: reportConstantIlluminanceRoomText(energySettings, room, lang),
           annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
           leni: formatLeni(energy.leni),

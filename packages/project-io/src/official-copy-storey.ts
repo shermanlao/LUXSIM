@@ -138,6 +138,8 @@ function cloneRoom(room: RoomV2, id: string, storeyId: string): RoomV2 {
       ...room.calc,
       mfBreakdown: room.calc.mfBreakdown ? { ...room.calc.mfBreakdown } : undefined,
     },
+    // Keep the room's optional energy overrides (e.g. room absence factor FA) as its own copy.
+    ...(room.energy ? { energy: { ...room.energy } } : {}),
   };
 }
 
