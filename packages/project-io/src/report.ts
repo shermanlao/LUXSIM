@@ -8,8 +8,10 @@ import {
   formatAnnualEnergyKwh,
   formatInstalledPowerW,
   formatLeni,
+  formatOfficialOperatingHours,
   officialEnergyOf,
-  officialLightingEnergyMetrics,
+  officialLightingEnergyMetricsForSettings,
+  officialOperatingHoursSplit,
   officialProjectLightingEnergyMetrics,
   officialResolveDaylightDependencyForRoom,
 } from "./official-energy";
@@ -226,6 +228,13 @@ function rasterInfo(dataUrl: string): { format: "PNG" | "JPEG"; width: number; h
   return null;
 }
 
+
+/** "tD 2250 h/a · tN 250 h/a" when the day/night split is in use; otherwise undefined. */
+function reportHoursSplitText(settings: ReturnType<typeof officialEnergyOf>): string | undefined {
+  const split = officialOperatingHoursSplit(settings);
+  if (!split.inUse) return undefined;
+  return `tD ${formatOfficialOperatingHours(split.daytimeOperatingHours)} h/a · tN ${formatOfficialOperatingHours(split.nighttimeOperatingHours)} h/a`;
+}
 
 function formatReportOperatingHours(hours: number): string {
   return `${hours.toFixed(0)} h/a`;
@@ -770,6 +779,7 @@ class ReportPdfBuilder {
       occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
       constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
       daylightDependencyFactor: formatReportEnergyFactor(energy.daylightDependencyFactor),
+      hoursSplit: reportHoursSplitText(energySettings),
       annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
       leni: formatLeni(energy.leni),
       totalFlux: totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : null,
@@ -1454,12 +1464,10 @@ class ReportPdfBuilder {
         daylight,
         this.input.scene.ui?.lightingStandard
       );
-      const energy = officialLightingEnergyMetrics(
+      const energy = officialLightingEnergyMetricsForSettings(
         summary.totalWatts,
         summary.areaM2,
-        energySettings.annualOperatingHours,
-        energySettings.occupancyFactor,
-        energySettings.constantIlluminanceFactor,
+        energySettings,
         resolvedFd.daylightDependencyFactor
       );
       rows.push(
@@ -1477,6 +1485,7 @@ class ReportPdfBuilder {
           occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
           constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
           daylightDependencyFactor: formatReportEnergyFactor(energy.daylightDependencyFactor),
+          hoursSplit: reportHoursSplitText(energySettings),
           annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
           leni: formatLeni(energy.leni),
           ugr: summary.ugr != null ? summary.ugr.toFixed(1) : undefined,

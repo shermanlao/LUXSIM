@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { En12464Check } from "@luxsim/project-io";
+import type { En12464Check, OfficialEnergySettings } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
 import { useLocalizedText } from "@/components/AppLangProvider";
 import {
@@ -30,6 +30,7 @@ type Props = {
   constantIlluminanceFactor?: number;
   daylightDependencyFactor?: number;
   daylightDependencySource?: "user" | "automatic-daylight" | "user-fallback-no-daylight";
+  energySettings?: OfficialEnergySettings | null;
   hasAnyResults: boolean;
   emptyHint: string;
   onSelect: (scope: MobileReviewScope, id: string) => void;
@@ -50,6 +51,7 @@ export function MobileReviewResultsPanel({
   constantIlluminanceFactor,
   daylightDependencyFactor,
   daylightDependencySource,
+  energySettings,
   hasAnyResults,
   emptyHint,
   onSelect,
@@ -90,6 +92,7 @@ export function MobileReviewResultsPanel({
         constantIlluminanceFactor={constantIlluminanceFactor}
         daylightDependencyFactor={daylightDependencyFactor}
         daylightDependencySource={daylightDependencySource}
+        energySettings={energySettings}
         emptyHint={emptyHint}
       />
       {listOpen && hasRows && (

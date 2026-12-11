@@ -57,6 +57,15 @@ export const AUTOMATIC_DAYLIGHT_CONTROL_FACTOR = 0.9;
  */
 export const AUTOMATIC_DAYLIGHT_SUPPLY_CAP = 0.8;
 
+/**
+ * Documented default daytime share of the annual operating hours when the user has
+ * not entered a day/night split: 90 % daytime (tD), 10 % nighttime (tN).
+ * For the official 2500 h/a default this is tD 2250 h / tN 250 h, the typical
+ * office operating-time split used by lighting-energy standards (EN 15193-style).
+ * It is an operating-time assumption, not climate data.
+ */
+export const DEFAULT_DAYTIME_HOURS_SHARE = 0.9;
+
 export const MIN_ENERGY_FACTOR = 0;
 export const MAX_ENERGY_FACTOR = 1;
 
@@ -80,6 +89,25 @@ export type OfficialLightingEnergyMetrics = {
   constantIlluminanceFactor: number;
   /** Daylight dependency factor Fd used for the assessment. */
   daylightDependencyFactor: number;
+  /** Daytime operating hours tD (h/a) when the day/night split is in use; otherwise null. */
+  daytimeOperatingHours?: number | null;
+  /** Nighttime operating hours tN (h/a) when the day/night split is in use; otherwise null. */
+  nighttimeOperatingHours?: number | null;
+  /** True when Fd was applied to the daytime hours only (day/night split in use). */
+  hoursSplitInUse?: boolean;
+};
+
+export type OfficialOperatingHoursSplit = {
+  /** Annual operating hours t = tD + tN (h/a). */
+  annualOperatingHours: number;
+  /** Daytime operating hours tD (h/a). */
+  daytimeOperatingHours: number;
+  /** Nighttime operating hours tN (h/a). */
+  nighttimeOperatingHours: number;
+  /** True when the user stored a split in scene.energy. */
+  userSet: boolean;
+  /** True when the split is applied to energy (automatic dimming on, or user-set split). */
+  inUse: boolean;
 };
 
 export type OfficialDaylightDependencySource =
@@ -171,7 +199,7 @@ export function officialNormalizeEnergySettings(raw: unknown): OfficialEnergySet
   const base = defaultOfficialEnergySettings();
   if (!raw || typeof raw !== "object") return base;
   const rec = raw as Partial<OfficialEnergySettings>;
-  return {
+  const out: OfficialEnergySettings = {
     annualOperatingHours: clampAnnualOperatingHours(rec.annualOperatingHours),
     occupancyFactor: clampOfficialEnergyFactor(
       rec.occupancyFactor,
@@ -190,6 +218,258 @@ export function officialNormalizeEnergySettings(raw: unknown): OfficialEnergySet
         ? DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING
         : parseOfficialAutomaticDaylightDimming(rec.automaticDaylightDimming),
   };
+  const split = storedHoursSplit(rec, out.annualOperatingHours);
+  if (!split) return out;
+  return {
+    ...out,
+    annualOperatingHours: split.daytimeOperatingHours + split.nighttimeOperatingHours,
+    daytimeOperatingHours: split.daytimeOperatingHours,
+    nighttimeOperatingHours: split.nighttimeOperatingHours,
+  };
+}
+
+function storedFiniteHours(raw: unknown): number | null {
+  if (typeof raw !== "number" && typeof raw !== "string") return null;
+  if (typeof raw === "string" && raw.trim() === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(MAX_ANNUAL_OPERATING_HOURS, Math.max(MIN_ANNUAL_OPERATING_HOURS, n));
+}
+
+function roundHours(h: number): number {
+  return Math.round(h * 1000) / 1000;
+}
+
+/**
+ * Stored user split, or null when the project has no user-set split.
+ * Rule: tD, tN ≥ 0; when both are stored, annual hours = tD + tN (scaled down
+ * proportionally only if the sum would exceed 8760 h/a). When only one is stored,
+ * the other is the remainder of the stored annual hours (never below 0).
+ */
+function storedHoursSplit(
+  rec: Partial<OfficialEnergySettings>,
+  annual: number
+): { daytimeOperatingHours: number; nighttimeOperatingHours: number } | null {
+  const d = storedFiniteHours(rec.daytimeOperatingHours);
+  const n = storedFiniteHours(rec.nighttimeOperatingHours);
+  if (d == null && n == null) return null;
+  if (d != null && n != null) {
+    const sum = d + n;
+    if (sum > MAX_ANNUAL_OPERATING_HOURS) {
+      const tD = roundHours((d * MAX_ANNUAL_OPERATING_HOURS) / sum);
+      return { daytimeOperatingHours: tD, nighttimeOperatingHours: roundHours(MAX_ANNUAL_OPERATING_HOURS - tD) };
+    }
+    return { daytimeOperatingHours: d, nighttimeOperatingHours: n };
+  }
+  if (d != null) {
+    const tD = Math.min(d, annual);
+    return { daytimeOperatingHours: tD, nighttimeOperatingHours: roundHours(annual - tD) };
+  }
+  const tN = Math.min(n as number, annual);
+  return { daytimeOperatingHours: roundHours(annual - tN), nighttimeOperatingHours: tN };
+}
+
+export function officialEnergyHasUserHoursSplit(settings: OfficialEnergySettings): boolean {
+  return (
+    storedFiniteHours(settings.daytimeOperatingHours) != null ||
+    storedFiniteHours(settings.nighttimeOperatingHours) != null
+  );
+}
+
+/**
+ * Day/night split for the settings.
+ * - Stored split: the user's tD / tN (annual = tD + tN).
+ * - No stored split: documented default tD = 90 % × annual hours, tN = annual − tD.
+ * - In use when automatic daylight-linked dimming is on, or when the user stored a split.
+ */
+export function officialOperatingHoursSplit(
+  settings: OfficialEnergySettings
+): OfficialOperatingHoursSplit {
+  const energy = officialNormalizeEnergySettings(settings);
+  const userSet = officialEnergyHasUserHoursSplit(energy);
+  const annual = energy.annualOperatingHours;
+  let tD: number;
+  let tN: number;
+  if (userSet) {
+    tD = energy.daytimeOperatingHours ?? 0;
+    tN = energy.nighttimeOperatingHours ?? 0;
+  } else {
+    tD = roundHours(annual * DEFAULT_DAYTIME_HOURS_SHARE);
+    tN = roundHours(annual - tD);
+  }
+  return {
+    annualOperatingHours: userSet ? roundHours(tD + tN) : annual,
+    daytimeOperatingHours: tD,
+    nighttimeOperatingHours: tN,
+    userSet,
+    inUse: energy.automaticDaylightDimming || userSet,
+  };
+}
+
+function withoutHoursSplit(energy: OfficialEnergySettings): OfficialEnergySettings {
+  const { daytimeOperatingHours: _d, nighttimeOperatingHours: _n, ...rest } = energy;
+  void _d;
+  void _n;
+  return rest;
+}
+
+/** Edit annual hours. A stored split keeps its daytime share and is rescaled to the new total. */
+export function officialEnergyWithAnnualOperatingHours(
+  settings: OfficialEnergySettings,
+  hours: number
+): OfficialEnergySettings {
+  const energy = officialNormalizeEnergySettings(settings);
+  const annual = clampAnnualOperatingHours(hours);
+  if (!officialEnergyHasUserHoursSplit(energy)) {
+    return { ...energy, annualOperatingHours: annual };
+  }
+  const split = officialOperatingHoursSplit(energy);
+  const share =
+    split.annualOperatingHours > 0
+      ? split.daytimeOperatingHours / split.annualOperatingHours
+      : DEFAULT_DAYTIME_HOURS_SHARE;
+  const tD = roundHours(annual * share);
+  return {
+    ...energy,
+    annualOperatingHours: annual,
+    daytimeOperatingHours: tD,
+    nighttimeOperatingHours: roundHours(annual - tD),
+  };
+}
+
+/** Edit daytime hours tD: clamped to 0…annual hours; tN = annual − tD; annual unchanged. */
+export function officialEnergyWithDaytimeOperatingHours(
+  settings: OfficialEnergySettings,
+  daytime: number
+): OfficialEnergySettings {
+  const energy = officialNormalizeEnergySettings(settings);
+  const split = officialOperatingHoursSplit(energy);
+  const annual = split.annualOperatingHours;
+  const tD = Math.min(annual, clampAnnualOperatingHours(daytime));
+  return {
+    ...energy,
+    annualOperatingHours: annual,
+    daytimeOperatingHours: tD,
+    nighttimeOperatingHours: roundHours(annual - tD),
+  };
+}
+
+/** Edit nighttime hours tN: clamped to 0…annual hours; tD = annual − tN; annual unchanged. */
+export function officialEnergyWithNighttimeOperatingHours(
+  settings: OfficialEnergySettings,
+  nighttime: number
+): OfficialEnergySettings {
+  const energy = officialNormalizeEnergySettings(settings);
+  const split = officialOperatingHoursSplit(energy);
+  const annual = split.annualOperatingHours;
+  const tN = Math.min(annual, clampAnnualOperatingHours(nighttime));
+  return {
+    ...energy,
+    annualOperatingHours: annual,
+    daytimeOperatingHours: roundHours(annual - tN),
+    nighttimeOperatingHours: tN,
+  };
+}
+
+/** Store the displayed split (the documented default when none is stored). */
+export function officialEnergyWithHoursSplitEnabled(
+  settings: OfficialEnergySettings
+): OfficialEnergySettings {
+  const energy = officialNormalizeEnergySettings(settings);
+  const split = officialOperatingHoursSplit(energy);
+  return {
+    ...energy,
+    annualOperatingHours: split.annualOperatingHours,
+    daytimeOperatingHours: split.daytimeOperatingHours,
+    nighttimeOperatingHours: split.nighttimeOperatingHours,
+  };
+}
+
+/** Remove a stored split; annual hours are kept. */
+export function officialEnergyWithHoursSplitCleared(
+  settings: OfficialEnergySettings
+): OfficialEnergySettings {
+  return withoutHoursSplit(officialNormalizeEnergySettings(settings));
+}
+
+/**
+ * Hours multiplier that Fd-weighted energy uses:
+ * - split not in use: annual hours × Fd (previous behaviour)
+ * - split in use: tD × Fd + tN (Fd reduces daytime lighting only)
+ */
+export function officialEnergyHoursFactorForSettings(
+  settings: OfficialEnergySettings,
+  daylightDependencyFactor: number
+): { hoursFactor: number; split: OfficialOperatingHoursSplit } {
+  const fd = clampOfficialEnergyFactor(
+    daylightDependencyFactor,
+    DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+  );
+  const split = officialOperatingHoursSplit(settings);
+  const hoursFactor = split.inUse
+    ? split.daytimeOperatingHours * fd + split.nighttimeOperatingHours
+    : split.annualOperatingHours * fd;
+  return { hoursFactor, split };
+}
+
+/** Settings-aware energy metrics (applies the day/night split when it is in use). */
+export function officialLightingEnergyMetricsForSettings(
+  totalWatts: number,
+  areaM2: number,
+  settings: OfficialEnergySettings,
+  daylightDependencyFactor: number
+): OfficialLightingEnergyMetrics {
+  const energy = officialNormalizeEnergySettings(settings);
+  const { split } = officialEnergyHoursFactorForSettings(energy, daylightDependencyFactor);
+  const base = officialLightingEnergyMetrics(
+    totalWatts,
+    areaM2,
+    energy.annualOperatingHours,
+    energy.occupancyFactor,
+    energy.constantIlluminanceFactor,
+    daylightDependencyFactor
+  );
+  if (!split.inUse) {
+    return { ...base, daytimeOperatingHours: null, nighttimeOperatingHours: null, hoursSplitInUse: false };
+  }
+  const annualEnergyKwh =
+    base.annualEnergyKwh == null
+      ? null
+      : (base.installedPowerW *
+          split.daytimeOperatingHours *
+          energy.occupancyFactor *
+          energy.constantIlluminanceFactor *
+          base.daylightDependencyFactor) /
+          1000 +
+        (base.installedPowerW *
+          split.nighttimeOperatingHours *
+          energy.occupancyFactor *
+          energy.constantIlluminanceFactor) /
+          1000;
+  const area = typeof areaM2 === "number" && Number.isFinite(areaM2) && areaM2 > 0 ? areaM2 : 0;
+  return {
+    ...base,
+    annualOperatingHours: split.annualOperatingHours,
+    annualEnergyKwh,
+    leni: annualEnergyKwh != null && area > 0 ? annualEnergyKwh / area : null,
+    daytimeOperatingHours: split.daytimeOperatingHours,
+    nighttimeOperatingHours: split.nighttimeOperatingHours,
+    hoursSplitInUse: true,
+  };
+}
+
+export function formatOfficialOperatingHours(hours: number): string {
+  const n = clampAnnualOperatingHours(hours);
+  const r = Math.round(n * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+}
+
+/** Bilingual-free compact split text, e.g. "tD 2250 h · tN 250 h". */
+export function formatOfficialHoursSplit(
+  daytimeOperatingHours: number,
+  nighttimeOperatingHours: number
+): string {
+  return `tD ${formatOfficialOperatingHours(daytimeOperatingHours)} h · tN ${formatOfficialOperatingHours(nighttimeOperatingHours)} h`;
 }
 
 export function officialEnergyOf(scene: ProjectSceneV2): OfficialEnergySettings {
@@ -419,14 +699,7 @@ export function applyOfficialEnergyFactorsToCalcResults(
   );
   const watts = results.summary.totalWatts;
   const area = results.summary.areaM2;
-  const metrics = officialLightingEnergyMetrics(
-    watts,
-    area,
-    energy.annualOperatingHours,
-    energy.occupancyFactor,
-    energy.constantIlluminanceFactor,
-    fd
-  );
+  const metrics = officialLightingEnergyMetricsForSettings(watts, area, energy, fd);
   return {
     ...results,
     summary: {
@@ -540,19 +813,19 @@ export function officialProjectLightingEnergyMetrics(
   totalAreaM2: number
 ): OfficialLightingEnergyMetrics {
   const energy = officialEnergyOf(scene);
+  const split = officialOperatingHoursSplit(energy);
   if (!energy.automaticDaylightDimming) {
-    return officialLightingEnergyMetrics(
+    return officialLightingEnergyMetricsForSettings(
       totalWattsFallback,
       totalAreaM2,
-      energy.annualOperatingHours,
-      energy.occupancyFactor,
-      energy.constantIlluminanceFactor,
+      energy,
       energy.daylightDependencyFactor
     );
   }
 
   let wattsSum = 0;
   let energySum = 0;
+  let weightedFd = 0;
   let anyRoom = false;
   const lightingStandardId = scene.ui?.lightingStandard;
 
@@ -572,25 +845,22 @@ export function officialProjectLightingEnergyMetrics(
       daylight,
       lightingStandardId
     );
-    const m = officialLightingEnergyMetrics(
+    const m = officialLightingEnergyMetricsForSettings(
       watts,
       0,
-      energy.annualOperatingHours,
-      energy.occupancyFactor,
-      energy.constantIlluminanceFactor,
+      energy,
       resolved.daylightDependencyFactor
     );
     wattsSum += watts;
+    weightedFd += watts * m.daylightDependencyFactor;
     energySum += m.annualEnergyKwh ?? 0;
   }
 
   if (!anyRoom) {
-    return officialLightingEnergyMetrics(
+    return officialLightingEnergyMetricsForSettings(
       totalWattsFallback,
       totalAreaM2,
-      energy.annualOperatingHours,
-      energy.occupancyFactor,
-      energy.constantIlluminanceFactor,
+      energy,
       energy.daylightDependencyFactor
     );
   }
@@ -599,15 +869,10 @@ export function officialProjectLightingEnergyMetrics(
     typeof totalAreaM2 === "number" && Number.isFinite(totalAreaM2) && totalAreaM2 > 0
       ? totalAreaM2
       : 0;
-  const denom =
-    (wattsSum *
-      energy.annualOperatingHours *
-      energy.occupancyFactor *
-      energy.constantIlluminanceFactor) /
-    1000;
+  // Power-weighted effective Fd across rooms (unchanged meaning with or without the split).
   const effectiveFd =
-    wattsSum > 0 && denom > 0
-      ? clampOfficialEnergyFactor(energySum / denom, DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR)
+    wattsSum > 0
+      ? clampOfficialEnergyFactor(weightedFd / wattsSum, DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR)
       : energy.daylightDependencyFactor;
 
   return {
@@ -615,10 +880,13 @@ export function officialProjectLightingEnergyMetrics(
     lpd: area > 0 && wattsSum > 0 ? wattsSum / area : null,
     annualEnergyKwh: wattsSum > 0 ? energySum : null,
     leni: wattsSum > 0 && area > 0 ? energySum / area : null,
-    annualOperatingHours: energy.annualOperatingHours,
+    annualOperatingHours: split.annualOperatingHours,
     occupancyFactor: energy.occupancyFactor,
     constantIlluminanceFactor: energy.constantIlluminanceFactor,
     daylightDependencyFactor: effectiveFd,
+    daytimeOperatingHours: split.inUse ? split.daytimeOperatingHours : null,
+    nighttimeOperatingHours: split.inUse ? split.nighttimeOperatingHours : null,
+    hoursSplitInUse: split.inUse,
   };
 }
 
@@ -647,25 +915,50 @@ export function resultsStripEnergyMetrics(
   annualOperatingHours: number,
   occupancyFactor: number = DEFAULT_OCCUPANCY_FACTOR,
   constantIlluminanceFactor: number = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
-  daylightDependencyFactor: number = DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+  daylightDependencyFactor: number = DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
+  /** Project energy settings; when given, the day/night split is applied when in use. */
+  energySettings?: OfficialEnergySettings | null
 ): {
   power: string;
   energy: string;
   leni: string;
   hoursSub: string;
+  hoursSplitSub: string | null;
 } {
-  const m = officialLightingEnergyMetrics(
-    totalWatts ?? 0,
-    areaM2 ?? 0,
-    annualOperatingHours,
-    occupancyFactor,
-    constantIlluminanceFactor,
-    daylightDependencyFactor
-  );
+  const m = energySettings
+    ? officialLightingEnergyMetricsForSettings(
+        totalWatts ?? 0,
+        areaM2 ?? 0,
+        {
+          ...officialNormalizeEnergySettings(energySettings),
+          annualOperatingHours: clampAnnualOperatingHours(annualOperatingHours),
+          occupancyFactor: clampOfficialEnergyFactor(occupancyFactor, DEFAULT_OCCUPANCY_FACTOR),
+          constantIlluminanceFactor: clampOfficialEnergyFactor(
+            constantIlluminanceFactor,
+            DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
+          ),
+        },
+        daylightDependencyFactor
+      )
+    : officialLightingEnergyMetrics(
+        totalWatts ?? 0,
+        areaM2 ?? 0,
+        annualOperatingHours,
+        occupancyFactor,
+        constantIlluminanceFactor,
+        daylightDependencyFactor
+      );
+  const splitShown =
+    m.hoursSplitInUse === true &&
+    m.daytimeOperatingHours != null &&
+    m.nighttimeOperatingHours != null;
   return {
     power: formatInstalledPowerW(m.installedPowerW > 0 ? m.installedPowerW : null),
     energy: formatAnnualEnergyKwh(m.annualEnergyKwh),
     leni: formatLeni(m.leni),
     hoursSub: `${m.annualOperatingHours.toFixed(0)} h/a`,
+    hoursSplitSub: splitShown
+      ? formatOfficialHoursSplit(m.daytimeOperatingHours as number, m.nighttimeOperatingHours as number)
+      : null,
   };
 }

@@ -8,8 +8,9 @@ import {
   DEFAULT_OCCUPANCY_FACTOR,
   clampAnnualOperatingHours,
   clampOfficialEnergyFactor,
-  officialLightingEnergyMetrics,
+  officialLightingEnergyMetricsForSettings,
   officialNormalizeEnergySettings,
+  officialOperatingHoursSplit,
   officialResolveDaylightDependencyForRoom,
 } from "./official-energy";
 import type { OfficialEnergySettings, ResultsV2, RoomV2 } from "./types";
@@ -96,10 +97,13 @@ export function aggregateStoreyResults(
   let annualEnergyKwh: number | null;
   let leni: number | null;
 
-  if (energy?.automaticDaylightDimming) {
+  const splitInUse = energy ? officialOperatingHoursSplit(energy).inUse : false;
+
+  if (energy && (energy.automaticDaylightDimming || splitInUse)) {
     let energySum = 0;
     let wattsForFd = 0;
     let weightedFd = 0;
+    let resolvedFdForWeight = energy.daylightDependencyFactor;
     for (const p of parts) {
       const watts = p.summary.totalWatts;
       const daylight = results.daylightByRoomId?.[p.room.id];
@@ -109,17 +113,17 @@ export function aggregateStoreyResults(
         daylight,
         energyContext?.lightingStandardId
       );
-      const m = officialLightingEnergyMetrics(
-        watts,
-        0,
-        annualOperatingHours,
-        occupancyFactor,
-        constantIlluminanceFactor,
-        resolved.daylightDependencyFactor
-      );
+      const fd = energy.automaticDaylightDimming
+        ? resolved.daylightDependencyFactor
+        : clampOfficialEnergyFactor(
+            energy.daylightDependencyFactor,
+            DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+          );
+      const m = officialLightingEnergyMetricsForSettings(watts, 0, energy, fd);
+      resolvedFdForWeight = fd;
       if (watts > 0) {
         wattsForFd += watts;
-        weightedFd += watts * resolved.daylightDependencyFactor;
+        weightedFd += watts * resolvedFdForWeight;
         energySum += m.annualEnergyKwh ?? 0;
       }
     }
@@ -129,6 +133,12 @@ export function aggregateStoreyResults(
     );
     annualEnergyKwh = totalWatts > 0 ? energySum : null;
     leni = annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
+    if (!energy.automaticDaylightDimming) {
+      daylightDependencyFactor = clampOfficialEnergyFactor(
+        energy.daylightDependencyFactor,
+        DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+      );
+    }
   } else {
     const fdList = parts
       .map((p) => p.meta.daylightDependencyFactor)

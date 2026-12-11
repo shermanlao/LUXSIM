@@ -172,9 +172,11 @@ export function reportEnergySettingsLines(
     occupancyFactor: string;
     constantIlluminanceFactor: string;
     daylightDependencyFactor: string;
+    /** Day/night hours split text when the split is in use. */
+    hoursSplit?: string;
   }
 ): string[] {
-  return [
+  const lines = [
     reportText(
       lang,
       `Annual operating hours: ${args.annualOperatingHours}`,
@@ -196,6 +198,18 @@ export function reportEnergySettingsLines(
       `日光依存係數 Fd：${args.daylightDependencyFactor}`
     ),
   ];
+  if (args.hoursSplit) {
+    lines.splice(
+      1,
+      0,
+      reportText(
+        lang,
+        `Daytime / nighttime hours: ${args.hoursSplit} (Fd applies to daytime hours only)`,
+        `日間／夜間時數：${args.hoursSplit}（Fd 只作用於日間時數）`
+      )
+    );
+  }
+  return lines;
 }
 
 export function reportSkyTypeLabel(
@@ -280,6 +294,7 @@ export function reportProjectSummaryLines(
     occupancyFactor?: string;
     constantIlluminanceFactor?: string;
     daylightDependencyFactor?: string;
+    hoursSplit?: string;
     totalFlux: string | null;
     efficacy: string | null;
   }
@@ -316,6 +331,7 @@ export function reportProjectSummaryLines(
         occupancyFactor: args.occupancyFactor,
         constantIlluminanceFactor: args.constantIlluminanceFactor,
         daylightDependencyFactor: args.daylightDependencyFactor,
+        hoursSplit: args.hoursSplit,
       })
     );
   }
@@ -476,6 +492,7 @@ export function reportResultsRows(
     occupancyFactor?: string;
     constantIlluminanceFactor?: string;
     daylightDependencyFactor?: string;
+    hoursSplit?: string;
   }
 ): string[] {
   const rows = [
@@ -510,6 +527,7 @@ export function reportResultsRows(
         occupancyFactor: args.occupancyFactor,
         constantIlluminanceFactor: args.constantIlluminanceFactor,
         daylightDependencyFactor: args.daylightDependencyFactor,
+        hoursSplit: args.hoursSplit,
       })
     );
   }
