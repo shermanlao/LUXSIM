@@ -341,6 +341,21 @@ function fallbackDaylightOptions(room: RoomV2): DaylightCalcOptions {
 }
 
 /**
+ * Official daylight for one room (same sky-specific calculation as before).
+ * For clear / intermediate skies the result additionally carries the
+ * energy-only overcast average daylight factor (`energyOvercastDfAve`), used
+ * only by the annual energy daylight-linked Fd. Displayed daylight values and
+ * the DF display are unchanged.
+ */
+export function calculateOfficialRoomDaylight(
+  scene: ProjectSceneV2,
+  room: RoomV2,
+  doorBundles?: Map<string, RoomDaylightIrcBundle> | null
+): DaylightResults | null {
+  return calculateOfficialRoomDaylightForSky(scene, room, doorBundles);
+}
+
+/**
  * Official daylight on the same workplane grid frame as electric calc.
  * Overcast / clear / intermediate per scene.daylight settings.
  * Always includes simplified IRC (room ρ) and simplified ERC (site ground ρ).
@@ -353,7 +368,7 @@ function fallbackDaylightOptions(room: RoomV2): DaylightCalcOptions {
  * Rooms that receive no door daylight are computed exactly as before.
  * Not gated by the electric Interreflection flag.
  */
-export function calculateOfficialRoomDaylight(
+function calculateOfficialRoomDaylightForSky(
   scene: ProjectSceneV2,
   room: RoomV2,
   doorBundles?: Map<string, RoomDaylightIrcBundle> | null
@@ -364,6 +379,50 @@ export function calculateOfficialRoomDaylight(
   const bundle = bundles.get(room.id);
   const apertures = bundle?.apertures.length ? bundle.apertures : undefined;
   if (!built.hasSources && !apertures) return null;
-  if (!apertures) return calculateDaylight(built.options);
-  return calculateDaylight({ ...built.options, ircDoorApertures: apertures });
+  const result = !apertures
+    ? calculateDaylight(built.options)
+    : calculateDaylight({ ...built.options, ircDoorApertures: apertures });
+  return withEnergyOvercastDaylightFactor(scene, room, result);
 }
+
+/**
+ * Clear / intermediate sky daylight results carry no daylight factor (DF is
+ * overcast-only). For the annual energy daylight-linked Fd only, compute the
+ * same room's CIE overcast daylight factor — same windows, skylights,
+ * reflectances, shading, grid, ERC / IRC and daylight door exchange, under
+ * the CIE overcast sky with the project's design outdoor horizontal
+ * illuminance — and store its average as `energyOvercastDfAve`.
+ *
+ * The displayed / stored daylight illuminance, DF display (summary.dfAve
+ * stays null), grid, IRC, ERC and radiosity values of `result` are not
+ * changed; only the two energy-only fields are added. Overcast results are
+ * returned unchanged (their own dfAve is the DF basis).
+ */
+function withEnergyOvercastDaylightFactor(
+  scene: ProjectSceneV2,
+  room: RoomV2,
+  result: DaylightResults
+): DaylightResults {
+  if (result.skyType === "cie_overcast") return result;
+  try {
+    const overcastScene: ProjectSceneV2 = {
+      ...scene,
+      daylight: { ...officialDaylightOf(scene), skyType: "cie_overcast" },
+    };
+    const overcast = calculateOfficialRoomDaylightForSky(overcastScene, room);
+    const dfAve = overcast?.summary?.dfAve;
+    if (typeof dfAve !== "number" || !Number.isFinite(dfAve) || dfAve < 0) return result;
+    const designOutdoor = overcast!.designOutdoorHorizontalLux;
+    return {
+      ...result,
+      energyOvercastDfAve: dfAve,
+      ...(typeof designOutdoor === "number" && Number.isFinite(designOutdoor) && designOutdoor > 0
+        ? { energyOvercastDesignOutdoorLux: designOutdoor }
+        : {}),
+    };
+  } catch {
+    // No true overcast DF obtainable: keep the result as before (no invented DF).
+    return result;
+  }
+}
+
