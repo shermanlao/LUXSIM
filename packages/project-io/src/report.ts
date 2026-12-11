@@ -609,6 +609,36 @@ class ReportPdfBuilder {
     return y;
   }
 
+  /**
+   * Draw one logical report line, wrapping as needed. Keep the whole wrapped
+   * paragraph together when it fits on a page, so a short orphan fragment is
+   * not left alone at the top of the next page.
+   */
+  private drawWrappedParagraph(
+    y: number,
+    text: string,
+    section: string,
+    context?: string,
+    lineH = 6
+  ): number {
+    this.font("normal", TYPE.body);
+    const wrapped = wrapOfficialPdfText(
+      (value) => this.doc.getTextWidth(value),
+      text,
+      this.contentWidth()
+    );
+    const paraH = wrapped.length * lineH + 1;
+    // Move the whole paragraph when it fits on an empty page but not here.
+    const maxKeep = Math.max(lineH + 2, this.footerY() - 14 - 40);
+    y = this.ensureY(y, Math.min(paraH, maxKeep), section, context);
+    for (const line of wrapped) {
+      y = this.ensureY(y, lineH + 2, section, context);
+      this.doc.text(line, MARGIN, y);
+      y += lineH;
+    }
+    return y + 1;
+  }
+
   private drawOfficialTable(
     y: number,
     cols: OfficialPdfTableCol[],
@@ -1131,18 +1161,7 @@ class ReportPdfBuilder {
     const allLines = [...lines, ...storeyEnergy];
     this.doc.setFontSize(TYPE.body);
     for (const t of allLines) {
-      this.font("normal", TYPE.body);
-      const wrapped = wrapOfficialPdfText(
-        (value) => this.doc.getTextWidth(value),
-        t,
-        this.contentWidth()
-      );
-      for (const line of wrapped) {
-        y = this.ensureY(y, 8, this.chrome("projectSummary"));
-        this.doc.text(line, MARGIN, y);
-        y += 6;
-      }
-      y += 1;
+      y = this.drawWrappedParagraph(y, t, this.chrome("projectSummary"));
     }
 
     // Room energy tables (presentation only): one per calculated storey, only in
@@ -1979,18 +1998,7 @@ class ReportPdfBuilder {
     this.font("normal");
     y += 8;
     for (const t of rows) {
-      this.font("normal", TYPE.body);
-      const wrapped = wrapOfficialPdfText(
-        (value) => this.doc.getTextWidth(value),
-        t,
-        this.contentWidth()
-      );
-      for (const line of wrapped) {
-        y = this.ensureY(y, 8, this.chrome("summaryResults"), ctx);
-        this.doc.text(line, MARGIN, y);
-        y += 6;
-      }
-      y += 1;
+      y = this.drawWrappedParagraph(y, t, this.chrome("summaryResults"), ctx);
     }
     y += 5;
     const walls = this.input.results.wallsByRoomId?.[room.id] ?? [];
