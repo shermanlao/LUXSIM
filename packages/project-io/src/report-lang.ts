@@ -179,6 +179,11 @@ export function reportEnergySettingsLines(
      * daylight-linked dimming is on; omitted when it is off.
      */
     daylightControlType?: string;
+    /**
+     * Occupancy control text (type, and for automatic presence detection the
+     * simplified FOC with user-set → effective Fo).
+     */
+    occupancyControl?: string;
   }
 ): string[] {
   const lines = [
@@ -203,6 +208,16 @@ export function reportEnergySettingsLines(
       `日光依存係數 Fd：${args.daylightDependencyFactor}`
     ),
   ];
+  if (args.occupancyControl) {
+    const idx = lines.findIndex((l) => /^(Occupancy factor Fo: |在室係數 Fo：)/.test(l));
+    const occ = reportText(
+      lang,
+      `Occupancy control: ${args.occupancyControl}`,
+      `在室控制：${args.occupancyControl}`
+    );
+    if (idx >= 0) lines.splice(idx + 1, 0, occ);
+    else lines.push(occ);
+  }
   if (args.daylightControlType) {
     lines.push(
       reportText(
@@ -311,6 +326,8 @@ export function reportProjectSummaryLines(
     hoursSplit?: string;
     /** Daylight control type text when automatic daylight-linked dimming is on. */
     daylightControlType?: string;
+    /** Occupancy control text. */
+    occupancyControl?: string;
     /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
     parasiticLines?: string[];
     totalFlux: string | null;
@@ -351,6 +368,7 @@ export function reportProjectSummaryLines(
         daylightDependencyFactor: args.daylightDependencyFactor,
         hoursSplit: args.hoursSplit,
         daylightControlType: args.daylightControlType,
+        occupancyControl: args.occupancyControl,
       })
     );
   }
@@ -524,6 +542,8 @@ export function reportResultsRows(
     hoursSplit?: string;
     /** Daylight control type text when automatic daylight-linked dimming is on. */
     daylightControlType?: string;
+    /** Occupancy control text. */
+    occupancyControl?: string;
     /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
     parasiticLines?: string[];
   }
@@ -562,6 +582,7 @@ export function reportResultsRows(
         daylightDependencyFactor: args.daylightDependencyFactor,
         hoursSplit: args.hoursSplit,
         daylightControlType: args.daylightControlType,
+        occupancyControl: args.occupancyControl,
       })
     );
   }

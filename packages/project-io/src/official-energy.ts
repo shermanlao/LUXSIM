@@ -18,6 +18,7 @@ import {
 } from "./lighting-standards";
 import type {
   OfficialDaylightControlType,
+  OfficialOccupancyControlType,
   OfficialEnergySettings,
   ProjectSceneV2,
   ResultsV2,
@@ -25,6 +26,7 @@ import type {
 } from "./types";
 
 export type { OfficialDaylightControlType };
+export type { OfficialOccupancyControlType };
 
 export type { OfficialEnergySettings };
 
@@ -153,6 +155,232 @@ export function officialDaylightControlTypeLabelZh(type: unknown): string {
 }
 
 /**
+ * Occupancy control types offered for the occupancy factor Fo, in UI order.
+ * Each maps to one documented simplified occupancy controls function factor FOC
+ * (EN 15193-1 Annex E values):
+ * - "manual-on-off": manual on/off switch → effective Fo = user-set Fo (default).
+ * - "automatic-on-dimmed": automatic presence detection, auto on / dimmed to a
+ *   reduced level or off when absent → FOC 0.95.
+ * - "automatic-on-auto-off": automatic presence detection, auto on / auto off →
+ *   FOC 0.90.
+ * Simplified constants, not the full standard's control-condition checks.
+ */
+export const OFFICIAL_OCCUPANCY_CONTROL_TYPES: readonly OfficialOccupancyControlType[] = [
+  "manual-on-off",
+  "automatic-on-dimmed",
+  "automatic-on-auto-off",
+];
+
+/** Official default occupancy control type: manual on/off (user-set Fo kept exactly). */
+export const DEFAULT_OCCUPANCY_CONTROL_TYPE: OfficialOccupancyControlType = "manual-on-off";
+
+/** Simplified FOC for manual on/off: 1.00 → effective Fo = user-set Fo. */
+export const MANUAL_ON_OFF_OCCUPANCY_CONTROL_FACTOR = 1;
+
+/** Simplified FOC for automatic presence detection, auto on / dimmed or off: 0.95. */
+export const AUTOMATIC_ON_DIMMED_OCCUPANCY_CONTROL_FACTOR = 0.95;
+
+/** Simplified FOC for automatic presence detection, auto on / auto off: 0.90. */
+export const AUTOMATIC_ON_AUTO_OFF_OCCUPANCY_CONTROL_FACTOR = 0.9;
+
+/**
+ * User-set Fo at or below this value is inverted on the steep branch of the manual
+ * on/off curve (FA ≥ 0.9). Manual Fo = 3 × (1 − FA) there, so Fo 0.3 ↔ FA 0.9.
+ */
+export const MANUAL_OCCUPANCY_STEEP_BRANCH_FO = 0.3;
+
+export function parseOfficialOccupancyControlType(raw: unknown): OfficialOccupancyControlType {
+  if (typeof raw === "string") {
+    const v = raw.trim();
+    if ((OFFICIAL_OCCUPANCY_CONTROL_TYPES as readonly string[]).includes(v)) {
+      return v as OfficialOccupancyControlType;
+    }
+  }
+  return DEFAULT_OCCUPANCY_CONTROL_TYPE;
+}
+
+/** Simplified occupancy controls function factor FOC for an occupancy control type. */
+export function officialOccupancyControlFactor(type: unknown): number {
+  switch (parseOfficialOccupancyControlType(type)) {
+    case "automatic-on-dimmed":
+      return AUTOMATIC_ON_DIMMED_OCCUPANCY_CONTROL_FACTOR;
+    case "automatic-on-auto-off":
+      return AUTOMATIC_ON_AUTO_OFF_OCCUPANCY_CONTROL_FACTOR;
+    default:
+      return MANUAL_ON_OFF_OCCUPANCY_CONTROL_FACTOR;
+  }
+}
+
+/** Bilingual label "English / 中文" for an occupancy control type. */
+export function officialOccupancyControlTypeLabel(type: unknown): string {
+  switch (parseOfficialOccupancyControlType(type)) {
+    case "automatic-on-dimmed":
+      return "Automatic presence detection: auto on / dimmed or off / 自動在室偵測：自動開啟／調暗或關閉";
+    case "automatic-on-auto-off":
+      return "Automatic presence detection: auto on / auto off / 自動在室偵測：自動開啟／自動關閉";
+    default:
+      return "Manual on/off / 手動開關";
+  }
+}
+
+/** English label for an occupancy control type (Full PDF). */
+export function officialOccupancyControlTypeLabelEn(type: unknown): string {
+  switch (parseOfficialOccupancyControlType(type)) {
+    case "automatic-on-dimmed":
+      return "Automatic presence detection: auto on / dimmed or off";
+    case "automatic-on-auto-off":
+      return "Automatic presence detection: auto on / auto off";
+    default:
+      return "Manual on/off";
+  }
+}
+
+/** Chinese label for an occupancy control type (Full PDF). */
+export function officialOccupancyControlTypeLabelZh(type: unknown): string {
+  switch (parseOfficialOccupancyControlType(type)) {
+    case "automatic-on-dimmed":
+      return "自動在室偵測：自動開啟／調暗或關閉";
+    case "automatic-on-auto-off":
+      return "自動在室偵測：自動開啟／自動關閉";
+    default:
+      return "手動開關";
+  }
+}
+
+export type OfficialOccupancyFactorResolution = {
+  /** Effective Fo used for annual energy and simplified LENI. */
+  effectiveOccupancyFactor: number;
+  /** User-set Fo from scene.energy (never overwritten by the control type). */
+  userOccupancyFactor: number;
+  occupancyControlType: OfficialOccupancyControlType;
+  /** Simplified FOC of the chosen control type. */
+  occupancyControlFactor: number;
+  /**
+   * Absence factor FA implied by the user-set Fo read as the manual on/off Fo;
+   * null for manual control or when user Fo = 1 (absence not indicated).
+   */
+  impliedAbsenceFactor: number | null;
+  /** True when an automatic presence-detection control is selected. */
+  automatic: boolean;
+};
+
+/**
+ * Simplified EN 15193-1 Annex E occupancy dependency factor for FOC and FA:
+ *   Fo = 1 − (1 − FOC) × FA / 0.2        0 ≤ FA < 0.2
+ *   Fo = FOC + 0.2 − FA                  0.2 ≤ FA < 0.9
+ *   Fo = (7 − 10 × FOC) × (FA − 1)       0.9 ≤ FA ≤ 1
+ * For manual on/off (FOC 1) this is Fo = 1 (FA < 0.2), 1.2 − FA (0.2–0.9),
+ * 3 × (1 − FA) (FA ≥ 0.9).
+ */
+function annexEOccupancyFactor(foc: number, fa: number): number {
+  if (fa < 0.2) return 1 - ((1 - foc) * fa) / 0.2;
+  if (fa < 0.9) return foc + 0.2 - fa;
+  return (7 - 10 * foc) * (fa - 1);
+}
+
+/** Absence factor FA implied by a manual on/off Fo below 1 (inverse of the manual curve). */
+function impliedAbsenceFromManualFo(foManual: number): number {
+  if (foManual > MANUAL_OCCUPANCY_STEEP_BRANCH_FO) return 1.2 - foManual;
+  return 1 - foManual / 3;
+}
+
+/**
+ * Effective occupancy factor Fo from the user-set Fo and the occupancy control type.
+ * - Manual on/off (default): effective Fo = user-set Fo exactly.
+ * - Automatic presence detection: the user-set Fo is read as the manual on/off Fo,
+ *   inverted to the implied absence factor FA, and the simplified Annex E curve for
+ *   the automatic FOC gives the effective Fo. Closed form:
+ *     user Fo = 1        → effective Fo = 1 (absence not indicated; no room-use
+ *                          absence schedule is assumed)
+ *     0.3 < user Fo < 1  → effective Fo = user Fo + FOC − 1
+ *     user Fo ≤ 0.3      → effective Fo = user Fo × (10 × FOC − 7) / 3
+ *   With FOC 0.95 (auto on / dimmed or off): user Fo − 0.05, or × 0.8333.
+ *   With FOC 0.90 (auto on / auto off): user Fo − 0.10, or × 0.6667.
+ * Simplified; not the full EN 15193 occupancy model (no room-type FA table, no
+ * sensor coverage / hold-time / control-group checks).
+ */
+export function officialResolveOccupancyFactor(
+  settings: Pick<OfficialEnergySettings, "occupancyFactor" | "occupancyControlType"> | null | undefined
+): OfficialOccupancyFactorResolution {
+  const userFo = clampOfficialEnergyFactor(settings?.occupancyFactor, DEFAULT_OCCUPANCY_FACTOR);
+  const type = parseOfficialOccupancyControlType(settings?.occupancyControlType);
+  const foc = officialOccupancyControlFactor(type);
+  if (type === "manual-on-off") {
+    return {
+      effectiveOccupancyFactor: userFo,
+      userOccupancyFactor: userFo,
+      occupancyControlType: type,
+      occupancyControlFactor: foc,
+      impliedAbsenceFactor: null,
+      automatic: false,
+    };
+  }
+  if (userFo >= 1) {
+    return {
+      effectiveOccupancyFactor: userFo,
+      userOccupancyFactor: userFo,
+      occupancyControlType: type,
+      occupancyControlFactor: foc,
+      impliedAbsenceFactor: null,
+      automatic: true,
+    };
+  }
+  const fa = impliedAbsenceFromManualFo(userFo);
+  const effective = clampOfficialEnergyFactor(
+    Math.round(annexEOccupancyFactor(foc, fa) * 1e6) / 1e6,
+    DEFAULT_OCCUPANCY_FACTOR
+  );
+  return {
+    effectiveOccupancyFactor: Math.min(effective, userFo),
+    userOccupancyFactor: userFo,
+    occupancyControlType: type,
+    occupancyControlFactor: foc,
+    impliedAbsenceFactor: fa,
+    automatic: true,
+  };
+}
+
+/** Effective Fo for the settings (user-set Fo for manual on/off). */
+export function officialEffectiveOccupancyFactor(
+  settings: Pick<OfficialEnergySettings, "occupancyFactor" | "occupancyControlType"> | null | undefined
+): number {
+  return officialResolveOccupancyFactor(settings).effectiveOccupancyFactor;
+}
+
+export function officialOccupancyControlType(
+  settings: Pick<OfficialEnergySettings, "occupancyControlType"> | null | undefined
+): OfficialOccupancyControlType {
+  return parseOfficialOccupancyControlType(settings?.occupancyControlType);
+}
+
+function formatFoNumber(v: number): string {
+  return (Math.round(v * 1000) / 1000).toFixed(2);
+}
+
+/**
+ * Full PDF text for the occupancy control, e.g.
+ * "Manual on/off" or
+ * "Automatic presence detection: auto on / auto off (FOC 0.90); user-set Fo 0.80 → effective Fo 0.70 (simplified)".
+ */
+export function officialOccupancyControlReportText(
+  settings: Pick<OfficialEnergySettings, "occupancyFactor" | "occupancyControlType"> | null | undefined,
+  lang: ReportLang | undefined
+): string {
+  const r = officialResolveOccupancyFactor(settings);
+  const label =
+    lang === "zh"
+      ? officialOccupancyControlTypeLabelZh(r.occupancyControlType)
+      : officialOccupancyControlTypeLabelEn(r.occupancyControlType);
+  if (!r.automatic) return label;
+  const foc = `FOC ${r.occupancyControlFactor.toFixed(2)}`;
+  const user = formatFoNumber(r.userOccupancyFactor);
+  const eff = formatFoNumber(r.effectiveOccupancyFactor);
+  return lang === "zh"
+    ? `${label}（${foc}）；使用者 Fo ${user} → 有效 Fo ${eff}（簡化）`
+    : `${label} (${foc}); user-set Fo ${user} → effective Fo ${eff} (simplified)`;
+}
+
+/**
  * Documented default daytime share of the annual operating hours when the user has
  * not entered a day/night split: 90 % daytime (tD), 10 % nighttime (tN).
  * For the official 2500 h/a default this is tD 2250 h / tN 250 h, the typical
@@ -191,8 +419,12 @@ export type OfficialLightingEnergyMetrics = {
   leni: number | null;
   /** Hours used for the assessment (h/a). */
   annualOperatingHours: number;
-  /** Occupancy / absence factor Fo used for the assessment. */
+  /** Occupancy / absence factor Fo used for the assessment (effective Fo). */
   occupancyFactor: number;
+  /** User-set Fo, present only when an automatic occupancy control is selected. */
+  userOccupancyFactor?: number;
+  /** Occupancy control type, present only when an automatic occupancy control is selected. */
+  occupancyControlType?: OfficialOccupancyControlType;
   /** Constant-illuminance factor Fc used for the assessment. */
   constantIlluminanceFactor: number;
   /** Daylight dependency factor Fd used for the assessment. */
@@ -315,6 +547,7 @@ export function defaultOfficialEnergySettings(): OfficialEnergySettings {
     daylightControlType: DEFAULT_DAYLIGHT_CONTROL_TYPE,
     controlStandbyPowerDensity: DEFAULT_CONTROL_STANDBY_POWER_DENSITY,
     emergencyChargingPowerDensity: DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY,
+    occupancyControlType: DEFAULT_OCCUPANCY_CONTROL_TYPE,
   };
 }
 
@@ -374,6 +607,7 @@ export function officialNormalizeEnergySettings(raw: unknown): OfficialEnergySet
       rec.emergencyChargingPowerDensity,
       DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY
     ),
+    occupancyControlType: parseOfficialOccupancyControlType(rec.occupancyControlType),
   };
   const split = storedHoursSplit(rec, out.annualOperatingHours);
   if (!split) return out;
@@ -578,14 +812,25 @@ export function officialLightingEnergyMetricsForSettings(
 ): OfficialLightingEnergyMetrics {
   const energy = officialNormalizeEnergySettings(settings);
   const { split } = officialEnergyHoursFactorForSettings(energy, daylightDependencyFactor);
-  const base = officialLightingEnergyMetrics(
+  const occupancy = officialResolveOccupancyFactor(energy);
+  const withOccupancyControl = (
+    m: OfficialLightingEnergyMetrics
+  ): OfficialLightingEnergyMetrics =>
+    occupancy.automatic
+      ? {
+          ...m,
+          userOccupancyFactor: occupancy.userOccupancyFactor,
+          occupancyControlType: occupancy.occupancyControlType,
+        }
+      : m;
+  const base = withOccupancyControl(officialLightingEnergyMetrics(
     totalWatts,
     areaM2,
     energy.annualOperatingHours,
-    energy.occupancyFactor,
+    occupancy.effectiveOccupancyFactor,
     energy.constantIlluminanceFactor,
     daylightDependencyFactor
-  );
+  ));
   if (!split.inUse) {
     return officialApplyParasiticEnergy(
       { ...base, daytimeOperatingHours: null, nighttimeOperatingHours: null, hoursSplitInUse: false },
@@ -598,17 +843,17 @@ export function officialLightingEnergyMetricsForSettings(
       ? null
       : (base.installedPowerW *
           split.daytimeOperatingHours *
-          energy.occupancyFactor *
+          occupancy.effectiveOccupancyFactor *
           energy.constantIlluminanceFactor *
           base.daylightDependencyFactor) /
           1000 +
         (base.installedPowerW *
           split.nighttimeOperatingHours *
-          energy.occupancyFactor *
+          occupancy.effectiveOccupancyFactor *
           energy.constantIlluminanceFactor) /
           1000;
   const area = typeof areaM2 === "number" && Number.isFinite(areaM2) && areaM2 > 0 ? areaM2 : 0;
-  const result: OfficialLightingEnergyMetrics = {
+  const result: OfficialLightingEnergyMetrics = withOccupancyControl({
     ...base,
     annualOperatingHours: split.annualOperatingHours,
     annualEnergyKwh,
@@ -616,7 +861,7 @@ export function officialLightingEnergyMetricsForSettings(
     daytimeOperatingHours: split.daytimeOperatingHours,
     nighttimeOperatingHours: split.nighttimeOperatingHours,
     hoursSplitInUse: true,
-  };
+  });
   return officialApplyParasiticEnergy(result, energy, areaM2);
 }
 
@@ -1007,6 +1252,7 @@ export function officialProjectLightingEnergyMetrics(
 ): OfficialLightingEnergyMetrics {
   const energy = officialEnergyOf(scene);
   const split = officialOperatingHoursSplit(energy);
+  const occupancy = officialResolveOccupancyFactor(energy);
   if (!energy.automaticDaylightDimming) {
     return officialLightingEnergyMetricsForSettings(
       totalWattsFallback,
@@ -1075,7 +1321,13 @@ export function officialProjectLightingEnergyMetrics(
     annualEnergyKwh: wattsSum > 0 ? energySum : null,
     leni: wattsSum > 0 && area > 0 ? energySum / area : null,
     annualOperatingHours: split.annualOperatingHours,
-    occupancyFactor: energy.occupancyFactor,
+    occupancyFactor: occupancy.effectiveOccupancyFactor,
+    ...(occupancy.automatic
+      ? {
+          userOccupancyFactor: occupancy.userOccupancyFactor,
+          occupancyControlType: occupancy.occupancyControlType,
+        }
+      : {}),
     constantIlluminanceFactor: energy.constantIlluminanceFactor,
     daylightDependencyFactor: effectiveFd,
     daytimeOperatingHours: split.inUse ? split.daytimeOperatingHours : null,

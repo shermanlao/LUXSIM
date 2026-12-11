@@ -11,6 +11,7 @@ import {
   officialLightingEnergyMetricsForSettings,
   officialApplyParasiticEnergy,
   officialEnergyHasParasiticInputs,
+  officialEffectiveOccupancyFactor,
   officialNormalizeEnergySettings,
   officialOperatingHoursSplit,
   officialResolveDaylightDependencyForRoom,
@@ -87,11 +88,13 @@ export function aggregateStoreyResults(
   const foList = parts
     .map((p) => p.meta.occupancyFactor)
     .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
-  const occupancyFactor = clampOfficialEnergyFactor(
-    energy?.occupancyFactor ??
-      (foList.length ? foList[foList.length - 1]! : DEFAULT_OCCUPANCY_FACTOR),
-    DEFAULT_OCCUPANCY_FACTOR
-  );
+  // Effective Fo: the user-set Fo for manual on/off; derived for automatic occupancy control.
+  const occupancyFactor = energy
+    ? officialEffectiveOccupancyFactor(energy)
+    : clampOfficialEnergyFactor(
+        foList.length ? foList[foList.length - 1]! : DEFAULT_OCCUPANCY_FACTOR,
+        DEFAULT_OCCUPANCY_FACTOR
+      );
   const fcList = parts
     .map((p) => p.meta.constantIlluminanceFactor)
     .filter((f): f is number => typeof f === "number" && Number.isFinite(f));

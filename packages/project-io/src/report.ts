@@ -10,6 +10,7 @@ import {
   formatLeni,
   formatOfficialOperatingHours,
   officialDaylightControlTypeReportText,
+  officialOccupancyControlReportText,
   officialEnergyOf,
   officialLightingEnergyMetricsForSettings,
   officialOperatingHoursSplit,
@@ -232,6 +233,13 @@ function rasterInfo(dataUrl: string): { format: "PNG" | "JPEG"; width: number; h
 
 
 /** "tD 2250 h/a · tN 250 h/a" when the day/night split is in use; otherwise undefined. */
+function reportOccupancyControlText(
+  settings: ReturnType<typeof officialEnergyOf>,
+  lang: ReportLang | undefined
+): string {
+  return officialOccupancyControlReportText(settings, lang);
+}
+
 function reportDaylightControlTypeText(
   settings: ReturnType<typeof officialEnergyOf>,
   lang: ReportLang | undefined
@@ -791,6 +799,7 @@ class ReportPdfBuilder {
       daylightDependencyFactor: formatReportEnergyFactor(energy.daylightDependencyFactor),
       hoursSplit: reportHoursSplitText(energySettings),
       daylightControlType: reportDaylightControlTypeText(energySettings, lang),
+      occupancyControl: reportOccupancyControlText(energySettings, lang),
       annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
       leni: formatLeni(energy.leni),
       parasiticLines: officialParasiticEnergyReportLines(energy, energySettings, totalArea, lang),
@@ -1507,6 +1516,7 @@ class ReportPdfBuilder {
           daylightDependencyFactor: formatReportEnergyFactor(energy.daylightDependencyFactor),
           hoursSplit: reportHoursSplitText(energySettings),
           daylightControlType: reportDaylightControlTypeText(energySettings, lang),
+      occupancyControl: reportOccupancyControlText(energySettings, lang),
           annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
           leni: formatLeni(energy.leni),
           parasiticLines: officialParasiticEnergyReportLines(
