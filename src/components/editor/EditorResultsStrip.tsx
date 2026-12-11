@@ -25,6 +25,9 @@ import {
   formatOfficialHoursSplit,
   officialOperatingHoursSplit,
   officialNormalizeEnergySettings,
+  officialRoomDaylightControlType,
+  officialDaylightControlTypeForRoom,
+  officialDaylightControlTypeScopeSummary,
   DEFAULT_DAYTIME_HOURS_SHARE,
   type OfficialLightingEnergyMetrics,
   type RoomV2,
@@ -397,7 +400,39 @@ export function EditorResultsStrip({
                       : ""
                   }${
                     energySettings?.automaticDaylightDimming
-                      ? ` · ${tx(officialDaylightControlTypeLabel(energySettings.daylightControlType))} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`
+                      ? (() => {
+                          const projectSettings = projectEnergySettings ?? energySettings;
+                          if (occupancyRoom) {
+                            const choice = officialDaylightControlTypeForRoom(
+                              projectSettings,
+                              occupancyRoom
+                            );
+                            const roomOwn = officialRoomDaylightControlType(occupancyRoom) != null;
+                            return ` · ${tx(officialDaylightControlTypeLabel(choice.daylightControlType))} · FDC ${officialDaylightControlFactor(choice.daylightControlType).toFixed(2)}${
+                              roomOwn
+                                ? ` (${tx("room daylight control type / 房間日光控制類型")})`
+                                : ""
+                            }`;
+                          }
+                          const scope =
+                            occupancyScopeRooms && projectSettings
+                              ? officialDaylightControlTypeScopeSummary(
+                                  projectSettings,
+                                  occupancyScopeRooms
+                                )
+                              : null;
+                          if (scope?.hasRoomOverride) {
+                            if (scope.differs || scope.sharedDaylightControlType == null) {
+                              return ` · ${tx(
+                                "daylight control type differs by room / 日光控制類型按房間不同"
+                              )}`;
+                            }
+                            return ` · ${tx(officialDaylightControlTypeLabel(scope.sharedDaylightControlType))} · FDC ${officialDaylightControlFactor(scope.sharedDaylightControlType).toFixed(2)} (${tx(
+                              "room daylight control type / 房間日光控制類型"
+                            )})`;
+                          }
+                          return ` · ${tx(officialDaylightControlTypeLabel(energySettings.daylightControlType))} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`;
+                        })()
                       : ""
                   }${supplyLabel ? ` · ${tx(supplyLabel)}` : ""}`;
                 })()

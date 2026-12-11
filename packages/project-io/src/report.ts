@@ -9,7 +9,6 @@ import {
   formatInstalledPowerW,
   formatLeni,
   formatOfficialOperatingHours,
-  officialDaylightControlTypeReportText,
   officialOccupancyControlReportText,
   officialOccupancyControlRoomReportText,
   officialOccupancyControlScopeReportText,
@@ -21,6 +20,9 @@ import {
   officialOperatingHoursScopeReportText,
   officialOperatingHoursScopeSummary,
   officialEnergySettingsForRoomHours,
+  officialRoomsHaveDaylightControlTypeOverride,
+  officialDaylightControlTypeRoomReportText,
+  officialDaylightControlTypeScopeReportText,
   officialNormalizeEnergySettings,
   officialParasiticEnergy,
   type OfficialLightingEnergyMetrics,
@@ -273,13 +275,6 @@ function reportConstantIlluminanceRoomText(
   return officialConstantIlluminanceRoomReportText(settings, room, lang);
 }
 
-function reportDaylightControlTypeText(
-  settings: ReturnType<typeof officialEnergyOf>,
-  lang: ReportLang | undefined
-): string | undefined {
-  if (!settings.automaticDaylightDimming) return undefined;
-  return officialDaylightControlTypeReportText(settings, lang);
-}
 
 /**
  * Full PDF parasitic input lines for a storey / project total when some rooms store
@@ -920,7 +915,9 @@ class ReportPdfBuilder {
       hoursSplit: officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms)
         ? undefined
         : reportHoursSplitText(energySettings),
-      daylightControlType: reportDaylightControlTypeText(energySettings, lang),
+      daylightControlType: energySettings.automaticDaylightDimming
+        ? officialDaylightControlTypeScopeReportText(energySettings, scene.rooms, lang)
+        : undefined,
       occupancyControl: officialOccupancyControlScopeReportText(energySettings, scene.rooms, lang),
       constantIlluminanceControl: officialConstantIlluminanceProjectReportText(
         scene.rooms,
@@ -996,6 +993,17 @@ class ReportPdfBuilder {
             if (!officialRoomsHaveAnnualOperatingHoursOverride(storeyRooms)) return [];
             const text = officialScopeOperatingHoursLineText(energySettings, storeyRooms, lang);
             return [lang === "zh" ? `年運行時數：${text}` : `Annual operating hours: ${text}`];
+          })(),
+          daylightControlTypeLines: (() => {
+            const storeyRooms = scene.rooms.filter((room) => room.storeyId === storey.id);
+            if (
+              !energySettings.automaticDaylightDimming ||
+              !officialRoomsHaveDaylightControlTypeOverride(storeyRooms)
+            ) {
+              return [];
+            }
+            const text = officialDaylightControlTypeScopeReportText(energySettings, storeyRooms, lang);
+            return [lang === "zh" ? `日光控制類型：${text}` : `Daylight control type: ${text}`];
           })(),
           absenceFactorLines: officialRoomsHaveAbsenceFactorOverride(
             scene.rooms.filter((room) => room.storeyId === storey.id)
@@ -1719,7 +1727,9 @@ class ReportPdfBuilder {
             officialRoomAnnualOperatingHours(room) != null
               ? reportHoursSplitText(officialEnergySettingsForRoomHours(energySettings, room))
               : reportHoursSplitText(energySettings),
-          daylightControlType: reportDaylightControlTypeText(energySettings, lang),
+          daylightControlType: energySettings.automaticDaylightDimming
+            ? officialDaylightControlTypeRoomReportText(energySettings, room, lang)
+            : undefined,
       occupancyControl: officialOccupancyControlRoomReportText(energySettings, room, lang),
           constantIlluminanceControl: reportConstantIlluminanceRoomText(energySettings, room, lang),
           annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),

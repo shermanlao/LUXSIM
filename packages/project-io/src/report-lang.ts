@@ -457,6 +457,8 @@ export function reportStoreyEnergyBlock(
     absenceFactorLines?: string[];
     /** Annual operating hours line, only when a room on the storey stores room hours. */
     operatingHoursLines?: string[];
+    /** Daylight control type line, only when dimming is on and a room on the storey stores a room control type. */
+    daylightControlTypeLines?: string[];
     calculated: boolean;
   }
 ): string[] {
@@ -494,6 +496,9 @@ export function reportStoreyEnergyBlock(
   if (args.operatingHoursLines?.length) {
     lines.push(...args.operatingHoursLines);
   }
+  if (args.daylightControlTypeLines?.length) {
+    lines.push(...args.daylightControlTypeLines);
+  }
   return lines;
 }
 
@@ -513,6 +518,8 @@ export function reportStoreyEnergySectionLines(
     absenceFactorLines?: string[];
     /** Annual operating hours line, only when a room on the storey stores room hours. */
     operatingHoursLines?: string[];
+    /** Daylight control type line, only when dimming is on and a room on the storey stores a room control type. */
+    daylightControlTypeLines?: string[];
     calculated: boolean;
   }>
 ): string[] {
