@@ -19,6 +19,13 @@ import {
   officialResolveOccupancyFactorForRoom,
   officialAbsenceFactorScopeSummary,
   officialAbsenceFactor,
+  officialRoomAnnualOperatingHours,
+  officialOperatingHoursScopeSummary,
+  formatOfficialOperatingHours,
+  formatOfficialHoursSplit,
+  officialOperatingHoursSplit,
+  officialNormalizeEnergySettings,
+  DEFAULT_DAYTIME_HOURS_SHARE,
   type OfficialLightingEnergyMetrics,
   type RoomV2,
   resultsStripLpdMetric,
@@ -82,6 +89,11 @@ type Props = {
    */
   occupancyScopeRooms?: RoomV2[] | null;
   /**
+   * Project energy settings without room overrides, used for annual operating hours
+   * display (room hours / "operating hours differ by room"). Defaults to energySettings.
+   */
+  projectEnergySettings?: OfficialEnergySettings | null;
+  /**
    * Already-summed storey energy metrics, used instead of recomputing from total
    * power when rooms on the storey store different room FA overrides.
    */
@@ -125,6 +137,7 @@ export function EditorResultsStrip({
   energySettings = null,
   occupancyRoom = null,
   occupancyScopeRooms = null,
+  projectEnergySettings = null,
   energyMetricsOverride = null,
   emptyHint,
   wallResults = null,
@@ -153,9 +166,51 @@ export function EditorResultsStrip({
     daylightDependencyFactor,
     energySettings
   );
-  const energyMetric = energyMetricsOverride
+  // Annual operating hours display: a selected room with its own hours is labelled
+  // "room hours"; a storey whose rooms use different hours says so.
+  const hoursProjectSettings = projectEnergySettings ?? energySettings;
+  const roomHoursLabel =
+    !!occupancyRoom &&
+    !!hoursProjectSettings &&
+    officialRoomAnnualOperatingHours(occupancyRoom) != null;
+  const scopeHoursSummary =
+    !occupancyRoom && occupancyScopeRooms && hoursProjectSettings
+      ? officialOperatingHoursScopeSummary(hoursProjectSettings, occupancyScopeRooms)
+      : null;
+  const scopeHoursDiffer = !!scopeHoursSummary?.hasRoomOverride && !!scopeHoursSummary.differs;
+  const scopeHoursShared =
+    !!scopeHoursSummary?.hasRoomOverride && !scopeHoursSummary.differs
+      ? scopeHoursSummary.sharedAnnualOperatingHours
+      : null;
+  const baseEnergyMetric = energyMetricsOverride
     ? resultsStripEnergyMetricsFromMetrics(energyMetricsOverride)
     : computedEnergyMetric;
+  const energyMetric = roomHoursLabel
+    ? { ...baseEnergyMetric, hoursSub: `${baseEnergyMetric.hoursSub} (${tx("room hours / 房間時數")})` }
+    : scopeHoursDiffer
+      ? {
+          ...baseEnergyMetric,
+          hoursSub: `${baseEnergyMetric.hoursSub} (${tx("differ by room / 按房間不同")})`,
+          hoursSplitSub: null,
+        }
+      : scopeHoursShared != null
+        ? {
+            ...baseEnergyMetric,
+            hoursSub: `${formatOfficialOperatingHours(scopeHoursShared)} h/a (${tx("room hours / 房間時數")})`,
+            hoursSplitSub: (() => {
+              if (!baseEnergyMetric.hoursSplitSub || !hoursProjectSettings || scopeHoursShared == null) {
+                return baseEnergyMetric.hoursSplitSub;
+              }
+              const sp = officialOperatingHoursSplit(hoursProjectSettings);
+              const proj = officialNormalizeEnergySettings(hoursProjectSettings).annualOperatingHours;
+              const share = sp.annualOperatingHours > 0
+                ? sp.daytimeOperatingHours / sp.annualOperatingHours
+                : DEFAULT_DAYTIME_HOURS_SHARE;
+              const tD = Math.round(scopeHoursShared * Math.min(1, Math.max(0, share)) * 1000) / 1000;
+              return formatOfficialHoursSplit(tD, Math.round((scopeHoursShared - tD) * 1000) / 1000);
+            })(),
+          }
+        : baseEnergyMetric;
 
   return (
     <div className="cad-results-strip" role="region" aria-label={tx("Calculation results / 計算結果")}>

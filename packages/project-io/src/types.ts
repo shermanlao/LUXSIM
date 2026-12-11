@@ -451,6 +451,13 @@ export interface OfficialRoomEnergyOverrides {
    * (scene.energy.absenceFactor) and the user-set Fo.
    */
   absenceFactor?: number;
+  /**
+   * Optional room annual operating hours (h/a, 0–8760). Stored only when set.
+   * When set, this room's operating energy uses these hours instead of the project
+   * annual operating hours; with the day/night split in use the room keeps the
+   * project's daytime share. The room's parasitic hours are 8760 − these hours.
+   */
+  annualOperatingHours?: number;
 }
 
 export interface Underlay {

@@ -16,9 +16,13 @@ import {
   officialEffectiveConstantIlluminanceFactorForRoom,
   officialNormalizeEnergySettings,
   officialEnergySettingsForRoom,
-  officialRoomsHaveAbsenceFactorOverride,
+  officialRoomsHaveEnergyOverride,
+  officialRoomsHaveAnnualOperatingHoursOverride,
+  officialParasiticEnergyForRoom,
+  officialApplySummedParasiticEnergy,
   officialOperatingHoursSplit,
   officialResolveDaylightDependencyForRoom,
+  officialRoomUnadjustedOperatingEnergyKwh,
 } from "./official-energy";
 import type { OfficialLightingEnergyMetrics } from "./official-energy";
 import type { OfficialEnergySettings, ResultsV2, RoomV2 } from "./types";
@@ -31,6 +35,12 @@ export type StoreyResultsAggregate = {
    * parasitic energy > 0 was added to summary.annualEnergyKwh / leni.
    */
   parasiticMetrics?: OfficialLightingEnergyMetrics;
+  /**
+   * Storey energy metrics for presentation when the storey total sums room energies
+   * (room annual operating hours). Includes unadjustedOperatingEnergyKwh. When
+   * parasitic energy is also present, this is the same object as parasiticMetrics.
+   */
+  energyMetrics?: OfficialLightingEnergyMetrics;
 };
 
 export type AggregateStoreyEnergyContext = {
@@ -118,12 +128,18 @@ export function aggregateStoreyResults(
 
   const splitInUse = energy ? officialOperatingHoursSplit(energy).inUse : false;
   const parasiticSet = energy ? officialEnergyHasParasiticInputs(energy) : false;
-  // Room FA overrides can give rooms different effective Fo: sum the room energies.
-  const roomFaOverride = energy
-    ? officialRoomsHaveAbsenceFactorOverride(parts.map((p) => p.room))
+  // Room FA / room annual hours overrides can give rooms different effective Fo or
+  // hours: sum the room energies.
+  const roomOverride = energy
+    ? officialRoomsHaveEnergyOverride(parts.map((p) => p.room))
     : false;
+  const roomHoursOverride = energy
+    ? officialRoomsHaveAnnualOperatingHoursOverride(parts.map((p) => p.room))
+    : false;
+  let roomParasiticSum = 0;
+  let unadjustedSum = 0;
 
-  if (energy && (energy.automaticDaylightDimming || splitInUse || fcOn || roomFaOverride)) {
+  if (energy && (energy.automaticDaylightDimming || splitInUse || fcOn || roomOverride)) {
     let energySum = 0;
     let wattsForFd = 0;
     let weightedFd = 0;
@@ -133,6 +149,13 @@ export function aggregateStoreyResults(
     let fcPlainSum = 0;
     for (const p of parts) {
       const watts = p.summary.totalWatts;
+      if (roomHoursOverride) {
+        roomParasiticSum += officialParasiticEnergyForRoom(
+          p.room,
+          { summary: { ...p.summary, areaM2: p.area } },
+          energy
+        );
+      }
       const daylight = results.daylightByRoomId?.[p.room.id];
       const resolved = officialResolveDaylightDependencyForRoom(
         energy,
@@ -167,6 +190,9 @@ export function aggregateStoreyResults(
         weightedFc += watts * roomFc;
         // Operating energy only: with area 0 no parasitic is added here.
         energySum += m.operatingEnergyKwh !== undefined ? m.operatingEnergyKwh ?? 0 : m.annualEnergyKwh ?? 0;
+        if (roomHoursOverride) {
+          unadjustedSum += officialRoomUnadjustedOperatingEnergyKwh(watts, p.room, energy);
+        }
       }
     }
     daylightDependencyFactor = clampOfficialEnergyFactor(
@@ -209,7 +235,30 @@ export function aggregateStoreyResults(
     leni =
       annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
   }
-  if (energy && parasiticSet) {
+  let storeyEnergyMetrics: OfficialLightingEnergyMetrics | null = null;
+  if (energy && parasiticSet && roomHoursOverride) {
+    // Rooms with their own hours can have different parasitic hours: sum per room.
+    const withParasitic = officialApplySummedParasiticEnergy(
+      {
+        installedPowerW: totalWatts,
+        lpd,
+        annualEnergyKwh,
+        leni,
+        annualOperatingHours,
+        occupancyFactor,
+        constantIlluminanceFactor,
+        daylightDependencyFactor,
+        ...(totalWatts > 0 ? { unadjustedOperatingEnergyKwh: unadjustedSum } : {}),
+      },
+      energy,
+      roomParasiticSum,
+      areaM2
+    );
+    annualEnergyKwh = withParasitic.annualEnergyKwh;
+    leni = withParasitic.leni;
+    storeyParasitic = withParasitic;
+    storeyEnergyMetrics = withParasitic;
+  } else if (energy && parasiticSet) {
     // Rooms were summed with area 0 (operating energy only); add the storey parasitic once.
     const withParasitic = officialApplyParasiticEnergy(
       {
@@ -228,6 +277,23 @@ export function aggregateStoreyResults(
     annualEnergyKwh = withParasitic.annualEnergyKwh;
     leni = withParasitic.leni;
     storeyParasitic = withParasitic;
+  } else if (energy && roomHoursOverride && totalWatts > 0) {
+    // No parasitic: still expose the summed unadjusted operating energy for the breakdown.
+    const split = officialOperatingHoursSplit(energy);
+    storeyEnergyMetrics = {
+      installedPowerW: totalWatts,
+      lpd,
+      annualEnergyKwh,
+      leni,
+      annualOperatingHours,
+      occupancyFactor,
+      constantIlluminanceFactor,
+      daylightDependencyFactor,
+      daytimeOperatingHours: split.inUse ? split.daytimeOperatingHours : null,
+      nighttimeOperatingHours: split.inUse ? split.nighttimeOperatingHours : null,
+      hoursSplitInUse: split.inUse,
+      unadjustedOperatingEnergyKwh: unadjustedSum,
+    };
   }
   const ugrs = parts
     .map((p) => p.summary.ugr)
@@ -247,6 +313,7 @@ export function aggregateStoreyResults(
   return {
     maintenanceFactor,
     ...(storeyParasitic?.parasiticInUse ? { parasiticMetrics: storeyParasitic } : {}),
+    ...(storeyEnergyMetrics ? { energyMetrics: storeyEnergyMetrics } : {}),
     results: {
       version: 1,
       grid: { originX: 0, originY: 0, spacing: 0, nx: 0, ny: 0, z: 0, lux: [] },

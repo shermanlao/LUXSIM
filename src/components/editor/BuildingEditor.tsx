@@ -60,6 +60,11 @@ import {
   officialRoomWithAbsenceFactor,
   officialEnergySettingsForRoom,
   officialRoomsHaveAbsenceFactorOverride,
+  officialRoomAnnualOperatingHours,
+  officialRoomWithAnnualOperatingHours,
+  parseOfficialRoomAnnualOperatingHoursInput,
+  officialRoomsHaveEnergyOverride,
+  officialEnergySettingsForRoomHours,
   officialResolveOccupancyFactorForRoom,
   officialEnergyMetricsForBreakdownPresentation,
   parseOfficialAbsenceFactorInput,
@@ -71,6 +76,7 @@ import {
   officialEffectiveConstantIlluminanceFactorForRooms,
   parseOfficialConstantIlluminanceControl,
   formatOfficialOperatingHours,
+  formatOfficialHoursSplit,
   officialResolveDaylightDependencyForRoom,
   officialEffectiveDaylightDependencyFactorForRooms,
   officialDaylightSupplyClassDisplayForRoom,
@@ -5275,17 +5281,24 @@ export function BuildingEditor({
     stripRoomForDisplay != null
       ? officialEnergySettingsForRoom(energySettings, stripRoomForDisplay)
       : energySettings;
-  // Storey scope with room FA overrides: the storey total sums the room energies
+  // The strip overwrites the settings annual hours with this prop, so a room with its
+  // own annual operating hours must pass those hours here.
+  const stripAnnualOperatingHoursForDisplay =
+    (stripRoomForDisplay != null
+      ? officialRoomAnnualOperatingHours(stripRoomForDisplay)
+      : null) ?? energySettings.annualOperatingHours;
+  // Storey scope with room FA / room annual hours overrides: the storey total sums the room energies
   // (aggregateStoreyResults), so show that sum instead of recomputing from total power.
   const stripStoreyEnergyOverride =
     !stripRoomForDisplay &&
     stripScopeRoomsForOccupancy &&
-    officialRoomsHaveAbsenceFactorOverride(stripScopeRoomsForOccupancy) &&
+    officialRoomsHaveEnergyOverride(stripScopeRoomsForOccupancy) &&
     stripStoreyAggregateForDisplay
       ? officialEnergyMetricsForBreakdownPresentation(
           stripStoreyAggregateForDisplay.results.summary,
           stripStoreyAggregateForDisplay.results.meta,
-          stripStoreyAggregateForDisplay.parasiticMetrics,
+          stripStoreyAggregateForDisplay.energyMetrics ??
+            stripStoreyAggregateForDisplay.parasiticMetrics,
           hoursSplit.inUse
             ? {
                 daytimeOperatingHours: hoursSplit.daytimeOperatingHours,
@@ -8231,6 +8244,63 @@ export function BuildingEditor({
                     </p>
                   </div>
                 )}
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-annual-hours-group="">
+                    <label className="label" htmlFor="officialRoomAnnualOperatingHours">
+                      {tx("Room annual operating hours / 房間年運行時數")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomAnnualOperatingHours"
+                      className="input"
+                      step={1}
+                      min={0}
+                      max={8760}
+                      inputMode="numeric"
+                      placeholder={tx("Use project / 使用專案")}
+                      value={officialRoomAnnualOperatingHours(activeRoom)}
+                      parse={(raw) => parseOfficialRoomAnnualOperatingHoursInput(raw)}
+                      onCommit={(annualOperatingHours) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithAnnualOperatingHours(r, annualOperatingHours)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-annual-hours=""
+                    />
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-hours-effective="">
+                      {(() => {
+                        const projectHours = formatOfficialOperatingHours(
+                          energySettings.annualOperatingHours ?? DEFAULT_ANNUAL_OPERATING_HOURS
+                        );
+                        const roomHours = officialRoomAnnualOperatingHours(activeRoom);
+                        const roomSettings = officialEnergySettingsForRoomHours(
+                          energySettings,
+                          activeRoom
+                        );
+                        const split = officialOperatingHoursSplit(roomSettings);
+                        const splitText = split.inUse
+                          ? ` · ${formatOfficialHoursSplit(split.daytimeOperatingHours, split.nighttimeOperatingHours)}/a (${tx(
+                              "project daytime share / 專案日間比例"
+                            )})`
+                          : "";
+                        if (roomHours != null) {
+                          return tx(
+                            `This room uses room annual operating hours ${formatOfficialOperatingHours(roomHours)} h/a${splitText} (project annual operating hours ${projectHours} h/a). Clear the field to use the project hours. / 本房間使用房間年運行時數 ${formatOfficialOperatingHours(roomHours)} 小時／年${splitText}（專案年運行時數 ${projectHours} 小時／年）。清空此欄即使用專案時數。`
+                          );
+                        }
+                        return tx(
+                          `This room uses the project annual operating hours ${projectHours} h/a. Enter room annual operating hours to override them for this room only. / 本房間使用專案年運行時數 ${projectHours} 小時／年。輸入房間年運行時數可只覆寫本房間。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
                 <label className="label" htmlFor="officialConstantIlluminanceFactor">
                   {tx("Constant illuminance factor Fc / 恆照度係數 Fc")}
                 </label>
@@ -9089,7 +9159,7 @@ export function BuildingEditor({
         daylightResults={stripDaylightForDisplay}
         combinedResults={stripCombinedForDisplay}
         en12464Check={reviewEn12464Check}
-        annualOperatingHours={energySettings.annualOperatingHours}
+        annualOperatingHours={stripAnnualOperatingHoursForDisplay}
         occupancyFactor={energySettings.occupancyFactor}
         constantIlluminanceFactor={stripFcResolution.effectiveConstantIlluminanceFactor}
         constantIlluminanceInfo={stripFcResolution}
@@ -9132,7 +9202,7 @@ export function BuildingEditor({
         daylightResults={stripDaylightForDisplay}
         combinedResults={stripCombinedForDisplay}
         en12464Check={activeRoom ? en12464Check : null}
-        annualOperatingHours={energySettings.annualOperatingHours}
+        annualOperatingHours={stripAnnualOperatingHoursForDisplay}
         occupancyFactor={energySettings.occupancyFactor}
         constantIlluminanceFactor={stripFcResolution.effectiveConstantIlluminanceFactor}
         constantIlluminanceInfo={stripFcResolution}
@@ -9143,6 +9213,7 @@ export function BuildingEditor({
         energySettings={stripEnergySettingsForDisplay}
         occupancyRoom={stripRoomForDisplay}
         occupancyScopeRooms={stripScopeRoomsForOccupancy}
+        projectEnergySettings={energySettings}
         energyMetricsOverride={stripStoreyEnergyOverride}
         maintenanceFactor={
           stripRoomForDisplay

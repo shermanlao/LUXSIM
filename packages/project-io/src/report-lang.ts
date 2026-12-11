@@ -455,6 +455,8 @@ export function reportStoreyEnergyBlock(
     energyBreakdownLines?: string[];
     /** Occupancy / absence factor FA line, only when a room on the storey stores a room FA. */
     absenceFactorLines?: string[];
+    /** Annual operating hours line, only when a room on the storey stores room hours. */
+    operatingHoursLines?: string[];
     calculated: boolean;
   }
 ): string[] {
@@ -489,6 +491,9 @@ export function reportStoreyEnergyBlock(
   if (args.absenceFactorLines?.length) {
     lines.push(...args.absenceFactorLines);
   }
+  if (args.operatingHoursLines?.length) {
+    lines.push(...args.operatingHoursLines);
+  }
   return lines;
 }
 
@@ -506,6 +511,8 @@ export function reportStoreyEnergySectionLines(
     energyBreakdownLines?: string[];
     /** Occupancy / absence factor FA line, only when a room on the storey stores a room FA. */
     absenceFactorLines?: string[];
+    /** Annual operating hours line, only when a room on the storey stores room hours. */
+    operatingHoursLines?: string[];
     calculated: boolean;
   }>
 ): string[] {
