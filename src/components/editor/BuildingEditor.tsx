@@ -65,6 +65,9 @@ import {
   parseOfficialRoomAnnualOperatingHoursInput,
   officialRoomsHaveEnergyOverride,
   officialEnergySettingsForRoomHours,
+  officialRoomDaylightControlType,
+  officialRoomWithDaylightControlType,
+  officialDaylightControlTypeForRoom,
   officialResolveOccupancyFactorForRoom,
   officialEnergyMetricsForBreakdownPresentation,
   parseOfficialAbsenceFactorInput,
@@ -8297,6 +8300,60 @@ export function BuildingEditor({
                         return tx(
                           `This room uses the project annual operating hours ${projectHours} h/a. Enter room annual operating hours to override them for this room only. / 本房間使用專案年運行時數 ${projectHours} 小時／年。輸入房間年運行時數可只覆寫本房間。`
                         );
+                      })()}
+                    </p>
+                  </div>
+                )}
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-daylight-control-type-group="">
+                    <label className="label" htmlFor="officialRoomDaylightControlType">
+                      {tx("Room daylight control type / 房間日光控制類型")} · {activeRoom.name}
+                    </label>
+                    <select
+                      id="officialRoomDaylightControlType"
+                      className="select"
+                      disabled={readOnly}
+                      value={officialRoomDaylightControlType(activeRoom) ?? ""}
+                      onChange={(e) => {
+                        const roomId = activeRoom.id;
+                        const raw = e.target.value;
+                        const daylightControlType =
+                          raw === "" ? null : parseOfficialDaylightControlType(raw);
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithDaylightControlType(r, daylightControlType)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-daylight-control-type=""
+                    >
+                      <option value="">{tx("Use project / 使用專案")}</option>
+                      {OFFICIAL_DAYLIGHT_CONTROL_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {tx(officialDaylightControlTypeLabel(type))}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-daylight-control-type-status="">
+                      {(() => {
+                        const choice = officialDaylightControlTypeForRoom(energySettings, activeRoom);
+                        const label = tx(officialDaylightControlTypeLabel(choice.daylightControlType));
+                        const fdc = officialDaylightControlFactor(choice.daylightControlType).toFixed(2);
+                        const source =
+                          choice.source === "room"
+                            ? tx("room daylight control type / 房間日光控制類型")
+                            : tx("project daylight control type / 專案日光控制類型");
+                        const effect = energySettings.automaticDaylightDimming
+                          ? tx(
+                              "Used for this room's derived Fd while automatic daylight-linked dimming is on: Fd = 1 − FDS × FDC. / 自動日光聯動調光開啟時，用於本房間推導的 Fd：Fd＝1 − FDS × FDC。"
+                            )
+                          : tx(
+                              "Automatic daylight-linked dimming is off, so the room daylight control type does not change annual energy or LENI. / 自動日光聯動調光已關閉，房間日光控制類型不會改變年能耗或 LENI。"
+                            );
+                        return `${label} · FDC ${fdc} (${source}). ${effect}`;
                       })()}
                     </p>
                   </div>

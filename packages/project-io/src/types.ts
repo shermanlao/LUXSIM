@@ -458,6 +458,13 @@ export interface OfficialRoomEnergyOverrides {
    * project's daytime share. The room's parasitic hours are 8760 − these hours.
    */
   annualOperatingHours?: number;
+  /**
+   * Optional room daylight control type. Stored only when set. When set and
+   * automatic daylight-linked dimming is on, this room's derived Fd uses the
+   * simplified FDC of this control type instead of the project control type
+   * (scene.energy.daylightControlType). With automatic dimming off it has no effect.
+   */
+  daylightControlType?: OfficialDaylightControlType;
 }
 
 export interface Underlay {

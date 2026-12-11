@@ -545,8 +545,152 @@ export function officialRoomsHaveEnergyOverride(
 ): boolean {
   return (
     officialRoomsHaveAbsenceFactorOverride(rooms) ||
-    officialRoomsHaveAnnualOperatingHoursOverride(rooms)
+    officialRoomsHaveAnnualOperatingHoursOverride(rooms) ||
+    officialRoomsHaveDaylightControlTypeOverride(rooms)
   );
+}
+
+/**
+ * Optional stored room daylight control type from room.energy.daylightControlType,
+ * or null when the room has no override (use the project daylight control type).
+ * Unlike the project setting, a missing or unrecognised room value is "not set",
+ * never the default control type.
+ */
+export function officialRoomDaylightControlType(
+  room: OfficialRoomEnergyLike
+): OfficialDaylightControlType | null {
+  const energy = room?.energy;
+  if (!energy || typeof energy !== "object") return null;
+  const raw = energy.daylightControlType as unknown;
+  if (typeof raw !== "string") return null;
+  const v = raw.trim();
+  return (OFFICIAL_DAYLIGHT_CONTROL_TYPES as readonly string[]).includes(v)
+    ? (v as OfficialDaylightControlType)
+    : null;
+}
+
+/** Store a room daylight control type on the room, or remove it when null ("Use project"). */
+export function officialRoomWithDaylightControlType<
+  T extends { energy?: OfficialRoomEnergyOverrides },
+>(room: T, daylightControlType: OfficialDaylightControlType | string | null): T {
+  const next =
+    daylightControlType == null
+      ? null
+      : officialRoomDaylightControlType({ energy: { daylightControlType: daylightControlType as OfficialDaylightControlType } });
+  const { energy: oldEnergy, ...rest } = room;
+  const { daylightControlType: _old, ...energyRest } = oldEnergy ?? {};
+  void _old;
+  if (next == null) {
+    if (Object.keys(energyRest).length === 0) return rest as T;
+    return { ...(rest as T), energy: energyRest };
+  }
+  return { ...(rest as T), energy: { ...energyRest, daylightControlType: next } };
+}
+
+/** True when any of the rooms stores a room daylight control type override. */
+export function officialRoomsHaveDaylightControlTypeOverride(
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined
+): boolean {
+  return !!rooms && rooms.some((room) => officialRoomDaylightControlType(room) != null);
+}
+
+export type OfficialRoomDaylightControlTypeSource = "room" | "project";
+
+/**
+ * Precedence for a room's daylight control type:
+ * room daylight control type if set → otherwise the project daylight control type.
+ */
+export function officialDaylightControlTypeForRoom(
+  settings: Pick<OfficialEnergySettings, "daylightControlType"> | null | undefined,
+  room: OfficialRoomEnergyLike
+): { daylightControlType: OfficialDaylightControlType; source: OfficialRoomDaylightControlTypeSource } {
+  const roomType = officialRoomDaylightControlType(room);
+  if (roomType != null) return { daylightControlType: roomType, source: "room" };
+  return { daylightControlType: parseOfficialDaylightControlType(settings?.daylightControlType), source: "project" };
+}
+
+export type OfficialDaylightControlTypeScopeSummary = {
+  /** True when at least one room in the scope stores a room daylight control type. */
+  hasRoomOverride: boolean;
+  /** True when the rooms in the scope do not all use the same daylight control type. */
+  differs: boolean;
+  /** Control type shared by every room in the scope; null when they differ or there are no rooms. */
+  sharedDaylightControlType: OfficialDaylightControlType | null;
+};
+
+/**
+ * Daylight control type across the rooms of a storey or project, for display.
+ * Each room's type follows the room → project precedence.
+ */
+export function officialDaylightControlTypeScopeSummary(
+  settings: Pick<OfficialEnergySettings, "daylightControlType"> | null | undefined,
+  rooms: readonly (OfficialRoomEnergyLike & object)[]
+): OfficialDaylightControlTypeScopeSummary {
+  const hasRoomOverride = officialRoomsHaveDaylightControlTypeOverride(rooms);
+  const types = new Set<OfficialDaylightControlType>();
+  let shared: OfficialDaylightControlType | null = null;
+  for (const room of rooms) {
+    const t = officialDaylightControlTypeForRoom(settings, room).daylightControlType;
+    types.add(t);
+    shared = t;
+  }
+  const differs = types.size > 1;
+  return {
+    hasRoomOverride,
+    differs,
+    sharedDaylightControlType: differs ? null : shared,
+  };
+}
+
+function daylightControlTypeReportLabel(type: OfficialDaylightControlType, lang: ReportLang | undefined): string {
+  const label = lang === "zh" ? officialDaylightControlTypeLabelZh(type) : officialDaylightControlTypeLabelEn(type);
+  return `${label} (FDC ${officialDaylightControlFactor(type).toFixed(2)})`;
+}
+
+/**
+ * Full PDF daylight control type text for one room when automatic dimming is on.
+ * When the room stores its own daylight control type, the text names the room
+ * control type and its FDC (and the project type it replaces). Otherwise the
+ * project text is returned unchanged.
+ */
+export function officialDaylightControlTypeRoomReportText(
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike,
+  lang: ReportLang | undefined
+): string {
+  const roomType = officialRoomDaylightControlType(room);
+  if (roomType == null) return officialDaylightControlTypeReportText(settings, lang);
+  const projectType = parseOfficialDaylightControlType(settings?.daylightControlType);
+  const own = daylightControlTypeReportLabel(roomType, lang);
+  if (lang === "zh") {
+    return `${own}（房間日光控制類型；專案日光控制類型 ${daylightControlTypeReportLabel(projectType, lang)} 不適用於本房間）`;
+  }
+  return `${own} (room daylight control type; project daylight control type ${daylightControlTypeReportLabel(projectType, lang)} does not apply to this room)`;
+}
+
+/**
+ * Full PDF daylight control type text for a storey or the project when automatic
+ * dimming is on. When no room in the scope stores a room daylight control type, the
+ * project text is returned unchanged. When rooms use different control types, the
+ * text says the daylight control type differs by room; when every room uses the
+ * same room control type, that type and its FDC are shown.
+ */
+export function officialDaylightControlTypeScopeReportText(
+  settings: OfficialEnergySettings,
+  rooms: readonly (OfficialRoomEnergyLike & object)[],
+  lang: ReportLang | undefined
+): string {
+  const summary = officialDaylightControlTypeScopeSummary(settings, rooms);
+  if (!summary.hasRoomOverride) return officialDaylightControlTypeReportText(settings, lang);
+  if (summary.differs || summary.sharedDaylightControlType == null) {
+    return lang === "zh"
+      ? "日光控制類型按房間不同（見各房間結果）；合計能耗為各房間能耗之和"
+      : "daylight control type differs by room (see the room results); the total energy is the sum of the room energies";
+  }
+  const own = daylightControlTypeReportLabel(summary.sharedDaylightControlType, lang);
+  return lang === "zh"
+    ? `${own}（房間日光控制類型，各房間相同）`
+    : `${own} (room daylight control type, same for every room)`;
 }
 
 /**
@@ -611,8 +755,9 @@ export function officialRoomUnadjustedOperatingEnergyKwh(
  * Project energy settings as they apply to one room: when the room stores its own
  * FA, that FA replaces the project FA (the occupancy control type stays the project
  * setting); when the room stores its own annual operating hours, those hours (and
- * the room day/night split) replace the project hours. Rooms without an override
- * get the settings unchanged.
+ * the room day/night split) replace the project hours; when the room stores its own
+ * daylight control type, that type replaces the project daylight control type.
+ * Rooms without an override get the settings unchanged.
  */
 export function officialEnergySettingsForRoom(
   settings: OfficialEnergySettings,
@@ -620,7 +765,10 @@ export function officialEnergySettingsForRoom(
 ): OfficialEnergySettings {
   const roomFa = officialRoomAbsenceFactor(room);
   const withFa = roomFa == null ? settings : { ...settings, absenceFactor: roomFa };
-  return officialEnergySettingsForRoomHours(withFa, room);
+  const roomControl = officialRoomDaylightControlType(room);
+  const withControl =
+    roomControl == null ? withFa : { ...withFa, daylightControlType: roomControl };
+  return officialEnergySettingsForRoomHours(withControl, room);
 }
 
 /** True when any of the rooms stores a room FA override. */
@@ -2250,12 +2398,14 @@ export function officialResolveDaylightDependencyForRoom(
 ): OfficialDaylightDependencyResolution {
   const energy = officialNormalizeEnergySettings(settings);
   const maintainedTargetLux = officialMaintainedTargetLuxForRoom(room, lightingStandardId);
+  // Room daylight control type if set, otherwise the control type of the settings.
+  const daylightControlType = officialDaylightControlTypeForRoom(energy, room).daylightControlType;
   if (!daylight) {
     return officialResolveDaylightDependencyFactor({
       automaticDaylightDimming: energy.automaticDaylightDimming,
       userDaylightDependencyFactor: energy.daylightDependencyFactor,
       maintainedTargetLux,
-      daylightControlType: energy.daylightControlType,
+      daylightControlType,
     });
   }
   return officialResolveDaylightDependencyFactor({
@@ -2268,7 +2418,7 @@ export function officialResolveDaylightDependencyForRoom(
     outdoorHorizontalLux: daylight.outdoorHorizontalLux,
     designOutdoorHorizontalLux: daylight.designOutdoorHorizontalLux,
     maintainedTargetLux,
-    daylightControlType: energy.daylightControlType,
+    daylightControlType,
   });
 }
 
@@ -2441,7 +2591,7 @@ export function officialEffectiveDaylightDependencyFactorForRooms(
       daylightDependencyFactor: fd,
       source: "automatic-daylight",
       daylightSupplyFactor: lastAuto?.daylightSupplyFactor ?? null,
-      daylightControlFactor: officialDaylightControlFactor(energy.daylightControlType),
+      daylightControlFactor: lastAuto?.daylightControlFactor ?? officialDaylightControlFactor(energy.daylightControlType),
       daylightRatio: lastAuto?.daylightRatio ?? null,
       maintainedTargetLux: lastAuto?.maintainedTargetLux ?? DEFAULT_MAINTAINED_TARGET_LUX,
       daylightBasis: aggregateDaylightBasis(bases),
