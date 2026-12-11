@@ -473,6 +473,14 @@ export interface OfficialRoomEnergyOverrides {
    * (room FA → project FA → user-set Fo logic).
    */
   occupancyControlType?: OfficialOccupancyControlType;
+  /**
+   * Optional room constant illuminance control ("none" = off, "constant-illuminance"
+   * = on). Stored only when set. When set, this room's effective Fc follows this
+   * choice instead of the project constant illuminance control
+   * (scene.energy.constantIlluminanceControl): on derives simplified
+   * Fc = (1 + MF) / 2 from the room's maintenance factor; off keeps the user-set Fc.
+   */
+  constantIlluminanceControl?: OfficialConstantIlluminanceControl;
 }
 
 export interface Underlay {

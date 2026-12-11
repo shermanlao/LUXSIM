@@ -459,6 +459,8 @@ export function reportStoreyEnergyBlock(
     operatingHoursLines?: string[];
     /** Daylight control type line, only when dimming is on and a room on the storey stores a room control type. */
     daylightControlTypeLines?: string[];
+    /** Constant illuminance control line, only when a room on the storey stores a room choice. */
+    constantIlluminanceControlLines?: string[];
     calculated: boolean;
   }
 ): string[] {
@@ -499,6 +501,9 @@ export function reportStoreyEnergyBlock(
   if (args.daylightControlTypeLines?.length) {
     lines.push(...args.daylightControlTypeLines);
   }
+  if (args.constantIlluminanceControlLines?.length) {
+    lines.push(...args.constantIlluminanceControlLines);
+  }
   return lines;
 }
 
@@ -520,6 +525,8 @@ export function reportStoreyEnergySectionLines(
     operatingHoursLines?: string[];
     /** Daylight control type line, only when dimming is on and a room on the storey stores a room control type. */
     daylightControlTypeLines?: string[];
+    /** Constant illuminance control line, only when a room on the storey stores a room choice. */
+    constantIlluminanceControlLines?: string[];
     calculated: boolean;
   }>
 ): string[] {

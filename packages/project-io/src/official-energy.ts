@@ -547,7 +547,8 @@ export function officialRoomsHaveEnergyOverride(
     officialRoomsHaveAbsenceFactorOverride(rooms) ||
     officialRoomsHaveAnnualOperatingHoursOverride(rooms) ||
     officialRoomsHaveDaylightControlTypeOverride(rooms) ||
-    officialRoomsHaveOccupancyControlTypeOverride(rooms)
+    officialRoomsHaveOccupancyControlTypeOverride(rooms) ||
+    officialRoomsHaveConstantIlluminanceControlOverride(rooms)
   );
 }
 
@@ -1384,13 +1385,14 @@ export function officialResolveConstantIlluminanceForRoom(
     | Pick<OfficialEnergySettings, "constantIlluminanceFactor" | "constantIlluminanceControl">
     | null
     | undefined,
-  room: Pick<RoomV2, "calc"> | null | undefined
+  room: (Pick<RoomV2, "calc"> & { energy?: OfficialRoomEnergyOverrides | null }) | null | undefined
 ): OfficialConstantIlluminanceResolution {
   const userFc = clampOfficialEnergyFactor(
     settings?.constantIlluminanceFactor,
     DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
   );
-  const control = officialConstantIlluminanceControl(settings);
+  // Room constant illuminance control if set, otherwise the project choice.
+  const control = officialConstantIlluminanceControlForRoom(settings, room).constantIlluminanceControl;
   if (control !== "constant-illuminance") {
     return {
       effectiveConstantIlluminanceFactor: userFc,
@@ -1425,7 +1427,7 @@ export function officialEffectiveConstantIlluminanceFactorForRoom(
     | Pick<OfficialEnergySettings, "constantIlluminanceFactor" | "constantIlluminanceControl">
     | null
     | undefined,
-  room: Pick<RoomV2, "calc"> | null | undefined
+  room: (Pick<RoomV2, "calc"> & { energy?: OfficialRoomEnergyOverrides | null }) | null | undefined
 ): number {
   return officialResolveConstantIlluminanceForRoom(settings, room)
     .effectiveConstantIlluminanceFactor;
@@ -1461,7 +1463,14 @@ export function officialEffectiveConstantIlluminanceFactorForRooms(
     userConstantIlluminanceFactor: userFc,
     constantIlluminanceControl: control,
   };
-  if (control !== "constant-illuminance") {
+  const roomOverride = officialRoomsHaveConstantIlluminanceControlOverride(rooms);
+  const scope = roomOverride ? rooms.filter((room) => !(options?.storeyId && room.storeyId !== options.storeyId)) : [];
+  const anyRoomOn = scope.some(
+    (room) =>
+      officialConstantIlluminanceControlForRoom(energy, room).constantIlluminanceControl ===
+      "constant-illuminance"
+  );
+  if (roomOverride ? !anyRoomOn : control !== "constant-illuminance") {
     return { ...base, effectiveConstantIlluminanceFactor: userFc, on: false, derivedRooms: 0, fallbackRooms: 0 };
   }
   let wattsSum = 0;
@@ -1476,7 +1485,7 @@ export function officialEffectiveConstantIlluminanceFactorForRooms(
     if (!calc) continue;
     const r = officialResolveConstantIlluminanceForRoom(energy, room);
     if (r.source === "constant-illuminance") derivedRooms += 1;
-    else fallbackRooms += 1;
+    else if (r.source === "user-fallback-no-mf") fallbackRooms += 1;
     count += 1;
     plainSum += r.effectiveConstantIlluminanceFactor;
     const watts =
@@ -1514,7 +1523,7 @@ function formatFcNumber(v: number): string {
  */
 export function officialConstantIlluminanceRoomReportText(
   settings: OfficialEnergySettings,
-  room: Pick<RoomV2, "calc"> | null | undefined,
+  room: (Pick<RoomV2, "calc"> & { energy?: OfficialRoomEnergyOverrides | null }) | null | undefined,
   lang: ReportLang | undefined
 ): string {
   const r = officialResolveConstantIlluminanceForRoom(settings, room);
@@ -1547,6 +1556,9 @@ export function officialConstantIlluminanceProjectReportText(
   settings: OfficialEnergySettings,
   lang: ReportLang | undefined
 ): string {
+  if (officialRoomsHaveConstantIlluminanceControlOverride(rooms)) {
+    return officialConstantIlluminanceControlScopeReportText(settings, rooms, results, lang);
+  }
   const r = officialEffectiveConstantIlluminanceFactorForRooms(rooms, results, settings);
   const zh = lang === "zh";
   const label = zh
@@ -1564,6 +1576,222 @@ export function officialConstantIlluminanceProjectReportText(
   return zh
     ? `${label}（每房簡化 Fc＝（1＋MF）÷2）；使用者 Fc ${user}；有效 Fc ${eff}（按功率加權）${fb}`
     : `${label} (simplified Fc = (1 + MF) / 2 per room); user-set Fc ${user}; effective Fc ${eff} (power-weighted)${fb}`;
+}
+
+/**
+ * Optional stored room constant illuminance control from
+ * room.energy.constantIlluminanceControl, or null when the room has no override
+ * (use the project constant illuminance control). A missing or unrecognised room
+ * value is "not set", never the default "none".
+ */
+export function officialRoomConstantIlluminanceControl(
+  room: OfficialRoomEnergyLike
+): OfficialConstantIlluminanceControl | null {
+  const energy = room?.energy;
+  if (!energy || typeof energy !== "object") return null;
+  const raw = energy.constantIlluminanceControl as unknown;
+  if (typeof raw !== "string") return null;
+  const v = raw.trim();
+  return (OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS as readonly string[]).includes(v)
+    ? (v as OfficialConstantIlluminanceControl)
+    : null;
+}
+
+/** Store a room constant illuminance control on the room, or remove it when null ("Use project"). */
+export function officialRoomWithConstantIlluminanceControl<
+  T extends { energy?: OfficialRoomEnergyOverrides },
+>(room: T, constantIlluminanceControl: OfficialConstantIlluminanceControl | string | null): T {
+  const next =
+    constantIlluminanceControl == null
+      ? null
+      : officialRoomConstantIlluminanceControl({
+          energy: {
+            constantIlluminanceControl: constantIlluminanceControl as OfficialConstantIlluminanceControl,
+          },
+        });
+  const { energy: oldEnergy, ...rest } = room;
+  const { constantIlluminanceControl: _old, ...energyRest } = oldEnergy ?? {};
+  void _old;
+  if (next == null) {
+    if (Object.keys(energyRest).length === 0) return rest as T;
+    return { ...(rest as T), energy: energyRest };
+  }
+  return { ...(rest as T), energy: { ...energyRest, constantIlluminanceControl: next } };
+}
+
+/** True when any of the rooms stores a room constant illuminance control override. */
+export function officialRoomsHaveConstantIlluminanceControlOverride(
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined
+): boolean {
+  return !!rooms && rooms.some((room) => officialRoomConstantIlluminanceControl(room) != null);
+}
+
+export type OfficialRoomConstantIlluminanceControlSource = "room" | "project";
+
+/**
+ * Precedence for a room's constant illuminance control:
+ * room choice if set → otherwise the project choice.
+ */
+export function officialConstantIlluminanceControlForRoom(
+  settings: Pick<OfficialEnergySettings, "constantIlluminanceControl"> | null | undefined,
+  room: OfficialRoomEnergyLike
+): {
+  constantIlluminanceControl: OfficialConstantIlluminanceControl;
+  source: OfficialRoomConstantIlluminanceControlSource;
+} {
+  const roomChoice = officialRoomConstantIlluminanceControl(room);
+  if (roomChoice != null) return { constantIlluminanceControl: roomChoice, source: "room" };
+  return {
+    constantIlluminanceControl: parseOfficialConstantIlluminanceControl(settings?.constantIlluminanceControl),
+    source: "project",
+  };
+}
+
+export type OfficialConstantIlluminanceControlScopeSummary = {
+  /** True when at least one room in the scope stores a room constant illuminance control. */
+  hasRoomOverride: boolean;
+  /** True when the rooms in the scope do not all use the same constant illuminance control. */
+  differs: boolean;
+  /** Choice shared by every room in the scope; null when they differ or there are no rooms. */
+  sharedConstantIlluminanceControl: OfficialConstantIlluminanceControl | null;
+};
+
+/**
+ * Constant illuminance control across the rooms of a storey or project, for display.
+ * Each room's choice follows the room → project precedence.
+ */
+export function officialConstantIlluminanceControlScopeSummary(
+  settings: Pick<OfficialEnergySettings, "constantIlluminanceControl"> | null | undefined,
+  rooms: readonly (OfficialRoomEnergyLike & object)[]
+): OfficialConstantIlluminanceControlScopeSummary {
+  const hasRoomOverride = officialRoomsHaveConstantIlluminanceControlOverride(rooms);
+  const choices = new Set<OfficialConstantIlluminanceControl>();
+  let shared: OfficialConstantIlluminanceControl | null = null;
+  for (const room of rooms) {
+    const c = officialConstantIlluminanceControlForRoom(settings, room).constantIlluminanceControl;
+    choices.add(c);
+    shared = c;
+  }
+  const differs = choices.size > 1;
+  return {
+    hasRoomOverride,
+    differs,
+    sharedConstantIlluminanceControl: differs ? null : shared,
+  };
+}
+
+function constantIlluminanceControlReportLabel(
+  control: OfficialConstantIlluminanceControl,
+  lang: ReportLang | undefined
+): string {
+  return lang === "zh"
+    ? officialConstantIlluminanceControlLabelZh(control)
+    : officialConstantIlluminanceControlLabelEn(control);
+}
+
+/**
+ * Full PDF constant illuminance control text for one room. When the room stores its
+ * own choice, the text names the room choice, the project choice it replaces, and
+ * the room's effective Fc (MF derivation, no-usable-MF fallback, or user-set Fc).
+ * Otherwise the existing room text is returned unchanged.
+ */
+export function officialConstantIlluminanceControlRoomReportText(
+  settings: OfficialEnergySettings,
+  room: Pick<RoomV2, "calc"> & { energy?: OfficialRoomEnergyOverrides | null },
+  lang: ReportLang | undefined
+): string {
+  const roomChoice = officialRoomConstantIlluminanceControl(room);
+  if (roomChoice == null) return officialConstantIlluminanceRoomReportText(settings, room, lang);
+  const r = officialResolveConstantIlluminanceForRoom(settings, room);
+  const zh = lang === "zh";
+  const own = constantIlluminanceControlReportLabel(roomChoice, lang);
+  const project = constantIlluminanceControlReportLabel(
+    parseOfficialConstantIlluminanceControl(settings?.constantIlluminanceControl),
+    lang
+  );
+  const user = formatFcNumber(r.userConstantIlluminanceFactor);
+  const eff = formatFcNumber(r.effectiveConstantIlluminanceFactor);
+  const head = zh
+    ? `${own}（房間恆照度控制；專案恆照度控制 ${project} 不適用於本房間）`
+    : `${own} (room constant illuminance control; project constant illuminance control ${project} does not apply to this room)`;
+  if (r.source === "user") {
+    return zh ? `${head}；有效 Fc ${eff}＝使用者 Fc` : `${head}; effective Fc ${eff} = user-set Fc`;
+  }
+  if (r.source === "user-fallback-no-mf") {
+    return zh
+      ? `${head}：沒有可用的維護係數 — 沿用使用者 Fc ${user}`
+      : `${head}: no usable maintenance factor — user-set Fc ${user} kept`;
+  }
+  const mf = (r.maintenanceFactor ?? 0).toFixed(2);
+  return zh
+    ? `${head}（簡化 Fc＝（1＋MF）÷2）：MF ${mf} → 有效 Fc ${eff}；使用者 Fc ${user}`
+    : `${head} (simplified Fc = (1 + MF) / 2): MF ${mf} → effective Fc ${eff}; user-set Fc ${user}`;
+}
+
+/**
+ * Full PDF constant illuminance control text for a storey or the project when some
+ * room stores a room constant illuminance control. When rooms use different choices,
+ * the text says the constant illuminance control differs by room; otherwise it shows
+ * the shared choice and the power-weighted effective Fc.
+ */
+export function officialConstantIlluminanceControlScopeReportText(
+  settings: OfficialEnergySettings,
+  rooms: RoomV2[],
+  results: ResultsV2,
+  lang: ReportLang | undefined,
+  options?: { storeyId?: string }
+): string {
+  const scope = options?.storeyId ? rooms.filter((room) => room.storeyId === options.storeyId) : rooms;
+  const summary = officialConstantIlluminanceControlScopeSummary(settings, scope);
+  const zh = lang === "zh";
+  // No room override in this scope: same wording as the project constant-illuminance text
+  // (do not call officialConstantIlluminanceProjectReportText — that redirects here when any
+  // room in the full room list has an override, including rooms outside this storey).
+  if (!summary.hasRoomOverride) {
+    const r = officialEffectiveConstantIlluminanceFactorForRooms(rooms, results, settings, options);
+    const label = zh
+      ? officialConstantIlluminanceControlLabelZh(r.constantIlluminanceControl)
+      : officialConstantIlluminanceControlLabelEn(r.constantIlluminanceControl);
+    if (!r.on) return label;
+    const user = formatFcNumber(r.userConstantIlluminanceFactor);
+    const eff = formatFcNumber(r.effectiveConstantIlluminanceFactor);
+    const fb =
+      r.fallbackRooms > 0
+        ? zh
+          ? `；${r.fallbackRooms} 個房間沒有可用的維護係數，沿用使用者 Fc`
+          : `; ${r.fallbackRooms} room(s) without a usable maintenance factor keep the user-set Fc`
+        : "";
+    return zh
+      ? `${label}（每房簡化 Fc＝（1＋MF）÷2）；使用者 Fc ${user}；有效 Fc ${eff}（按功率加權）${fb}`
+      : `${label} (simplified Fc = (1 + MF) / 2 per room); user-set Fc ${user}; effective Fc ${eff} (power-weighted)${fb}`;
+  }
+  if (summary.differs || summary.sharedConstantIlluminanceControl == null) {
+    return zh
+      ? "恆照度控制按房間不同（見各房間結果）；合計能耗為各房間能耗之和"
+      : "constant illuminance control differs by room (see the room results); the total energy is the sum of the room energies";
+  }
+  const own = constantIlluminanceControlReportLabel(summary.sharedConstantIlluminanceControl, lang);
+  const same = zh ? "房間恆照度控制，各房間相同" : "room constant illuminance control, same for every room";
+  if (summary.sharedConstantIlluminanceControl !== "constant-illuminance") {
+    const user = formatFcNumber(
+      officialNormalizeEnergySettings(settings).constantIlluminanceFactor
+    );
+    return zh
+      ? `${own}（${same}）；有效 Fc ${user}＝使用者 Fc`
+      : `${own} (${same}); effective Fc ${user} = user-set Fc`;
+  }
+  const r = officialEffectiveConstantIlluminanceFactorForRooms(rooms, results, settings, options);
+  const user = formatFcNumber(r.userConstantIlluminanceFactor);
+  const eff = formatFcNumber(r.effectiveConstantIlluminanceFactor);
+  const fb =
+    r.fallbackRooms > 0
+      ? zh
+        ? `；${r.fallbackRooms} 個房間沒有可用的維護係數，沿用使用者 Fc`
+        : `; ${r.fallbackRooms} room(s) without a usable maintenance factor keep the user-set Fc`
+      : "";
+  return zh
+    ? `${own}（${same}；每房簡化 Fc＝（1＋MF）÷2）；使用者 Fc ${user}；有效 Fc ${eff}（按功率加權）${fb}`
+    : `${own} (${same}; simplified Fc = (1 + MF) / 2 per room); user-set Fc ${user}; effective Fc ${eff} (power-weighted)${fb}`;
 }
 
 /**
@@ -2731,6 +2959,8 @@ export function applyOfficialEnergyFactorsToCalcResults(
     fd,
     room && officialConstantIlluminanceControlOn(energy)
       ? officialEffectiveConstantIlluminanceFactorForRoom(energy, room)
+      : room && officialRoomConstantIlluminanceControl(room) === "constant-illuminance"
+        ? officialEffectiveConstantIlluminanceFactorForRoom(settings, room)
       : undefined
   );
   return {
@@ -2893,6 +3123,7 @@ export function officialProjectLightingEnergyMetrics(
   // automatic-dimming / Fc-control paths).
   const roomOverride = officialRoomsHaveEnergyOverride(scene.rooms);
   const roomHoursOverride = officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms);
+  const roomFcOverride = officialRoomsHaveConstantIlluminanceControlOverride(scene.rooms);
   if (!energy.automaticDaylightDimming && !fcOn && !roomOverride) {
     return officialLightingEnergyMetricsForSettings(
       totalWattsFallback,
@@ -2938,9 +3169,10 @@ export function officialProjectLightingEnergyMetrics(
       daylight,
       lightingStandardId
     );
-    const roomFc = fcOn
-      ? officialEffectiveConstantIlluminanceFactorForRoom(energy, room)
-      : energy.constantIlluminanceFactor;
+    const roomFc =
+      fcOn || roomFcOverride
+        ? officialEffectiveConstantIlluminanceFactorForRoom(energy, room)
+        : energy.constantIlluminanceFactor;
     const m = officialLightingEnergyMetricsForSettings(
       watts,
       0,
@@ -3007,7 +3239,7 @@ export function officialProjectLightingEnergyMetrics(
         }
       : {}),
     constantIlluminanceFactor:
-      fcOn && wattsSum > 0
+      (fcOn || roomFcOverride) && wattsSum > 0
         ? clampOfficialEnergyFactor(
             Math.round((weightedFc / wattsSum) * 1e6) / 1e6,
             DEFAULT_CONSTANT_ILLUMINANCE_FACTOR

@@ -26,6 +26,10 @@ import {
   officialRoomsHaveOccupancyControlTypeOverride,
   officialOccupancyControlTypeRoomReportText,
   officialOccupancyControlTypeScopeReportText,
+  officialRoomConstantIlluminanceControl,
+  officialConstantIlluminanceControlRoomReportText,
+  officialRoomsHaveConstantIlluminanceControlOverride,
+  officialConstantIlluminanceControlScopeReportText,
   officialNormalizeEnergySettings,
   officialParasiticEnergy,
   type OfficialLightingEnergyMetrics,
@@ -275,7 +279,7 @@ function reportConstantIlluminanceRoomText(
   room: RoomV2,
   lang: ReportLang | undefined
 ): string {
-  return officialConstantIlluminanceRoomReportText(settings, room, lang);
+  return officialConstantIlluminanceControlRoomReportText(settings, room, lang);
 }
 
 
@@ -1008,6 +1012,18 @@ class ReportPdfBuilder {
             const text = officialDaylightControlTypeScopeReportText(energySettings, storeyRooms, lang);
             return [lang === "zh" ? `日光控制類型：${text}` : `Daylight control type: ${text}`];
           })(),
+          constantIlluminanceControlLines: (() => {
+            const storeyRooms = scene.rooms.filter((room) => room.storeyId === storey.id);
+            if (!officialRoomsHaveConstantIlluminanceControlOverride(storeyRooms)) return [];
+            const text = officialConstantIlluminanceControlScopeReportText(
+              energySettings,
+              scene.rooms,
+              results,
+              lang,
+              { storeyId: storey.id }
+            );
+            return [lang === "zh" ? `恆照度控制：${text}` : `Constant illuminance control: ${text}`];
+          })(),
           absenceFactorLines: officialRoomsHaveAbsenceFactorOverride(
             scene.rooms.filter((room) => room.storeyId === storey.id)
           ) ||
@@ -1692,7 +1708,8 @@ class ReportPdfBuilder {
         summary.areaM2,
         officialEnergySettingsForRoom(energySettings, room),
         resolvedFd.daylightDependencyFactor,
-        officialConstantIlluminanceControlOn(energySettings)
+        officialConstantIlluminanceControlOn(energySettings) ||
+        officialRoomConstantIlluminanceControl(room) === "constant-illuminance"
           ? officialEffectiveConstantIlluminanceFactorForRoom(energySettings, room)
           : undefined
       );
