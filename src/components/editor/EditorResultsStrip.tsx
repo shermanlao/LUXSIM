@@ -36,6 +36,13 @@ import {
   officialConstantIlluminanceControlLabel,
   officialRoomDaylightDependencyFactor,
   officialDaylightDependencyFactorSourceForRoom,
+  officialRoomHasParasiticPowerOverride,
+  officialRoomControlStandbyPowerDensity,
+  officialRoomEmergencyChargingPowerDensity,
+  officialEnergySettingsForRoomParasitic,
+  officialParasiticPowerScopeSummary,
+  officialParasiticEnergy,
+  officialRoomsHaveParasiticPowerOverride,
   DEFAULT_DAYTIME_HOURS_SHARE,
   type OfficialLightingEnergyMetrics,
   type RoomV2,
@@ -293,6 +300,45 @@ export function EditorResultsStrip({
                     ? `${energyMetric.hoursSub} · ${energyMetric.hoursSplitSub}`
                     : energyMetric.hoursSub,
                   energyMetric.breakdownSub ? tx(energyMetric.breakdownSub) : null,
+                  (() => {
+                    // Room Pci / Pem: the selected room shows its own Pci / Pem and room
+                    // parasitic energy; a storey whose rooms use different Pci / Pem says so.
+                    const projectSettings = projectEnergySettings ?? energySettings;
+                    if (!projectSettings) return null;
+                    if (occupancyRoom) {
+                      if (!officialRoomHasParasiticPowerOverride(occupancyRoom)) return null;
+                      const rs = officialEnergySettingsForRoomParasitic(projectSettings, occupancyRoom);
+                      const info = officialParasiticEnergy(rs, s.areaM2);
+                      const pciTag =
+                        officialRoomControlStandbyPowerDensity(occupancyRoom) != null
+                          ? ` (${tx("room Pci / 房間 Pci")})`
+                          : "";
+                      const pemTag =
+                        officialRoomEmergencyChargingPowerDensity(occupancyRoom) != null
+                          ? ` (${tx("room Pem / 房間 Pem")})`
+                          : "";
+                      const par =
+                        energyMetric.breakdownSub && info.parasiticEnergyKwh > 0
+                          ? ""
+                          : ` · ${tx("room parasitic energy / 房間寄生能耗")} ${info.parasiticEnergyKwh.toFixed(1)} kWh/a`;
+                      return `Pci ${info.controlStandbyPowerDensity.toFixed(2)}${pciTag} · Pem ${info.emergencyChargingPowerDensity.toFixed(2)}${pemTag} W/m²${par}`;
+                    }
+                    if (
+                      occupancyScopeRooms &&
+                      officialRoomsHaveParasiticPowerOverride(occupancyScopeRooms)
+                    ) {
+                      const scope = officialParasiticPowerScopeSummary(projectSettings, occupancyScopeRooms);
+                      if (scope.differs) {
+                        return tx("parasitic power differs by room / 寄生功率按房間不同");
+                      }
+                      if (scope.sharedControlStandbyPowerDensity != null) {
+                        return `Pci ${scope.sharedControlStandbyPowerDensity.toFixed(2)} · Pem ${(
+                          scope.sharedEmergencyChargingPowerDensity ?? 0
+                        ).toFixed(2)} W/m² (${tx("room Pci / Pem / 房間 Pci／Pem")})`;
+                      }
+                    }
+                    return null;
+                  })(),
                   constantIlluminanceInfo
                     ? (() => {
                         const fc = constantIlluminanceInfo;
