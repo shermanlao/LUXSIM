@@ -9,15 +9,23 @@ import {
   clampAnnualOperatingHours,
   clampOfficialEnergyFactor,
   officialLightingEnergyMetricsForSettings,
+  officialApplyParasiticEnergy,
+  officialEnergyHasParasiticInputs,
   officialNormalizeEnergySettings,
   officialOperatingHoursSplit,
   officialResolveDaylightDependencyForRoom,
 } from "./official-energy";
+import type { OfficialLightingEnergyMetrics } from "./official-energy";
 import type { OfficialEnergySettings, ResultsV2, RoomV2 } from "./types";
 
 export type StoreyResultsAggregate = {
   results: CalcResults;
   maintenanceFactor: number;
+  /**
+   * Storey energy metrics including simplified parasitic energy, present only when
+   * parasitic energy > 0 was added to summary.annualEnergyKwh / leni.
+   */
+  parasiticMetrics?: OfficialLightingEnergyMetrics;
 };
 
 export type AggregateStoreyEnergyContext = {
@@ -96,8 +104,10 @@ export function aggregateStoreyResults(
   let daylightDependencyFactor: number;
   let annualEnergyKwh: number | null;
   let leni: number | null;
+  let storeyParasitic: OfficialLightingEnergyMetrics | null = null;
 
   const splitInUse = energy ? officialOperatingHoursSplit(energy).inUse : false;
+  const parasiticSet = energy ? officialEnergyHasParasiticInputs(energy) : false;
 
   if (energy && (energy.automaticDaylightDimming || splitInUse)) {
     let energySum = 0;
@@ -124,7 +134,8 @@ export function aggregateStoreyResults(
       if (watts > 0) {
         wattsForFd += watts;
         weightedFd += watts * resolvedFdForWeight;
-        energySum += m.annualEnergyKwh ?? 0;
+        // Operating energy only: with area 0 no parasitic is added here.
+        energySum += m.operatingEnergyKwh !== undefined ? m.operatingEnergyKwh ?? 0 : m.annualEnergyKwh ?? 0;
       }
     }
     daylightDependencyFactor = clampOfficialEnergyFactor(
@@ -155,6 +166,26 @@ export function aggregateStoreyResults(
     leni =
       annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
   }
+  if (energy && parasiticSet) {
+    // Rooms were summed with area 0 (operating energy only); add the storey parasitic once.
+    const withParasitic = officialApplyParasiticEnergy(
+      {
+        installedPowerW: totalWatts,
+        lpd,
+        annualEnergyKwh,
+        leni,
+        annualOperatingHours,
+        occupancyFactor,
+        constantIlluminanceFactor,
+        daylightDependencyFactor,
+      },
+      energy,
+      areaM2
+    );
+    annualEnergyKwh = withParasitic.annualEnergyKwh;
+    leni = withParasitic.leni;
+    storeyParasitic = withParasitic;
+  }
   const ugrs = parts
     .map((p) => p.summary.ugr)
     .filter((u): u is number => u != null && Number.isFinite(u));
@@ -172,6 +203,7 @@ export function aggregateStoreyResults(
 
   return {
     maintenanceFactor,
+    ...(storeyParasitic?.parasiticInUse ? { parasiticMetrics: storeyParasitic } : {}),
     results: {
       version: 1,
       grid: { originX: 0, originY: 0, spacing: 0, nx: 0, ny: 0, z: 0, lux: [] },

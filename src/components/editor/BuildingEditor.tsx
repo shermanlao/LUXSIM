@@ -57,6 +57,11 @@ import {
   DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
   DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   DEFAULT_OCCUPANCY_FACTOR,
+  DEFAULT_CONTROL_STANDBY_POWER_DENSITY,
+  DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY,
+  MAX_PARASITIC_POWER_DENSITY,
+  officialParasiticEnergy,
+  parseOfficialParasiticPowerDensityInput,
   formatOfficialDaylightDependencyFactor,
   parseOfficialAnnualOperatingHoursInput,
   parseOfficialEnergyFactorInput,
@@ -821,6 +826,7 @@ export function BuildingEditor({
   const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
   const energySettings = officialEnergyOf(scene);
   const hoursSplit = officialOperatingHoursSplit(energySettings);
+  const parasiticInfo = officialParasiticEnergy(energySettings, 0);
   const storeyAggregate = useMemo(() => {
     if (activeRoom) return null;
     return aggregateStoreyResults(scene.rooms, results, scene.ui.activeStoreyId, {
@@ -8146,6 +8152,72 @@ export function BuildingEditor({
                         lang === "zh"
                           ? ` · 控制：${officialDaylightControlTypeLabelZh(energySettings.daylightControlType)} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`
                           : ` · Control: ${officialDaylightControlTypeLabelEn(energySettings.daylightControlType)} · FDC ${officialDaylightControlFactor(energySettings.daylightControlType).toFixed(2)}`
+                      )
+                    : ""}
+                </p>
+                <p className="text-xs font-semibold pt-1">{tx("Parasitic / standby energy / 寄生／待機能耗")}</p>
+                <label className="label" htmlFor="officialControlStandbyPowerDensity">
+                  {tx("Control standby power Pci (W/m²) / 控制待機功率 Pci（W／m²）")}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialControlStandbyPowerDensity"
+                  className="input"
+                  step={0.01}
+                  min={0}
+                  max={MAX_PARASITIC_POWER_DENSITY}
+                  inputMode="decimal"
+                  value={
+                    energySettings.controlStandbyPowerDensity ?? DEFAULT_CONTROL_STANDBY_POWER_DENSITY
+                  }
+                  parse={parseOfficialParasiticPowerDensityInput}
+                  onCommit={(controlStandbyPowerDensity) => {
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        controlStandbyPowerDensity,
+                      },
+                    }));
+                  }}
+                  data-energy-control-standby-power=""
+                />
+                <label className="label" htmlFor="officialEmergencyChargingPowerDensity">
+                  {tx(
+                    "Emergency-lighting charging power Pem (W/m²) / 應急照明充電功率 Pem（W／m²）"
+                  )}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialEmergencyChargingPowerDensity"
+                  className="input"
+                  step={0.01}
+                  min={0}
+                  max={MAX_PARASITIC_POWER_DENSITY}
+                  inputMode="decimal"
+                  value={
+                    energySettings.emergencyChargingPowerDensity ??
+                    DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY
+                  }
+                  parse={parseOfficialParasiticPowerDensityInput}
+                  onCommit={(emergencyChargingPowerDensity) => {
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        emergencyChargingPowerDensity,
+                      },
+                    }));
+                  }}
+                  data-energy-emergency-charging-power=""
+                />
+                <p className="text-[10px] text-[var(--muted)]" data-energy-parasitic-status="">
+                  {tx(
+                    `Defaults Pci 0, Pem 0 W/m² (range 0–${MAX_PARASITIC_POWER_DENSITY}). Parasitic hours tp = 8760 − annual operating hours = ${formatOfficialOperatingHours(parasiticInfo.parasiticHours)} h/a. Parasitic energy = (Pci + Pem) × floor area × tp ÷ 1000 (kWh/a), added to annual lighting energy and simplified LENI when greater than 0. / 預設 Pci 0、Pem 0 W／m²（範圍 0–${MAX_PARASITIC_POWER_DENSITY}）。寄生時數 tp＝8760 − 年運行時數＝${formatOfficialOperatingHours(parasiticInfo.parasiticHours)} 小時／年。寄生能耗＝（Pci＋Pem）×樓面面積×tp÷1000（kWh／年），大於 0 時加入年照明能耗與簡化 LENI。`
+                  )}
+                  {parasiticInfo.inputsSet && !(parasiticInfo.parasiticHours > 0)
+                    ? tx(
+                        " Annual operating hours are 8760 h/a, so parasitic hours are 0 and parasitic energy is 0. / 年運行時數為 8760 小時／年，因此寄生時數為 0，寄生能耗為 0。"
                       )
                     : ""}
                 </p>

@@ -157,9 +157,14 @@ export function EditorResultsStrip({
           value={s ? energyMetric.energy : "—"}
           sub={
             s
-              ? energyMetric.hoursSplitSub
-                ? `${energyMetric.hoursSub} · ${energyMetric.hoursSplitSub}`
-                : energyMetric.hoursSub
+              ? [
+                  energyMetric.hoursSplitSub
+                    ? `${energyMetric.hoursSub} · ${energyMetric.hoursSplitSub}`
+                    : energyMetric.hoursSub,
+                  energyMetric.parasiticSub ? tx(energyMetric.parasiticSub) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               : undefined
           }
         />

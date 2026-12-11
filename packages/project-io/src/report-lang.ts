@@ -311,6 +311,8 @@ export function reportProjectSummaryLines(
     hoursSplit?: string;
     /** Daylight control type text when automatic daylight-linked dimming is on. */
     daylightControlType?: string;
+    /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
+    parasiticLines?: string[];
     totalFlux: string | null;
     efficacy: string | null;
   }
@@ -362,6 +364,9 @@ export function reportProjectSummaryLines(
       reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`)
     );
   }
+  if (args.parasiticLines?.length) {
+    lines.push(...args.parasiticLines);
+  }
   lines.push(flux, efficacy);
   return lines;
 }
@@ -383,6 +388,8 @@ export function reportStoreyEnergyBlock(
     lpd?: string;
     annualEnergy?: string;
     leni?: string;
+    /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
+    parasiticLines?: string[];
     calculated: boolean;
   }
 ): string[] {
@@ -407,6 +414,9 @@ export function reportStoreyEnergyBlock(
   if (args.leni) {
     lines.push(reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`));
   }
+  if (args.parasiticLines?.length) {
+    lines.push(...args.parasiticLines);
+  }
   return lines;
 }
 
@@ -418,6 +428,8 @@ export function reportStoreyEnergySectionLines(
     lpd?: string;
     annualEnergy?: string;
     leni?: string;
+    /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
+    parasiticLines?: string[];
     calculated: boolean;
   }>
 ): string[] {
@@ -512,6 +524,8 @@ export function reportResultsRows(
     hoursSplit?: string;
     /** Daylight control type text when automatic daylight-linked dimming is on. */
     daylightControlType?: string;
+    /** Parasitic / standby energy lines, only when parasitic energy > 0 is included. */
+    parasiticLines?: string[];
   }
 ): string[] {
   const rows = [
@@ -560,6 +574,9 @@ export function reportResultsRows(
     rows.push(
       reportText(lang, `Simplified LENI: ${args.leni}`, `簡化 LENI：${args.leni}`)
     );
+  }
+  if (args.parasiticLines?.length) {
+    rows.push(...args.parasiticLines);
   }
   if (args.ugr) {
     rows.push(`UGR: ${args.ugr}`);
