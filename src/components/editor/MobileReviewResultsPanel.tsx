@@ -43,6 +43,8 @@ type Props = {
   energySettings?: OfficialEnergySettings | null;
   occupancyRoom?: RoomV2 | null;
   occupancyScopeRooms?: RoomV2[] | null;
+  /** Project energy settings (before room overrides), for room / storey override labels. */
+  projectEnergySettings?: OfficialEnergySettings | null;
   energyMetricsOverride?: OfficialLightingEnergyMetrics | null;
   hasAnyResults: boolean;
   emptyHint: string;
@@ -70,6 +72,7 @@ export function MobileReviewResultsPanel({
   energySettings,
   occupancyRoom = null,
   occupancyScopeRooms = null,
+  projectEnergySettings = null,
   energyMetricsOverride = null,
   hasAnyResults,
   emptyHint,
@@ -117,6 +120,7 @@ export function MobileReviewResultsPanel({
         energySettings={energySettings}
         occupancyRoom={occupancyRoom}
         occupancyScopeRooms={occupancyScopeRooms}
+        projectEnergySettings={projectEnergySettings}
         energyMetricsOverride={energyMetricsOverride}
         emptyHint={emptyHint}
       />

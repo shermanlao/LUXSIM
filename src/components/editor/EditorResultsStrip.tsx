@@ -28,6 +28,8 @@ import {
   officialRoomDaylightControlType,
   officialDaylightControlTypeForRoom,
   officialDaylightControlTypeScopeSummary,
+  officialRoomOccupancyControlType,
+  officialOccupancyControlTypeScopeSummary,
   DEFAULT_DAYTIME_HOURS_SHARE,
   type OfficialLightingEnergyMetrics,
   type RoomV2,
@@ -306,6 +308,27 @@ export function EditorResultsStrip({
                             energySettings,
                             occupancyRoom
                           );
+                          if (officialRoomOccupancyControlType(occupancyRoom) != null) {
+                            const projectSettings = projectEnergySettings ?? energySettings;
+                            const projectType = tx(
+                              officialOccupancyControlTypeLabel(
+                                officialResolveOccupancyFactor(projectSettings).occupancyControlType
+                              )
+                            );
+                            const faText =
+                              roomOcc.absenceFactor != null
+                                ? `; ${tx(
+                                    roomOcc.absenceFactorSource === "room"
+                                      ? "room absence factor FA / 房間缺席係數 FA"
+                                      : "absence factor FA / 缺席係數 FA"
+                                  )} ${roomOcc.absenceFactor.toFixed(2)}`
+                                : "";
+                            return `${tx("Effective Fo / 有效 Fo")} ${roomOcc.effectiveOccupancyFactor.toFixed(2)} · ${tx(
+                              officialOccupancyControlTypeLabel(roomOcc.occupancyControlType)
+                            )} (${tx("room occupancy control type / 房間在室控制類型")}${faText}; ${tx(
+                              "project occupancy control type / 專案在室控制類型"
+                            )}: ${projectType})`;
+                          }
                           if (roomOcc.absenceFactorSource === "room" && roomOcc.absenceFactor != null) {
                             const projectFa = officialAbsenceFactor(energySettings);
                             return `${tx("Effective Fo / 有效 Fo")} ${roomOcc.effectiveOccupancyFactor.toFixed(2)} · ${tx(
@@ -317,6 +340,38 @@ export function EditorResultsStrip({
                             })`;
                           }
                         } else if (occupancyScopeRooms) {
+                          const controlScope = officialOccupancyControlTypeScopeSummary(
+                            projectEnergySettings ?? energySettings,
+                            occupancyScopeRooms
+                          );
+                          if (controlScope.hasRoomOverride) {
+                            const faScope = officialAbsenceFactorScopeSummary(
+                              projectEnergySettings ?? energySettings,
+                              occupancyScopeRooms
+                            );
+                            const faNote = faScope.hasRoomOverride
+                              ? ` · ${tx(
+                                  faScope.differs
+                                    ? "absence factor FA differs by room / 缺席係數 FA 按房間不同"
+                                    : "room absence factor FA / 房間缺席係數 FA"
+                                )}`
+                              : "";
+                            if (controlScope.differs || controlScope.sharedOccupancyControlType == null) {
+                              return `${tx(
+                                "occupancy control type differs by room / 在室控制類型按房間不同"
+                              )}${faNote}`;
+                            }
+                            const control = tx(
+                              officialOccupancyControlTypeLabel(controlScope.sharedOccupancyControlType)
+                            );
+                            const roomTag = `(${tx("room occupancy control type / 房間在室控制類型")})`;
+                            if (controlScope.sharedEffectiveOccupancyFactor == null) {
+                              return `${control} ${roomTag}${faNote} · ${tx(
+                                "effective Fo differs by room / 有效 Fo 按房間不同"
+                              )}`;
+                            }
+                            return `${tx("Effective Fo / 有效 Fo")} ${controlScope.sharedEffectiveOccupancyFactor.toFixed(2)} · ${control} ${roomTag}${faNote}`;
+                          }
                           const scope = officialAbsenceFactorScopeSummary(
                             energySettings,
                             occupancyScopeRooms

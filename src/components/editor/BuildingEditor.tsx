@@ -68,6 +68,9 @@ import {
   officialRoomDaylightControlType,
   officialRoomWithDaylightControlType,
   officialDaylightControlTypeForRoom,
+  officialRoomOccupancyControlType,
+  officialRoomWithOccupancyControlType,
+  officialOccupancyControlTypeForRoom,
   officialResolveOccupancyFactorForRoom,
   officialEnergyMetricsForBreakdownPresentation,
   parseOfficialAbsenceFactorInput,
@@ -8237,11 +8240,70 @@ export function BuildingEditor({
                         }
                         if (occ.absenceFactorSource === "project" && occ.absenceFactor != null) {
                           return tx(
-                            `This room uses the project absence factor FA ${occ.absenceFactor.toFixed(2)} (effective Fo ${eff}). Enter a room FA to override it for this room only. / 本房間使用專案缺席係數 FA ${occ.absenceFactor.toFixed(2)}（有效 Fo ${eff}）。輸入房間 FA 可只覆寫本房間。`
+                            `This room uses the project absence factor FA ${occ.absenceFactor.toFixed(2)} (effective Fo ${eff}, ${control}). Enter a room FA to override it for this room only. / 本房間使用專案缺席係數 FA ${occ.absenceFactor.toFixed(2)}（有效 Fo ${eff}，${control}）。輸入房間 FA 可只覆寫本房間。`
                           );
                         }
                         return tx(
                           `This room uses the project occupancy setting (effective Fo ${eff}, ${control}). Enter a room FA to override it for this room only. / 本房間使用專案在室設定（有效 Fo ${eff}，${control}）。輸入房間 FA 可只覆寫本房間。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-occupancy-control-type-group="">
+                    <label className="label" htmlFor="officialRoomOccupancyControlType">
+                      {tx("Room occupancy control type / 房間在室控制類型")} · {activeRoom.name}
+                    </label>
+                    <select
+                      id="officialRoomOccupancyControlType"
+                      className="select"
+                      disabled={readOnly}
+                      value={officialRoomOccupancyControlType(activeRoom) ?? ""}
+                      onChange={(e) => {
+                        const roomId = activeRoom.id;
+                        const raw = e.target.value;
+                        const occupancyControlType =
+                          raw === "" ? null : parseOfficialOccupancyControlType(raw);
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithOccupancyControlType(r, occupancyControlType)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-occupancy-control-type=""
+                    >
+                      <option value="">{tx("Use project / 使用專案")}</option>
+                      {OFFICIAL_OCCUPANCY_CONTROL_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {tx(officialOccupancyControlTypeLabel(type))}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-occupancy-control-type-status="">
+                      {(() => {
+                        const choice = officialOccupancyControlTypeForRoom(energySettings, activeRoom);
+                        const occ = officialResolveOccupancyFactorForRoom(energySettings, activeRoom);
+                        const label = tx(officialOccupancyControlTypeLabel(choice.occupancyControlType));
+                        const foc = officialOccupancyControlFactor(choice.occupancyControlType).toFixed(2);
+                        const eff = occ.effectiveOccupancyFactor.toFixed(2);
+                        const source =
+                          choice.source === "room"
+                            ? tx("room occupancy control type / 房間在室控制類型")
+                            : tx("project occupancy control type / 專案在室控制類型");
+                        const faSource =
+                          occ.absenceFactorSource === "room"
+                            ? tx("room absence factor FA / 房間缺席係數 FA")
+                            : occ.absenceFactorSource === "project"
+                              ? tx("project absence factor FA / 專案缺席係數 FA")
+                              : tx("user-set Fo / 使用者 Fo");
+                        const fa =
+                          occ.absenceFactor != null ? ` ${occ.absenceFactor.toFixed(2)}` : "";
+                        return tx(
+                          `${label} · FOC ${foc} (${source}). Effective Fo ${eff} for this room (${faSource}${fa}). Choose "Use project" to use the project occupancy control type. / ${label} · FOC ${foc}（${source}）。本房間有效 Fo ${eff}（${faSource}${fa}）。選擇「使用專案」即使用專案在室控制類型。`
                         );
                       })()}
                     </p>
@@ -9227,6 +9289,7 @@ export function BuildingEditor({
         energySettings={stripEnergySettingsForDisplay}
         occupancyRoom={stripRoomForDisplay}
         occupancyScopeRooms={stripScopeRoomsForOccupancy}
+        projectEnergySettings={energySettings}
         energyMetricsOverride={stripStoreyEnergyOverride}
         maintenanceFactor={
           reviewSelectedRow?.mf
