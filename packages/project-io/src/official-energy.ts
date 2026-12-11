@@ -548,7 +548,8 @@ export function officialRoomsHaveEnergyOverride(
     officialRoomsHaveAnnualOperatingHoursOverride(rooms) ||
     officialRoomsHaveDaylightControlTypeOverride(rooms) ||
     officialRoomsHaveOccupancyControlTypeOverride(rooms) ||
-    officialRoomsHaveConstantIlluminanceControlOverride(rooms)
+    officialRoomsHaveConstantIlluminanceControlOverride(rooms) ||
+    officialRoomsHaveDaylightDependencyFactorOverride(rooms)
   );
 }
 
@@ -1619,11 +1620,224 @@ export function officialRoomWithConstantIlluminanceControl<
   return { ...(rest as T), energy: { ...energyRest, constantIlluminanceControl: next } };
 }
 
+/**
+ * Optional stored room daylight dependency factor Fd (0–1) from
+ * room.energy.daylightDependencyFactor, or null when the room has no override
+ * ("Use project"). A missing, blank, or non-numeric room value is "not set".
+ */
+export function officialRoomDaylightDependencyFactor(room: OfficialRoomEnergyLike): number | null {
+  const energy = room?.energy;
+  if (!energy || typeof energy !== "object") return null;
+  const raw = energy.daylightDependencyFactor as unknown;
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "string" && raw.trim() === "") return null;
+  if (typeof raw !== "number" && typeof raw !== "string") return null;
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return clampOfficialEnergyFactor(n, DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR);
+}
+
+/**
+ * Optional room Fd field parse for the editor: blank / in-progress sign → null
+ * (not set, clears the room Fd); typed negatives → 0; otherwise clamp 0–1.
+ * Non-numeric text → null (not set).
+ */
+export function parseOfficialRoomDaylightDependencyFactorInput(raw: unknown): number | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (trimmed === "" || trimmed === "-" || trimmed === "+") return null;
+    if (/^-/.test(trimmed)) return MIN_ENERGY_FACTOR;
+    if (!Number.isFinite(Number(trimmed))) return null;
+  }
+  if (typeof raw === "number" && Number.isFinite(raw) && raw < 0) return MIN_ENERGY_FACTOR;
+  return officialRoomDaylightDependencyFactor({ energy: { daylightDependencyFactor: raw as number } });
+}
+
+/** Store a room Fd override (clamped 0–1) on the room, or remove it when null ("Use project"). */
+export function officialRoomWithDaylightDependencyFactor<
+  T extends { energy?: OfficialRoomEnergyOverrides },
+>(room: T, daylightDependencyFactor: number | null): T {
+  const next =
+    daylightDependencyFactor == null
+      ? null
+      : officialRoomDaylightDependencyFactor({ energy: { daylightDependencyFactor } });
+  const { energy: oldEnergy, ...rest } = room;
+  const { daylightDependencyFactor: _old, ...energyRest } = oldEnergy ?? {};
+  void _old;
+  if (next == null) {
+    if (Object.keys(energyRest).length === 0) return rest as T;
+    return { ...(rest as T), energy: energyRest };
+  }
+  return { ...(rest as T), energy: { ...energyRest, daylightDependencyFactor: next } };
+}
+
+/** True when any of the rooms stores a room daylight dependency factor Fd override. */
+export function officialRoomsHaveDaylightDependencyFactorOverride(
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined
+): boolean {
+  return !!rooms && rooms.some((room) => officialRoomDaylightDependencyFactor(room) != null);
+}
+
+export type OfficialRoomDaylightDependencyFactorSource =
+  /** Automatic dimming off: the room Fd is used. */
+  | "room"
+  /** Automatic dimming off: no room Fd, the project Fd is used. */
+  | "project"
+  /** Automatic dimming on, daylight calculated: derived Fd; the room Fd is not used. */
+  | "derived"
+  /** Automatic dimming on, no daylight: the room Fd is used as the fallback. */
+  | "room-fallback-no-daylight"
+  /** Automatic dimming on, no daylight: the project Fd is the fallback. */
+  | "project-fallback-no-daylight";
+
+/**
+ * Where one room's effective Fd comes from, taking the optional room Fd into account.
+ * `source` is the source of officialResolveDaylightDependencyForRoom for that room.
+ */
+export function officialDaylightDependencyFactorSourceForRoom(
+  settings: Pick<OfficialEnergySettings, "automaticDaylightDimming"> | null | undefined,
+  room: OfficialRoomEnergyLike,
+  source: OfficialDaylightDependencySource
+): OfficialRoomDaylightDependencyFactorSource {
+  const roomFd = officialRoomDaylightDependencyFactor(room);
+  if (source === "automatic-daylight") return "derived";
+  const noDaylight =
+    source === "user-fallback-no-daylight" ||
+    (source !== "user" && !!officialNormalizeEnergySettings(settings).automaticDaylightDimming);
+  if (noDaylight) return roomFd != null ? "room-fallback-no-daylight" : "project-fallback-no-daylight";
+  return roomFd != null ? "room" : "project";
+}
+
 /** True when any of the rooms stores a room constant illuminance control override. */
 export function officialRoomsHaveConstantIlluminanceControlOverride(
   rooms: readonly OfficialRoomEnergyLike[] | null | undefined
 ): boolean {
   return !!rooms && rooms.some((room) => officialRoomConstantIlluminanceControl(room) != null);
+}
+
+export type OfficialDaylightDependencyFactorScopeSummary = {
+  /** True when at least one room in the scope stores a room Fd. */
+  hasRoomOverride: boolean;
+  /** True when the rooms in the scope do not all use the same effective Fd. */
+  differs: boolean;
+  /** Effective Fd shared by every room in the scope; null when they differ or there are no rooms. */
+  sharedDaylightDependencyFactor: number | null;
+  /** Calculated rooms in the scope whose room Fd is stored but not used (derived Fd from daylight). */
+  roomFdNotUsedRooms: number;
+};
+
+/**
+ * Effective Fd across the calculated rooms of a storey or project, for display.
+ * Each room's effective Fd follows officialResolveDaylightDependencyForRoom.
+ */
+export function officialDaylightDependencyFactorScopeSummary(
+  rooms: RoomV2[],
+  results: ResultsV2,
+  settings: OfficialEnergySettings,
+  options?: { storeyId?: string; lightingStandardId?: string | null }
+): OfficialDaylightDependencyFactorScopeSummary {
+  const energy = officialNormalizeEnergySettings(settings);
+  const scope = options?.storeyId ? rooms.filter((room) => room.storeyId === options.storeyId) : rooms;
+  const hasRoomOverride = officialRoomsHaveDaylightDependencyFactorOverride(scope);
+  const values = new Set<string>();
+  let shared: number | null = null;
+  let roomFdNotUsedRooms = 0;
+  for (const room of scope) {
+    const calc = results.byRoomId[room.id];
+    if (!calc) continue;
+    const resolved = officialResolveDaylightDependencyForRoom(
+      energy,
+      room,
+      results.daylightByRoomId?.[room.id],
+      options?.lightingStandardId
+    );
+    values.add(resolved.daylightDependencyFactor.toFixed(6));
+    shared = resolved.daylightDependencyFactor;
+    if (
+      resolved.source === "automatic-daylight" &&
+      officialRoomDaylightDependencyFactor(room) != null
+    ) {
+      roomFdNotUsedRooms += 1;
+    }
+  }
+  const differs = values.size > 1;
+  return {
+    hasRoomOverride,
+    differs,
+    sharedDaylightDependencyFactor: differs || values.size === 0 ? null : shared,
+    roomFdNotUsedRooms,
+  };
+}
+
+/**
+ * Full PDF Fd text for one room when the room stores a room Fd. Null when the room
+ * has no room Fd (the Fd line stays as before).
+ * `resolved` is officialResolveDaylightDependencyForRoom for that room.
+ */
+export function officialDaylightDependencyFactorRoomReportText(
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike,
+  resolved: Pick<OfficialDaylightDependencyResolution, "daylightDependencyFactor" | "source">,
+  lang: ReportLang | undefined
+): string | null {
+  const roomFd = officialRoomDaylightDependencyFactor(room);
+  if (roomFd == null) return null;
+  const energy = officialNormalizeEnergySettings(settings);
+  const zh = lang === "zh";
+  const own = roomFd.toFixed(2);
+  const project = energy.daylightDependencyFactor.toFixed(2);
+  const eff = resolved.daylightDependencyFactor.toFixed(2);
+  const src = officialDaylightDependencyFactorSourceForRoom(energy, room, resolved.source);
+  if (src === "derived") {
+    return zh
+      ? `${eff}（由日光推導；房間 Fd ${own} 不覆寫由日光推導的 Fd，本房間不使用）`
+      : `${eff} (derived from daylight; room Fd ${own} does not override the Fd derived from daylight and is not used for this room)`;
+  }
+  if (src === "room-fallback-no-daylight") {
+    return zh
+      ? `${own}（未有日光 — 房間 Fd；專案 Fd ${project} 不適用於本房間）`
+      : `${own} (no daylight — room Fd; project Fd ${project} does not apply to this room)`;
+  }
+  return zh
+    ? `${own}（房間 Fd；專案 Fd ${project} 不適用於本房間）`
+    : `${own} (room Fd; project Fd ${project} does not apply to this room)`;
+}
+
+/**
+ * Full PDF Fd note for a storey or the project when some room in the scope stores a
+ * room Fd. Null when no room in the scope stores a room Fd (lines stay as before).
+ * `fdText` is the Fd text already shown for the scope.
+ */
+export function officialDaylightDependencyFactorScopeReportText(
+  rooms: RoomV2[],
+  results: ResultsV2,
+  settings: OfficialEnergySettings,
+  lang: ReportLang | undefined,
+  fdText: string,
+  options?: { storeyId?: string; lightingStandardId?: string | null }
+): string | null {
+  const summary = officialDaylightDependencyFactorScopeSummary(rooms, results, settings, options);
+  if (!summary.hasRoomOverride) return null;
+  const zh = lang === "zh";
+  if (summary.differs) {
+    return zh
+      ? "Fd 按房間不同（見各房間結果）；合計能耗為各房間能耗之和"
+      : "Fd differs by room (see the room results); the total energy is the sum of the room energies";
+  }
+  const shared =
+    summary.sharedDaylightDependencyFactor != null
+      ? summary.sharedDaylightDependencyFactor.toFixed(2)
+      : fdText;
+  const notUsed =
+    summary.roomFdNotUsedRooms > 0
+      ? zh
+        ? `；${summary.roomFdNotUsedRooms} 個有日光的房間使用由日光推導的 Fd，不使用房間 Fd`
+        : `; ${summary.roomFdNotUsedRooms} room(s) with daylight use the Fd derived from daylight, not the room Fd`
+      : "";
+  return zh
+    ? `${shared}（房間 Fd，各房間相同）${notUsed}`
+    : `${shared} (room Fd, same for every room)${notUsed}`;
 }
 
 export type OfficialRoomConstantIlluminanceControlSource = "room" | "project";
@@ -2846,7 +3060,7 @@ export function officialProjectDaylightSupplyClassDisplay(
   );
 }
 
-export function officialResolveDaylightDependencyForRoom(
+function resolveDaylightDependencyForRoomWithoutRoomFd(
   settings: OfficialEnergySettings,
   room: RoomV2,
   daylight: DaylightResults | null | undefined,
@@ -2876,6 +3090,33 @@ export function officialResolveDaylightDependencyForRoom(
     maintainedTargetLux,
     daylightControlType,
   });
+}
+
+/**
+ * Effective Fd of one room, with the optional room Fd
+ * (room.energy.daylightDependencyFactor):
+ * - automatic dimming off: room Fd if set, otherwise the project Fd;
+ * - automatic dimming on, daylight calculated: the derived Fd (the room Fd does
+ *   not override derived daylight control);
+ * - automatic dimming on, no daylight: room Fd if set, otherwise the project Fd
+ *   fallback.
+ * Rooms without a room Fd get exactly the previous resolution.
+ */
+export function officialResolveDaylightDependencyForRoom(
+  settings: OfficialEnergySettings,
+  room: RoomV2,
+  daylight: DaylightResults | null | undefined,
+  lightingStandardId?: string | null
+): OfficialDaylightDependencyResolution {
+  const resolved = resolveDaylightDependencyForRoomWithoutRoomFd(
+    settings,
+    room,
+    daylight,
+    lightingStandardId
+  );
+  const roomFd = officialRoomDaylightDependencyFactor(room);
+  if (roomFd == null || resolved.source === "automatic-daylight") return resolved;
+  return { ...resolved, daylightDependencyFactor: roomFd };
 }
 
 /**
@@ -2992,7 +3233,12 @@ export function officialEffectiveDaylightDependencyFactorForRooms(
   options?: { storeyId?: string; lightingStandardId?: string | null }
 ): OfficialDaylightDependencyResolution {
   const energy = officialNormalizeEnergySettings(settings);
-  if (!energy.automaticDaylightDimming) {
+  if (
+    !energy.automaticDaylightDimming &&
+    !officialRoomsHaveDaylightDependencyFactorOverride(
+      options?.storeyId ? rooms.filter((room) => room.storeyId === options.storeyId) : rooms
+    )
+  ) {
     return officialResolveDaylightDependencyFactor({
       automaticDaylightDimming: false,
       userDaylightDependencyFactor: energy.daylightDependencyFactor,

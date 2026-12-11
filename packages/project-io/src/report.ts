@@ -30,6 +30,9 @@ import {
   officialConstantIlluminanceControlRoomReportText,
   officialRoomsHaveConstantIlluminanceControlOverride,
   officialConstantIlluminanceControlScopeReportText,
+  officialRoomsHaveDaylightDependencyFactorOverride,
+  officialDaylightDependencyFactorRoomReportText,
+  officialDaylightDependencyFactorScopeReportText,
   officialNormalizeEnergySettings,
   officialParasiticEnergy,
   type OfficialLightingEnergyMetrics,
@@ -907,11 +910,24 @@ class ReportPdfBuilder {
       })(),
       occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
       constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
-      daylightDependencyFactor: formatReportFdWithBasis(
-        formatReportEnergyFactor(energy.daylightDependencyFactor),
-        officialProjectDaylightDependencyBasis(scene, results),
-        lang
-      ),
+      daylightDependencyFactor: (() => {
+        const fdText = formatReportFdWithBasis(
+          formatReportEnergyFactor(energy.daylightDependencyFactor),
+          officialProjectDaylightDependencyBasis(scene, results),
+          lang
+        );
+        if (!officialRoomsHaveDaylightDependencyFactorOverride(scene.rooms)) return fdText;
+        return (
+          officialDaylightDependencyFactorScopeReportText(
+            scene.rooms,
+            results,
+            energySettings,
+            lang,
+            fdText,
+            { lightingStandardId: scene.ui?.lightingStandard }
+          ) ?? fdText
+        );
+      })(),
       daylightSupplyClass: (() => {
         const t = officialDaylightSupplyClassReportText(
           officialProjectDaylightSupplyClassDisplay(scene, results),
@@ -1011,6 +1027,20 @@ class ReportPdfBuilder {
             }
             const text = officialDaylightControlTypeScopeReportText(energySettings, storeyRooms, lang);
             return [lang === "zh" ? `日光控制類型：${text}` : `Daylight control type: ${text}`];
+          })(),
+          daylightDependencyFactorLines: (() => {
+            const storeyRooms = scene.rooms.filter((room) => room.storeyId === storey.id);
+            if (!officialRoomsHaveDaylightDependencyFactorOverride(storeyRooms)) return [];
+            const text = officialDaylightDependencyFactorScopeReportText(
+              scene.rooms,
+              results,
+              energySettings,
+              lang,
+              formatReportEnergyFactor(storeyAgg.results.meta.daylightDependencyFactor ?? energySettings.daylightDependencyFactor),
+              { storeyId: storey.id, lightingStandardId: scene.ui?.lightingStandard }
+            );
+            if (!text) return [];
+            return [lang === "zh" ? `日光依存係數 Fd：${text}` : `Daylight dependency factor Fd: ${text}`];
           })(),
           constantIlluminanceControlLines: (() => {
             const storeyRooms = scene.rooms.filter((room) => room.storeyId === storey.id);
@@ -1729,11 +1759,13 @@ class ReportPdfBuilder {
             formatReportOperatingHours(energy.annualOperatingHours),
           occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
           constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
-          daylightDependencyFactor: formatReportFdWithBasis(
-            formatReportEnergyFactor(energy.daylightDependencyFactor),
-            resolvedFd.source === "automatic-daylight" ? resolvedFd.daylightBasis : null,
-            lang
-          ),
+          daylightDependencyFactor:
+            officialDaylightDependencyFactorRoomReportText(energySettings, room, resolvedFd, lang) ??
+            formatReportFdWithBasis(
+              formatReportEnergyFactor(energy.daylightDependencyFactor),
+              resolvedFd.source === "automatic-daylight" ? resolvedFd.daylightBasis : null,
+              lang
+            ),
           daylightSupplyClass: (() => {
             const t = officialDaylightSupplyClassReportText(
               officialDaylightSupplyClassDisplayForRoom(

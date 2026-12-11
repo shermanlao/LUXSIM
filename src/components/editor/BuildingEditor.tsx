@@ -75,6 +75,12 @@ import {
   officialRoomWithConstantIlluminanceControl,
   officialRoomsHaveConstantIlluminanceControlOverride,
   officialConstantIlluminanceControlForRoom,
+  officialRoomDaylightDependencyFactor,
+  officialRoomWithDaylightDependencyFactor,
+  parseOfficialRoomDaylightDependencyFactorInput,
+  officialDaylightDependencyFactorSourceForRoom,
+  officialRoomsHaveDaylightDependencyFactorOverride,
+  officialDaylightDependencyFactorScopeSummary,
   officialResolveOccupancyFactorForRoom,
   officialEnergyMetricsForBreakdownPresentation,
   parseOfficialAbsenceFactorInput,
@@ -5323,6 +5329,52 @@ export function BuildingEditor({
   const stripDaylightForDisplay = mobileReview
     ? (reviewStripRoom ? results.daylightByRoomId?.[reviewStripRoom.id] ?? null : null)
     : activeDaylightResults;
+  // Results strip Fd and daylight supply class follow the room (or storey) the strip
+  // shows: in mobile review that is the room / storey chosen in the review list, not
+  // the editor's active room. Outside mobile review this is the same as
+  // stripFdResolution / stripSupplyClassDisplay (used by the Energy panel).
+  const stripFdResolutionForDisplay = (() => {
+    if (!mobileReview) return stripFdResolution;
+    const energy = officialEnergyOf(scene);
+    if (stripRoomForDisplay) {
+      return officialResolveDaylightDependencyForRoom(
+        energy,
+        stripRoomForDisplay,
+        stripDaylightForDisplay,
+        scene.ui.lightingStandard
+      );
+    }
+    return officialEffectiveDaylightDependencyFactorForRooms(scene.rooms, results, energy, {
+      storeyId: stripStoreyIdForOccupancy,
+      lightingStandardId: scene.ui.lightingStandard,
+    });
+  })();
+  const stripDaylightDependencyFactorForDisplay =
+    stripFdResolutionForDisplay.daylightDependencyFactor;
+  const stripSupplyClassDisplayForDisplay = (() => {
+    if (!mobileReview) return stripSupplyClassDisplay;
+    const energy = officialEnergyOf(scene);
+    if (stripRoomForDisplay) {
+      return officialDaylightSupplyClassDisplayForRoom(
+        energy,
+        stripRoomForDisplay,
+        stripDaylightForDisplay,
+        scene.ui.lightingStandard
+      );
+    }
+    return officialDaylightSupplyClassDisplayForRooms(scene.rooms, results, energy, {
+      storeyId: stripStoreyIdForOccupancy,
+      lightingStandardId: scene.ui.lightingStandard,
+    });
+  })();
+  // Storey scope: effective-Fd summary of the shown storey's rooms ("Fd differs by room").
+  const stripFdScopeForDisplay =
+    !stripRoomForDisplay && stripScopeRoomsForOccupancy
+      ? officialDaylightDependencyFactorScopeSummary(scene.rooms, results, energySettings, {
+          storeyId: stripStoreyIdForOccupancy,
+          lightingStandardId: scene.ui.lightingStandard,
+        })
+      : null;
   const stripCombinedForDisplay = mobileReview
     ? (reviewStripRoom ? results.combinedByRoomId?.[reviewStripRoom.id] ?? null : null)
     : activeCombinedResults;
@@ -8714,15 +8766,27 @@ export function BuildingEditor({
                   {tx("Effective Fd / 有效 Fd")}
                   {": "}
                   {formatOfficialDaylightDependencyFactor(stripDaylightDependencyFactor)}
-                  {stripFdResolution.source === "automatic-daylight"
-                    ? tx(
-                        " (from daylight) / （由日光推導）"
-                      )
-                    : stripFdResolution.source === "user-fallback-no-daylight"
-                      ? tx(
-                          " (no daylight — user Fd) / （未有日光 — 用使用者 Fd）"
-                        )
-                      : tx(" (user-set) / （使用者設定）")}
+                  {(() => {
+                    if (stripFdResolution.source === "automatic-daylight") {
+                      return tx(" (from daylight) / （由日光推導）");
+                    }
+                    const roomSrc =
+                      activeRoom != null
+                        ? officialDaylightDependencyFactorSourceForRoom(
+                            energySettings,
+                            activeRoom,
+                            stripFdResolution.source
+                          )
+                        : null;
+                    if (stripFdResolution.source === "user-fallback-no-daylight") {
+                      return roomSrc === "room-fallback-no-daylight"
+                        ? tx(" (no daylight — room Fd) / （未有日光 — 用房間 Fd）")
+                        : tx(" (no daylight — user Fd) / （未有日光 — 用使用者 Fd）");
+                    }
+                    return roomSrc === "room"
+                      ? tx(" (room Fd) / （房間 Fd）")
+                      : tx(" (user-set) / （使用者設定）");
+                  })()}
                   {stripFdResolution.source === "automatic-daylight" && stripFdResolution.daylightBasis
                     ? `${tx(" · Basis: / · 依據：")}${tx(officialDaylightDependencyBasisLabel(stripFdResolution.daylightBasis))}`
                     : ""}
@@ -8734,6 +8798,86 @@ export function BuildingEditor({
                       )
                     : ""}
                 </p>
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-daylight-dependency-factor-group="">
+                    <label className="label" htmlFor="officialRoomDaylightDependencyFactor">
+                      {tx("Room daylight dependency factor Fd / 房間日光依存係數 Fd")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomDaylightDependencyFactor"
+                      className="input"
+                      step={0.01}
+                      min={0}
+                      max={1}
+                      inputMode="decimal"
+                      placeholder={tx("Use project / 使用專案")}
+                      value={officialRoomDaylightDependencyFactor(activeRoom)}
+                      parse={(raw) => parseOfficialRoomDaylightDependencyFactorInput(raw)}
+                      onCommit={(daylightDependencyFactor) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithDaylightDependencyFactor(r, daylightDependencyFactor)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-daylight-dependency-factor=""
+                    />
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-fd-effective="">
+                      {(() => {
+                        const resolved = officialResolveDaylightDependencyForRoom(
+                          energySettings,
+                          activeRoom,
+                          activeDaylightResults,
+                          scene.ui.lightingStandard
+                        );
+                        const src = officialDaylightDependencyFactorSourceForRoom(
+                          energySettings,
+                          activeRoom,
+                          resolved.source
+                        );
+                        const eff = formatOfficialDaylightDependencyFactor(resolved.daylightDependencyFactor);
+                        const projectFd = formatOfficialDaylightDependencyFactor(
+                          energySettings.daylightDependencyFactor ?? DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
+                        );
+                        const roomFdRaw = officialRoomDaylightDependencyFactor(activeRoom);
+                        const roomFd = roomFdRaw != null ? formatOfficialDaylightDependencyFactor(roomFdRaw) : "";
+                        const clear = tx('Clear the field to use the project Fd. / 清空此欄即使用專案 Fd。');
+                        if (src === "derived") {
+                          return roomFdRaw != null
+                            ? tx(
+                                `Effective Fd ${eff} for this room is derived from daylight. Room Fd ${roomFd} does not override the Fd derived from daylight, so it is not used while this room has calculated daylight. ${clear} / 本房間有效 Fd ${eff} 由日光推導。房間 Fd ${roomFd} 不會覆寫由日光推導的 Fd，因此本房間有已計算日光期間不會使用。${clear}`
+                              )
+                            : tx(
+                                `Effective Fd ${eff} for this room is derived from daylight. A room Fd would not override the Fd derived from daylight. / 本房間有效 Fd ${eff} 由日光推導。房間 Fd 不會覆寫由日光推導的 Fd。`
+                              );
+                        }
+                        if (src === "room-fallback-no-daylight") {
+                          return tx(
+                            `No daylight calculated for this room — effective Fd ${eff} = room Fd (project Fd ${projectFd} fallback does not apply to this room). ${clear} / 本房間未有計算日光 — 有效 Fd ${eff}＝房間 Fd（專案 Fd ${projectFd} 後備不適用於本房間）。${clear}`
+                          );
+                        }
+                        if (src === "project-fallback-no-daylight") {
+                          return tx(
+                            `No daylight calculated for this room — effective Fd ${eff} = project Fd fallback. Enter a room Fd to use it as this room's fallback. / 本房間未有計算日光 — 有效 Fd ${eff}＝專案 Fd 後備。輸入房間 Fd 可作為本房間的後備。`
+                          );
+                        }
+                        if (src === "room") {
+                          return tx(
+                            `Effective Fd ${eff} for this room = room Fd (project Fd ${projectFd} does not apply to this room). ${clear} / 本房間有效 Fd ${eff}＝房間 Fd（專案 Fd ${projectFd} 不適用於本房間）。${clear}`
+                          );
+                        }
+                        return tx(
+                          `This room uses the project Fd ${projectFd}. Enter a room Fd to override it for this room only. / 本房間使用專案 Fd ${projectFd}。輸入房間 Fd 可只覆寫本房間。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
                 <p className="text-xs font-semibold pt-1">{tx("Parasitic / standby energy / 寄生／待機能耗")}</p>
                 <label className="label" htmlFor="officialControlStandbyPowerDensity">
                   {tx("Control standby power Pci (W/m²) / 控制待機功率 Pci（W／m²）")}
@@ -9372,13 +9516,14 @@ export function BuildingEditor({
         occupancyFactor={energySettings.occupancyFactor}
         constantIlluminanceFactor={stripFcResolution.effectiveConstantIlluminanceFactor}
         constantIlluminanceInfo={stripFcResolution}
-        daylightDependencyFactor={stripDaylightDependencyFactor}
-        daylightDependencySource={stripFdResolution.source}
-        daylightDependencyBasis={stripFdResolution.daylightBasis}
-        daylightSupplyClassDisplay={stripSupplyClassDisplay}
+        daylightDependencyFactor={stripDaylightDependencyFactorForDisplay}
+        daylightDependencySource={stripFdResolutionForDisplay.source}
+        daylightDependencyBasis={stripFdResolutionForDisplay.daylightBasis}
+        daylightSupplyClassDisplay={stripSupplyClassDisplayForDisplay}
         energySettings={stripEnergySettingsForDisplay}
         occupancyRoom={stripRoomForDisplay}
         occupancyScopeRooms={stripScopeRoomsForOccupancy}
+        daylightDependencyFactorScope={stripFdScopeForDisplay}
         projectEnergySettings={energySettings}
         energyMetricsOverride={stripStoreyEnergyOverride}
         maintenanceFactor={
@@ -9416,13 +9561,14 @@ export function BuildingEditor({
         occupancyFactor={energySettings.occupancyFactor}
         constantIlluminanceFactor={stripFcResolution.effectiveConstantIlluminanceFactor}
         constantIlluminanceInfo={stripFcResolution}
-        daylightDependencyFactor={stripDaylightDependencyFactor}
-        daylightDependencySource={stripFdResolution.source}
-        daylightDependencyBasis={stripFdResolution.daylightBasis}
-        daylightSupplyClassDisplay={stripSupplyClassDisplay}
+        daylightDependencyFactor={stripDaylightDependencyFactorForDisplay}
+        daylightDependencySource={stripFdResolutionForDisplay.source}
+        daylightDependencyBasis={stripFdResolutionForDisplay.daylightBasis}
+        daylightSupplyClassDisplay={stripSupplyClassDisplayForDisplay}
         energySettings={stripEnergySettingsForDisplay}
         occupancyRoom={stripRoomForDisplay}
         occupancyScopeRooms={stripScopeRoomsForOccupancy}
+        daylightDependencyFactorScope={stripFdScopeForDisplay}
         projectEnergySettings={energySettings}
         energyMetricsOverride={stripStoreyEnergyOverride}
         maintenanceFactor={

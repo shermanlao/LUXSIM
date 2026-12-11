@@ -8,6 +8,7 @@ import type {
   OfficialEnergySettings,
   OfficialLightingEnergyMetrics,
   RoomV2,
+  OfficialDaylightDependencyFactorScopeSummary,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
 import { useLocalizedText } from "@/components/AppLangProvider";
@@ -43,6 +44,8 @@ type Props = {
   energySettings?: OfficialEnergySettings | null;
   occupancyRoom?: RoomV2 | null;
   occupancyScopeRooms?: RoomV2[] | null;
+  /** Effective-Fd summary of the shown storey's rooms ("Fd differs by room"). */
+  daylightDependencyFactorScope?: OfficialDaylightDependencyFactorScopeSummary | null;
   /** Project energy settings (before room overrides), for room / storey override labels. */
   projectEnergySettings?: OfficialEnergySettings | null;
   energyMetricsOverride?: OfficialLightingEnergyMetrics | null;
@@ -72,6 +75,7 @@ export function MobileReviewResultsPanel({
   energySettings,
   occupancyRoom = null,
   occupancyScopeRooms = null,
+  daylightDependencyFactorScope = null,
   projectEnergySettings = null,
   energyMetricsOverride = null,
   hasAnyResults,
@@ -120,6 +124,7 @@ export function MobileReviewResultsPanel({
         energySettings={energySettings}
         occupancyRoom={occupancyRoom}
         occupancyScopeRooms={occupancyScopeRooms}
+        daylightDependencyFactorScope={daylightDependencyFactorScope}
         projectEnergySettings={projectEnergySettings}
         energyMetricsOverride={energyMetricsOverride}
         emptyHint={emptyHint}
