@@ -49,6 +49,11 @@ import {
   officialDaylightControlTypeLabelZh,
   parseOfficialDaylightControlType,
   OFFICIAL_DAYLIGHT_CONTROL_TYPES,
+  officialOccupancyControlFactor,
+  officialOccupancyControlTypeLabel,
+  officialResolveOccupancyFactor,
+  parseOfficialOccupancyControlType,
+  OFFICIAL_OCCUPANCY_CONTROL_TYPES,
   formatOfficialOperatingHours,
   officialResolveDaylightDependencyForRoom,
   officialEffectiveDaylightDependencyFactorForRooms,
@@ -8003,6 +8008,53 @@ export function BuildingEditor({
                   }}
                   data-energy-occupancy-factor=""
                 />
+                <label className="label" htmlFor="officialOccupancyControlType">
+                  {tx("Occupancy control type / 在室控制類型")}
+                </label>
+                <select
+                  id="officialOccupancyControlType"
+                  className="select"
+                  disabled={readOnly}
+                  value={parseOfficialOccupancyControlType(energySettings.occupancyControlType)}
+                  onChange={(e) => {
+                    const occupancyControlType = parseOfficialOccupancyControlType(e.target.value);
+                    patchScene((s) => ({
+                      ...s,
+                      energy: {
+                        ...officialEnergyOf(s),
+                        occupancyControlType,
+                      },
+                    }));
+                  }}
+                  data-energy-occupancy-control-type=""
+                >
+                  {OFFICIAL_OCCUPANCY_CONTROL_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {tx(officialOccupancyControlTypeLabel(type))}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-[var(--muted)]" data-energy-fo-effective="">
+                  {(() => {
+                    const occ = officialResolveOccupancyFactor(energySettings);
+                    const eff = occ.effectiveOccupancyFactor.toFixed(2);
+                    const user = occ.userOccupancyFactor.toFixed(2);
+                    if (!occ.automatic) {
+                      return tx(
+                        `Effective Fo ${eff} = user-set Fo (manual on/off, default). Automatic presence detection: FOC 0.95 auto on / dimmed or off, FOC 0.90 auto on / auto off. / 有效 Fo ${eff}＝使用者 Fo（手動開關，預設）。自動在室偵測：自動開啟／調暗或關閉 FOC 0.95，自動開啟／自動關閉 FOC 0.90。`
+                      );
+                    }
+                    const foc = officialOccupancyControlFactor(occ.occupancyControlType).toFixed(2);
+                    if (occ.impliedAbsenceFactor == null) {
+                      return tx(
+                        `Effective Fo ${eff} (FOC ${foc}): user-set Fo is 1.0, so no absence is indicated and Fo stays 1.0. Set Fo below 1 to represent absence. / 有效 Fo ${eff}（FOC ${foc}）：使用者 Fo 為 1.0，未表示有缺席，因此 Fo 維持 1.0。如要表示缺席，請把 Fo 設為小於 1。`
+                      );
+                    }
+                    return tx(
+                      `Effective Fo ${eff} (FOC ${foc}), from user-set Fo ${user} read as the manual on/off Fo (simplified EN 15193-style, not a full standard table). / 有效 Fo ${eff}（FOC ${foc}），由使用者 Fo ${user} 視為手動開關 Fo 推導（簡化 EN 15193 方式，不是完整標準表）。`
+                    );
+                  })()}
+                </p>
                 <label className="label" htmlFor="officialConstantIlluminanceFactor">
                   {tx("Constant illuminance factor Fc / 恆照度係數 Fc")}
                 </label>

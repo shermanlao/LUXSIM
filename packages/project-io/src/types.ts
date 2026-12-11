@@ -215,7 +215,20 @@ export interface OfficialEnergySettings {
    * Used only for the simplified parasitic energy; not installed power or LPD.
    */
   emergencyChargingPowerDensity?: number;
+  /**
+   * Occupancy control type that selects how the effective occupancy factor Fo is
+   * obtained. One of "manual-on-off" (default: effective Fo = user-set Fo),
+   * "automatic-on-dimmed" (simplified FOC 0.95), or "automatic-on-auto-off"
+   * (simplified FOC 0.90). Missing or unknown values normalise to "manual-on-off".
+   */
+  occupancyControlType?: OfficialOccupancyControlType;
 }
+
+/** Occupancy control type for the effective occupancy factor Fo (simplified FOC). */
+export type OfficialOccupancyControlType =
+  | "manual-on-off"
+  | "automatic-on-dimmed"
+  | "automatic-on-auto-off";
 
 /** Daylight control type for automatic daylight-linked dimming (simplified FDC). */
 export type OfficialDaylightControlType =

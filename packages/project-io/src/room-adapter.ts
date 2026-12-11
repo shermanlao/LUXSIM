@@ -10,6 +10,7 @@ import {
   DEFAULT_OCCUPANCY_FACTOR,
   clampAnnualOperatingHours,
   clampOfficialEnergyFactor,
+  officialEffectiveOccupancyFactor,
   officialNormalizeEnergySettings,
 } from "./official-energy";
 import { ugrAllObserverPositionsInRoom } from "./official-ugr-user-observers";
@@ -83,7 +84,7 @@ export function roomToCalcOptions(
     polygon: localPolygon,
     computeUgr: room.calc.computeUgr,
     annualOperatingHours: energySettings.annualOperatingHours,
-    occupancyFactor: energySettings.occupancyFactor,
+    occupancyFactor: officialEffectiveOccupancyFactor(energySettings),
     constantIlluminanceFactor: energySettings.constantIlluminanceFactor,
     daylightDependencyFactor: energySettings.daylightDependencyFactor,
   };

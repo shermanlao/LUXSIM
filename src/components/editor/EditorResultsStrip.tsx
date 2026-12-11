@@ -9,6 +9,8 @@ import {
   resultsStripEnergyMetrics,
   officialDaylightControlFactor,
   officialDaylightControlTypeLabel,
+  officialOccupancyControlTypeLabel,
+  officialResolveOccupancyFactor,
   resultsStripLpdMetric,
   type En12464Check,
   type OfficialEnergySettings,
@@ -162,6 +164,19 @@ export function EditorResultsStrip({
                     ? `${energyMetric.hoursSub} · ${energyMetric.hoursSplitSub}`
                     : energyMetric.hoursSub,
                   energyMetric.parasiticSub ? tx(energyMetric.parasiticSub) : null,
+                  energySettings
+                    ? (() => {
+                        const occ = officialResolveOccupancyFactor(energySettings);
+                        const eff = occ.effectiveOccupancyFactor.toFixed(2);
+                        return occ.automatic
+                          ? `${tx("Effective Fo / 有效 Fo")} ${eff} · ${tx(
+                              officialOccupancyControlTypeLabel(occ.occupancyControlType)
+                            )} (${tx("user Fo / 使用者 Fo")} ${occ.userOccupancyFactor.toFixed(2)})`
+                          : `${tx("Fo")} ${eff} · ${tx(
+                              officialOccupancyControlTypeLabel(occ.occupancyControlType)
+                            )}`;
+                      })()
+                    : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")
