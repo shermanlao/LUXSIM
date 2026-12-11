@@ -37,6 +37,13 @@ import {
   officialClampWindowOffsetM,
   officialDaylightOf,
   officialEnergyOf,
+  officialEnergyWithAnnualOperatingHours,
+  officialEnergyWithDaytimeOperatingHours,
+  officialEnergyWithHoursSplitCleared,
+  officialEnergyWithHoursSplitEnabled,
+  officialEnergyWithNighttimeOperatingHours,
+  officialOperatingHoursSplit,
+  formatOfficialOperatingHours,
   officialResolveDaylightDependencyForRoom,
   officialEffectiveDaylightDependencyFactorForRooms,
   DEFAULT_ANNUAL_OPERATING_HOURS,
@@ -807,6 +814,7 @@ export function BuildingEditor({
     : [];
   const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
   const energySettings = officialEnergyOf(scene);
+  const hoursSplit = officialOperatingHoursSplit(energySettings);
   const storeyAggregate = useMemo(() => {
     if (activeRoom) return null;
     return aggregateStoreyResults(scene.rooms, results, scene.ui.activeStoreyId, {
@@ -7845,14 +7853,118 @@ export function BuildingEditor({
                   onCommit={(annualOperatingHours) => {
                     patchScene((s) => ({
                       ...s,
-                      energy: {
-                        ...officialEnergyOf(s),
-                        annualOperatingHours,
-                      },
+                      energy: officialEnergyWithAnnualOperatingHours(
+                        officialEnergyOf(s),
+                        annualOperatingHours
+                      ),
                     }));
                   }}
                   data-energy-annual-hours=""
                 />
+                <label className="label" htmlFor="officialDaytimeOperatingHours">
+                  {tx("Daytime operating hours tD (h/a) / 日間運行時數 tD（小時／年）")}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialDaytimeOperatingHours"
+                  className="input"
+                  step={1}
+                  min={0}
+                  max={8760}
+                  inputMode="numeric"
+                  value={hoursSplit.daytimeOperatingHours}
+                  parse={parseOfficialAnnualOperatingHoursInput}
+                  onCommit={(daytimeOperatingHours) => {
+                    patchScene((s) => {
+                      const energy = officialEnergyOf(s);
+                      const split = officialOperatingHoursSplit(energy);
+                      if (
+                        !split.userSet &&
+                        Math.abs(daytimeOperatingHours - split.daytimeOperatingHours) < 1e-6
+                      ) {
+                        return s;
+                      }
+                      return {
+                        ...s,
+                        energy: officialEnergyWithDaytimeOperatingHours(energy, daytimeOperatingHours),
+                      };
+                    });
+                  }}
+                  data-energy-daytime-hours=""
+                />
+                <label className="label" htmlFor="officialNighttimeOperatingHours">
+                  {tx("Nighttime operating hours tN (h/a) / 夜間運行時數 tN（小時／年）")}
+                </label>
+                <OfficialEnergyClampInput
+                  readOnly={readOnly}
+                  id="officialNighttimeOperatingHours"
+                  className="input"
+                  step={1}
+                  min={0}
+                  max={8760}
+                  inputMode="numeric"
+                  value={hoursSplit.nighttimeOperatingHours}
+                  parse={parseOfficialAnnualOperatingHoursInput}
+                  onCommit={(nighttimeOperatingHours) => {
+                    patchScene((s) => {
+                      const energy = officialEnergyOf(s);
+                      const split = officialOperatingHoursSplit(energy);
+                      if (
+                        !split.userSet &&
+                        Math.abs(nighttimeOperatingHours - split.nighttimeOperatingHours) < 1e-6
+                      ) {
+                        return s;
+                      }
+                      return {
+                        ...s,
+                        energy: officialEnergyWithNighttimeOperatingHours(
+                          energy,
+                          nighttimeOperatingHours
+                        ),
+                      };
+                    });
+                  }}
+                  data-energy-nighttime-hours=""
+                />
+                <label className="flex items-center gap-2 text-xs" htmlFor="officialUseHoursSplit">
+                  <input
+                    id="officialUseHoursSplit"
+                    type="checkbox"
+                    className="accent-[var(--accent)]"
+                    disabled={readOnly || energySettings.automaticDaylightDimming}
+                    checked={hoursSplit.inUse}
+                    onChange={(e) => {
+                      const enabled = e.target.checked;
+                      patchScene((s) => ({
+                        ...s,
+                        energy: enabled
+                          ? officialEnergyWithHoursSplitEnabled(officialEnergyOf(s))
+                          : officialEnergyWithHoursSplitCleared(officialEnergyOf(s)),
+                      }));
+                    }}
+                    data-energy-use-hours-split=""
+                  />
+                  <span>{tx("Use day/night hours split / 使用日間／夜間時數分配")}</span>
+                </label>
+                <p className="text-[10px] text-[var(--muted)]" data-energy-hours-split-status="">
+                  {hoursSplit.inUse
+                    ? tx(
+                        "Split in use: annual energy = power × Fo × Fc × (tD × Fd + tN) ÷ 1000. / 已使用分配：年能耗＝功率×Fo×Fc×（tD×Fd＋tN）÷1000。"
+                      )
+                    : tx(
+                        "Split not in use: Fd applies to all annual hours. / 未使用分配：Fd 作用於全部年運行時數。"
+                      )}
+                  {" "}
+                  {hoursSplit.userSet
+                    ? tx("User-set split. / 使用者設定的分配。")
+                    : tx(
+                        "Default split: 90% daytime, 10% nighttime of the annual hours. / 預設分配：年運行時數的 90% 日間、10% 夜間。"
+                      )}
+                  {" "}
+                  {tx(
+                    `tD + tN = annual hours (${formatOfficialOperatingHours(hoursSplit.annualOperatingHours)} h/a). Editing tD or tN keeps the annual hours and adjusts the other. / tD＋tN＝年運行時數（${formatOfficialOperatingHours(hoursSplit.annualOperatingHours)} 小時／年）。修改 tD 或 tN 時年運行時數不變，另一項會相應調整。`
+                  )}
+                </p>
                 <label className="label" htmlFor="officialOccupancyFactor">
                   {tx("Occupancy / absence factor Fo / 在室係數 Fo")}
                 </label>
@@ -7988,7 +8100,7 @@ export function BuildingEditor({
                 </p>
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
-                    "Official defaults: 2500 h/a, Fo 1.0, Fc 1.0, Fd 1.0; automatic daylight-linked dimming off. Annual energy = installed power × hours × Fo × Fc × Fd ÷ 1000 (kWh/a). Simplified LENI = annual energy ÷ floor area (kWh/m²·a). Installed power and LPD are not multiplied by Fo/Fc/Fd. When automatic daylight-linked dimming is on, Fd is derived from each room's calculated daylight (simplified EN 15193-style); rooms without daylight keep the user-set Fd. Not a full EN 15193 / DIN V 18599 model. View-only cannot edit these fields. / 官方預設：2500 小時／年、Fo 1.0、Fc 1.0、Fd 1.0；自動日光聯動調光關閉。年能耗＝裝置功率×時數×Fo×Fc×Fd÷1000（kWh／年）。簡化 LENI＝年能耗÷樓面面積（kWh／m²·年）。裝置功率與 LPD 不乘 Fo／Fc／Fd。開啟自動日光聯動調光時，Fd 由各房已計算日光以簡化 EN 15193 方式推導；未有日光的房間沿用使用者 Fd。不是完整 EN 15193／DIN V 18599 模型。唯讀不能改這些欄位。"
+                    "Official defaults: 2500 h/a, Fo 1.0, Fc 1.0, Fd 1.0; automatic daylight-linked dimming off. Annual energy = installed power × hours × Fo × Fc × Fd ÷ 1000 (kWh/a). Simplified LENI = annual energy ÷ floor area (kWh/m²·a). Installed power and LPD are not multiplied by Fo/Fc/Fd. When automatic daylight-linked dimming is on, Fd is derived from each room's calculated daylight (simplified EN 15193-style); rooms without daylight keep the user-set Fd. Not a full EN 15193 / DIN V 18599 model. Day/night split: when automatic dimming is on, or when a split is set, Fd applies to daytime hours tD only and nighttime hours tN use full lighting (annual hours = tD + tN). View-only cannot edit these fields. / 官方預設：2500 小時／年、Fo 1.0、Fc 1.0、Fd 1.0；自動日光聯動調光關閉。年能耗＝裝置功率×時數×Fo×Fc×Fd÷1000（kWh／年）。簡化 LENI＝年能耗÷樓面面積（kWh／m²·年）。裝置功率與 LPD 不乘 Fo／Fc／Fd。開啟自動日光聯動調光時，Fd 由各房已計算日光以簡化 EN 15193 方式推導；未有日光的房間沿用使用者 Fd。不是完整 EN 15193／DIN V 18599 模型。日間／夜間分配：開啟自動調光或設定分配時，Fd 只作用於日間時數 tD，夜間時數 tN 用全功率照明（年運行時數＝tD＋tN）。唯讀不能改這些欄位。"
                   )}
                 </p>
               </div>
@@ -8559,6 +8671,7 @@ export function BuildingEditor({
         constantIlluminanceFactor={energySettings.constantIlluminanceFactor}
         daylightDependencyFactor={stripDaylightDependencyFactor}
         daylightDependencySource={stripFdResolution.source}
+        energySettings={energySettings}
         maintenanceFactor={
           reviewSelectedRow?.mf
             ?? (stripRoomForDisplay
@@ -8595,6 +8708,7 @@ export function BuildingEditor({
         constantIlluminanceFactor={energySettings.constantIlluminanceFactor}
         daylightDependencyFactor={stripDaylightDependencyFactor}
         daylightDependencySource={stripFdResolution.source}
+        energySettings={energySettings}
         maintenanceFactor={
           stripRoomForDisplay
             ? resolveMaintenanceFactor({

@@ -9,6 +9,7 @@ import {
   resultsStripEnergyMetrics,
   resultsStripLpdMetric,
   type En12464Check,
+  type OfficialEnergySettings,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
 import type { CalcSurfaceResult, CeilingSurfaceResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
@@ -32,6 +33,8 @@ type Props = {
   daylightDependencyFactor?: number;
   /** How the strip Fd was obtained (user-set, derived, or fallback). */
   daylightDependencySource?: "user" | "automatic-daylight" | "user-fallback-no-daylight";
+  /** Project energy settings, used to apply and show the day/night hours split when in use. */
+  energySettings?: OfficialEnergySettings | null;
   /** When set, replaces the editor "run Calc" hint (used on the phone review path). */
   emptyHint?: string;
   /** Wall surface summaries for the active room (optional; workplane metrics stay). */
@@ -65,6 +68,7 @@ export function EditorResultsStrip({
   constantIlluminanceFactor = DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
   daylightDependencyFactor = DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
   daylightDependencySource = "user",
+  energySettings = null,
   emptyHint,
   wallResults = null,
   taskAreaResults = null,
@@ -89,7 +93,8 @@ export function EditorResultsStrip({
     annualOperatingHours,
     occupancyFactor,
     constantIlluminanceFactor,
-    daylightDependencyFactor
+    daylightDependencyFactor,
+    energySettings
   );
 
   return (
@@ -148,7 +153,13 @@ export function EditorResultsStrip({
         <Metric
           label={tx("Energy / 年能耗")}
           value={s ? energyMetric.energy : "—"}
-          sub={s ? energyMetric.hoursSub : undefined}
+          sub={
+            s
+              ? energyMetric.hoursSplitSub
+                ? `${energyMetric.hoursSub} · ${energyMetric.hoursSplitSub}`
+                : energyMetric.hoursSub
+              : undefined
+          }
         />
         <Metric
           label="LENI"

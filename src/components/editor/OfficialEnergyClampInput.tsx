@@ -25,6 +25,8 @@ type OfficialEnergyClampInputProps = {
   "data-energy-occupancy-factor"?: string;
   "data-energy-constant-illuminance-factor"?: string;
   "data-energy-daylight-dependency-factor"?: string;
+  "data-energy-daytime-hours"?: string;
+  "data-energy-nighttime-hours"?: string;
 };
 
 /**

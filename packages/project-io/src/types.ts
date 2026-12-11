@@ -183,6 +183,17 @@ export interface OfficialEnergySettings {
    * dependency method. Default false — keeps existing user-set Fd behaviour.
    */
   automaticDaylightDimming: boolean;
+  /**
+   * Daytime operating hours tD (h/a) of the day/night split. Stored only after the
+   * user sets a split (edits tD or tN, or turns on "Use day/night split").
+   * When a split is stored, annualOperatingHours = tD + tN.
+   */
+  daytimeOperatingHours?: number;
+  /**
+   * Nighttime operating hours tN (h/a) of the day/night split. Stored together with
+   * daytimeOperatingHours. Absent on projects without a user-set split.
+   */
+  nighttimeOperatingHours?: number;
 }
 
 /**
