@@ -6374,6 +6374,36 @@ export function BuildingEditor({
                 </p>
               </div>
             )}
+            <div className="pt-2 space-y-2" data-construction-automation="">
+              <h3 className="font-semibold text-sm text-white/95">{tx("Automation / 自動化")}</h3>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  data-help-key="tool.createRoomsFromDxf"
+                  className="btn btn-secondary w-full !text-xs justify-start"
+                  disabled={!officialCanCreateRoomsFromDxf(underlay)}
+                  onClick={() => void createRoomsFromDxf()}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Create rooms from DXF / 從 DXF 建立房間")}
+                </button>
+                <HelpTip helpKey="tool.createRoomsFromDxf" />
+              </div>
+              {officialCanShowCreateStoreyContourFromPlan(underlay) && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  data-help-key="tool.createStoreyContourFromPlan"
+                  className="btn btn-secondary w-full !text-xs justify-start"
+                  onClick={() => void createStoreyContourFromPlan()}
+                >
+                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
+                  {tx("Create from plan / 從圖則建立")}
+                </button>
+                <HelpTip helpKey="tool.createStoreyContourFromPlan" />
+              </div>
+              )}
+            </div>
             <details
               className="pt-2 space-y-2"
               data-more-room-tools=""
@@ -6411,33 +6441,6 @@ export function BuildingEditor({
                 <IconRect className="w-4 h-4 shrink-0 opacity-90" />
                 {tx("Create rectangle / 建立矩形")}
               </button>
-              <div className="flex items-center gap-1 pt-1">
-                <button
-                  type="button"
-                  data-help-key="tool.createRoomsFromDxf"
-                  className="btn btn-secondary w-full !text-xs justify-start"
-                  disabled={!officialCanCreateRoomsFromDxf(underlay)}
-                  onClick={() => void createRoomsFromDxf()}
-                >
-                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  {tx("Create rooms from DXF / 從 DXF 建立房間")}
-                </button>
-                <HelpTip helpKey="tool.createRoomsFromDxf" />
-              </div>
-              {officialCanShowCreateStoreyContourFromPlan(underlay) && (
-              <div className="flex items-center gap-1 pt-1">
-                <button
-                  type="button"
-                  data-help-key="tool.createStoreyContourFromPlan"
-                  className="btn btn-secondary w-full !text-xs justify-start"
-                  onClick={() => void createStoreyContourFromPlan()}
-                >
-                  <IconDrawRoom className="w-4 h-4 shrink-0 opacity-90" />
-                  {tx("Create from plan / 從圖則建立")}
-                </button>
-                <HelpTip helpKey="tool.createStoreyContourFromPlan" />
-              </div>
-              )}
               <div className="flex items-center gap-1 pt-1">
                 <button
                   type="button"
@@ -8259,44 +8262,77 @@ export function BuildingEditor({
             </div>
           )}
 
-          {workflow === "light" && !readOnly && (
-            <PlanCodePlacePanel
-              disabled={!underlay || !officialHasParsedCadLinework(underlay)}
-              rooms={scene.rooms.filter((r) => r.storeyId === scene.ui.activeStoreyId)}
-              storeyId={scene.ui.activeStoreyId}
-              codeMapRules={scene.fixtureCodeMap ?? []}
-              luminaireNames={codeMapLuminaireNames}
-              rows={planCodeRows}
-              onRowsChange={setPlanCodeRows}
-              scanning={planCodeScanning}
-              onScan={() => void runPlanCodeScan()}
-              calcAfterCommit={calcAfterPlanCode}
-              onCalcAfterCommitChange={setCalcAfterPlanCode}
-              replaceExisting={replacePlanCodeFixtures}
-              onReplaceExistingChange={setReplacePlanCodeFixtures}
-              committing={planCodeCommitting}
-              onCommit={(opts) => void runPlanCodeCommit(opts)}
-            />
-          )}
-
           {workflow === "light" && (
-            <RcpDetectPanel
-              disabled={!underlay || (!underlay.pageRasterAssetId && underlay.kind !== "image")}
-              detecting={rcpDetecting}
-              proposals={scene.rcpProposals ?? []}
-              codeMapRules={scene.fixtureCodeMap ?? []}
-              luminaireNames={codeMapLuminaireNames}
-              selectedId={selectedRcpId}
-              onSelectId={setSelectedRcpId}
-              onProposalsChange={(next) => patchScene((s) => ({ ...s, rcpProposals: next }))}
-              showOverlay={showRcpOverlay}
-              onShowOverlayChange={setShowRcpOverlay}
-              onDetect={() => void runRcpDetect()}
-              lastWarnings={rcpWarnings}
-              scene={scene}
-              committing={rcpCommitting}
-              onCommit={(opts) => runRcpCommit(opts)}
-            />
+            <div className="space-y-2" data-light-automation="">
+              <p className="cad-section-title !mt-0">{tx("Automation / 自動化")}</p>
+              {!readOnly && (
+                <PlanCodePlacePanel
+                  disabled={!underlay || !officialHasParsedCadLinework(underlay)}
+                  rooms={scene.rooms.filter((r) => r.storeyId === scene.ui.activeStoreyId)}
+                  storeyId={scene.ui.activeStoreyId}
+                  codeMapRules={scene.fixtureCodeMap ?? []}
+                  luminaireNames={codeMapLuminaireNames}
+                  rows={planCodeRows}
+                  onRowsChange={setPlanCodeRows}
+                  scanning={planCodeScanning}
+                  onScan={() => void runPlanCodeScan()}
+                  calcAfterCommit={calcAfterPlanCode}
+                  onCalcAfterCommitChange={setCalcAfterPlanCode}
+                  replaceExisting={replacePlanCodeFixtures}
+                  onReplaceExistingChange={setReplacePlanCodeFixtures}
+                  committing={planCodeCommitting}
+                  onCommit={(opts) => void runPlanCodeCommit(opts)}
+                />
+              )}
+              <RcpDetectPanel
+                disabled={!underlay || (!underlay.pageRasterAssetId && underlay.kind !== "image")}
+                detecting={rcpDetecting}
+                proposals={scene.rcpProposals ?? []}
+                codeMapRules={scene.fixtureCodeMap ?? []}
+                luminaireNames={codeMapLuminaireNames}
+                selectedId={selectedRcpId}
+                onSelectId={setSelectedRcpId}
+                onProposalsChange={(next) => patchScene((s) => ({ ...s, rcpProposals: next }))}
+                showOverlay={showRcpOverlay}
+                onShowOverlayChange={setShowRcpOverlay}
+                onDetect={() => void runRcpDetect()}
+                lastWarnings={rcpWarnings}
+                scene={scene}
+                committing={rcpCommitting}
+                onCommit={(opts) => runRcpCommit(opts)}
+              />
+              {!readOnly && (
+                <FixtureArrayPanel
+                  room={activeRoom}
+                  lightingStandard={lightingStandardFromUi(scene.ui)}
+                  existingInstances={scene.instances}
+                  luminaires={arrayLuminaireOptions}
+                  preview={arrayPreview}
+                  onPreviewChange={setArrayPreview}
+                  calcAfterPlace={calcAfterPlace}
+                  onCalcAfterPlaceChange={setCalcAfterPlace}
+                  applying={arrayApplying}
+                  onApply={(params, luminaireId) => void applyFixtureArray(params, luminaireId)}
+                  onCancel={() => {
+                    setArrayPreview(null);
+                    setLinePick(EMPTY_LINE_PICK);
+                    setCirclePick(EMPTY_CIRCLE_PICK);
+                    setPolygonPick(EMPTY_POLYGON_PATH_PICK);
+                  }}
+                  linePick={linePick}
+                  onLinePickChange={setLinePick}
+                  onLinePickActiveChange={setLinePickActive}
+                  circlePick={circlePick}
+                  onCirclePickChange={setCirclePick}
+                  onCirclePickActiveChange={setCirclePickActive}
+                  polygonPick={polygonPick}
+                  onPolygonPickChange={setPolygonPick}
+                  onPolygonPickActiveChange={setPolygonPickActive}
+                  runOfficialWait={officialWait.run}
+                  automationFirst
+                />
+              )}
+            </div>
           )}
 
           {workflow === "light" && (
@@ -8322,37 +8358,6 @@ export function BuildingEditor({
               rules={scene.fixtureCodeMap ?? []}
               luminaires={codeMapLuminaires}
               onChange={(rules) => patchScene((s) => ({ ...s, fixtureCodeMap: rules }))}
-            />
-          )}
-
-          {workflow === "light" && !readOnly && (
-            <FixtureArrayPanel
-              room={activeRoom}
-              lightingStandard={lightingStandardFromUi(scene.ui)}
-              existingInstances={scene.instances}
-              luminaires={arrayLuminaireOptions}
-              preview={arrayPreview}
-              onPreviewChange={setArrayPreview}
-              calcAfterPlace={calcAfterPlace}
-              onCalcAfterPlaceChange={setCalcAfterPlace}
-              applying={arrayApplying}
-              onApply={(params, luminaireId) => void applyFixtureArray(params, luminaireId)}
-              onCancel={() => {
-                setArrayPreview(null);
-                setLinePick(EMPTY_LINE_PICK);
-                setCirclePick(EMPTY_CIRCLE_PICK);
-                setPolygonPick(EMPTY_POLYGON_PATH_PICK);
-              }}
-              linePick={linePick}
-              onLinePickChange={setLinePick}
-              onLinePickActiveChange={setLinePickActive}
-              circlePick={circlePick}
-              onCirclePickChange={setCirclePick}
-              onCirclePickActiveChange={setCirclePickActive}
-              polygonPick={polygonPick}
-              onPolygonPickChange={setPolygonPick}
-              onPolygonPickActiveChange={setPolygonPickActive}
-              runOfficialWait={officialWait.run}
             />
           )}
 

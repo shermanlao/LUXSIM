@@ -725,6 +725,26 @@ describe("official editor Create rooms from DXF wiring", () => {
     expect(src).toContain("Create rooms from DXF");
     expect(src).toContain("function createRoomsFromDxf");
     expect(src).toContain("disabled={!officialCanCreateRoomsFromDxf(underlay)}");
+    expect(src).toContain('data-construction-automation=""');
+    const automationAt = src.indexOf('data-construction-automation=""');
+    const moreToolsAt = src.indexOf('data-more-room-tools=""');
+    const dxfBtnAt = src.indexOf('tx("Create rooms from DXF / 從 DXF 建立房間")');
+    const planBtnAt = src.indexOf('tx("Create from plan / 從圖則建立")');
+    expect(automationAt).toBeGreaterThan(0);
+    expect(moreToolsAt).toBeGreaterThan(automationAt);
+    expect(dxfBtnAt).toBeGreaterThan(automationAt);
+    expect(dxfBtnAt).toBeLessThan(moreToolsAt);
+    expect(planBtnAt).toBeGreaterThan(automationAt);
+    expect(planBtnAt).toBeLessThan(moreToolsAt);
+    expect(src).toContain('data-light-automation=""');
+    expect(src).toContain("automationFirst");
+    const panel = readFileSync(
+      path.join(process.cwd(), "src/components/editor/FixtureArrayPanel.tsx"),
+      "utf8"
+    );
+    expect(panel).toContain("automationFirst");
+    expect(panel).toContain('data-automatic-placement-open=""');
+    expect(panel).toContain('tx("Automatic placement / 自動佈燈")');
     expect(src).toContain("runOfficialBuildFromPlan");
     expect(src).toContain("/build-from-plan");
     expect(src).toContain("OFFICIAL_BUILD_FROM_PLAN_NETWORK_FAILED_STATUS");

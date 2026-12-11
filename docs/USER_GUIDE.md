@@ -6,11 +6,11 @@ LUXSIM is a lighting design assist tool, not a tender-certified calculation. The
 
 在 [Projects](/projects) 開啟專案後即可使用編輯器。本頁說明平面圖視野、畫房、編輯房間角點，直線排列的端點點選、圓形排列和多邊形排列、自動佈燈，DXF 物件吸附，以及計算後在平面與 3D 視圖切換等照度線與數值圖，包括近日補上、用家需要記住的快捷鍵。工具旁的「？」按鈕也有簡短提示。
 
-編輯器版面：圖則左上同一行是視圖切換與全螢幕，另有 **Display / 顯示** 與 **Snap / 捕捉** 兩個細掣，撳先彈出設定；顯示開關（燈具、偽彩、等照度線、數值標籤；3D 另有灰階與工作面）在 **Display**，網格捕捉與極座標追蹤在 **Snap**。Construction 左側常用工具保持可見；矩形、從 DXF／圖則建立、布林、對齊、均分與圓角收入 **More room tools / 更多房間工具**（預設收起）。Calculation 右側屬性按組摺疊，一次只開一組。底部狀態列只顯示目前工具的短提示。**Show plan / 顯示圖則** 仍然只在匯入圖則欄有一個。
+編輯器版面：圖則左上同一行是視圖切換與全螢幕，另有 **Display / 顯示** 與 **Snap / 捕捉** 兩個細掣，撳先彈出設定；顯示開關（燈具、偽彩、等照度線、數值標籤；3D 另有灰階與工作面）在 **Display**，網格捕捉與極座標追蹤在 **Snap**。Construction 左側常用工具保持可見；**Create rooms from DXF / 從 DXF 建立房間** 與 **Create from plan / 從圖則建立** 放在可見的 **Automation / 自動化** 分組，不必展開 **More room tools**。矩形、布林、對齊、均分與圓角收入 **More room tools / 更多房間工具**（預設收起）。Light 右側頂部同樣有可見的 **Automation / 自動化** 分組，包括按圖則燈碼佈燈、從圖則偵測，以及 **Automatic placement / 自動佈燈**。Calculation 右側屬性按組摺疊，一次只開一組。底部狀態列只顯示目前工具的短提示。**Show plan / 顯示圖則** 仍然只在匯入圖則欄有一個。
 
 Open a project from [Projects](/projects) to use the editor. This page explains plan view, room drawing, how to edit room corners, how to pick Line array endpoints, how to place a Circular or Polygon array, Automatic placement, DXF object snap, and how to switch Isolines and value labels on the plan and in the 3D view after Calculate, including the latest shortcuts. The **?** buttons next to tools also show short tips.
 
-Editor layout: the plan keeps one top-left row for view tabs and fullscreen, plus compact **Display / 顯示** and **Snap / 捕捉** buttons that open popovers on click (display toggles such as fixtures, false colour, isolines, and value labels — and in 3D also greyscale and workplane — live under **Display**; grid snap and polar tracking live under **Snap**). Primary Construction tools stay visible; rectangle, create-from-DXF/plan, boolean, align, distribute, and fillet sit under **More room tools / 更多房間工具** (collapsed by default). Calculation properties on the right fold into groups with one open at a time. The bottom status bar shows only the active tool’s short hint. **Show plan / 顯示圖則** remains a single checkbox in the Import plan panel.
+Editor layout: the plan keeps one top-left row for view tabs and fullscreen, plus compact **Display / 顯示** and **Snap / 捕捉** buttons that open popovers on click (display toggles such as fixtures, false colour, isolines, and value labels — and in 3D also greyscale and workplane — live under **Display**; grid snap and polar tracking live under **Snap**). Primary Construction tools stay visible; **Create rooms from DXF** and **Create from plan** sit in a visible **Automation / 自動化** group (not under **More room tools**). Rectangle, boolean, align, distribute, and fillet sit under **More room tools / 更多房間工具** (collapsed by default). The Light right rail opens with the same visible **Automation / 自動化** group for Place from plan codes, Detect from plan, and **Automatic placement / 自動佈燈**. Calculation properties on the right fold into groups with one open at a time. The bottom status bar shows only the active tool’s short hint. **Show plan / 顯示圖則** remains a single checkbox in the Import plan panel.
 
 ## 語言 / Language
 
@@ -475,7 +475,7 @@ In **Light** mode, select a room in the building tree, then choose **Polygon** i
 
 ![自動佈燈 / Automatic placement](/docs/guide/automatic-placement.svg)
 
-在 **Light** 模式，先在左側選一個房間，再開右側 **Arrange** 的 **Automatic placement**（自動佈燈）。唯讀專案會隱藏此操作。現有的矩形、直線、圓形與多邊形排列維持不變。
+在 **Light** 模式，先在左側選一個房間，再開右側 **Automation / 自動化** 分組的 **Automatic placement**（自動佈燈）；該掣會開啟現有的自動佈燈控制。唯讀專案會隱藏此操作。現有的矩形、直線、圓形與多邊形排列仍在同一面板的 **Arrange · array / 排列**，維持不變。
 
 1. 若房間已設定該專案照明標準的輔助範本，目標維持照度 Ēm 會預填該範本的 Ēm，並顯示其均勻度 Uo 作為參考。可自行改寫 Ēm。未設定範本時，預設目標是 500 lx。這只是設計輔助，不是認證，也不能代替 **Calc**。
 2. 數量先按流明法估算：n ≈ ceil((Ēm × A) / (Φ × η × MF))，利用系數 η 預設 0.6（可在 0.5–0.85 調整），維護系數 MF 取自房間設定。若按此數量在房間多邊形內排不下，或隱含間距會超過最大距高比 S/Hm，系統會增加到剛好滿足這三項條件的最小整數。預設最大 S/Hm 為 1.5；若範本 Uo ≥ 0.70，預設收緊為 1.25。可在面板改寫最大 S/Hm。掛燈高度與 Detect from plan、Import schedule、按圖則燈碼相同（房間高度減 0.1 m）；S/Hm 的 Hm 是掛燈面高出工作面的高度。
@@ -483,7 +483,7 @@ In **Light** mode, select a room in the building tree, then choose **Polygon** i
 4. 先按 **Preview** 在 **Top** 預覽規劃點、盞數、流明法估算的維持 Ēm、間距，以及範本目標參考。規劃較久時，載入對話框會顯示 *Planning automatic placement…* / *正在規劃自動佈燈…*。沒有房間、缺少光通量、目標無效、離牆後沒有可佈範圍，或每個規劃點都已被佔用時，會顯示原因且不會寫入。
 5. 與同房已有燈具相距 1 mm 內的點會略過，既有燈具不會被刪除或移動；預覽會顯示已佔略過數。若全部規劃點都已被佔用，會拒絕寫入。套用前若該房已有計算結果，會先出現捨棄結果的確認。可選 **Calc after place / 放置後計算**。套用後狀態會提醒僅供估算，請用 **Calc** 確認最終 Ēm。
 
-In **Light** mode, select a room in the building tree, then choose **Automatic placement** in **Arrange**. The action is hidden on a view-only project. Rectangular, Line, Circle and Polygon arrays are unchanged.
+In **Light** mode, select a room in the building tree, then open **Automatic placement** in the Light right-rail **Automation / 自動化** group; that control opens the existing automatic-placement fields. The action is hidden on a view-only project. Rectangular, Line, Circle and Polygon arrays remain under **Arrange · array** and are unchanged.
 
 1. If the room has an assist template for the project’s lighting standard, the maintained target Ēm defaults to that template’s Ēm, and the template’s uniformity Uo is shown as a reference. You may override Ēm. If no template is set, the default target is 500 lx. This is design assist only — not certification — and it is not a substitute for **Calc**.
 2. Quantity starts from the lumen method: n ≈ ceil((Ēm × A) / (Φ × η × MF)), with utilance η defaulting to 0.6 (adjustable between 0.5 and 0.85) and the maintenance factor MF from the room settings. The count is then raised if needed so that every required fixture can be placed inside the room polygon and the implied spacing stays within the maximum spacing-to-height ratio S/Hm. The default maximum S/Hm is 1.5; if the template Uo is at least 0.70, the default tightens to 1.25. You can override the maximum S/Hm in the panel. Mounting height is the same as Detect from plan, Import schedule, and Place from plan codes (room height minus 0.1 m). Hm for S/Hm is the mounting height above the workplane.
