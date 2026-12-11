@@ -27,7 +27,7 @@ Electric workplane interreflection is **diffuse radiosity** among that one room�
 - Form factors use the differential centroid approximation \(F_{ij} = (\cos\theta_i \cdot \cos\theta_j \cdot A_j) / (\pi r^2)\), with plan-projection visibility (the XY segment between centroids must stay inside the room polygon). Reciprocity \(A_i F_{ij} = A_j F_{ji}\) is enforced, then rows are scaled toward \(\sum_j F_{ij} = 1\). This is a **centroid approximation**, not a certified radiosity kernel.
 - Radiosity \(B_i = \rho_i \cdot (E_{\mathrm{direct},i} + \sum_j F_{ij} B_j)\) iterates the room’s bounce count (clamped 1–5).
 - Each workplane grid point gathers its own indirect component, so the indirect field can vary across the room. The old uniform box-room boost is **not** added on top.
-- Uses the actual room polygon (AABB-local), not the bounding box. No inter-room light exchange.
+- Uses the actual room polygon (AABB-local), not the bounding box. Electric room-to-room exchange is only through official doors (see below); solid walls do not transmit.
 - Still **design-assist only** — not tender-certified.
 
 Daylight IRC (workplane) now also uses this enclosure mesh, driven by daylight instead of luminaires (see below).
@@ -68,7 +68,16 @@ Wall and ceiling **calculation surfaces** now gather indirect illuminance from t
 - User-drawn tilted calculation surfaces: each inside grid point on the tilted plane gathers from the same mesh with the tilted plane normal already used for that surface's direct illuminance (`officialTiltedCalcSurfaceNormal`, upward-biased, not flipped). The old uniform `interreflectedWorkplaneBoost` is **not** added on top.
 - If the room’s **Interreflection** flag is off, or all reflectances are 0, tilted results stay direct-only.
 
-Design-assist only — centroid-approximation radiosity, not certified, not a DIN 18599 or flux-balance calculation, and no inter-room light exchange.
+### Electric door exchange (room-to-room)
+
+Electric interreflection can couple two rooms on the same storey through an **official door** whose opening lies on a wall shared by both rooms (`scene.doors`). Solid shared walls do not transmit. A door that opens to the outside (or to no other room) couples nothing.
+
+- Each coupled door is a **transmitting aperture**: illuminance leaving room A through the opening (enclosure gather on A’s side plus A’s direct luminaires, receiver facing into A) becomes a Lambertian exitance source facing into room B, and vice versa.
+- Coupling iterations equal the bounce count (clamped 1–5). A room with **Interreflection** off stays direct-only and does not receive door light; a neighbour with **Interreflection** off **sends nothing**.
+- Applied to the electric workplane and to wall / vertical / ceiling / tilted calc surfaces that gather from the same enclosure. **Daylight IRC is unchanged** (still single-room; no door exchange for daylight).
+- Rooms with no coupled door match the previous single-room enclosure solve exactly.
+
+Design-assist only — centroid-approximation radiosity, not certified, not a DIN 18599 or flux-balance calculation. Electric light exchange between rooms exists **only through official doors**; there is no exchange through solid walls or for daylight.
 
 ### Daylight IRC (internally reflected component)
 
@@ -79,7 +88,7 @@ Daylight IRC on the workplane now uses the **same enclosure radiosity mesh** as 
 - Each inside workplane point gathers its IRC from the solved patch radiosities with the upward normal, so daylight IRC varies across the workplane and follows the real room polygon. Outside-polygon samples stay 0.
 - `includeInternallyReflected: false` gives no IRC; all reflectances 0 give zero IRC. Official daylight always includes IRC and is not gated by the electric **Interreflection** flag.
 - `meta.ircBoostLux` is a single number: now the **mean** IRC over inside workplane samples.
-- Design-assist only — centroid-approximation radiosity, not certified, and no light exchange between rooms.
+- Design-assist only — centroid-approximation radiosity, not certified. Daylight IRC has **no** room-to-room / door exchange (electric door exchange is separate).
 
 ## Non-claims
 

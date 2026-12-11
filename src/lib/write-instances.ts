@@ -9,13 +9,18 @@ import {
   calculateSceneRoomTiltedCalcSurfaces,
   clipResultsToPolygon,
   combineElectricAndDaylight,
+  findOfficialDoorRoomCouplings,
   officialEnergyOf,
   officialDaylightIncluded,
   roomToCalcOptions,
+  solveDoorCoupledRadiosityByRoom,
+  worldLuminairesForRoom,
   type FixtureInstance,
   type ProjectSceneV2,
   type ResultsV2,
   type RoomV2,
+  type RoomCalcSurfaceRadiosity,
+  type RoomRadiosityBundle,
 } from "@luxsim/project-io";
 import type { CalcResults } from "@luxsim/solver";
 import { runSolverClient } from "@/lib/run-solver";
@@ -170,10 +175,23 @@ export async function runClientCalcForRooms(
   deps: WriteInstancesCalcDeps
 ): Promise<ResultsV2> {
   const runSolver = deps.runSolver ?? runSolverClient;
-  const targetRooms =
+  const seedRooms =
     roomIds.length > 0
       ? scene.rooms.filter((r) => roomIds.includes(r.id))
       : scene.rooms;
+
+  // Expand to door-coupled neighbours so exchange stays consistent when one room is recalculated.
+  const expandedIds = new Set(seedRooms.map((r) => r.id));
+  const storeyIds = new Set(seedRooms.map((r) => r.storeyId));
+  for (const storeyId of storeyIds) {
+    for (const c of findOfficialDoorRoomCouplings(scene, storeyId)) {
+      if (expandedIds.has(c.roomIdA) || expandedIds.has(c.roomIdB)) {
+        expandedIds.add(c.roomIdA);
+        expandedIds.add(c.roomIdB);
+      }
+    }
+  }
+  const targetRooms = scene.rooms.filter((r) => expandedIds.has(r.id));
 
   const nextByRoom = { ...results.byRoomId };
   const nextWalls = { ...(results.wallsByRoomId ?? {}) };
@@ -186,17 +204,72 @@ export async function runClientCalcForRooms(
   const nextCombined = { ...(results.combinedByRoomId ?? {}) };
   const includeDaylight = officialDaylightIncluded(scene);
 
+  // Photometry for every fixture in the expanded set (neighbours may light a dark room).
+  const photometry: Record<string, PhotometricData> = {};
+  const watts: Record<string, number | null | undefined> = {};
+  for (const room of targetRooms) {
+    for (const i of scene.instances.filter((x) => x.roomId === room.id)) {
+      if (photometry[i.luminaireId]) continue;
+      const p = await deps.ensurePhotometry(i.luminaireId);
+      if (p) photometry[i.luminaireId] = p;
+      watts[i.luminaireId] = deps.getWatts(i.luminaireId);
+    }
+  }
+
+  const roomsWithFixtures = new Set(
+    targetRooms.filter((r) => scene.instances.some((i) => i.roomId === r.id)).map((r) => r.id)
+  );
+
+  const luminairesByRoomId: Record<string, import("@luxsim/solver").LuminaireInstance[]> = {};
+  for (const room of targetRooms) {
+    luminairesByRoomId[room.id] = worldLuminairesForRoom(
+      room,
+      scene.instances,
+      photometry,
+      watts
+    );
+  }
+
+  const bundlesByRoom = new Map<string, RoomRadiosityBundle | null>();
+  for (const storeyId of storeyIds) {
+    const solved = solveDoorCoupledRadiosityByRoom({
+      scene,
+      storeyId,
+      luminairesByRoomId,
+      roomIds: targetRooms.filter((r) => r.storeyId === storeyId).map((r) => r.id),
+    });
+    for (const [id, bundle] of solved) bundlesByRoom.set(id, bundle);
+  }
+
+  const couplingsByStorey = new Map(
+    [...storeyIds].map((sid) => [sid, findOfficialDoorRoomCouplings(scene, sid)] as const)
+  );
+
+  function roomNeedsElectric(room: RoomV2): boolean {
+    if (roomsWithFixtures.has(room.id)) return true;
+    if (!room.calc.interreflection) return false;
+    const couplings = couplingsByStorey.get(room.storeyId) ?? [];
+    for (const c of couplings) {
+      if (c.roomIdA === room.id && roomsWithFixtures.has(c.roomIdB)) return true;
+      if (c.roomIdB === room.id && roomsWithFixtures.has(c.roomIdA)) return true;
+    }
+    return false;
+  }
+
+  function calcRadiosityFor(room: RoomV2): RoomCalcSurfaceRadiosity | null | undefined {
+    const bundle = bundlesByRoom.get(room.id);
+    if (!bundle?.apertures.length) return undefined; // uncoupled: leave single-room path
+    return {
+      enclosure: bundle.enclosure,
+      originX: bundle.originX,
+      originY: bundle.originY,
+    };
+  }
+
   for (const room of targetRooms) {
     const inst = scene.instances.filter((i) => i.roomId === room.id);
     let electric: CalcResults | null = null;
-    if (inst.length) {
-      const photometry: Record<string, PhotometricData> = {};
-      const watts: Record<string, number | null | undefined> = {};
-      for (const i of inst) {
-        const p = await deps.ensurePhotometry(i.luminaireId);
-        if (p) photometry[i.luminaireId] = p;
-        watts[i.luminaireId] = deps.getWatts(i.luminaireId);
-      }
+    if (roomNeedsElectric(room)) {
       const opts = roomToCalcOptions(
         room,
         inst,
@@ -204,19 +277,24 @@ export async function runClientCalcForRooms(
         watts,
         officialEnergyOf(scene)
       );
+      const bundle = bundlesByRoom.get(room.id);
+      if (bundle?.apertures.length) {
+        opts.radiosityApertures = bundle.apertures;
+      }
       let calc: CalcResults = await runSolver(opts);
       calc = clipResultsToPolygon(room, calc, opts.luminaires);
       nextByRoom[room.id] = calc;
       electric = calc;
+      const calcRadiosity = calcRadiosityFor(room);
       try {
         nextWalls[room.id] = calculateRoomWalls({
           room,
           instances: inst,
           photometry,
           wattsById: watts,
+          ...(calcRadiosity !== undefined ? { calcRadiosity } : {}),
         });
       } catch {
-        // Wall surfaces are additive; incomplete IES should not drop workplane results.
         delete nextWalls[room.id];
       }
       try {
@@ -254,7 +332,9 @@ export async function runClientCalcForRooms(
           inst,
           photometry,
           watts,
-          officialEnergyOf(scene)
+          officialEnergyOf(scene),
+          undefined,
+          calcRadiosity
         );
         if (!nextVerticalCalcSurfaces[room.id]?.length) delete nextVerticalCalcSurfaces[room.id];
       } catch {
@@ -267,7 +347,8 @@ export async function runClientCalcForRooms(
           inst,
           photometry,
           watts,
-          officialEnergyOf(scene)
+          officialEnergyOf(scene),
+          calcRadiosity
         );
         if (!nextTiltedCalcSurfaces[room.id]?.length) delete nextTiltedCalcSurfaces[room.id];
       } catch {
@@ -279,6 +360,7 @@ export async function runClientCalcForRooms(
           instances: inst,
           photometry,
           wattsById: watts,
+          ...(calcRadiosity !== undefined ? { calcRadiosity } : {}),
         });
         if (ceiling) nextCeilings[room.id] = ceiling;
         else delete nextCeilings[room.id];
@@ -286,7 +368,6 @@ export async function runClientCalcForRooms(
         delete nextCeilings[room.id];
       }
     } else {
-      // Daylight-only path: do not invent electric numbers; clear any stale electric.
       delete nextByRoom[room.id];
       delete nextWalls[room.id];
       delete nextTaskAreas[room.id];

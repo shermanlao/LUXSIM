@@ -330,6 +330,21 @@ export type {
 } from "./official-doors";
 
 export { roomToCalcOptions, clipResultsToPolygon, roomSpecFromV2 } from "./room-adapter";
+
+export {
+  findOfficialDoorRoomCouplings,
+  doorOpeningOnPolygonBoundary,
+  solveDoorCoupledRadiosityByRoom,
+  measureDoorExitanceFromEnclosure,
+  worldLuminairesForRoom,
+  localAperturesFromBundle,
+} from "./door-radiosity-exchange";
+export type {
+  OfficialDoorRoomCoupling,
+  RoomRadiosityBundle,
+  SolveDoorCoupledRadiosityInput,
+} from "./door-radiosity-exchange";
+
 export {
   ugrObserverPositionsInRoom,
   polygonCentroid,
@@ -1074,7 +1089,9 @@ export type {
 
 export {
   buildWallChains,
+  buildRoomCalcSurfaceRadiosity,
   calculateRoomWalls,
+  gatherRoomCalcSurfaceIndirect,
   inwardNormal,
   locateOnPolyline,
   sampleWallGrid,
@@ -1082,6 +1099,7 @@ export {
   signedPolygonArea,
   wallGridAxes,
 } from "./wall-surfaces";
+export type { RoomCalcSurfaceRadiosity, CalculateWallsInput } from "./wall-surfaces";
 
 export {
   TASK_AREA_MIN_AREA_M2,
