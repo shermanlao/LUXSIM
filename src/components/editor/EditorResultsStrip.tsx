@@ -20,6 +20,8 @@ import {
   officialAbsenceFactorScopeSummary,
   officialAbsenceFactor,
   officialRoomAnnualOperatingHours,
+  officialRoomHasHoursSplitOverride,
+  officialRoomsHaveHoursSplitOverride,
   officialOperatingHoursScopeSummary,
   formatOfficialOperatingHours,
   formatOfficialHoursSplit,
@@ -198,6 +200,21 @@ export function EditorResultsStrip({
     !!occupancyRoom &&
     !!hoursProjectSettings &&
     officialRoomAnnualOperatingHours(occupancyRoom) != null;
+  // Room day/night split: the room shown by the strip (in mobile review, the review
+  // room, not the editor's active room) is labelled "room split" when it stores one
+  // and the day/night split is in use.
+  const roomSplitLabel =
+    !!occupancyRoom &&
+    !!hoursProjectSettings &&
+    officialRoomHasHoursSplitOverride(occupancyRoom) &&
+    officialOperatingHoursSplit(hoursProjectSettings).inUse;
+  // Storey scope: rooms store their own day/night splits, so one tD / tN does not apply.
+  const scopeRoomSplit =
+    !occupancyRoom &&
+    !!occupancyScopeRooms &&
+    !!hoursProjectSettings &&
+    officialOperatingHoursSplit(hoursProjectSettings).inUse &&
+    officialRoomsHaveHoursSplitOverride(occupancyScopeRooms);
   const scopeHoursSummary =
     !occupancyRoom && occupancyScopeRooms && hoursProjectSettings
       ? officialOperatingHoursScopeSummary(hoursProjectSettings, occupancyScopeRooms)
@@ -210,7 +227,7 @@ export function EditorResultsStrip({
   const baseEnergyMetric = energyMetricsOverride
     ? resultsStripEnergyMetricsFromMetrics(energyMetricsOverride)
     : computedEnergyMetric;
-  const energyMetric = roomHoursLabel
+  const energyMetricBeforeSplit = roomHoursLabel
     ? { ...baseEnergyMetric, hoursSub: `${baseEnergyMetric.hoursSub} (${tx("room hours / 房間時數")})` }
     : scopeHoursDiffer
       ? {
@@ -236,6 +253,17 @@ export function EditorResultsStrip({
             })(),
           }
         : baseEnergyMetric;
+  const energyMetric =
+    roomSplitLabel && energyMetricBeforeSplit.hoursSplitSub
+      ? {
+          ...energyMetricBeforeSplit,
+          hoursSplitSub: `${energyMetricBeforeSplit.hoursSplitSub} (${tx("room split / 房間分配")})`,
+        }
+      : energyMetricBeforeSplit;
+  const energyMetricShown =
+    scopeRoomSplit && energyMetric.hoursSplitSub
+      ? { ...energyMetric, hoursSplitSub: tx("tD / tN differ by room / tD／tN 按房間不同") }
+      : energyMetric;
 
   return (
     <div className="cad-results-strip" role="region" aria-label={tx("Calculation results / 計算結果")}>
@@ -296,8 +324,8 @@ export function EditorResultsStrip({
           sub={
             s
               ? [
-                  energyMetric.hoursSplitSub
-                    ? `${energyMetric.hoursSub} · ${energyMetric.hoursSplitSub}`
+                  energyMetricShown.hoursSplitSub
+                    ? `${energyMetric.hoursSub} · ${energyMetricShown.hoursSplitSub}`
                     : energyMetric.hoursSub,
                   energyMetric.breakdownSub ? tx(energyMetric.breakdownSub) : null,
                   (() => {

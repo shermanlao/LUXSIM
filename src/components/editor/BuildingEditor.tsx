@@ -62,6 +62,14 @@ import {
   officialRoomsHaveAbsenceFactorOverride,
   officialRoomAnnualOperatingHours,
   officialRoomWithAnnualOperatingHours,
+  officialRoomHasHoursSplitOverride,
+  officialRoomEffectiveHoursSplit,
+  officialRoomEffectiveAnnualOperatingHours,
+  officialRoomsHaveHoursSplitOverride,
+  officialRoomAppliedHoursSplit,
+  officialRoomWithDaytimeOperatingHours,
+  officialRoomWithNighttimeOperatingHours,
+  parseOfficialRoomSplitHoursInput,
   parseOfficialRoomAnnualOperatingHoursInput,
   officialRoomsHaveEnergyOverride,
   officialEnergySettingsForRoomHours,
@@ -8425,6 +8433,96 @@ export function BuildingEditor({
                         }
                         return tx(
                           `This room uses the project annual operating hours ${projectHours} h/a. Enter room annual operating hours to override them for this room only. / 本房間使用專案年運行時數 ${projectHours} 小時／年。輸入房間年運行時數可只覆寫本房間。`
+                        );
+                      })()}
+                    </p>
+                  </div>
+                )}
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-hours-split-group="">
+                    <label className="label" htmlFor="officialRoomDaytimeOperatingHours">
+                      {tx("Room daytime operating hours tD (h/a) / 房間日間運行時數 tD（小時／年）")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomDaytimeOperatingHours"
+                      className="input"
+                      step={1}
+                      min={0}
+                      max={8760}
+                      inputMode="numeric"
+                      placeholder={tx("Use project share / 使用專案比例")}
+                      value={
+                        officialRoomHasHoursSplitOverride(activeRoom)
+                          ? officialRoomEffectiveHoursSplit(energySettings, activeRoom)?.daytimeOperatingHours ?? null
+                          : null
+                      }
+                      parse={(raw) => parseOfficialRoomSplitHoursInput(raw)}
+                      onCommit={(daytimeOperatingHours) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithDaytimeOperatingHours(r, officialEnergyOf(sc), daytimeOperatingHours)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-daytime-hours=""
+                    />
+                    <label className="label" htmlFor="officialRoomNighttimeOperatingHours">
+                      {tx("Room nighttime operating hours tN (h/a) / 房間夜間運行時數 tN（小時／年）")} · {activeRoom.name}
+                    </label>
+                    <OfficialEnergyOptionalFactorInput
+                      readOnly={readOnly}
+                      id="officialRoomNighttimeOperatingHours"
+                      className="input"
+                      step={1}
+                      min={0}
+                      max={8760}
+                      inputMode="numeric"
+                      placeholder={tx("Use project share / 使用專案比例")}
+                      value={
+                        officialRoomHasHoursSplitOverride(activeRoom)
+                          ? officialRoomEffectiveHoursSplit(energySettings, activeRoom)?.nighttimeOperatingHours ?? null
+                          : null
+                      }
+                      parse={(raw) => parseOfficialRoomSplitHoursInput(raw)}
+                      onCommit={(nighttimeOperatingHours) => {
+                        const roomId = activeRoom.id;
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithNighttimeOperatingHours(r, officialEnergyOf(sc), nighttimeOperatingHours)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-nighttime-hours=""
+                    />
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-hours-split-effective="">
+                      {(() => {
+                        const annual = formatOfficialOperatingHours(
+                          officialRoomEffectiveAnnualOperatingHours(energySettings, activeRoom)
+                        );
+                        const applied = officialRoomAppliedHoursSplit(energySettings, activeRoom);
+                        const own = officialRoomHasHoursSplitOverride(activeRoom);
+                        if (!applied) {
+                          return tx(
+                            own
+                              ? `This room stores its own tD / tN, but the day/night split is not in use, so it does not change this room's energy. The room split applies only when the project uses the day/night split (automatic daylight-linked dimming on, or a stored project split). Clear either field to use the project share. / 本房間已儲存自己的 tD／tN，但日間／夜間分配未使用，因此不會改變本房間能耗。房間分配只在專案使用日間／夜間分配時（開啟自動日光聯動調光，或已儲存專案分配）才生效。清空任一欄即使用專案比例。`
+                              : `Leave blank to use the project daytime share. The room split applies only when the project uses the day/night split. / 留空即使用專案日間比例。房間分配只在專案使用日間／夜間分配時才生效。`
+                          );
+                        }
+                        const tD = formatOfficialOperatingHours(applied.daytimeOperatingHours);
+                        const tN = formatOfficialOperatingHours(applied.nighttimeOperatingHours);
+                        const src = own
+                          ? tx("room split / 房間分配")
+                          : tx("project daytime share / 專案日間比例");
+                        return tx(
+                          `This room uses tD ${tD} h/a · tN ${tN} h/a (${src}); tD + tN = ${annual} h/a. Changing tD or tN updates the other. Clear either field to use the project share. / 本房間使用 tD ${tD} 小時／年 · tN ${tN} 小時／年（${src}）；tD＋tN＝${annual} 小時／年。修改 tD 或 tN 時另一項會相應調整。清空任一欄即使用專案比例。`
                         );
                       })()}
                     </p>

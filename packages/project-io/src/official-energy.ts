@@ -529,6 +529,210 @@ export function officialRoomWithAnnualOperatingHours<
   return { ...(rest as T), energy: { ...energyRest, annualOperatingHours: next } };
 }
 
+/**
+ * Raw stored room day/night split from room.energy.daytimeOperatingHours /
+ * room.energy.nighttimeOperatingHours, or null when the room has no split
+ * (use the project daytime share).
+ */
+function officialRoomStoredHoursSplit(
+  room: OfficialRoomEnergyLike
+): { daytime: number | null; nighttime: number | null } | null {
+  const energy = room?.energy as Record<string, unknown> | undefined;
+  if (!energy || typeof energy !== "object") return null;
+  const daytime = storedFiniteHours(energy.daytimeOperatingHours);
+  const nighttime = storedFiniteHours(energy.nighttimeOperatingHours);
+  if (daytime == null && nighttime == null) return null;
+  return { daytime, nighttime };
+}
+
+/** True when the room stores its own daytime / nighttime split. */
+export function officialRoomHasHoursSplitOverride(room: OfficialRoomEnergyLike): boolean {
+  return officialRoomStoredHoursSplit(room) != null;
+}
+
+/** True when any of the rooms stores its own daytime / nighttime split. */
+export function officialRoomsHaveHoursSplitOverride(
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined
+): boolean {
+  return !!rooms && rooms.some((room) => officialRoomHasHoursSplitOverride(room));
+}
+
+export type OfficialRoomHoursSplit = {
+  /** Annual hours of the room: room annual hours when set, otherwise project annual hours. */
+  annualOperatingHours: number;
+  daytimeOperatingHours: number;
+  nighttimeOperatingHours: number;
+};
+
+/**
+ * Annual hours of one room: the room annual operating hours when set, otherwise the
+ * project annual operating hours (for a stored project split, tD + tN).
+ */
+export function officialRoomEffectiveAnnualOperatingHours(
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike
+): number {
+  const roomHours = officialRoomAnnualOperatingHours(room);
+  if (roomHours != null) return roomHours;
+  return officialOperatingHoursSplit(officialNormalizeEnergySettings(settings)).annualOperatingHours;
+}
+
+/**
+ * The room's own day/night split scaled to the room's annual hours, or null when the
+ * room stores no split. tD + tN = room annual hours (room hours override, otherwise
+ * project annual hours). When both sides are stored, the stored daytime share is kept;
+ * when only one side is stored, that side is clamped to the annual hours and the other
+ * is the remainder.
+ */
+export function officialRoomEffectiveHoursSplit(
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike
+): OfficialRoomHoursSplit | null {
+  const stored = officialRoomStoredHoursSplit(room);
+  if (stored == null) return null;
+  const annual = officialRoomEffectiveAnnualOperatingHours(settings, room);
+  let tD: number;
+  if (stored.daytime != null && stored.nighttime != null) {
+    const sum = stored.daytime + stored.nighttime;
+    const share = sum > 0 ? stored.daytime / sum : DEFAULT_DAYTIME_HOURS_SHARE;
+    tD = roundHours(annual * Math.min(1, Math.max(0, share)));
+  } else if (stored.daytime != null) {
+    tD = Math.min(stored.daytime, annual);
+  } else {
+    tD = roundHours(annual - Math.min(stored.nighttime as number, annual));
+  }
+  return {
+    annualOperatingHours: annual,
+    daytimeOperatingHours: tD,
+    nighttimeOperatingHours: roundHours(annual - tD),
+  };
+}
+
+/**
+ * The day/night split that applies to one room, or null when the day/night split is
+ * not in use (project condition: automatic daylight dimming on, or a stored project
+ * split). Room split when stored, otherwise the room hours with the project share.
+ */
+export function officialRoomAppliedHoursSplit(
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike
+): (OfficialRoomHoursSplit & { source: "room" | "project-share" }) | null {
+  const split = officialOperatingHoursSplit(officialNormalizeEnergySettings(settings));
+  if (!split.inUse) return null;
+  const rs = officialEnergySettingsForRoomHours(settings, room);
+  const applied = officialOperatingHoursSplit(rs);
+  return {
+    annualOperatingHours: applied.annualOperatingHours,
+    daytimeOperatingHours: applied.daytimeOperatingHours,
+    nighttimeOperatingHours: applied.nighttimeOperatingHours,
+    source: officialRoomHasHoursSplitOverride(room) ? "room" : "project-share",
+  };
+}
+
+function officialRoomWithStoredHoursSplit<T extends { energy?: OfficialRoomEnergyOverrides }>(
+  room: T,
+  next: { daytimeOperatingHours: number; nighttimeOperatingHours: number } | null
+): T {
+  const { energy: oldEnergy, ...rest } = room;
+  const old = (oldEnergy ?? {}) as Record<string, unknown>;
+  const energyRest: Record<string, unknown> = { ...old };
+  delete energyRest.daytimeOperatingHours;
+  delete energyRest.nighttimeOperatingHours;
+  if (next == null) {
+    if (Object.keys(energyRest).length === 0) return rest as T;
+    return { ...(rest as T), energy: energyRest as OfficialRoomEnergyOverrides };
+  }
+  return { ...(rest as T), energy: { ...energyRest, ...next } as OfficialRoomEnergyOverrides };
+}
+
+/**
+ * Room-results report text for a room that stores its own day/night split, or null when
+ * the room stores none or the day/night split is not in use (the stored room split then
+ * has no effect and is not shown).
+ */
+export function officialRoomHoursSplitReportText(
+  settings: OfficialEnergySettings,
+  room: OfficialRoomEnergyLike,
+  lang: ReportLang | undefined
+): string | null {
+  if (!officialRoomHasHoursSplitOverride(room)) return null;
+  const applied = officialRoomAppliedHoursSplit(settings, room);
+  if (!applied || applied.source !== "room") return null;
+  const zh = lang === "zh";
+  const tD = formatOfficialOperatingHours(applied.daytimeOperatingHours);
+  const tN = formatOfficialOperatingHours(applied.nighttimeOperatingHours);
+  const annual = formatOfficialOperatingHours(applied.annualOperatingHours);
+  const proj = officialOperatingHoursSplit(officialNormalizeEnergySettings(settings));
+  const pD = formatOfficialOperatingHours(proj.daytimeOperatingHours);
+  const pN = formatOfficialOperatingHours(proj.nighttimeOperatingHours);
+  return zh
+    ? `tD ${tD} h/a · tN ${tN} h/a（房間分配；tD＋tN＝${annual} h/a；專案分配 tD ${pD}／tN ${pN} 不適用於本房間）`
+    : `tD ${tD} h/a · tN ${tN} h/a (room split; tD + tN = ${annual} h/a; project split tD ${pD} / tN ${pN} does not apply to this room)`;
+}
+
+/**
+ * Project / storey scope note when rooms in the scope store their own day/night splits,
+ * or null when none does or the day/night split is not in use.
+ */
+export function officialHoursSplitScopeReportNote(
+  settings: OfficialEnergySettings,
+  rooms: readonly OfficialRoomEnergyLike[] | null | undefined,
+  lang: ReportLang | undefined
+): string | null {
+  if (!officialRoomsHaveHoursSplitOverride(rooms)) return null;
+  if (!officialOperatingHoursSplit(officialNormalizeEnergySettings(settings)).inUse) return null;
+  return lang === "zh"
+    ? "部分房間使用房間日間／夜間分配（見各房間結果）"
+    : "some rooms use a room daytime / nighttime split (see the room results)";
+}
+
+/** Remove the room day/night split; the room returns to the project daytime share. */
+export function officialRoomWithHoursSplitCleared<T extends { energy?: OfficialRoomEnergyOverrides }>(
+  room: T
+): T {
+  return officialRoomWithStoredHoursSplit(room, null);
+}
+
+/**
+ * Set the room daytime hours tD: clamped to 0…room annual hours; tN = room annual − tD.
+ * null clears the whole room split (project share).
+ */
+export function officialRoomWithDaytimeOperatingHours<
+  T extends { energy?: OfficialRoomEnergyOverrides },
+>(room: T, settings: OfficialEnergySettings, daytime: number | null): T {
+  if (daytime == null || !Number.isFinite(daytime)) return officialRoomWithHoursSplitCleared(room);
+  const annual = officialRoomEffectiveAnnualOperatingHours(settings, room);
+  const tD = Math.min(annual, clampAnnualOperatingHours(daytime));
+  return officialRoomWithStoredHoursSplit(room, {
+    daytimeOperatingHours: tD,
+    nighttimeOperatingHours: roundHours(annual - tD),
+  });
+}
+
+/**
+ * Set the room nighttime hours tN: clamped to 0…room annual hours; tD = room annual − tN.
+ * null clears the whole room split (project share).
+ */
+export function officialRoomWithNighttimeOperatingHours<
+  T extends { energy?: OfficialRoomEnergyOverrides },
+>(room: T, settings: OfficialEnergySettings, nighttime: number | null): T {
+  if (nighttime == null || !Number.isFinite(nighttime)) return officialRoomWithHoursSplitCleared(room);
+  const annual = officialRoomEffectiveAnnualOperatingHours(settings, room);
+  const tN = Math.min(annual, clampAnnualOperatingHours(nighttime));
+  return officialRoomWithStoredHoursSplit(room, {
+    daytimeOperatingHours: roundHours(annual - tN),
+    nighttimeOperatingHours: tN,
+  });
+}
+
+/**
+ * Optional room tD / tN field parse for the editor: blank / in-progress sign → null
+ * (clears the room split); typed negatives → 0; otherwise clamp 0–8760.
+ */
+export function parseOfficialRoomSplitHoursInput(raw: unknown): number | null {
+  return parseOfficialRoomAnnualOperatingHoursInput(raw);
+}
+
 /** True when any of the rooms stores a room annual operating hours override. */
 export function officialRoomsHaveAnnualOperatingHoursOverride(
   rooms: readonly OfficialRoomEnergyLike[] | null | undefined
@@ -550,7 +754,8 @@ export function officialRoomsHaveEnergyOverride(
     officialRoomsHaveOccupancyControlTypeOverride(rooms) ||
     officialRoomsHaveConstantIlluminanceControlOverride(rooms) ||
     officialRoomsHaveDaylightDependencyFactorOverride(rooms) ||
-    officialRoomsHaveParasiticPowerOverride(rooms)
+    officialRoomsHaveParasiticPowerOverride(rooms) ||
+    officialRoomsHaveHoursSplitOverride(rooms)
   );
 }
 
@@ -775,11 +980,34 @@ export function officialEnergySettingsForRoomHours(
   room: OfficialRoomEnergyLike
 ): OfficialEnergySettings {
   const roomHours = officialRoomAnnualOperatingHours(room);
-  if (roomHours == null) return settings;
+  const roomSplit = officialRoomStoredHoursSplit(room);
+  if (roomHours == null && roomSplit == null) return settings;
+  if (roomHours == null) {
+    // Room day/night split only: applies only when the project day/night split is in use.
+    const energy = officialNormalizeEnergySettings(settings);
+    const split = officialOperatingHoursSplit(energy);
+    if (!split.inUse) return settings;
+    const eff = officialRoomEffectiveHoursSplit(settings, room)!;
+    return {
+      ...energy,
+      annualOperatingHours: eff.annualOperatingHours,
+      daytimeOperatingHours: eff.daytimeOperatingHours,
+      nighttimeOperatingHours: eff.nighttimeOperatingHours,
+    };
+  }
   const energy = officialNormalizeEnergySettings(settings);
   const split = officialOperatingHoursSplit(energy);
   if (!split.inUse) {
     return { ...withoutHoursSplit(energy), annualOperatingHours: roomHours };
+  }
+  if (roomSplit != null) {
+    const eff = officialRoomEffectiveHoursSplit(settings, room)!;
+    return {
+      ...energy,
+      annualOperatingHours: roomHours,
+      daytimeOperatingHours: eff.daytimeOperatingHours,
+      nighttimeOperatingHours: eff.nighttimeOperatingHours,
+    };
   }
   const share =
     split.annualOperatingHours > 0

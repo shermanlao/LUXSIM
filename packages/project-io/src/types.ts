@@ -502,6 +502,18 @@ export interface OfficialRoomEnergyOverrides {
    * instead of the project Pem (scene.energy.emergencyChargingPowerDensity).
    */
   emergencyChargingPowerDensity?: number;
+  /**
+   * Optional room daytime operating hours tD (h/a). Stored only when the user sets a
+   * room day/night split, together with nighttimeOperatingHours; tD + tN = the room's
+   * annual hours (room annualOperatingHours when set, otherwise the project annual
+   * hours). Applies only when the day/night split is in use.
+   */
+  daytimeOperatingHours?: number;
+  /**
+   * Optional room nighttime operating hours tN (h/a). Stored only when the user sets a
+   * room day/night split (see daytimeOperatingHours).
+   */
+  nighttimeOperatingHours?: number;
 }
 
 export interface Underlay {
