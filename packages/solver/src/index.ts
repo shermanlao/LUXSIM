@@ -70,6 +70,7 @@ export {
   interreflectedSurfaceField,
   solveEnclosureRadiosity,
   gatherIndirectAtPoint,
+  illuminanceFromApertures,
   buildEnclosurePatches,
   resolveRoomPolygon,
   segmentVisibleInPolygon,
@@ -79,7 +80,13 @@ export {
   RADIOSITY_MAX_PATCHES,
   RADIOSITY_TARGET_PATCH_M,
 } from "./radiosity";
-export type { RadiosityPatch, PlanPoint, EnclosureRadiosity, CalcSurfaceReceiver } from "./radiosity";
+export type {
+  RadiosityPatch,
+  PlanPoint,
+  EnclosureRadiosity,
+  CalcSurfaceReceiver,
+  RadiosityApertureSource,
+} from "./radiosity";
 
 export {
   GRID_SPACING_MIN_M,

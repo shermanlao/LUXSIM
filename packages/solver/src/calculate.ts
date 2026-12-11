@@ -51,6 +51,7 @@ export function calculate(options: CalcOptions): CalcResults {
       points,
       bounces: options.bounces ?? 2,
       polygon: options.polygon,
+      apertures: options.radiosityApertures,
     });
     lux = direct.map((e, idx) => e + (indirect[idx] ?? 0));
   } else {

@@ -30,6 +30,7 @@ import {
   signedPolygonArea,
   buildRoomCalcSurfaceRadiosity,
   gatherRoomCalcSurfaceIndirect,
+  type RoomCalcSurfaceRadiosity,
 } from "./wall-surfaces";
 
 /** Horizontal unit normal for a plan segment that points into the room volume. */
@@ -103,6 +104,8 @@ export interface CalculateVerticalCalcSurfacesInput {
   /** Unused; kept for API parity with other surface calcs. */
   energy?: number | Partial<OfficialEnergySettings>;
   workplaneDirectMean?: number;
+  /** Precomputed enclosure (door-coupled). When set, replaces the single-room solve. */
+  calcRadiosity?: RoomCalcSurfaceRadiosity | null;
 }
 
 /**
@@ -163,10 +166,13 @@ export function calculateRoomVerticalCalcSurfaces(
       watts: wattsById?.[inst.luminaireId] ?? photo.watts,
     });
   }
-  if (!luminaires.length) return [];
+  if (!luminaires.length && input.calcRadiosity === undefined) return [];
 
   // Same enclosure radiosity mesh as the electric workplane and automatic walls.
-  const radiosity = buildRoomCalcSurfaceRadiosity(room, luminaires);
+  const radiosity =
+    input.calcRadiosity !== undefined
+      ? input.calcRadiosity
+      : buildRoomCalcSurfaceRadiosity(room, luminaires);
 
   const out: VerticalCalcSurfaceResult[] = [];
   for (const surface of surfaces) {
@@ -255,7 +261,8 @@ export function calculateSceneRoomVerticalCalcSurfaces(
   photometry: Record<string, PhotometricData>,
   wattsById?: Record<string, number | null | undefined>,
   energy?: number | Partial<OfficialEnergySettings>,
-  workplaneDirectMean?: number
+  workplaneDirectMean?: number,
+  calcRadiosity?: RoomCalcSurfaceRadiosity | null
 ): VerticalCalcSurfaceResult[] {
   return calculateRoomVerticalCalcSurfaces({
     room,
@@ -265,6 +272,7 @@ export function calculateSceneRoomVerticalCalcSurfaces(
     wattsById,
     energy,
     workplaneDirectMean,
+    ...(calcRadiosity !== undefined ? { calcRadiosity } : {}),
   });
 }
 

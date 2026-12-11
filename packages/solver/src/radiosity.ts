@@ -2,12 +2,13 @@
  * Diffuse radiosity among one room enclosure (floor + ceiling + walls).
  *
  * Centroid form-factor approximation with plan-projection visibility for an
- * extruded polygon. Design-assist only — not a certified radiosity kernel,
- * not light exchange between rooms.
+ * extruded polygon. Design-assist only — not a certified radiosity kernel.
  *
  * The electric workplane, automatic wall / user vertical calc surfaces,
  * ceiling and tilted calc surfaces, and daylight IRC (workplane) all use
- * this one enclosure mesh. No light exchange between rooms.
+ * this one enclosure mesh. Electric room-to-room exchange through official
+ * doors is modelled as transmitting aperture sources (see apertures on the
+ * solve / gather path); daylight IRC stays single-room. Design-assist only.
  */
 import { totalDirectIlluminance } from "./direct";
 import type { LuminaireInstance, RoomSpec } from "./types";
@@ -526,6 +527,64 @@ export function solvePatchRadiosity(
 const UPWARD_NORMAL: Vec3 = { x: 0, y: 0, z: 1 };
 
 /**
+ * Transmitting aperture (official door opening) seen from inside one room.
+ * Exitance is the design-assist Lambertian transfer from the neighbouring
+ * room; area is the opening width × height. Centroid / normal are in the
+ * same local frame as the enclosure patches (normal points into this room).
+ */
+export interface RadiosityApertureSource {
+  centroid: Vec3;
+  normal: Vec3;
+  area: number;
+  exitance: number;
+}
+
+/** Illuminance at a receiver from fixed-exitance aperture sources. */
+export function illuminanceFromApertures(
+  point: Vec3,
+  receiverNormal: Vec3,
+  apertures: RadiosityApertureSource[],
+  polygon: PlanPoint[]
+): number {
+  if (!apertures.length) return 0;
+  let e = 0;
+  for (const ap of apertures) {
+    if (!(ap.exitance > 0) || !(ap.area > 0)) continue;
+    if (
+      !segmentVisibleInPolygon(
+        { x: point.x, y: point.y },
+        { x: ap.centroid.x, y: ap.centroid.y },
+        polygon
+      )
+    ) {
+      continue;
+    }
+    const F = differentialFormFactor(
+      { centroid: point, normal: receiverNormal },
+      { centroid: ap.centroid, normal: ap.normal, area: ap.area }
+    );
+    e += F * ap.exitance;
+  }
+  return Number.isFinite(e) && e > 0 ? e : 0;
+}
+
+function addApertureIrradianceToPatches(
+  patches: RadiosityPatch[],
+  eDirect: number[],
+  apertures: RadiosityApertureSource[] | null | undefined,
+  polygon: PlanPoint[]
+): void {
+  if (!apertures?.length) return;
+  for (let i = 0; i < patches.length; i += 1) {
+    const p = patches[i]!;
+    eDirect[i] =
+      (eDirect[i] ?? 0) +
+      illuminanceFromApertures(p.centroid, p.normal, apertures, polygon);
+  }
+}
+
+
+/**
  * Gather indirect illuminance at a receiver point with an arbitrary receiver
  * normal (upward workplane when omitted). E_indirect = Σ F(receiver → patch) · B_patch,
  * skipping patches whose plan segment to the receiver leaves the room polygon.
@@ -535,7 +594,8 @@ export function gatherIndirectAtPoint(
   patches: RadiosityPatch[],
   B: number[],
   polygon: PlanPoint[],
-  receiverNormal: Vec3 = UPWARD_NORMAL
+  receiverNormal: Vec3 = UPWARD_NORMAL,
+  apertures?: RadiosityApertureSource[] | null
 ): number {
   const normal: Vec3 = receiverNormal;
   let e = 0;
@@ -557,6 +617,9 @@ export function gatherIndirectAtPoint(
     );
     e += F * B[j]!;
   }
+  if (apertures?.length) {
+    e += illuminanceFromApertures(point, normal, apertures, polygon);
+  }
   return Number.isFinite(e) && e > 0 ? e : 0;
 }
 
@@ -565,6 +628,11 @@ export interface EnclosureRadiosity {
   patches: RadiosityPatch[];
   /** Patch radiosities B (reflected exitance, design-assist). */
   B: number[];
+  /**
+   * Optional transmitting aperture sources (official doors) in this local
+   * frame. Included when gathering; electric room-to-room only.
+   */
+  apertures?: RadiosityApertureSource[];
 }
 
 /**
@@ -578,20 +646,28 @@ export function solveEnclosureRadiosity(input: {
   luminaires: LuminaireInstance[];
   bounces: number;
   polygon?: PlanPoint[] | null;
+  /** Optional door apertures transferring light into this enclosure. */
+  apertures?: RadiosityApertureSource[] | null;
 }): EnclosureRadiosity | null {
   const { room, luminaires, bounces } = input;
   const allRhoZero =
     clamp01(room.reflectance.floor) <= 0 &&
     clamp01(room.reflectance.ceiling) <= 0 &&
     clamp01(room.reflectance.walls) <= 0;
-  if (allRhoZero) return null;
+  // Apertures can still light a zero-ρ room (direct through the door only).
+  if (allRhoZero && !(input.apertures && input.apertures.length)) return null;
 
   const polygon = resolveRoomPolygon(room, input.polygon);
   const patches = buildEnclosurePatches(room, polygon);
   if (!patches.length) return null;
 
   const eDirect = patches.map((p) => sampleDirectOnPatch(p, luminaires));
-  return solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
+  addApertureIrradianceToPatches(patches, eDirect, input.apertures, polygon);
+  const solved = solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
+  if (input.apertures?.length) {
+    solved.apertures = input.apertures.map((a) => ({ ...a, centroid: { ...a.centroid }, normal: { ...a.normal } }));
+  }
+  return solved;
 }
 
 function solveEnclosureFromPatchDirect(
@@ -676,11 +752,26 @@ export function interreflectedSurfaceField(input: {
   receivers: CalcSurfaceReceiver[];
   bounces: number;
   polygon?: PlanPoint[] | null;
+  apertures?: RadiosityApertureSource[] | null;
 }): number[] {
   const out = new Array(input.receivers.length).fill(0);
   if (!input.receivers.length) return out;
   const solved = solveEnclosureRadiosity(input);
-  if (!solved) return out;
+  if (!solved) {
+    if (input.apertures?.length) {
+      const polygon = resolveRoomPolygon(input.room, input.polygon);
+      for (let i = 0; i < input.receivers.length; i += 1) {
+        const r = input.receivers[i]!;
+        out[i] = illuminanceFromApertures(
+          r.point,
+          r.normal,
+          input.apertures,
+          polygon
+        );
+      }
+    }
+    return out;
+  }
   for (let i = 0; i < input.receivers.length; i += 1) {
     const r = input.receivers[i]!;
     out[i] = gatherIndirectAtPoint(
@@ -688,7 +779,8 @@ export function interreflectedSurfaceField(input: {
       solved.patches,
       solved.B,
       solved.polygon,
-      r.normal
+      r.normal,
+      solved.apertures
     );
   }
   return out;
@@ -702,6 +794,8 @@ export interface WorkplaneRadiosityInput {
   bounces: number;
   /** Optional AABB-local floor polygon. */
   polygon?: PlanPoint[] | null;
+  /** Optional door apertures transferring light into this enclosure. */
+  apertures?: RadiosityApertureSource[] | null;
 }
 
 /**
@@ -716,10 +810,31 @@ export function interreflectedWorkplaneField(
   if (!points.length) return out;
 
   const solved = solveEnclosureRadiosity(input);
-  if (!solved) return out;
+  if (!solved) {
+    // Zero-ρ room with apertures only: gather aperture light with no bounce mesh.
+    if (input.apertures?.length) {
+      const polygon = resolveRoomPolygon(input.room, input.polygon);
+      for (let i = 0; i < points.length; i += 1) {
+        out[i] = illuminanceFromApertures(
+          points[i]!,
+          UPWARD_NORMAL,
+          input.apertures,
+          polygon
+        );
+      }
+    }
+    return out;
+  }
 
   for (let i = 0; i < points.length; i += 1) {
-    out[i] = gatherIndirectAtPoint(points[i]!, solved.patches, solved.B, solved.polygon);
+    out[i] = gatherIndirectAtPoint(
+      points[i]!,
+      solved.patches,
+      solved.B,
+      solved.polygon,
+      UPWARD_NORMAL,
+      solved.apertures
+    );
   }
   return out;
 }

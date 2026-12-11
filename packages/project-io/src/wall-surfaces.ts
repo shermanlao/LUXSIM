@@ -251,19 +251,38 @@ function meanVector(vectors: Vec2[]): Vec2 {
   return { x: x / n / L, y: y / n / L };
 }
 
+export type RoomCalcSurfaceRadiosity = {
+  enclosure: EnclosureRadiosity;
+  originX: number;
+  originY: number;
+};
+
 /**
  * Enclosure radiosity for the automatic wall, user vertical, and ceiling
  * calculation surfaces, in the same AABB-local frame the electric workplane
  * uses (room-adapter shifts world − AABB min). Receivers must be shifted by
  * the returned origin. Null when the room's interreflection flag is off or
- * every reflectance is 0 (results then stay direct-only).
+ * every reflectance is 0 and there are no door apertures (results then stay
+ * direct-only). Optional `apertures` / precomputed `enclosure` support
+ * electric door exchange; daylight is unchanged.
  */
 export function buildRoomCalcSurfaceRadiosity(
   room: RoomV2,
-  luminaires: LuminaireInstance[]
-): { enclosure: EnclosureRadiosity; originX: number; originY: number } | null {
+  luminaires: LuminaireInstance[],
+  options?: {
+    apertures?: EnclosureRadiosity["apertures"];
+    enclosure?: EnclosureRadiosity | null;
+  }
+): RoomCalcSurfaceRadiosity | null {
   if (!room.calc.interreflection) return null;
   const b = roomBounds(room);
+  if (options?.enclosure) {
+    return {
+      enclosure: options.enclosure,
+      originX: b.minX,
+      originY: b.minY,
+    };
+  }
   const localPolygon = room.polygon.map((p) => ({ x: p.x - b.minX, y: p.y - b.minY }));
   const localLuminaires = luminaires.map((l) => ({
     ...l,
@@ -280,6 +299,7 @@ export function buildRoomCalcSurfaceRadiosity(
     luminaires: localLuminaires,
     bounces: room.calc.bounces ?? 2,
     polygon: localPolygon,
+    apertures: options?.apertures,
   });
   if (!enclosure) return null;
   return { enclosure, originX: b.minX, originY: b.minY };
@@ -287,7 +307,7 @@ export function buildRoomCalcSurfaceRadiosity(
 
 /** Gather at one world-frame receiver (point + receiver normal). */
 export function gatherRoomCalcSurfaceIndirect(
-  radiosity: { enclosure: EnclosureRadiosity; originX: number; originY: number } | null,
+  radiosity: RoomCalcSurfaceRadiosity | null,
   point: { x: number; y: number; z: number },
   normal: { x: number; y: number; z: number }
 ): number {
@@ -298,7 +318,8 @@ export function gatherRoomCalcSurfaceIndirect(
     enclosure.patches,
     enclosure.B,
     enclosure.polygon,
-    normal
+    normal,
+    enclosure.apertures
   );
 }
 
@@ -309,6 +330,8 @@ export interface CalculateWallsInput {
   wattsById?: Record<string, number | null | undefined>;
   /** Workplane direct-only mean, if already known. Otherwise recomputed (not written back). */
   workplaneDirectMean?: number;
+  /** Precomputed enclosure (door-coupled). When set, replaces the single-room solve. */
+  calcRadiosity?: RoomCalcSurfaceRadiosity | null;
 }
 
 /**
@@ -336,7 +359,10 @@ export function calculateRoomWalls(input: CalculateWallsInput): WallSurfaceResul
   }
 
   // One enclosure mesh per room, shared by every wall surface.
-  const radiosity = buildRoomCalcSurfaceRadiosity(room, luminaires);
+  const radiosity =
+    input.calcRadiosity !== undefined
+      ? input.calcRadiosity
+      : buildRoomCalcSurfaceRadiosity(room, luminaires);
 
   const out: WallSurfaceResult[] = [];
   let index = 0;

@@ -41,6 +41,17 @@ export interface CalcOptions {
    * rectangle [0, width] × [0, depth].
    */
   polygon?: Array<{ x: number; y: number }>;
+  /**
+   * Optional transmitting door apertures in the same AABB-local frame.
+   * Used by electric interreflection for room-to-room exchange; ignored when
+   * interreflection is off. Daylight IRC does not use this field.
+   */
+  radiosityApertures?: Array<{
+    centroid: { x: number; y: number; z: number };
+    normal: { x: number; y: number; z: number };
+    area: number;
+    exitance: number;
+  }>;
   /** Compute basic UGR */
   computeUgr: boolean;
   /**

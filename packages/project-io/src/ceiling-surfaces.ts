@@ -18,6 +18,7 @@ import {
   WALL_SURFACE_OFFSET_M,
   buildRoomCalcSurfaceRadiosity,
   gatherRoomCalcSurfaceIndirect,
+  type RoomCalcSurfaceRadiosity,
 } from "./wall-surfaces";
 
 /** Tiny inward offset from the geometric ceiling plane (same magnitude as walls). */
@@ -30,6 +31,8 @@ export interface CalculateCeilingInput {
   wattsById?: Record<string, number | null | undefined>;
   /** Workplane direct-only mean, if already known. Otherwise recomputed (not written back). */
   workplaneDirectMean?: number;
+  /** Precomputed enclosure (door-coupled). When set, replaces the single-room solve. */
+  calcRadiosity?: RoomCalcSurfaceRadiosity | null;
 }
 
 /**
@@ -79,7 +82,8 @@ export function calculateRoomCeiling(input: CalculateCeilingInput): CeilingSurfa
       watts: wattsById?.[inst.luminaireId] ?? photo.watts,
     });
   }
-  if (!luminaires.length) return null;
+  // Empty luminaires allowed when door-coupled radiosity still lights the room.
+  if (!luminaires.length && input.calcRadiosity === undefined) return null;
 
   const z = Math.max(0, room.heightM - CEILING_SURFACE_OFFSET_M);
   const down = { x: 0, y: 0, z: -1 };
@@ -102,7 +106,10 @@ export function calculateRoomCeiling(input: CalculateCeilingInput): CeilingSurfa
   if (!nInside) return null;
 
   // Same enclosure radiosity mesh as the electric workplane and the walls.
-  const radiosity = buildRoomCalcSurfaceRadiosity(room, luminaires);
+  const radiosity =
+    input.calcRadiosity !== undefined
+      ? input.calcRadiosity
+      : buildRoomCalcSurfaceRadiosity(room, luminaires);
 
   const lux = new Array(nx * ny).fill(0);
   let sumE = 0;

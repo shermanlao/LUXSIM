@@ -26,6 +26,7 @@ import { wallZoneM } from "./report-model";
 import {
   buildRoomCalcSurfaceRadiosity,
   gatherRoomCalcSurfaceIndirect,
+  type RoomCalcSurfaceRadiosity,
 } from "./wall-surfaces";
 import type {
   FixtureInstance,
@@ -42,6 +43,8 @@ export interface CalculateTiltedCalcSurfacesInput {
   photometry: Record<string, PhotometricData>;
   wattsById?: Record<string, number | null | undefined>;
   energy?: number | Partial<OfficialEnergySettings>;
+  /** Precomputed enclosure (door-coupled). When set, replaces the single-room solve. */
+  calcRadiosity?: RoomCalcSurfaceRadiosity | null;
 }
 
 /** Plan AABB sample axes for a polygon with first-point inset (workplane-like). */
@@ -82,12 +85,15 @@ export function calculateRoomTiltedCalcSurfaces(
       watts: wattsById?.[inst.luminaireId] ?? photo.watts,
     });
   }
-  if (!luminaires.length) return [];
+  if (!luminaires.length && input.calcRadiosity === undefined) return [];
 
   // Same enclosure radiosity mesh as the electric workplane, automatic walls,
   // user vertical calc surfaces, and the ceiling grid. Null when
   // interreflection is off or all reflectances are 0 (results stay direct-only).
-  const radiosity = buildRoomCalcSurfaceRadiosity(room, luminaires);
+  const radiosity =
+    input.calcRadiosity !== undefined
+      ? input.calcRadiosity
+      : buildRoomCalcSurfaceRadiosity(room, luminaires);
 
   const out: TiltedCalcSurfaceResult[] = [];
   for (const surface of surfaces) {
@@ -191,7 +197,8 @@ export function calculateSceneRoomTiltedCalcSurfaces(
   instances: FixtureInstance[],
   photometry: Record<string, PhotometricData>,
   wattsById?: Record<string, number | null | undefined>,
-  energy?: number | Partial<OfficialEnergySettings>
+  energy?: number | Partial<OfficialEnergySettings>,
+  calcRadiosity?: RoomCalcSurfaceRadiosity | null
 ): TiltedCalcSurfaceResult[] {
   return calculateRoomTiltedCalcSurfaces({
     room,
@@ -200,5 +207,6 @@ export function calculateSceneRoomTiltedCalcSurfaces(
     photometry,
     wattsById,
     energy,
+    ...(calcRadiosity !== undefined ? { calcRadiosity } : {}),
   });
 }

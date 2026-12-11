@@ -45,16 +45,16 @@ function clampTauWindow(v: number): number {
 }
 
 /**
- * Indirect component for a vertical wall surface.
+ * Indirect component for a vertical wall surface (legacy helper).
  *
- * Electric workplane radiosity is separate (radiosity.ts). Walls still use
- * this uniform boost: same area-weighted mean reflectance and bounce decay,
- * but a wall-specific form factor (ceiling / floor / other walls).
+ * Electric wall / vertical / ceiling / tilted calc surfaces now gather from
+ * enclosure radiosity in radiosity.ts instead. This uniform boost remains
+ * exported only for older callers and tests: same area-weighted mean
+ * reflectance and bounce decay, with a wall-specific form factor.
  *
  * `eDirectWorkplaneMean` is the room's characteristic direct irradiance
  * (same energy basis as the workplane model). `eDirectWallMean` is a small
  * extra contribution from light already arriving on this wall.
- * The boost is uniform over the wall (design-assist, not radiosity).
  */
 export function interreflectedWallBoost(
   room: RoomSpec,
