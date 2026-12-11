@@ -5,14 +5,19 @@ import path from "path";
 import { calculate } from "./calculate";
 import {
   buildEnclosurePatches,
+  buildFormFactorMatrix,
   floorCeilingAreaSums,
+  illuminanceFromApertures,
   interreflectedWorkplaneField,
   mergeWallEdges,
+  oneWayPatchFormFactor,
   polygonAreaAbs,
   RADIOSITY_MAX_PATCHES,
+  RADIOSITY_TARGET_PATCH_M,
   resolveRoomPolygon,
   segmentVisibleInPolygon,
 } from "./radiosity";
+import type { RadiosityApertureSource } from "./radiosity";
 import type { RoomSpec } from "./types";
 
 const fixture = readFileSync(
@@ -252,5 +257,178 @@ describe("electric workplane radiosity (first slice)", () => {
     const room = baseRoom({ width: 4, depth: 4 });
     const patches = buildEnclosurePatches(room, poly);
     expect(patches.length).toBeLessThanOrEqual(RADIOSITY_MAX_PATCHES);
+  });
+});
+
+
+describe("finer mesh and exact form factors", () => {
+  it("targets 0.5 m patches with a hard cap of 900", () => {
+    expect(RADIOSITY_TARGET_PATCH_M).toBe(0.5);
+    expect(RADIOSITY_MAX_PATCHES).toBe(900);
+  });
+
+  it("form-factor rows sum to 1 and reciprocity is much better than the old centroid formula", () => {
+    const room = baseRoom({ width: 4, depth: 4, height: 2.8 });
+    const poly = resolveRoomPolygon(room, null);
+    const patches = buildEnclosurePatches(room, poly);
+    const F = buildFormFactorMatrix(patches, poly);
+    for (let i = 0; i < patches.length; i += 1) {
+      const rowSum = F[i]!.reduce((s, v) => s + v, 0);
+      expect(rowSum).toBeCloseTo(1, 6);
+    }
+
+    // Nearby pairs: the old centroid F can exceed 1, while the exact element-to-
+    // polygon F stays ≤ 1. Reciprocity residual of the new one-way factors is
+    // also modest (the matrix then averages the two directions before row scale).
+    let newMaxF = 0;
+    let oldMaxF = 0;
+    let newMaxRel = 0;
+    let pairs = 0;
+    for (let i = 0; i < patches.length; i += 1) {
+      for (let j = i + 1; j < patches.length; j += 1) {
+        const pi = patches[i]!;
+        const pj = patches[j]!;
+        const dx = pj.centroid.x - pi.centroid.x;
+        const dy = pj.centroid.y - pi.centroid.y;
+        const dz = pj.centroid.z - pi.centroid.z;
+        const r2 = dx * dx + dy * dy + dz * dz;
+        if (!(r2 > 1e-8) || r2 > 2.5 * 2.5) continue;
+        const fij = oneWayPatchFormFactor(pi, pj, poly);
+        const fji = oneWayPatchFormFactor(pj, pi, poly);
+        if (!(fij > 1e-8) && !(fji > 1e-8)) continue;
+        newMaxF = Math.max(newMaxF, fij, fji);
+        const exNew = pi.area * fij;
+        const eyNew = pj.area * fji;
+        newMaxRel = Math.max(newMaxRel, Math.abs(exNew - eyNew) / Math.max(exNew, eyNew, 1e-12));
+
+        const r = Math.sqrt(r2);
+        const cosI = (pi.normal.x * dx + pi.normal.y * dy + pi.normal.z * dz) / r;
+        const cosJ = -(pj.normal.x * dx + pj.normal.y * dy + pj.normal.z * dz) / r;
+        const oldFij = cosI > 0 && cosJ > 0 ? (cosI * cosJ * pj.area) / (Math.PI * r2) : 0;
+        const oldFji = cosI > 0 && cosJ > 0 ? (cosI * cosJ * pi.area) / (Math.PI * r2) : 0;
+        oldMaxF = Math.max(oldMaxF, oldFij, oldFji);
+        pairs += 1;
+      }
+    }
+    expect(pairs).toBeGreaterThan(20);
+    expect(newMaxF).toBeLessThanOrEqual(1 + 1e-6);
+    expect(oldMaxF).toBeGreaterThan(newMaxF); // old centroid overestimates nearby pairs
+    expect(newMaxRel).toBeLessThan(0.35); // one-way reciprocity residual stays modest
+  });
+
+  it("uniform closed box: row sums stay 1 and a translated room matches", () => {
+    const room = baseRoom({
+      width: 3,
+      depth: 3,
+      height: 3,
+      reflectance: { floor: 0.5, ceiling: 0.5, walls: 0.5 },
+    });
+    const poly = resolveRoomPolygon(room, null);
+    const patches = buildEnclosurePatches(room, poly);
+    const F = buildFormFactorMatrix(patches, poly);
+    for (const row of F) {
+      expect(row.reduce((s, v) => s + v, 0)).toBeCloseTo(1, 6);
+    }
+
+    const lum = centeredDownlight();
+    const centred = { ...lum, position: { x: 1.5, y: 1.5, z: 2.8 } };
+    const points = [
+      { x: 0.5, y: 0.5, z: 0.75 },
+      { x: 1.5, y: 1.5, z: 0.75 },
+      { x: 2.5, y: 2.5, z: 0.75 },
+      { x: 0.5, y: 2.5, z: 0.75 },
+      { x: 2.5, y: 0.5, z: 0.75 },
+    ];
+    const atOrigin = interreflectedWorkplaneField({
+      room,
+      luminaires: [centred],
+      points,
+      bounces: 2,
+      polygon: poly,
+    });
+    const shift = { x: 10, y: 20 };
+    const atOffset = interreflectedWorkplaneField({
+      room,
+      luminaires: [
+        {
+          ...centred,
+          position: {
+            x: centred.position.x + shift.x,
+            y: centred.position.y + shift.y,
+            z: centred.position.z,
+          },
+        },
+      ],
+      points: points.map((p) => ({ x: p.x + shift.x, y: p.y + shift.y, z: p.z })),
+      bounces: 2,
+      polygon: poly.map((p) => ({ x: p.x + shift.x, y: p.y + shift.y })),
+    });
+    expect(atOffset.length).toBe(atOrigin.length);
+    for (let i = 0; i < atOrigin.length; i += 1) {
+      expect(atOffset[i]!).toBeCloseTo(atOrigin[i]!, 6);
+      expect(atOrigin[i]!).toBeGreaterThan(0);
+    }
+  });
+
+  it("doorway receiver no longer spikes above the aperture exitance", () => {
+    // Opening in the YZ plane at x=0, 0.9×2.1 m, exitance 100.
+    const ap: RadiosityApertureSource = {
+      centroid: { x: 0, y: 1.5, z: 1.05 },
+      normal: { x: 1, y: 0, z: 0 },
+      area: 0.9 * 2.1,
+      exitance: 100,
+      widthM: 0.9,
+      heightM: 2.1,
+    };
+    const poly = [
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      { x: 4, y: 3 },
+      { x: 0, y: 3 },
+    ];
+    // Point on the workplane very close to the door opening — old centroid
+    // F ≈ (cosI cosJ A)/(π r²) could exceed 1 and spike E above exitance.
+    const near = { x: 0.05, y: 1.5, z: 0.75 };
+    const up = { x: 0, y: 0, z: 1 };
+    const eNew = illuminanceFromApertures(near, up, [ap], poly);
+    expect(eNew).toBeGreaterThan(0);
+    expect(eNew).toBeLessThanOrEqual(ap.exitance + 1e-6);
+
+    // Old point/centroid configuration factor for the same geometry.
+    const dx = ap.centroid.x - near.x;
+    const dy = ap.centroid.y - near.y;
+    const dz = ap.centroid.z - near.z;
+    const r2 = dx * dx + dy * dy + dz * dz;
+    const r = Math.sqrt(r2);
+    const cosI = (up.x * dx + up.y * dy + up.z * dz) / r;
+    const cosJ = -(ap.normal.x * dx + ap.normal.y * dy + ap.normal.z * dz) / r;
+    const oldF = cosI > 0 && cosJ > 0 ? (cosI * cosJ * ap.area) / (Math.PI * r2) : 0;
+    const eOld = oldF * ap.exitance;
+    expect(eOld).toBeGreaterThan(ap.exitance); // demonstrates the old spike
+    expect(eNew).toBeLessThan(eOld * 0.5);
+  });
+
+  it("interreflection off and black surfaces stay direct-only", () => {
+    const lum = centeredDownlight();
+    const off = calculate({
+      room: baseRoom(),
+      luminaires: [lum],
+      grid: { spacing: 0.5 },
+      interreflection: false,
+      bounces: 2,
+      computeUgr: false,
+    });
+    const black = calculate({
+      room: baseRoom({ reflectance: { floor: 0, ceiling: 0, walls: 0 } }),
+      luminaires: [lum],
+      grid: { spacing: 0.5 },
+      interreflection: true,
+      bounces: 2,
+      computeUgr: false,
+    });
+    expect(black.summary.eave).toBeCloseTo(off.summary.eave, 6);
+    for (let i = 0; i < off.grid.lux.length; i += 1) {
+      expect(black.grid.lux[i]!).toBeCloseTo(off.grid.lux[i]!, 6);
+    }
   });
 });

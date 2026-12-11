@@ -223,6 +223,9 @@ export function apertureInRoomLocal(
     normal: { x: nx, y: ny, z: 0 },
     area: Math.max(coupling.widthM, 0.01) * Math.max(coupling.heightM, 0.01),
     exitance: exitance > 0 && Number.isFinite(exitance) ? exitance : 0,
+    // Opening rectangle for the exact point → rectangle aperture form factor.
+    widthM: Math.max(coupling.widthM, 0.01),
+    heightM: Math.max(coupling.heightM, 0.01),
   };
 }
 

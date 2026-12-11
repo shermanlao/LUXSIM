@@ -117,7 +117,7 @@ describe("official daylight IRC uses the room enclosure radiosity", () => {
   });
 });
 
-describe("electric radiosity numbers unchanged from c3353bf", () => {
+describe("electric radiosity numbers match the finer-mesh signatures", () => {
   const { data: ies } = parseIes(
     readFileSync(path.join(process.cwd(), "fixtures/sample-downlight.ies"), "utf8")
   );
@@ -145,7 +145,7 @@ describe("electric radiosity numbers unchanged from c3353bf", () => {
     },
   ];
 
-  it("workplane, walls, vertical, ceiling, and tilted match the c3353bf signatures", () => {
+  it("workplane, walls, vertical, ceiling, and tilted match the finer-mesh signatures", () => {
     const opts = roomToCalcOptions(room, instances, photometry, wattsById);
     const got = {
       workplane: clipResultsToPolygon(room, calculate(opts), opts.luminaires).grid.lux,
@@ -213,11 +213,11 @@ describe("electric radiosity numbers unchanged from c3353bf", () => {
   });
 });
 
-// Recorded at commit c3353bf (6×5 m room, one downlight at (3, 2.5, 2.6), bounces 2).
+// Recorded at finer-mesh / exact form-factor slice (6×5 m room, one downlight at (3, 2.5, 2.6), bounces 2).
 const EXPECTED = {
-  workplane: { n: 120, sum: 8021.210716030594, weighted: -550.8187091296215, min: 9.476269657131121, max: 304.5309318820701 },
-  walls: { n: 264, sum: 4554.092019279121, weighted: -10.235563655635001, min: 4.601319926726777, max: 38.19707129995699 },
-  ceiling: { n: 120, sum: 1479.3900087250859, weighted: -141.4275846006918, min: 5.356215996329963, max: 71.52634022940424 },
-  vertical: { n: 72, sum: 1331.5618811387317, weighted: 11.765037131753253, min: 4.601319926726777, max: 38.19707129995699 },
-  tilted: { n: 48, sum: 6096.098503839316, weighted: 469.54971396847395, min: 17.499642379585886, max: 557.2849737356121 },
+  workplane: { n: 120, sum: 8009.995894605088, weighted: -556.0031667160533, min: 10.991302655640686, max: 302.4142586458982 },
+  walls: { n: 264, sum: 4500.873251016694, weighted: -15.976020760563951, min: 5.56502831511061, max: 37.265926592200074 },
+  ceiling: { n: 120, sum: 1456.6305197063439, weighted: -141.96943838262777, min: 5.1551083669248055, max: 71.35470876837223 },
+  vertical: { n: 72, sum: 1316.809170909702, weighted: 10.507589749880271, min: 5.565028315110612, max: 37.265926592200074 },
+  tilted: { n: 48, sum: 6025.0450880134085, weighted: 468.14723773568375, min: 16.83729147688696, max: 553.8404017780982 },
 };

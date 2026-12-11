@@ -1,8 +1,12 @@
 /**
  * Diffuse radiosity among one room enclosure (floor + ceiling + walls).
  *
- * Centroid form-factor approximation with plan-projection visibility for an
- * extruded polygon. Design-assist only — not a certified radiosity kernel.
+ * Form factors: exact differential-area → polygon contour formula with the
+ * receiving rectangle clipped to the source horizon, averaged over source
+ * sub-samples that adapt to the pair distance (replaces the earlier centroid
+ * approximation, which overestimated nearby and shared-edge pairs). Plan-
+ * projection visibility for an extruded polygon. Design-assist only — not a
+ * certified radiosity kernel.
  *
  * The electric workplane, automatic wall / user vertical calc surfaces,
  * ceiling and tilted calc surfaces, and daylight IRC (workplane) all use
@@ -15,14 +19,26 @@ import { totalDirectIlluminance } from "./direct";
 import type { LuminaireInstance, RoomSpec } from "./types";
 import type { Vec3 } from "./geometry";
 
-export const RADIOSITY_TARGET_PATCH_M = 1;
-export const RADIOSITY_MAX_PATCHES = 300;
+/** Finer target patch size (was 1 m before the finer-mesh slice). */
+export const RADIOSITY_TARGET_PATCH_M = 0.5;
+/** Hard patch cap (was 300). Over the cap, the target size grows by 1.35. */
+export const RADIOSITY_MAX_PATCHES = 900;
 export const RADIOSITY_WALL_MERGE_DEG = 20;
 export const RADIOSITY_WALL_ABSORB_SHORT_M = 0.15;
 export const RADIOSITY_WALL_MIN_EDGE_M = 0.02;
 export const RADIOSITY_R_MIN_M = 0.05;
 export const RADIOSITY_VIS_SAMPLES = 8;
 export const RADIOSITY_DIRECT_SAMPLES = 5;
+/**
+ * Adaptive source subdivision for patch → patch form factors: a source patch is
+ * split (quadtree, longest side first) while its longest side exceeds
+ * RADIOSITY_FF_SUBDIV_RATIO × the distance between the sub-patch centroid and
+ * the receiving patch centroid, up to RADIOSITY_FF_MAX_SUBDIV_DEPTH splits.
+ */
+export const RADIOSITY_FF_SUBDIV_RATIO = 0.5;
+export const RADIOSITY_FF_MAX_SUBDIV_DEPTH = 4;
+/** Multi-sample direct offsets reach 0.35 of the cell size. */
+const DIRECT_SAMPLE_FRACTION = 0.35;
 
 export type RadiosityKind = "floor" | "ceiling" | "wall";
 
@@ -43,6 +59,13 @@ export interface RadiosityPatch {
   /** In-plane tangent for multi-sample offsets. */
   uDir: Vec3;
   vDir: Vec3;
+  /**
+   * Geometric half-extents of the patch rectangle along uDir / vDir (metres).
+   * Used for form factors. Floor / ceiling edge cells that are kept by their
+   * centroid but only partly inside the polygon are treated as full rectangles.
+   */
+  rectHalfU: number;
+  rectHalfV: number;
 }
 
 function clamp01(v: number): number {
@@ -270,10 +293,12 @@ function buildHorizontalPatches(
         normal: { ...normal },
         area,
         rho,
-        halfU: cellW * 0.35,
-        halfV: cellD * 0.35,
+        halfU: cellW * DIRECT_SAMPLE_FRACTION,
+        halfV: cellD * DIRECT_SAMPLE_FRACTION,
         uDir: { ...uDir },
         vDir: { ...vDir },
+        rectHalfU: cellW / 2,
+        rectHalfV: cellD / 2,
       });
     }
   }
@@ -287,6 +312,7 @@ function buildHorizontalPatches(
     }
     cx /= polygon.length;
     cy /= polygon.length;
+    const h = Math.sqrt(areaTarget) / 2;
     return [
       {
         kind,
@@ -298,6 +324,8 @@ function buildHorizontalPatches(
         halfV: Math.sqrt(areaTarget) * 0.25,
         uDir: { ...uDir },
         vDir: { ...vDir },
+        rectHalfU: h,
+        rectHalfV: h,
       },
     ];
   }
@@ -342,10 +370,12 @@ function buildWallPatches(
           normal: { ...normal },
           area: du * dv,
           rho,
-          halfU: du * 0.35,
-          halfV: dv * 0.35,
+          halfU: du * DIRECT_SAMPLE_FRACTION,
+          halfV: dv * DIRECT_SAMPLE_FRACTION,
           uDir: { ...uDir },
           vDir: { ...vDir },
+          rectHalfU: du / 2,
+          rectHalfV: dv / 2,
         });
       }
     }
@@ -354,7 +384,7 @@ function buildWallPatches(
 }
 
 /**
- * Build floor, ceiling, and wall patches. Coarse ~1 m target, hard-capped at
+ * Build floor, ceiling, and wall patches. ~0.5 m target, hard-capped at
  * RADIOSITY_MAX_PATCHES by coarsening the target size.
  */
 export function buildEnclosurePatches(
@@ -408,55 +438,347 @@ export function segmentVisibleInPolygon(
   return true;
 }
 
-/** Differential centroid form factor F_ij ≈ (cos θ_i cos θ_j A_j) / (π r²). */
-export function differentialFormFactor(
-  from: { centroid: Vec3; normal: Vec3 },
-  to: { centroid: Vec3; normal: Vec3; area: number }
-): number {
-  const dx = to.centroid.x - from.centroid.x;
-  const dy = to.centroid.y - from.centroid.y;
-  const dz = to.centroid.z - from.centroid.z;
-  const r2 = dx * dx + dy * dy + dz * dz;
-  if (!(r2 > RADIOSITY_R_MIN_M * RADIOSITY_R_MIN_M)) return 0;
-  const r = Math.sqrt(r2);
-  const cosI = (from.normal.x * dx + from.normal.y * dy + from.normal.z * dz) / r;
-  const cosJ = -(to.normal.x * dx + to.normal.y * dy + to.normal.z * dz) / r;
-  if (cosI <= 0 || cosJ <= 0) return 0;
-  return (cosI * cosJ * to.area) / (Math.PI * r2);
+/**
+ * True when every vertex turns the same way (collinear vertices allowed).
+ * In a convex extruded room every plan segment between interior points stays
+ * inside, so the sampled visibility test can be skipped.
+ */
+export function isConvexPlanPolygon(polygon: PlanPoint[]): boolean {
+  const n = polygon.length;
+  if (n < 4) return true;
+  let sign = 0;
+  for (let i = 0; i < n; i += 1) {
+    const a = polygon[i]!;
+    const b = polygon[(i + 1) % n]!;
+    const c = polygon[(i + 2) % n]!;
+    const cr = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(cr) <= 1e-12) continue;
+    const s = cr > 0 ? 1 : -1;
+    if (sign === 0) sign = s;
+    else if (s !== sign) return false;
+  }
+  return true;
+}
+
+type VisibilityTest = (a: PlanPoint, b: PlanPoint) => boolean;
+
+const ALWAYS_VISIBLE: VisibilityTest = () => true;
+
+function visibilityFor(polygon: PlanPoint[]): VisibilityTest {
+  if (isConvexPlanPolygon(polygon)) return ALWAYS_VISIBLE;
+  return (a, b) => segmentVisibleInPolygon(a, b, polygon);
+}
+
+// ---------------------------------------------------------------------------
+// Form factors: differential area → polygon (contour) formula
+// ---------------------------------------------------------------------------
+
+
+/**
+ * Rectangle corners / horizon-clipped polygons are kept as flat coordinate
+ * buffers (x0, y0, z0, x1, ...) so the hot form-factor loops allocate nothing.
+ */
+type FlatPoly = Float64Array;
+
+const CLIP_BUF_A = new Float64Array(3 * 8);
+const CLIP_BUF_B = new Float64Array(3 * 8);
+
+function rectCornersFlat(
+  c: Vec3,
+  u: Vec3,
+  v: Vec3,
+  hu: number,
+  hv: number
+): FlatPoly {
+  const out = new Float64Array(12);
+  const signs: Array<[number, number]> = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+  for (let i = 0; i < 4; i += 1) {
+    const su = signs[i]![0] * hu;
+    const sv = signs[i]![1] * hv;
+    out[3 * i] = c.x + su * u.x + sv * v.x;
+    out[3 * i + 1] = c.y + su * u.y + sv * v.y;
+    out[3 * i + 2] = c.z + su * u.z + sv * v.z;
+  }
+  return out;
 }
 
 /**
- * Build F_ij with visibility, reciprocity A_i F_ij = A_j F_ji, and row scaling
- * toward sum_j F_ij = 1 for a closed enclosure.
+ * Corner buffers per patch array, computed once. Patch geometry is fixed once
+ * built, and gather is called for every receiver point, so recomputing the
+ * corners per call dominated the large-room cost.
  */
+const PATCH_CORNERS_CACHE = new WeakMap<RadiosityPatch[], FlatPoly[]>();
+
+function patchCornersCached(patches: RadiosityPatch[]): FlatPoly[] {
+  let corners = PATCH_CORNERS_CACHE.get(patches);
+  if (!corners) {
+    corners = patches.map((p) => patchCorners(p));
+    PATCH_CORNERS_CACHE.set(patches, corners);
+  }
+  return corners;
+}
+
+function patchCorners(p: RadiosityPatch): FlatPoly {
+  return rectCornersFlat(p.centroid, p.uDir, p.vDir, p.rectHalfU, p.rectHalfV);
+}
+
+/**
+ * Clip a polygon to the half-space (q − p) · n ≥ 0 (the horizon of a receiver
+ * or source sample at p with normal n). A polygon crossing the horizon, such as
+ * a door opening seen from a horizontal workplane point below the door centre,
+ * otherwise picks up cancelling contributions from the part behind the plane.
+ * Returns the number of output vertices written to `out`.
+ */
+function clipToHorizonFlat(
+  px: number,
+  py: number,
+  pz: number,
+  nx: number,
+  ny: number,
+  nz: number,
+  poly: FlatPoly,
+  out: Float64Array
+): number {
+  const m = poly.length / 3;
+  let count = 0;
+  let ax = poly[3 * (m - 1)]!;
+  let ay = poly[3 * (m - 1) + 1]!;
+  let az = poly[3 * (m - 1) + 2]!;
+  let fa = (ax - px) * nx + (ay - py) * ny + (az - pz) * nz;
+  for (let i = 0; i < m; i += 1) {
+    const bx = poly[3 * i]!;
+    const by = poly[3 * i + 1]!;
+    const bz = poly[3 * i + 2]!;
+    const fb = (bx - px) * nx + (by - py) * ny + (bz - pz) * nz;
+    if (fa >= 0) {
+      out[3 * count] = ax;
+      out[3 * count + 1] = ay;
+      out[3 * count + 2] = az;
+      count += 1;
+    }
+    if (fa >= 0 !== fb >= 0) {
+      const t = fa / (fa - fb);
+      out[3 * count] = ax + t * (bx - ax);
+      out[3 * count + 1] = ay + t * (by - ay);
+      out[3 * count + 2] = az + t * (bz - az);
+      count += 1;
+    }
+    ax = bx;
+    ay = by;
+    az = bz;
+    fa = fb;
+  }
+  return count;
+}
+
+/**
+ * Exact form factor from a differential area at `p` with normal `np` to a
+ * planar polygon (contour formula):
+ *   F = (1 / 2π) · Σ_edges γ_k · (N_k · n_p)
+ * where γ_k is the angle subtended by edge k at p and N_k the unit normal of
+ * the plane through p and edge k. The polygon (first `count` vertices of
+ * `poly`) must already be clipped to the horizon of p.
+ */
+function diffAreaToPolygonFFFlat(
+  px: number,
+  py: number,
+  pz: number,
+  npx: number,
+  npy: number,
+  npz: number,
+  poly: Float64Array,
+  count: number
+): number {
+  let sum = 0;
+  let ax = poly[3 * (count - 1)]! - px;
+  let ay = poly[3 * (count - 1) + 1]! - py;
+  let az = poly[3 * (count - 1) + 2]! - pz;
+  let la = Math.sqrt(ax * ax + ay * ay + az * az);
+  for (let i = 0; i < count; i += 1) {
+    const bx = poly[3 * i]! - px;
+    const by = poly[3 * i + 1]! - py;
+    const bz = poly[3 * i + 2]! - pz;
+    const lb = Math.sqrt(bx * bx + by * by + bz * bz);
+    if (!(la > 1e-12) || !(lb > 1e-12)) return 0;
+    const cx = ay * bz - az * by;
+    const cy = az * bx - ax * bz;
+    const cz = ax * by - ay * bx;
+    const cl = Math.sqrt(cx * cx + cy * cy + cz * cz);
+    if (cl > 1e-14) {
+      let cosang = (ax * bx + ay * by + az * bz) / (la * lb);
+      if (cosang > 1) cosang = 1;
+      else if (cosang < -1) cosang = -1;
+      const gamma = Math.acos(cosang);
+      sum += (gamma * (cx * npx + cy * npy + cz * npz)) / cl;
+    }
+    ax = bx;
+    ay = by;
+    az = bz;
+    la = lb;
+  }
+  const F = Math.abs(sum) / (2 * Math.PI);
+  return Number.isFinite(F) ? Math.min(1, Math.max(0, F)) : 0;
+}
+
+/**
+ * Form factor from a differential area at `p` (normal `np`) to a planar
+ * rectangle `corners` lying in a plane with normal `planeN` through `planeC`.
+ * 0 when p is behind the rectangle's plane.
+ */
+export function formFactorDiffAreaToRect(
+  p: Vec3,
+  np: Vec3,
+  corners: FlatPoly,
+  planeC: Vec3,
+  planeN: Vec3
+): number {
+  const front =
+    (p.x - planeC.x) * planeN.x +
+    (p.y - planeC.y) * planeN.y +
+    (p.z - planeC.z) * planeN.z;
+  if (!(front > 1e-9)) return 0;
+  const count = clipToHorizonFlat(
+    p.x, p.y, p.z, np.x, np.y, np.z, corners, CLIP_BUF_A
+  );
+  if (count < 3) return 0;
+  return diffAreaToPolygonFFFlat(p.x, p.y, p.z, np.x, np.y, np.z, CLIP_BUF_A, count);
+}
+
+interface FFRect {
+  c: Vec3;
+  n: Vec3;
+  u: Vec3;
+  v: Vec3;
+  hu: number;
+  hv: number;
+}
+
+function patchRect(p: RadiosityPatch): FFRect {
+  return {
+    c: p.centroid,
+    n: p.normal,
+    u: p.uDir,
+    v: p.vDir,
+    hu: p.rectHalfU,
+    hv: p.rectHalfV,
+  };
+}
+
+/**
+ * Form factor from source rectangle `src` to receiver rectangle `dst`:
+ * average of the exact differential-area → rectangle form factor over source
+ * sub-samples. The source is subdivided adaptively (quadtree) where it is
+ * large compared with the distance to the receiver, which is where the old
+ * centroid approximation was poor (nearby and shared-edge pairs).
+ * `visible(a, b)` is the plan-projection visibility test.
+ */
+function rectToRectFormFactor(
+  src: FFRect,
+  dst: FFRect,
+  dstCorners: FlatPoly,
+  visible: (a: PlanPoint, b: PlanPoint) => boolean
+): number {
+  let acc = 0;
+  const stack: Array<{ r: FFRect; w: number; depth: number }> = [
+    { r: src, w: 1, depth: 0 },
+  ];
+  while (stack.length) {
+    const { r, w, depth } = stack.pop()!;
+    const dx = dst.c.x - r.c.x;
+    const dy = dst.c.y - r.c.y;
+    const dz = dst.c.z - r.c.z;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const srcSize = 2 * Math.max(r.hu, r.hv);
+    if (
+      depth < RADIOSITY_FF_MAX_SUBDIV_DEPTH &&
+      srcSize > RADIOSITY_FF_SUBDIV_RATIO * d &&
+      srcSize > 1e-9
+    ) {
+      const splitU = r.hu >= r.hv;
+      const hw = splitU ? r.hu / 2 : r.hu;
+      const hv = splitU ? r.hv : r.hv / 2;
+      for (const s1 of [-1, 1]) {
+        const ou = splitU ? s1 * hw : 0;
+        const ov = splitU ? 0 : s1 * hv;
+        stack.push({
+          r: {
+            c: {
+              x: r.c.x + ou * r.u.x + ov * r.v.x,
+              y: r.c.y + ou * r.u.y + ov * r.v.y,
+              z: r.c.z + ou * r.u.z + ov * r.v.z,
+            },
+            n: r.n,
+            u: r.u,
+            v: r.v,
+            hu: hw,
+            hv,
+          },
+          w: w / 2,
+          depth: depth + 1,
+        });
+      }
+      continue;
+    }
+    if (!visible({ x: r.c.x, y: r.c.y }, { x: dst.c.x, y: dst.c.y })) continue;
+    acc += w * formFactorDiffAreaToRect(r.c, r.n, dstCorners, dst.c, dst.n);
+  }
+  return acc;
+}
+
+/**
+ * Build F_ij with plan visibility, reciprocity A_i F_ij = A_j F_ji, and row
+ * scaling toward sum_j F_ij = 1 for a closed enclosure.
+ *
+ * Each direction uses the exact differential-area → polygon form factor with
+ * adaptive source subdivision; the two directions are combined by averaging
+ * the exchanged quantity ½ (A_i F_ij + A_j F_ji), so reciprocity holds exactly
+ * before row scaling.
+ */
+/**
+ * One-way form factor from patch `from` to patch `to` (exact differential-area →
+ * polygon with adaptive source subdivision and plan visibility). Used by tests
+ * to check reciprocity quality before the matrix averages the two directions.
+ */
+export function oneWayPatchFormFactor(
+  from: RadiosityPatch,
+  to: RadiosityPatch,
+  polygon: PlanPoint[]
+): number {
+  return rectToRectFormFactor(
+    patchRect(from),
+    patchRect(to),
+    patchCorners(to),
+    visibilityFor(polygon)
+  );
+}
+
 export function buildFormFactorMatrix(
   patches: RadiosityPatch[],
   polygon: PlanPoint[]
 ): number[][] {
   const n = patches.length;
   const F: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
+  const corners = patches.map((p) => patchCorners(p));
+  const rects = patches.map((p) => patchRect(p));
+  const visible = visibilityFor(polygon);
   for (let i = 0; i < n; i += 1) {
     for (let j = i + 1; j < n; j += 1) {
       const pi = patches[i]!;
       const pj = patches[j]!;
-      if (
-        !segmentVisibleInPolygon(
-          { x: pi.centroid.x, y: pi.centroid.y },
-          { x: pj.centroid.x, y: pj.centroid.y },
-          polygon
-        )
-      ) {
-        continue;
-      }
-      const fij = differentialFormFactor(pi, pj);
-      const fji = differentialFormFactor(pj, pi);
-      // Reciprocity blend: A_i F_ij = A_j F_ji
+      // Coplanar / back-facing pairs exchange nothing.
+      const fij = rectToRectFormFactor(rects[i]!, rects[j]!, corners[j]!, visible);
+      const fji = rectToRectFormFactor(rects[j]!, rects[i]!, corners[i]!, visible);
+      if (!(fij > 0) && !(fji > 0)) continue;
       const Ai = Math.max(pi.area, 1e-12);
       const Aj = Math.max(pj.area, 1e-12);
-      const fijSym = 0.5 * (fij + (fji * Aj) / Ai);
-      const fjiSym = (fijSym * Ai) / Aj;
-      F[i]![j] = fijSym;
-      F[j]![i] = fjiSym;
+      const exchange = 0.5 * (Ai * fij + Aj * fji);
+      F[i]![j] = exchange / Ai;
+      F[j]![i] = exchange / Aj;
     }
   }
   for (let i = 0; i < n; i += 1) {
@@ -532,12 +854,53 @@ const UPWARD_NORMAL: Vec3 = { x: 0, y: 0, z: 1 };
  * Exitance is the design-assist Lambertian transfer from the neighbouring
  * room; area is the opening width × height. Centroid / normal are in the
  * same local frame as the enclosure patches (normal points into this room).
+ * `widthM` / `heightM` describe the opening rectangle (width horizontal along
+ * the wall, height vertical). When omitted, the opening is treated as a
+ * square of the same area.
  */
 export interface RadiosityApertureSource {
   centroid: Vec3;
   normal: Vec3;
   area: number;
   exitance: number;
+  widthM?: number;
+  heightM?: number;
+}
+
+function apertureRect(ap: RadiosityApertureSource): { rect: FFRect; corners: FlatPoly } {
+  const nl = Math.hypot(ap.normal.x, ap.normal.y) || 1;
+  const nx = ap.normal.x / nl;
+  const ny = ap.normal.y / nl;
+  const u: Vec3 = { x: -ny, y: nx, z: 0 };
+  const v: Vec3 = { x: 0, y: 0, z: 1 };
+  const sq = Math.sqrt(Math.max(ap.area, 0));
+  const w = ap.widthM && ap.widthM > 0 ? ap.widthM : sq;
+  const h = ap.heightM && ap.heightM > 0 ? ap.heightM : sq;
+  const rect: FFRect = {
+    c: ap.centroid,
+    n: { x: nx, y: ny, z: 0 },
+    u,
+    v,
+    hu: w / 2,
+    hv: h / 2,
+  };
+  return { rect, corners: rectCornersFlat(rect.c, u, v, rect.hu, rect.hv) };
+}
+
+/**
+ * Configuration factor from a receiver point to a door aperture: exact
+ * differential-area → rectangle form factor, with the opening clipped to the
+ * receiver horizon. Bounded by 1, so the aperture contribution never exceeds
+ * the aperture exitance (the earlier centroid approximation could exceed it
+ * for points close to the opening).
+ */
+function pointToApertureFactor(
+  point: Vec3,
+  receiverNormal: Vec3,
+  ap: RadiosityApertureSource
+): number {
+  const { rect, corners } = apertureRect(ap);
+  return formFactorDiffAreaToRect(point, receiverNormal, corners, rect.c, rect.n);
 }
 
 /** Illuminance at a receiver from fixed-exitance aperture sources. */
@@ -548,23 +911,19 @@ export function illuminanceFromApertures(
   polygon: PlanPoint[]
 ): number {
   if (!apertures.length) return 0;
+  const visible = visibilityFor(polygon);
   let e = 0;
   for (const ap of apertures) {
     if (!(ap.exitance > 0) || !(ap.area > 0)) continue;
     if (
-      !segmentVisibleInPolygon(
+      !visible(
         { x: point.x, y: point.y },
-        { x: ap.centroid.x, y: ap.centroid.y },
-        polygon
+        { x: ap.centroid.x, y: ap.centroid.y }
       )
     ) {
       continue;
     }
-    const F = differentialFormFactor(
-      { centroid: point, normal: receiverNormal },
-      { centroid: ap.centroid, normal: ap.normal, area: ap.area }
-    );
-    e += F * ap.exitance;
+    e += pointToApertureFactor(point, receiverNormal, ap) * ap.exitance;
   }
   return Number.isFinite(e) && e > 0 ? e : 0;
 }
@@ -576,11 +935,18 @@ function addApertureIrradianceToPatches(
   polygon: PlanPoint[]
 ): void {
   if (!apertures?.length) return;
+  const visible = visibilityFor(polygon);
   for (let i = 0; i < patches.length; i += 1) {
     const p = patches[i]!;
-    eDirect[i] =
-      (eDirect[i] ?? 0) +
-      illuminanceFromApertures(p.centroid, p.normal, apertures, polygon);
+    let add = 0;
+    for (const ap of apertures) {
+      if (!(ap.exitance > 0) || !(ap.area > 0)) continue;
+      const { corners } = apertureRect(ap);
+      // Patch-average incidence: adaptive subdivision of the receiving patch.
+      const F = rectToRectFormFactor(patchRect(p), apertureRect(ap).rect, corners, visible);
+      add += F * ap.exitance;
+    }
+    eDirect[i] = (eDirect[i] ?? 0) + add;
   }
 }
 
@@ -588,7 +954,9 @@ function addApertureIrradianceToPatches(
 /**
  * Gather indirect illuminance at a receiver point with an arbitrary receiver
  * normal (upward workplane when omitted). E_indirect = Σ F(receiver → patch) · B_patch,
- * skipping patches whose plan segment to the receiver leaves the room polygon.
+ * where F is the exact differential-area → rectangle form factor (receiver
+ * horizon clipped), skipping patches whose plan segment to the receiver leaves
+ * the room polygon.
  */
 export function gatherIndirectAtPoint(
   point: Vec3,
@@ -599,22 +967,26 @@ export function gatherIndirectAtPoint(
   apertures?: RadiosityApertureSource[] | null
 ): number {
   const normal: Vec3 = receiverNormal;
+  const visible = visibilityFor(polygon);
+  const corners = patchCornersCached(patches);
   let e = 0;
   for (let j = 0; j < patches.length; j += 1) {
     const patch = patches[j]!;
     if (!(B[j]! > 0)) continue;
     if (
-      !segmentVisibleInPolygon(
+      !visible(
         { x: point.x, y: point.y },
-        { x: patch.centroid.x, y: patch.centroid.y },
-        polygon
+        { x: patch.centroid.x, y: patch.centroid.y }
       )
     ) {
       continue;
     }
-    const F = differentialFormFactor(
-      { centroid: point, normal },
-      { centroid: patch.centroid, normal: patch.normal, area: patch.area }
+    const F = formFactorDiffAreaToRect(
+      point,
+      normal,
+      corners[j]!,
+      patch.centroid,
+      patch.normal
     );
     e += F * B[j]!;
   }
