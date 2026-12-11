@@ -71,7 +71,8 @@ export interface CalcOptions {
   constantIlluminanceFactor?: number;
   /**
    * Daylight dependency factor Fd (0–1). When omitted, default 1.0.
-   * Multiplies annual energy / LENI only. User-settable; not computed from daylight.
+   * Multiplies annual energy / LENI only. May be the user-set value or a value
+   * derived by the project-io automatic daylight-linked dimming path.
    */
   daylightDependencyFactor?: number;
 }

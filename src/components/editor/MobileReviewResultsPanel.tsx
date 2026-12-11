@@ -29,6 +29,7 @@ type Props = {
   occupancyFactor?: number;
   constantIlluminanceFactor?: number;
   daylightDependencyFactor?: number;
+  daylightDependencySource?: "user" | "automatic-daylight" | "user-fallback-no-daylight";
   hasAnyResults: boolean;
   emptyHint: string;
   onSelect: (scope: MobileReviewScope, id: string) => void;
@@ -48,6 +49,7 @@ export function MobileReviewResultsPanel({
   occupancyFactor,
   constantIlluminanceFactor,
   daylightDependencyFactor,
+  daylightDependencySource,
   hasAnyResults,
   emptyHint,
   onSelect,
@@ -87,6 +89,7 @@ export function MobileReviewResultsPanel({
         occupancyFactor={occupancyFactor}
         constantIlluminanceFactor={constantIlluminanceFactor}
         daylightDependencyFactor={daylightDependencyFactor}
+        daylightDependencySource={daylightDependencySource}
         emptyHint={emptyHint}
       />
       {listOpen && hasRows && (

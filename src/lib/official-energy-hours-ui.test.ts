@@ -90,11 +90,14 @@ describe("official energy Fo/Fc/Fd UI", () => {
     expect(editor).toContain("data-energy-occupancy-factor");
     expect(editor).toContain("data-energy-constant-illuminance-factor");
     expect(editor).toContain("data-energy-daylight-dependency-factor");
+    expect(editor).toContain("data-energy-automatic-daylight-dimming");
     expect(editor).toContain("Occupancy / absence factor Fo / 在室係數 Fo");
     expect(editor).toContain("Constant illuminance factor Fc / 恆照度係數 Fc");
     expect(editor).toContain("Daylight dependency factor Fd / 日光依存係數 Fd");
+    expect(editor).toContain("Automatic daylight-linked dimming / 自動日光聯動調光");
     expect(editor).toMatch(/Fo × Fc × Fd/);
-    expect(editor).toMatch(/automatic daylight-linked dimming is not computed/i);
+    expect(editor).toMatch(/When automatic daylight-linked dimming is on/i);
+    expect(editor).toContain("data-energy-fd-effective");
     // Same clamp input for factors — no minus-swallow leaving digits.
     const energyChunkStart = editor.indexOf('data-official-energy-settings=""');
     const energyChunk = editor.slice(

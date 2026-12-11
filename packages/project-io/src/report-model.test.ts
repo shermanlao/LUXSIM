@@ -146,24 +146,26 @@ describe("storey / project Energy and LENI display helpers", () => {
       path.resolve(__dirname, "../../../src/components/editor/BuildingEditor.tsx"),
       "utf8"
     );
-    expect(src).toContain("aggregateStoreyResults(scene.rooms, results, scene.ui.activeStoreyId)");
+    expect(src).toContain("aggregateStoreyResults(scene.rooms, results, scene.ui.activeStoreyId");
     expect(src).toContain("const stripResults = activeResults ?? storeyAggregate?.results ?? null");
     expect(src).toContain("annualOperatingHours={energySettings.annualOperatingHours}");
     expect(src).toContain("occupancyFactor={energySettings.occupancyFactor}");
-    expect(src).toContain("daylightDependencyFactor={energySettings.daylightDependencyFactor}");
+    expect(src).toContain("daylightDependencyFactor={stripDaylightDependencyFactor}");
+    expect(src).toContain("daylightDependencySource={stripFdResolution.source}");
     expect(src).toContain('scope={stripRoomForDisplay ? "room" : activeStorey ? "storey" : "room"}');
   });
 
   it("keeps Full PDF projectSummary on the same official energy formula as the room summary", () => {
     const src = readFileSync(path.resolve(__dirname, "./report.ts"), "utf8");
     expect(src).toContain("private projectSummary()");
-    expect(src).toContain("officialLightingEnergyMetrics(");
+    expect(src).toContain("officialProjectLightingEnergyMetrics(");
     expect(src).toContain("annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh)");
     expect(src).toContain("leni: formatLeni(energy.leni)");
     const block = src.slice(src.indexOf("private projectSummary()"), src.indexOf("private luminaireList()"));
     expect(block).toContain("officialEnergyOf(scene)");
     expect(block).toContain("totals.totalWatts");
     expect(block).toContain("formatInstalledPowerW(");
+    expect(block).toContain("officialProjectLightingEnergyMetrics(");
   });
 });
 
