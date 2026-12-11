@@ -229,6 +229,14 @@ export interface OfficialEnergySettings {
    * unknown values normalise to "none".
    */
   constantIlluminanceControl?: OfficialConstantIlluminanceControl;
+  /**
+   * Optional absence factor FA (0–1). Stored in scene.energy only when the user sets
+   * it. When set, the effective occupancy factor Fo is derived from FA with the
+   * simplified EN 15193-1 Annex E occupancy dependency curve of the selected
+   * occupancy control type, taking precedence over occupancyFactor (which is kept
+   * unchanged). Absent on projects where FA is not set (behaviour unchanged).
+   */
+  absenceFactor?: number;
 }
 
 /** Constant illuminance control choice for the effective Fc (simplified). */

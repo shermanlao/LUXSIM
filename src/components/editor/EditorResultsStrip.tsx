@@ -218,6 +218,11 @@ export function EditorResultsStrip({
                     ? (() => {
                         const occ = officialResolveOccupancyFactor(energySettings);
                         const eff = occ.effectiveOccupancyFactor.toFixed(2);
+                        if (occ.absenceFactor != null) {
+                          return `${tx("Effective Fo / 有效 Fo")} ${eff} · ${tx(
+                            officialOccupancyControlTypeLabel(occ.occupancyControlType)
+                          )} (${tx("absence factor FA / 缺席係數 FA")} ${occ.absenceFactor.toFixed(2)})`;
+                        }
                         return occ.automatic
                           ? `${tx("Effective Fo / 有效 Fo")} ${eff} · ${tx(
                               officialOccupancyControlTypeLabel(occ.occupancyControlType)
