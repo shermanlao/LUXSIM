@@ -766,6 +766,27 @@ Display: when Wp is greater than 0, the storey total likewise includes that stor
 
 年照明能耗與簡化 LENI 使用**有效 Fo**（包括日間／夜間分配的計算）。寄生／待機能耗不受 Fo 或在室控制類型影響。在室控制類型儲存在 `scene.energy`（`occupancyControlType`），儲存後重新開啟仍保留；缺少或無法識別的值會當作手動開關。使用者設定的 Fo 不會被控制類型改寫，改回手動開關即回復原本的 Fo。
 
+**缺席係數 FA（可選，預設未設定）**：Energy 區在「在室控制類型」下方新增可選的**缺席係數 FA**（Absence factor FA）輸入欄，範圍 0–1，預設留空（未設定）。只有設定了 FA 時，FA 才會寫入 `scene.energy`（`absenceFactor`）；沒有 FA 的舊專案載入後行為與數字完全不變。
+
+- **FA 未設定**：有效 Fo 的計算與上一版本完全相同（手動開關＝使用者 Fo；自動在室偵測按使用者 Fo 反推隱含 FA）。
+- **FA 已設定**：有效 Fo 直接由 FA 按所選在室控制的**簡化 EN 15193-1 附錄 E**在室依存曲線推導，並**優先於**使用者設定的 Fo：
+  - 手動開關（FOC 1.00）：FA < 0.2 時 Fo＝1；0.2 ≤ FA < 0.9 時 Fo＝1.2 − FA；FA ≥ 0.9 時 Fo＝3 ×（1 − FA）。
+  - 自動在室偵測（FOC 0.95 或 0.90）：FA < 0.2 時 Fo＝1 −（1 − FOC）× FA ÷ 0.2；0.2 ≤ FA < 0.9 時 Fo＝FOC ＋ 0.2 − FA；0.9 ≤ FA ≤ 1 時 Fo＝（7 − 10 × FOC）×（FA − 1）。
+  - FA 會限制在 0–1；FA＝0 時有效 Fo＝1，FA＝1 時有效 Fo＝0。
+  - 使用者設定的 Fo **不會被改寫**；清空 FA 即回復原本行為。
+
+例子（有效 Fo）：
+
+| FA | 手動開關 | 自動開啟／調暗或關閉（FOC 0.95） | 自動開啟／自動關閉（FOC 0.90） |
+| --- | --- | --- | --- |
+| 0.1 | 1.00 | 0.975 | 0.95 |
+| 0.4 | 0.80 | 0.75 | 0.70 |
+| 0.8 | 0.40 | 0.35 | 0.30 |
+
+本功能**不會**按房間用途自動提供 FA 表，FA 由使用者自行輸入。
+
+顯示（只在 FA 已設定時）：Energy 區的 FA 下方會顯示由 FA 推導的有效 Fo、所選控制與 FOC，並註明使用者 Fo 已保留但未使用；計算結果列的年能耗下方會顯示「有效 Fo … · 所選控制（缺席係數 FA …）」；完整 PDF 的專案摘要與房間結果章節，在室係數 Fo 之後的「在室控制」會列出「缺席係數 FA … → 有效 Fo …」。唯讀／嵌入可看到 FA 與有效 Fo，但不能修改。
+
 顯示：Energy 區的在室控制類型下方會顯示有效 Fo 與所選控制的 FOC；計算結果列的年能耗下方會顯示「Fo … · 手動開關」，自動在室偵測時顯示「有效 Fo … · 所選控制（使用者 Fo …）」。完整 PDF 的專案摘要與房間結果章節，在室係數 Fo 會列出有效 Fo，並在其後列出「在室控制」（自動在室偵測時附 FOC，以及使用者 Fo → 有效 Fo）。唯讀／嵌入可看到在室控制類型與有效 Fo，但不能修改。
 
 **Occupancy control type (default: manual on/off):** below "Occupancy / absence factor Fo", the Energy section now has an **Occupancy control type** list with three choices:
@@ -779,6 +800,27 @@ Display: when Wp is greater than 0, the storey total likewise includes that stor
 Derivation (**simplified EN 15193-1 Annex E style**, not a full standard table): the user-set Fo is read as the occupancy factor under **manual on/off**. For manual on/off the occupancy factor relates to the absence factor FA as follows: Fo = 1 for FA < 0.2; Fo = 1.2 − FA for 0.2 ≤ FA < 0.9; Fo = 3 × (1 − FA) for FA ≥ 0.9. When the user-set Fo is below 1, this relation gives the implied FA, which is then put into the curve of the chosen automatic control: Fo = 1 − (1 − FOC) × FA ÷ 0.2 for FA < 0.2; Fo = FOC + 0.2 − FA for 0.2 ≤ FA < 0.9; Fo = (7 − 10 × FOC) × (FA − 1) for FA ≥ 0.9. The short forms in the table are the result. **When the user-set Fo is 1.0**, the user's value indicates no absence, so automatic presence detection **does not invent a saving** and the effective Fo stays 1.0; to represent absence, set Fo below 1. This feature does **not** apply absence factors by room use, and it does not check sensor coverage, switch-off delay, or control-group size. The FOC values are those of EN 15193-1 Annex E: 0.95 for auto on / dimmed or off, 0.90 for auto on / auto off.
 
 Annual lighting energy and simplified LENI use the **effective Fo** (including the day/night split calculation). Parasitic / standby energy is not affected by Fo or the occupancy control type. The occupancy control type is stored in `scene.energy` (`occupancyControlType`) and is kept after save and reopen; a missing or unrecognised value is treated as manual on/off. The user-set Fo is never overwritten by the control type, so switching back to manual on/off restores the original Fo.
+
+**Absence factor FA (optional, default not set):** below "Occupancy control type", the Energy section has an optional **Absence factor FA** (缺席係數 FA) input, range 0–1, empty by default (not set). FA is stored in `scene.energy` (`absenceFactor`) only when it is set; older projects without FA load with exactly the same behaviour and numbers.
+
+- **FA not set:** the effective Fo is calculated exactly as in the previous version (manual on/off = user Fo; automatic presence detection derives the implied FA from the user Fo).
+- **FA set:** the effective Fo is taken directly from FA using the **simplified EN 15193-1 Annex E** occupancy dependency curve of the selected occupancy control, and it **takes precedence** over the user-set Fo:
+  - Manual on/off (FOC 1.00): Fo = 1 for FA < 0.2; Fo = 1.2 − FA for 0.2 ≤ FA < 0.9; Fo = 3 × (1 − FA) for FA ≥ 0.9.
+  - Automatic presence detection (FOC 0.95 or 0.90): Fo = 1 − (1 − FOC) × FA ÷ 0.2 for FA < 0.2; Fo = FOC + 0.2 − FA for 0.2 ≤ FA < 0.9; Fo = (7 − 10 × FOC) × (FA − 1) for 0.9 ≤ FA ≤ 1.
+  - FA is clamped to 0–1; FA = 0 gives effective Fo 1, FA = 1 gives effective Fo 0.
+  - The user-set Fo is **not overwritten**; clearing FA returns to the previous behaviour.
+
+Examples (effective Fo):
+
+| FA | Manual on/off | Auto on / dimmed or off (FOC 0.95) | Auto on / auto off (FOC 0.90) |
+| --- | --- | --- | --- |
+| 0.1 | 1.00 | 0.975 | 0.95 |
+| 0.4 | 0.80 | 0.75 | 0.70 |
+| 0.8 | 0.40 | 0.35 | 0.30 |
+
+This feature does **not** provide an FA table by room use; the user enters FA.
+
+Display (only when FA is set): below FA, the Energy section shows the effective Fo derived from FA, the chosen control and its FOC, and notes that the user Fo is kept but not used. Under annual energy, the results strip shows "Effective Fo … · chosen control (absence factor FA …)". In the Full PDF project-summary and room-results chapters, "Occupancy control" after the occupancy factor Fo lists "absence factor FA … → effective Fo …". View-only / embed can see FA and the effective Fo but cannot change them.
 
 Display: below the occupancy control type, the Energy section shows the effective Fo and the FOC of the chosen control. Under annual energy, the results strip shows "Fo … · Manual on/off", or with automatic presence detection "Effective Fo … · chosen control (user Fo …)". In the Full PDF project-summary and room-results chapters, the occupancy factor Fo lists the effective Fo, followed by "Occupancy control" (with the FOC and user-set Fo → effective Fo for automatic presence detection). View-only / embed can see the occupancy control type and effective Fo but cannot change them.
 

@@ -54,6 +54,9 @@ import {
   officialOccupancyControlTypeLabel,
   officialResolveOccupancyFactor,
   parseOfficialOccupancyControlType,
+  officialAbsenceFactor,
+  officialEnergyWithAbsenceFactor,
+  parseOfficialAbsenceFactorInput,
   OFFICIAL_OCCUPANCY_CONTROL_TYPES,
   OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS,
   officialConstantIlluminanceControlLabel,
@@ -510,6 +513,7 @@ import { officialPlanAssetFileUrl } from "@/lib/official-content-disposition";
 import { OfficialMaybeInput, OfficialMaybeSelect } from "@/components/editor/OfficialViewField";
 import { formatRotationDegDisplay, normalizeRotationDeg } from "@/lib/fixture-rotation";
 import { OfficialEnergyClampInput } from "@/components/editor/OfficialEnergyClampInput";
+import { OfficialEnergyOptionalFactorInput } from "@/components/editor/OfficialEnergyOptionalFactorInput";
 import { officialViewSwitchReady, shouldWaitForOfficialViewSwitch } from "@/lib/official-view-switch";
 import { falseColorScalesEqual, shouldApplyViewFalseColorScale } from "@/lib/false-color-scale-commit";
 import { HelpTip } from "@/components/HelpTip";
@@ -8087,11 +8091,43 @@ export function BuildingEditor({
                     </option>
                   ))}
                 </select>
+                <label className="label" htmlFor="officialAbsenceFactor">
+                  {tx("Absence factor FA (optional) / 缺席係數 FA（可選）")}
+                </label>
+                <OfficialEnergyOptionalFactorInput
+                  readOnly={readOnly}
+                  id="officialAbsenceFactor"
+                  className="input"
+                  step={0.01}
+                  min={0}
+                  max={1}
+                  inputMode="decimal"
+                  placeholder={tx("Not set / 未設定")}
+                  value={officialAbsenceFactor(energySettings)}
+                  parse={(raw) => parseOfficialAbsenceFactorInput(raw)}
+                  onCommit={(absenceFactor) => {
+                    patchScene((s) => ({
+                      ...s,
+                      energy: officialEnergyWithAbsenceFactor(
+                        officialEnergyOf(s),
+                        absenceFactor
+                      ),
+                    }));
+                  }}
+                  data-energy-absence-factor=""
+                />
                 <p className="text-[10px] text-[var(--muted)]" data-energy-fo-effective="">
                   {(() => {
                     const occ = officialResolveOccupancyFactor(energySettings);
                     const eff = occ.effectiveOccupancyFactor.toFixed(2);
                     const user = occ.userOccupancyFactor.toFixed(2);
+                    if (occ.absenceFactor != null) {
+                      const fa = occ.absenceFactor.toFixed(2);
+                      const foc = officialOccupancyControlFactor(occ.occupancyControlType).toFixed(2);
+                      return tx(
+                        `Effective Fo ${eff} from absence factor FA ${fa} (${tx(officialOccupancyControlTypeLabel(occ.occupancyControlType))}, FOC ${foc}; simplified EN 15193-1 Annex E curve). User-set Fo ${user} is kept but not used while FA is set. Clear FA to return to the previous behaviour. / 有效 Fo ${eff} 由缺席係數 FA ${fa} 推導（${tx(officialOccupancyControlTypeLabel(occ.occupancyControlType))}，FOC ${foc}；簡化 EN 15193-1 附錄 E 曲線）。使用者 Fo ${user} 會保留，但設定 FA 期間不會使用。清空 FA 即回復原本行為。`
+                      );
+                    }
                     if (!occ.automatic) {
                       return tx(
                         `Effective Fo ${eff} = user-set Fo (manual on/off, default). Automatic presence detection: FOC 0.95 auto on / dimmed or off, FOC 0.90 auto on / auto off. / 有效 Fo ${eff}＝使用者 Fo（手動開關，預設）。自動在室偵測：自動開啟／調暗或關閉 FOC 0.95，自動開啟／自動關閉 FOC 0.90。`

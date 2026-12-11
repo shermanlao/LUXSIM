@@ -265,6 +265,11 @@ export type OfficialOccupancyFactorResolution = {
   impliedAbsenceFactor: number | null;
   /** True when an automatic presence-detection control is selected. */
   automatic: boolean;
+  /**
+   * User-set absence factor FA (0–1) when scene.energy stores one; null when not set.
+   * When set, the effective Fo is derived from this FA.
+   */
+  absenceFactor: number | null;
 };
 
 /**
@@ -287,6 +292,58 @@ function impliedAbsenceFromManualFo(foManual: number): number {
   return 1 - foManual / 3;
 }
 
+export type OfficialOccupancyFactorSettings = Pick<
+  OfficialEnergySettings,
+  "occupancyFactor" | "occupancyControlType" | "absenceFactor"
+>;
+
+/**
+ * Optional stored absence factor FA (0–1), or null when not set.
+ * Missing, null, blank, or non-numeric values mean "not set" (behaviour unchanged).
+ * Numeric values are clamped to 0–1.
+ */
+export function officialAbsenceFactor(
+  settings: Pick<OfficialEnergySettings, "absenceFactor"> | null | undefined
+): number | null {
+  const raw = settings?.absenceFactor as unknown;
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "string" && raw.trim() === "") return null;
+  if (typeof raw !== "number" && typeof raw !== "string") return null;
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(MAX_ENERGY_FACTOR, Math.max(MIN_ENERGY_FACTOR, n));
+}
+
+/**
+ * Optional FA field parse for the editor: blank / in-progress sign → null (not set,
+ * clears the stored FA); typed negatives → 0; otherwise clamp to 0–1.
+ * Non-numeric text → null (not set).
+ */
+export function parseOfficialAbsenceFactorInput(raw: unknown): number | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (trimmed === "" || trimmed === "-" || trimmed === "+") return null;
+    if (/^-/.test(trimmed)) return MIN_ENERGY_FACTOR;
+    if (!Number.isFinite(Number(trimmed))) return null;
+  }
+  if (typeof raw === "number" && Number.isFinite(raw) && raw < 0) return MIN_ENERGY_FACTOR;
+  return officialAbsenceFactor({ absenceFactor: raw as number });
+}
+
+/** Store an optional FA (clamped 0–1), or remove it when null (back to the FA-not-set behaviour). */
+export function officialEnergyWithAbsenceFactor(
+  settings: OfficialEnergySettings,
+  absenceFactor: number | null
+): OfficialEnergySettings {
+  const energy = officialNormalizeEnergySettings(settings);
+  const { absenceFactor: _old, ...rest } = energy;
+  void _old;
+  const next = absenceFactor == null ? null : officialAbsenceFactor({ absenceFactor });
+  if (next == null) return rest;
+  return { ...rest, absenceFactor: next };
+}
+
 /**
  * Effective occupancy factor Fo from the user-set Fo and the occupancy control type.
  * - Manual on/off (default): effective Fo = user-set Fo exactly.
@@ -301,13 +358,37 @@ function impliedAbsenceFromManualFo(foManual: number): number {
  *   With FOC 0.90 (auto on / auto off): user Fo − 0.10, or × 0.6667.
  * Simplified; not the full EN 15193 occupancy model (no room-type FA table, no
  * sensor coverage / hold-time / control-group checks).
+ *
+ * Optional absence factor FA (scene.energy.absenceFactor): when set, the effective
+ * Fo is taken directly from the same simplified Annex E curve for the selected
+ * occupancy control (manual on/off included), for every control type. The user-set
+ * Fo is kept but not used for the effective Fo. FA 0 → Fo 1; FA 1 → Fo 0.
+ * When FA is not set, the behaviour above is unchanged.
  */
 export function officialResolveOccupancyFactor(
-  settings: Pick<OfficialEnergySettings, "occupancyFactor" | "occupancyControlType"> | null | undefined
+  settings: OfficialOccupancyFactorSettings | null | undefined
 ): OfficialOccupancyFactorResolution {
   const userFo = clampOfficialEnergyFactor(settings?.occupancyFactor, DEFAULT_OCCUPANCY_FACTOR);
   const type = parseOfficialOccupancyControlType(settings?.occupancyControlType);
   const foc = officialOccupancyControlFactor(type);
+  const absenceFactor = officialAbsenceFactor(settings);
+  if (absenceFactor != null) {
+    // Optional FA set: it takes precedence over the user-set Fo for every control type,
+    // including manual on/off (the user Fo itself is kept unchanged in scene.energy).
+    const fromFa = Math.max(
+      0,
+      Math.min(1, Math.round(annexEOccupancyFactor(foc, absenceFactor) * 1e6) / 1e6)
+    );
+    return {
+      effectiveOccupancyFactor: fromFa,
+      userOccupancyFactor: userFo,
+      occupancyControlType: type,
+      occupancyControlFactor: foc,
+      impliedAbsenceFactor: null,
+      automatic: type !== "manual-on-off",
+      absenceFactor,
+    };
+  }
   if (type === "manual-on-off") {
     return {
       effectiveOccupancyFactor: userFo,
@@ -316,6 +397,7 @@ export function officialResolveOccupancyFactor(
       occupancyControlFactor: foc,
       impliedAbsenceFactor: null,
       automatic: false,
+      absenceFactor: null,
     };
   }
   if (userFo >= 1) {
@@ -326,6 +408,7 @@ export function officialResolveOccupancyFactor(
       occupancyControlFactor: foc,
       impliedAbsenceFactor: null,
       automatic: true,
+      absenceFactor: null,
     };
   }
   const fa = impliedAbsenceFromManualFo(userFo);
@@ -340,6 +423,7 @@ export function officialResolveOccupancyFactor(
     occupancyControlFactor: foc,
     impliedAbsenceFactor: fa,
     automatic: true,
+    absenceFactor: null,
   };
 }
 
@@ -366,7 +450,7 @@ function formatFoNumber(v: number): string {
  * "Automatic presence detection: auto on / auto off (FOC 0.90); user-set Fo 0.80 → effective Fo 0.70 (simplified)".
  */
 export function officialOccupancyControlReportText(
-  settings: Pick<OfficialEnergySettings, "occupancyFactor" | "occupancyControlType"> | null | undefined,
+  settings: OfficialOccupancyFactorSettings | null | undefined,
   lang: ReportLang | undefined
 ): string {
   const r = officialResolveOccupancyFactor(settings);
@@ -374,6 +458,15 @@ export function officialOccupancyControlReportText(
     lang === "zh"
       ? officialOccupancyControlTypeLabelZh(r.occupancyControlType)
       : officialOccupancyControlTypeLabelEn(r.occupancyControlType);
+  if (r.absenceFactor != null) {
+    const foc = `FOC ${r.occupancyControlFactor.toFixed(2)}`;
+    const fa = formatFoNumber(r.absenceFactor);
+    const eff = formatFoNumber(r.effectiveOccupancyFactor);
+    const user = formatFoNumber(r.userOccupancyFactor);
+    return lang === "zh"
+      ? `${label}（${foc}）；缺席係數 FA ${fa} → 有效 Fo ${eff}（簡化 EN 15193-1 附錄 E 曲線）；使用者 Fo ${user} 已保留，未用於有效 Fo`
+      : `${label} (${foc}); absence factor FA ${fa} → effective Fo ${eff} (simplified EN 15193-1 Annex E curve); user-set Fo ${user} kept, not used for the effective Fo`;
+  }
   if (!r.automatic) return label;
   const foc = `FOC ${r.occupancyControlFactor.toFixed(2)}`;
   const user = formatFoNumber(r.userOccupancyFactor);
@@ -941,6 +1034,8 @@ export function officialNormalizeEnergySettings(raw: unknown): OfficialEnergySet
       rec.constantIlluminanceControl
     ),
   };
+  const absenceFactor = officialAbsenceFactor(rec);
+  if (absenceFactor != null) out.absenceFactor = absenceFactor;
   const split = storedHoursSplit(rec, out.annualOperatingHours);
   if (!split) return out;
   return {
