@@ -684,27 +684,56 @@ class ReportPdfBuilder {
       this.font("normal", TYPE.table);
       return top + headH;
     };
+    this.font("normal", TYPE.table);
     const headProbe = cols.map((col) => officialTableCellLines(this.doc, col.label, col.w - 3));
     const headH = officialTableRowHeight(Math.max(...headProbe.map((line) => line.length)));
-    // Reserve header + first data row so an orphan header is not left on the previous page.
-    this.font("normal", TYPE.table);
-    const firstRowH =
-      rows.length > 0
-        ? officialTableRowHeight(
-            Math.max(
-              ...rows[0]!.map((value, i) => officialTableCellLines(this.doc, value, cols[i]!.w - 3).length)
-            )
-          )
-        : 0;
-    y = this.ensureY(y, headH + firstRowH + 2, sectionTitle, contextLine);
+    const rowHeights = rows.map((row) =>
+      officialTableRowHeight(
+        Math.max(
+          ...row.map((value, i) => officialTableCellLines(this.doc, value, cols[i]!.w - 3).length),
+          1
+        )
+      )
+    );
+    const bodyH = rowHeights.reduce((sum, h) => sum + h, 0);
+    const tableH = headH + bodyH;
+    // Prefer keeping a small table on one page: move the whole table when it
+    // fits on a fresh page but not in the remaining space.
+    const maxKeep = Math.max(headH + (rowHeights[0] ?? 0) + 2, this.footerY() - 14 - 40);
+    if (tableH + 2 <= maxKeep) {
+      y = this.ensureY(y, tableH + 2, sectionTitle, contextLine);
+    } else {
+      // Long table: keep header with at least two data rows when possible so a
+      // header + single row is not left alone at the bottom of a page.
+      const keepRows = Math.min(2, rows.length);
+      const keepH =
+        headH + rowHeights.slice(0, keepRows).reduce((sum, h) => sum + h, 0);
+      y = this.ensureY(y, keepH + 2, sectionTitle, contextLine);
+    }
     y = paintHead(y);
+    const limit = () => this.footerY() - 14;
     rows.forEach((row, idx) => {
       this.font("normal", TYPE.table);
       const wrapped = row.map((value, i) => officialTableCellLines(this.doc, value, cols[i]!.w - 3));
-      const needed = officialTableRowHeight(Math.max(...wrapped.map((lines) => lines.length)));
+      const needed = rowHeights[idx]!;
       const before = y;
-      // Later rows: if the row alone does not fit, move page and repaint the header.
-      y = this.ensureY(y, needed + 2, sectionTitle, contextLine);
+      // Widow control: never leave only the final row for the next page.
+      let needNow = needed + 2;
+      if (idx < rows.length - 1) {
+        const heightFromHere = rowHeights.slice(idx).reduce((sum, h) => sum + h, 0);
+        const heightWithoutLast = rowHeights.slice(idx, -1).reduce((sum, h) => sum + h, 0);
+        if (y + heightWithoutLast + 2 <= limit() && y + heightFromHere + 2 > limit()) {
+          needNow = heightFromHere + headH + 4;
+        }
+      }
+      // Later rows: if the row (or remaining block) does not fit, move page and
+      // repaint the header. Prefer taking at least two remaining rows onto the
+      // continued page when they fit there together.
+      if (idx < rows.length && y + needNow > limit() && rows.length - idx >= 2) {
+        const twoH = rowHeights[idx]! + (rowHeights[idx + 1] ?? 0);
+        needNow = Math.max(needNow, headH + twoH + 4);
+      }
+      y = this.ensureY(y, needNow, sectionTitle, contextLine);
       if (y !== before) y = paintHead(y);
       if (idx % 2 === 0) {
         setReportRgb(this.doc, "fill", TABLE_ALT);
@@ -1223,63 +1252,95 @@ class ReportPdfBuilder {
         const tableRows = table.rows.map((row) =>
           reportRoomEnergyTableCellValues(lang, row, table.includeParasitic)
         );
-        // Keep heading with the start of the table (header + first data row).
+        // Prefer keeping heading + whole table + footnotes on one page when they fit.
         this.font("normal", TYPE.table);
         const headProbe = cols.map((col) => officialTableCellLines(this.doc, col.label, col.w - 3));
         const headH = officialTableRowHeight(Math.max(...headProbe.map((line) => line.length)));
-        const firstH =
-          tableRows.length > 0
-            ? officialTableRowHeight(
-                Math.max(
-                  ...tableRows[0]!.map((value, i) =>
-                    officialTableCellLines(this.doc, value, cols[i]!.w - 3).length
-                  )
-                )
-              )
-            : 0;
-        y = this.ensureY(y, 8 + headH + firstH + 4, this.chrome("projectSummary"));
+        const rowHeights = tableRows.map((row) =>
+          officialTableRowHeight(
+            Math.max(
+              ...row.map((value, i) =>
+                officialTableCellLines(this.doc, value, cols[i]!.w - 3).length
+              ),
+              1
+            )
+          )
+        );
+        const tableBodyH = headH + rowHeights.reduce((sum, h) => sum + h, 0);
+        let notesH = 0;
+        const hoursNote = table.hasRoomHoursMark
+          ? reportRoomEnergyTableHoursFootnote(lang)
+          : null;
+        const splitNote = table.hasRoomHoursSplitMark
+          ? reportRoomEnergyTableHoursSplitFootnote(lang, table.rows)
+          : null;
+        const parasiticNote = table.hasRoomParasiticPowerMark
+          ? reportRoomEnergyTableParasiticFootnote(lang, table.rows)
+          : null;
+        this.font("normal", TYPE.caption);
+        if (hoursNote) notesH += 7;
+        const splitNoteLines = splitNote
+          ? (this.doc.splitTextToSize(splitNote, this.contentWidth()) as string[])
+          : [];
+        if (splitNote) notesH += 3 + 4 * splitNoteLines.length;
+        const parasiticNoteLines = parasiticNote
+          ? (this.doc.splitTextToSize(parasiticNote, this.contentWidth()) as string[])
+          : [];
+        if (parasiticNote) notesH += 3 + 4 * parasiticNoteLines.length;
+        this.font("normal", TYPE.table);
+        const headingH = 8;
+        const blockH = headingH + tableBodyH + notesH;
+        const maxKeep = Math.max(
+          headingH + headH + (rowHeights[0] ?? 0) + 4,
+          this.footerY() - 14 - 40
+        );
+        if (blockH + 4 <= maxKeep) {
+          y = this.ensureY(y, blockH + 4, this.chrome("projectSummary"));
+        } else {
+          y = this.ensureY(
+            y,
+            headingH + headH + (rowHeights[0] ?? 0) + (rowHeights[1] ?? 0) + 4,
+            this.chrome("projectSummary")
+          );
+        }
         this.font("bold", TYPE.body);
         setReportRgb(this.doc, "text", INK);
         this.doc.text(heading, MARGIN, y);
         this.font("normal", TYPE.body);
         y += 8;
         y = this.drawOfficialTable(y, cols, tableRows, this.chrome("projectSummary"));
-        if (table.hasRoomHoursMark) {
+        if (hoursNote) {
           y = this.ensureY(y, 8, this.chrome("projectSummary"));
           this.font("normal", TYPE.caption);
           setReportRgb(this.doc, "text", MUTED);
-          this.doc.text(reportRoomEnergyTableHoursFootnote(lang), MARGIN, y + 2);
+          this.doc.text(hoursNote, MARGIN, y + 2);
           setReportRgb(this.doc, "text", INK);
           this.font("normal", TYPE.body);
           y += 7;
         }
-        if (table.hasRoomHoursSplitMark) {
-          y = this.ensureY(y, 8, this.chrome("projectSummary"));
+        if (splitNote) {
+          y = this.ensureY(y, 3 + 4 * Math.max(splitNoteLines.length, 1), this.chrome("projectSummary"));
           this.font("normal", TYPE.caption);
           setReportRgb(this.doc, "text", MUTED);
-          const note = reportRoomEnergyTableHoursSplitFootnote(lang, table.rows);
-          const noteLines = this.doc.splitTextToSize(note, this.contentWidth()) as string[];
-          this.doc.text(noteLines, MARGIN, y + 2);
+          this.doc.text(splitNoteLines, MARGIN, y + 2);
           setReportRgb(this.doc, "text", INK);
           this.font("normal", TYPE.body);
-          y += 3 + 4 * noteLines.length;
+          y += 3 + 4 * splitNoteLines.length;
         }
-        if (table.hasRoomParasiticPowerMark) {
-          y = this.ensureY(y, 8, this.chrome("projectSummary"));
+        if (parasiticNote) {
+          y = this.ensureY(
+            y,
+            3 + 4 * Math.max(parasiticNoteLines.length, 1),
+            this.chrome("projectSummary")
+          );
           this.font("normal", TYPE.caption);
           setReportRgb(this.doc, "text", MUTED);
-          const note = reportRoomEnergyTableParasiticFootnote(lang, table.rows);
-          const noteLines = this.doc.splitTextToSize(note, this.contentWidth()) as string[];
-          this.doc.text(noteLines, MARGIN, y + 2);
+          this.doc.text(parasiticNoteLines, MARGIN, y + 2);
           setReportRgb(this.doc, "text", INK);
           this.font("normal", TYPE.body);
-          y += 3 + 4 * noteLines.length;
+          y += 3 + 4 * parasiticNoteLines.length;
         }
-        if (
-          !table.hasRoomHoursMark &&
-          !table.hasRoomHoursSplitMark &&
-          !table.hasRoomParasiticPowerMark
-        ) {
+        if (!hoursNote && !splitNote && !parasiticNote) {
           y += 4;
         }
       }
