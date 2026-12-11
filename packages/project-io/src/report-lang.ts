@@ -783,6 +783,17 @@ export function reportChromeCjkText(): string {
     "房間日光控制類型",
     "房間年運行時數",
     "房間 Fd",
+    // Per-room day/night split report lines and room energy table ‡ footnote.
+    "tD 1500 h/a · tN 1000 h/a（房間分配；tD＋tN＝2500 h/a；專案分配 tD 2250／tN 250 不適用於本房間）",
+    "部分房間使用房間日間／夜間分配（見各房間結果）",
+    "‡ 房間日間／夜間時數（房間分配）：B tD 1500 h · tN 1000 h",
+    "房間日間運行時數",
+    "房間夜間運行時數",
+    "房間分配",
+    "專案日間比例",
+    "tD／tN 按房間不同",
+    "日間／夜間時數",
+    "分 配 適 部 見 各 ‡ 晝 夜 比例",
     // Per-room parasitic Pci / Pem report lines and room energy table footnote.
     "控制待機功率 Pci／應急照明充電功率 Pem：按房間不同（見各房間結果；專案 Pci 1.00 W/m² · Pem 1.00 W/m²）",
     "控制待機功率 Pci：1.00 W/m² · 應急照明充電功率 Pem：1.00 W/m²（各房間相同；部分房間使用房間 Pci／Pem）",

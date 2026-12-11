@@ -16,6 +16,9 @@ import {
   officialRoomConstantIlluminanceControl,
   officialRoomHasParasiticPowerOverride,
   officialEnergySettingsForRoomParasitic,
+  officialRoomHasHoursSplitOverride,
+  officialRoomAppliedHoursSplit,
+  formatOfficialHoursSplit,
   type OfficialLightingEnergyMetrics,
 } from "./official-energy";
 import { enrichSummaryWithPolygonArea } from "./report-model";
@@ -29,6 +32,12 @@ export type OfficialRoomEnergyTableRow = {
   annualOperatingHours: number;
   /** True when the room stores its own annual operating hours. */
   roomHours: boolean;
+  /** True when the room stores its own day/night split and the split is in use. */
+  roomHoursSplit?: boolean;
+  /** Room tD (h/a) when roomHoursSplit; for the ‡ footnote. */
+  daytimeOperatingHours?: number | null;
+  /** Room tN (h/a) when roomHoursSplit; for the ‡ footnote. */
+  nighttimeOperatingHours?: number | null;
   occupancyFactor: number;
   constantIlluminanceFactor: number;
   daylightDependencyFactor: number;
@@ -53,6 +62,8 @@ export type OfficialStoreyRoomEnergyTable = {
   hasRoomHoursMark: boolean;
   /** Any room row stores a room Pci / Pem (for the † footnote). */
   hasRoomParasiticPowerMark?: boolean;
+  /** Any room row stores a room day/night split (for the ‡ footnote). */
+  hasRoomHoursSplitMark?: boolean;
 };
 
 function factorText(v: number): string {
@@ -77,9 +88,16 @@ function leniText(v: number | null): string {
   return v.toFixed(2);
 }
 
-function hoursCell(hours: number, roomHours: boolean): string {
+function hoursCell(
+  hours: number,
+  roomHours: boolean,
+  roomHoursSplit: boolean
+): string {
   const h = formatOfficialOperatingHours(hours);
-  return roomHours ? `${h}*` : h;
+  let out = h;
+  if (roomHours) out += "*";
+  if (roomHoursSplit) out += "‡";
+  return out;
 }
 
 /** Bilingual heading above each storey room-energy table. */
@@ -97,6 +115,25 @@ export function reportRoomEnergyTableHoursFootnote(lang: ReportLang | undefined)
     lang,
     "* Room annual operating hours",
     "* 房間年運行時數"
+  );
+}
+
+/** Footnote when any room hours cell is marked with ‡ for a room day/night split. */
+export function reportRoomEnergyTableHoursSplitFootnote(
+  lang: ReportLang | undefined,
+  rows: OfficialRoomEnergyTableRow[]
+): string {
+  const parts = rows
+    .filter((r) => !r.isTotal && r.roomHoursSplit)
+    .map((r) => {
+      const name = r.roomName.trim() || reportText(lang, "Room", "房間");
+      return `${name} ${formatOfficialHoursSplit(r.daytimeOperatingHours ?? 0, r.nighttimeOperatingHours ?? 0)}`;
+    });
+  const list = parts.join(lang === "zh" ? "；" : "; ");
+  return reportText(
+    lang,
+    `‡ Room daytime / nighttime hours (room split): ${list}`,
+    `‡ 房間日間／夜間時數（房間分配）：${list}`
   );
 }
 
@@ -182,7 +219,7 @@ export function reportRoomEnergyTableCellValues(
     : row.roomName.trim() || reportText(lang, "Room", "房間");
   const hours = row.isTotal
     ? "—"
-    : hoursCell(row.annualOperatingHours, row.roomHours);
+    : hoursCell(row.annualOperatingHours, row.roomHours, !!row.roomHoursSplit);
   const fo = row.isTotal ? "—" : factorText(row.occupancyFactor);
   const fc = row.isTotal ? "—" : factorText(row.constantIlluminanceFactor);
   const fd = row.isTotal ? "—" : factorText(row.daylightDependencyFactor);
@@ -222,6 +259,9 @@ function roomEnergyMetricsForTable(
     scene.ui?.lightingStandard
   );
   const roomHours = officialRoomAnnualOperatingHours(room) != null;
+  const appliedSplit = officialRoomAppliedHoursSplit(energySettings, room);
+  const roomHoursSplit =
+    officialRoomHasHoursSplitOverride(room) && appliedSplit?.source === "room";
   const energy = officialLightingEnergyMetricsForSettings(
     summary.totalWatts,
     summary.areaM2,
@@ -246,6 +286,13 @@ function roomEnergyMetricsForTable(
     installedPowerW: summary.totalWatts,
     annualOperatingHours: energy.annualOperatingHours,
     roomHours,
+    ...(roomHoursSplit && appliedSplit
+      ? {
+          roomHoursSplit: true,
+          daytimeOperatingHours: appliedSplit.daytimeOperatingHours,
+          nighttimeOperatingHours: appliedSplit.nighttimeOperatingHours,
+        }
+      : {}),
     occupancyFactor: energy.occupancyFactor,
     constantIlluminanceFactor: energy.constantIlluminanceFactor,
     daylightDependencyFactor: energy.daylightDependencyFactor,
@@ -292,6 +339,7 @@ export function buildOfficialStoreyRoomEnergyTables(
     if (!roomRows.length) continue;
 
     const hasRoomParasiticPowerMark = roomRows.some((r) => r.roomParasiticPower);
+    const hasRoomHoursSplitMark = roomRows.some((r) => r.roomHoursSplit);
     const includeParasitic =
       roomRows.some((r) => r.parasiticEnergyKwh != null && r.parasiticEnergyKwh > 0) ||
       hasRoomParasiticPowerMark;
@@ -345,6 +393,7 @@ export function buildOfficialStoreyRoomEnergyTables(
       rows: [...roomRows, totalRow],
       hasRoomHoursMark: roomRows.some((r) => r.roomHours),
       hasRoomParasiticPowerMark,
+      hasRoomHoursSplitMark,
     });
   }
   return tables;

@@ -20,6 +20,10 @@ import {
   officialRoomParasiticPowerReportLines,
   officialParasiticPowerScopeReportLines,
   officialRoomOperatingHoursReportText,
+  officialRoomHasHoursSplitOverride,
+  officialRoomsHaveHoursSplitOverride,
+  officialRoomHoursSplitReportText,
+  officialHoursSplitScopeReportNote,
   officialOperatingHoursScopeReportText,
   officialOperatingHoursScopeSummary,
   officialEnergySettingsForRoomHours,
@@ -138,6 +142,7 @@ import { attachReportTextLog } from "./report-text-log";
 import {
   buildOfficialStoreyRoomEnergyTables,
   reportRoomEnergyTableParasiticFootnote,
+  reportRoomEnergyTableHoursSplitFootnote,
   reportRoomEnergyProjectTotalLine,
   reportRoomEnergyTableCellValues,
   reportRoomEnergyTableColumns,
@@ -358,6 +363,18 @@ function officialScopeOperatingHoursLineText(
   return `${formatReportOperatingHours(shared)}${splitText ? ` · ${splitText}` : ""}${
     note ? ` · ${note}` : ""
   }`;
+}
+
+/** Project scope split text; notes rooms that store their own day/night split. */
+function reportScopeHoursSplitText(
+  settings: ReturnType<typeof officialEnergyOf>,
+  rooms: Parameters<typeof officialRoomsHaveHoursSplitOverride>[0],
+  lang: ReportLang | undefined
+): string | undefined {
+  const base = reportHoursSplitText(settings);
+  if (!base) return base;
+  const note = officialHoursSplitScopeReportNote(settings, rooms, lang);
+  return note ? `${base} · ${note}` : base;
 }
 
 function reportHoursSplitText(settings: ReturnType<typeof officialEnergyOf>): string | undefined {
@@ -965,7 +982,9 @@ class ReportPdfBuilder {
       ),
       annualOperatingHours: (() => {
         if (officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms)) {
-          return officialScopeOperatingHoursLineText(energySettings, scene.rooms, lang);
+          const text = officialScopeOperatingHoursLineText(energySettings, scene.rooms, lang);
+          const note = officialHoursSplitScopeReportNote(energySettings, scene.rooms, lang);
+          return note ? `${text} · ${note}` : text;
         }
         return formatReportOperatingHours(energy.annualOperatingHours);
       })(),
@@ -998,7 +1017,7 @@ class ReportPdfBuilder {
       })(),
       hoursSplit: officialRoomsHaveAnnualOperatingHoursOverride(scene.rooms)
         ? undefined
-        : reportHoursSplitText(energySettings),
+        : reportScopeHoursSplitText(energySettings, scene.rooms, lang),
       daylightControlType: energySettings.automaticDaylightDimming
         ? officialDaylightControlTypeScopeReportText(energySettings, scene.rooms, lang)
         : undefined,
@@ -1094,9 +1113,23 @@ class ReportPdfBuilder {
             : [],
           operatingHoursLines: (() => {
             const storeyRooms = scene.rooms.filter((room) => room.storeyId === storey.id);
-            if (!officialRoomsHaveAnnualOperatingHoursOverride(storeyRooms)) return [];
+            const splitNote = officialHoursSplitScopeReportNote(energySettings, storeyRooms, lang);
+            if (!officialRoomsHaveAnnualOperatingHoursOverride(storeyRooms)) {
+              if (!splitNote) return [];
+              const split = officialOperatingHoursSplit(energySettings);
+              const base = `tD ${formatOfficialOperatingHours(split.daytimeOperatingHours)} h/a · tN ${formatOfficialOperatingHours(split.nighttimeOperatingHours)} h/a`;
+              return [
+                lang === "zh"
+                  ? `日間／夜間時數：${base} · ${splitNote}`
+                  : `Daytime / nighttime hours: ${base} · ${splitNote}`,
+              ];
+            }
             const text = officialScopeOperatingHoursLineText(energySettings, storeyRooms, lang);
-            return [lang === "zh" ? `年運行時數：${text}` : `Annual operating hours: ${text}`];
+            return [
+              lang === "zh"
+                ? `年運行時數：${text}${splitNote ? ` · ${splitNote}` : ""}`
+                : `Annual operating hours: ${text}${splitNote ? ` · ${splitNote}` : ""}`,
+            ];
           })(),
           daylightControlTypeLines: (() => {
             const storeyRooms = scene.rooms.filter((room) => room.storeyId === storey.id);
@@ -1220,6 +1253,17 @@ class ReportPdfBuilder {
           this.font("normal", TYPE.body);
           y += 7;
         }
+        if (table.hasRoomHoursSplitMark) {
+          y = this.ensureY(y, 8, this.chrome("projectSummary"));
+          this.font("normal", TYPE.caption);
+          setReportRgb(this.doc, "text", MUTED);
+          const note = reportRoomEnergyTableHoursSplitFootnote(lang, table.rows);
+          const noteLines = this.doc.splitTextToSize(note, this.contentWidth()) as string[];
+          this.doc.text(noteLines, MARGIN, y + 2);
+          setReportRgb(this.doc, "text", INK);
+          this.font("normal", TYPE.body);
+          y += 3 + 4 * noteLines.length;
+        }
         if (table.hasRoomParasiticPowerMark) {
           y = this.ensureY(y, 8, this.chrome("projectSummary"));
           this.font("normal", TYPE.caption);
@@ -1231,7 +1275,11 @@ class ReportPdfBuilder {
           this.font("normal", TYPE.body);
           y += 3 + 4 * noteLines.length;
         }
-        if (!table.hasRoomHoursMark && !table.hasRoomParasiticPowerMark) {
+        if (
+          !table.hasRoomHoursMark &&
+          !table.hasRoomHoursSplitMark &&
+          !table.hasRoomParasiticPowerMark
+        ) {
           y += 4;
         }
       }
@@ -1945,9 +1993,10 @@ class ReportPdfBuilder {
             return t || undefined;
           })(),
           hoursSplit:
-            officialRoomAnnualOperatingHours(room) != null
+            officialRoomHoursSplitReportText(energySettings, room, lang) ??
+            (officialRoomAnnualOperatingHours(room) != null
               ? reportHoursSplitText(officialEnergySettingsForRoomHours(energySettings, room))
-              : reportHoursSplitText(energySettings),
+              : reportHoursSplitText(energySettings)),
           daylightControlType: energySettings.automaticDaylightDimming
             ? officialDaylightControlTypeRoomReportText(energySettings, room, lang)
             : undefined,

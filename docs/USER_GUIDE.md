@@ -832,6 +832,19 @@ Display: when Wp is greater than 0, the storey total likewise includes that stor
 
 顯示：選取房間時，輸入欄下方會顯示該房間實際使用的年運行時數（有日間／夜間時附 tD／tN），以及專案年運行時數。計算結果列在房間有房間時數時，於年運行時數旁標明「房間時數」；選取樓層時，如樓層內房間時數不同，標明「按房間不同」，如各房間使用相同的房間時數，則顯示該時數並標明「房間時數」。完整 PDF 的房間結果章節會列出房間年運行時數（並註明專案時數不適用於該房）；專案摘要與樓層能源段落在有房間時數時同樣說明時數按房間不同或各房相同，並註明合計為各房間能耗之和。唯讀／嵌入可看到相同結果，房間年運行時數欄與房間 FA 欄一樣只可閱讀。
 
+
+
+**房間日間／夜間運行時數（可選，預設使用專案比例）**：選取房間時，Calculation 右側 Energy 區會在房間年運行時數下方顯示可選的**房間日間運行時數 tD**與**房間夜間運行時數 tN**輸入欄，範圍 0–8760 小時／年，預設留空（顯示「使用專案比例」）。只有輸入了房間 tD 或 tN 時，該房間才會寫入自己的日間／夜間分配（`room.energy.daytimeOperatingHours`／`nighttimeOperatingHours`）；tD＋tN＝該房間年運行時數（房間年運行時數已設定時用房間時數，否則用專案年運行時數）。修改其中一項時另一項會相應調整。清空任一欄即移除房間分配，房間回復使用專案日間比例。沒有房間日間／夜間分配的舊專案載入後完全不變。
+
+- **何時生效**：房間分配只在專案**使用日間／夜間時數分配**時才影響數字（與專案分配相同條件：開啟自動日光聯動調光，或已儲存專案 tD／tN）。分配未使用時，即使房間已儲存 tD／tN，亦不會改變該房間能耗。
+- **沒有房間分配的房間**：行為與之前完全相同；只有覆寫年運行時數的房間仍保留專案日間比例。
+- **能耗合計**：只要有任何房間設定了房間日間／夜間分配（或其他房間能源覆寫），樓層合計與專案合計就改為**各房間能耗之和**。
+- 複製樓層時，房間日間／夜間分配會一併複製。
+
+例子：房間 A 400 W、房間 B 80 W，專案 2500 h/a（tD 2250／tN 250），Fo＝Fc＝1，Fd＝0.5。兩房都沒有房間分配時：A 年能耗 550.0 kWh/a，B 110.0 kWh/a，樓層／專案合計 660.0 kWh/a。房間 B 設定房間日間運行時數 1500 h/a（tN 自動為 1000）：B 年能耗＝80 ×（1500 × 0.5 ＋ 1000）÷ 1000＝140.0 kWh/a，合計 690.0 kWh/a。
+
+顯示：選取房間時，輸入欄下方會顯示該房間實際使用的 tD／tN 及來源（房間分配或專案日間比例）。計算結果列在房間有房間分配且日間／夜間分配已使用時，標示「房間分配」；選取樓層時，如樓層內房間有房間分配，顯示「tD／tN 按房間不同」。完整 PDF 的房間結果章節會列出房間分配（並註明專案分配不適用於該房）；專案摘要與樓層能源段落在有房間分配時註明「部分房間使用房間日間／夜間分配」。房間能源表有房間分配的房間會在時數欄加 ‡，並在表下註腳列出該房 tD／tN。唯讀／嵌入可看到相同結果，房間 tD／tN 欄與其他能源欄一樣只可閱讀。
+
 **房間日光控制類型（可選，預設使用專案）**：選取房間時，Calculation 右側 Energy 區會在房間年運行時數下方顯示可選的**房間日光控制類型**（Room daylight control type）下拉選單，預設為「使用專案」。選項與專案日光控制類型相同：無日光控制（FDC 0）、自動開關（FDC 0.6）、自動連續調光（FDC 0.9）。只有選擇了房間日光控制類型時，該值才會寫入該房間（`room.energy.daylightControlType`）；選回「使用專案」即移除，房間回復使用專案日光控制類型。沒有房間日光控制類型的舊專案載入後完全不變。
 
 - **優先次序（每個房間的日光控制類型）**：房間日光控制類型已設定 → 使用房間類型；否則使用專案日光控制類型。
@@ -859,14 +872,14 @@ Display: when Wp is greater than 0, the storey total likewise includes that stor
 
 - **優先次序（每個房間的寄生功率）**：房間 Pci 已設定 → 使用房間 Pci；否則使用專案 Pci。房間 Pem 已設定 → 使用房間 Pem；否則使用專案 Pem。
 - **寄生能耗**：每個房間的寄生能耗＝（該房 Pci ＋ 該房 Pem）× 該房樓面面積 × tp ÷ 1000（kWh／年）。tp 用該房間自己的年運行時數（房間年運行時數已設定時），否則用專案年運行時數（tp＝8760 − 年運行時數）。運行照明能耗（Fo／Fc／Fd）不受房間 Pci／Pem 影響。
-- **能耗合計**：只要有任何房間設定了房間 Pci、房間 Pem、房間缺席係數 FA、房間年運行時數、房間日光控制類型、房間在室控制類型、房間恆照度控制或房間日光依存係數 Fd，樓層合計與專案合計就改為**各房間能耗之和**（此時寄生能耗亦按各房間計算後相加）。沒有任何房間能源覆寫時，數字與上一版本完全相同。
+- **能耗合計**：只要有任何房間設定了房間 Pci、房間 Pem、房間日間／夜間分配、房間缺席係數 FA、房間年運行時數、房間日光控制類型、房間在室控制類型、房間恆照度控制或房間日光依存係數 Fd，樓層合計與專案合計就改為**各房間能耗之和**（此時寄生能耗亦按各房間計算後相加）。沒有任何房間能源覆寫時，數字與上一版本完全相同。
 - 複製樓層時，房間 Pci／Pem 會一併複製。
 
 例子：專案 Pci 1.00 W／m²、Pem 1.00 W／m²，年運行時數 2500 h／a（tp＝6260），房間 A 80 m²、400 W，房間 B 20 m²、80 W，Fo＝Fc＝Fd＝1。兩房都用專案 Pci／Pem 時：A 寄生 1001.6 kWh／a、年能耗 2001.6 kWh／a；B 寄生 250.4 kWh／a、年能耗 450.4 kWh／a；合計寄生 1252.0、年能耗 2452.0 kWh／a。房間 B 設定房間 Pci 3.00（Pem 仍用專案 1.00）：B 寄生（3＋1）×20×6260÷1000＝500.8 kWh／a、年能耗 700.8 kWh／a；合計寄生 1502.4、年能耗 2702.4 kWh／a。
 
 顯示：選取房間時，輸入欄下方會顯示該房間實際使用的 Pci／Pem 及來源（房間或專案），以及 tp。計算結果列在房間有房間 Pci／Pem 時標示「房間 Pci／Pem」；選取樓層時，如樓層內房間的寄生功率不同，顯示「寄生功率按房間不同」。完整 PDF 的房間結果章節會列出房間 Pci／Pem（並註明專案值不適用於該房）；專案摘要與樓層能源段落在有房間 Pci／Pem 時註明「按房間不同」或「各房間相同；部分房間使用房間 Pci／Pem」，並說明寄生能耗按房間計算後相加。房間能源表有房間 Pci／Pem 的房間會在寄生欄加 †，並在表下註腳列出。唯讀／嵌入可看到相同結果，房間 Pci／Pem 欄與其他能源欄一樣只可閱讀。
 
-**完整 PDF 房間能源表（只作顯示 — 不改任何計算數字）**：專案摘要章節的能源部分，每個**已計算**樓層會多一張房間能源表。每列一個已計算房間，欄位包括：房間名稱、樓面面積（m²）、裝置功率（W）、年運行時數（房間年運行時數以 * 標示）、有效 Fo、有效 Fc、有效 Fd、年能耗（kWh/a）、簡化 LENI（kWh/m²·a）；若該樓層任何房間有寄生／待機能耗，表中會多一欄寄生能耗（kWh/a）。最後一列是樓層合計，LENI＝樓層年能耗÷樓層面積。表中數字與各房間結果章節及樓層能源合計相同，不會另計。長房間名稱會換行，數字靠右對齊，表寬配合頁面。只有選擇輸出專案摘要（能源內容）時才會產生此表。專案有多於一個樓層時，最後一張表之後會加一行簡短專案合計（年能耗與 LENI）。
+**完整 PDF 房間能源表（只作顯示 — 不改任何計算數字）**：專案摘要章節的能源部分，每個**已計算**樓層會多一張房間能源表。每列一個已計算房間，欄位包括：房間名稱、樓面面積（m²）、裝置功率（W）、年運行時數（房間年運行時數以 * 標示；房間日間／夜間分配以 ‡ 標示）、有效 Fo、有效 Fc、有效 Fd、年能耗（kWh/a）、簡化 LENI（kWh/m²·a）；若該樓層任何房間有寄生／待機能耗，表中會多一欄寄生能耗（kWh/a）。最後一列是樓層合計，LENI＝樓層年能耗÷樓層面積。表中數字與各房間結果章節及樓層能源合計相同，不會另計。長房間名稱會換行，數字靠右對齊，表寬配合頁面。只有選擇輸出專案摘要（能源內容）時才會產生此表。專案有多於一個樓層時，最後一張表之後會加一行簡短專案合計（年能耗與 LENI）。
 
 顯示：Energy 區的在室控制類型下方會顯示有效 Fo 與所選控制的 FOC；計算結果列的年能耗下方會顯示「Fo … · 手動開關」，自動在室偵測時顯示「有效 Fo … · 所選控制（使用者 Fo …）」。完整 PDF 的專案摘要與房間結果章節，在室係數 Fo 會列出有效 Fo，並在其後列出「在室控制」（自動在室偵測時附 FOC，以及使用者 Fo → 有效 Fo）。唯讀／嵌入可看到在室控制類型與有效 Fo，但不能修改。
 
@@ -938,6 +951,19 @@ Example: room A 400 W, room B 80 W, project 2500 h/a (tD 2000 / tN 500), Fo = Fc
 
 Display: when a room is selected, the line below the input shows the annual operating hours that room actually uses (with tD / tN when the split is in use) and the project annual operating hours. When the selected room has room hours, the results strip marks "room hours" beside the annual operating hours; when a storey is selected and its rooms use different hours, it marks "differ by room"; when every room uses the same room hours, it shows those hours and marks "room hours". In the Full PDF room-results chapter, the annual operating hours line names the room hours (and that the project hours do not apply to that room); the project summary and the storey energy blocks likewise note that hours differ by room or are the same for every room, and that the total energy is the sum of the room energies. View-only / embed shows the same results; the room annual operating hours field is read-only like the room FA field.
 
+
+
+**Room daytime / nighttime operating hours (optional, default uses the project share):** when a room is selected, the Calculation right-rail Energy section shows optional **Room daytime operating hours tD** and **Room nighttime operating hours tN** inputs below the room annual operating hours, range 0–8760 h/a, empty by default (shows "Use project share"). The room's own day/night split is stored (`room.energy.daytimeOperatingHours` / `nighttimeOperatingHours`) only when a tD or tN is entered; tD + tN = that room's annual hours (the room annual operating hours when set, otherwise the project annual hours). Changing one side updates the other. Clearing either field removes the room split and the room uses the project daytime share again. Older projects without a room day/night split load unchanged.
+
+- **When it applies:** the room split changes numbers only when the project **uses the day/night hours split** (the same condition as the project split: automatic daylight-linked dimming on, or a stored project tD / tN). When the split is not in use, a stored room tD / tN does not change that room's energy.
+- **Rooms without their own split:** behaviour is exactly the same as before, including a room that only overrides annual hours keeping the project's daytime share.
+- **Energy totals:** when any room has a room day/night split (or another room energy override), the storey and project totals become the **sum of the room energies**.
+- Copying a storey also copies the room day/night split.
+
+Example: room A 400 W, room B 80 W, project 2500 h/a (tD 2250 / tN 250), Fo = Fc = 1, Fd = 0.5. With no room split: A annual energy 550.0 kWh/a, B 110.0 kWh/a, storey / project total 660.0 kWh/a. Room B sets room daytime hours 1500 h/a (tN becomes 1000): B annual energy = 80 × (1500 × 0.5 + 1000) / 1000 = 140.0 kWh/a, total 690.0 kWh/a.
+
+Display: when a room is selected, the line below the inputs shows that room's effective tD / tN and their source (room split or project daytime share). When the selected room has a room split and the day/night split is in use, the results strip marks "room split"; when a storey is selected and its rooms have room splits, it shows "tD / tN differ by room". In the Full PDF room-results chapter, the room split is listed (and that the project split does not apply to that room); the project summary and the storey energy blocks note that some rooms use a room daytime / nighttime split. In the room energy table, rooms with a room split mark the hours column with ‡ and a footnote under the table listing that room's tD / tN. View-only / embed shows the same results; the room tD / tN fields are read-only like the other energy fields.
+
 **Room daylight control type (optional, default uses the project):** when a room is selected, the Calculation right-rail Energy section shows an optional **Room daylight control type** (房間日光控制類型) list below the room annual operating hours, set to "Use project" by default. The choices are the same as the project daylight control type: no daylight control (FDC 0), automatic on/off (FDC 0.6), and automatic continuous dimming (FDC 0.9). The value is stored on that room (`room.energy.daylightControlType`) only when chosen; choosing "Use project" removes it and the room uses the project daylight control type again. Older projects without a room daylight control type load unchanged.
 
 - **Precedence (each room's daylight control type):** room daylight control type set → use the room type; otherwise use the project daylight control type.
@@ -965,14 +991,14 @@ Display: when a room is selected, the line below the input shows that room's eff
 
 - **Precedence (each room's parasitic power):** room Pci set → use the room Pci; otherwise use the project Pci. Room Pem set → use the room Pem; otherwise use the project Pem.
 - **Parasitic energy:** each room's parasitic energy = (that room's Pci + that room's Pem) × that room's floor area × tp ÷ 1000 (kWh/a). tp uses the room's own annual operating hours when set, otherwise the project annual operating hours (tp = 8760 − annual operating hours). Operating lighting energy (Fo / Fc / Fd) is not affected by room Pci / Pem.
-- **Energy totals:** when any room has a room Pci, room Pem, room absence factor FA, room annual operating hours, room daylight control type, room occupancy control type, room constant illuminance control, or room daylight dependency factor Fd, the storey and project totals become the **sum of the room energies** (parasitic energy is then also calculated per room and summed). When no room has any room energy override, the numbers are exactly the same as in the previous version.
+- **Energy totals:** when any room has a room Pci, room Pem, a room day/night split, room absence factor FA, room annual operating hours, room daylight control type, room occupancy control type, room constant illuminance control, or room daylight dependency factor Fd, the storey and project totals become the **sum of the room energies** (parasitic energy is then also calculated per room and summed). When no room has any room energy override, the numbers are exactly the same as in the previous version.
 - Copying a storey also copies the room Pci / Pem.
 
 Example: project Pci 1.00 W/m², Pem 1.00 W/m², 2500 h/a (tp = 6260), room A 80 m² / 400 W, room B 20 m² / 80 W, Fo = Fc = Fd = 1. When both rooms use the project Pci / Pem: A parasitic 1001.6 kWh/a, annual 2001.6 kWh/a; B parasitic 250.4 kWh/a, annual 450.4 kWh/a; totals parasitic 1252.0, annual 2452.0 kWh/a. Room B sets room Pci 3.00 (Pem still project 1.00): B parasitic (3 + 1) × 20 × 6260 ÷ 1000 = 500.8 kWh/a, annual 700.8 kWh/a; totals parasitic 1502.4, annual 2702.4 kWh/a.
 
 Display: when a room is selected, the line below the inputs shows that room's Pci / Pem and their sources (room or project), and tp. When the selected room has a room Pci / Pem, the results strip marks "room Pci / Pem"; when a storey is selected and its rooms use different parasitic power, it shows "parasitic power differs by room". In the Full PDF room-results chapter, the room Pci / Pem are listed (and that the project value does not apply to that room); the project summary and the storey energy blocks note that parasitic power differs by room, or that it is the same for every room with some rooms using a room Pci / Pem, and that parasitic energy is calculated per room and summed. In the room energy table, rooms with a room Pci / Pem mark the parasitic column with † and a footnote under the table. View-only / embed shows the same results; the room Pci / Pem fields are read-only like the other energy fields.
 
-**Full PDF room energy table (presentation only — does not change any calculated numbers):** in the project-summary chapter energy part, each **calculated** storey gains a room energy table. One row per calculated room, with columns: room name, floor area (m²), installed power (W), annual operating hours (room hours marked with *), effective Fo, effective Fc, effective Fd, annual energy (kWh/a), simplified LENI (kWh/m²·a); when any room on that storey includes parasitic / standby energy, a parasitic energy (kWh/a) column is added. The last row is the storey total, with LENI = storey annual energy / storey area. Table values are the same figures already shown in the room-results chapter and storey energy totals — nothing is recalculated. Long room names wrap, numbers are right-aligned, and the table fits the page width. The table is included only when the project-summary (energy) content is selected for export. When the project has more than one storey, a short project-total line (annual energy and LENI) follows the last storey table.
+**Full PDF room energy table (presentation only — does not change any calculated numbers):** in the project-summary chapter energy part, each **calculated** storey gains a room energy table. One row per calculated room, with columns: room name, floor area (m²), installed power (W), annual operating hours (room hours marked with *; room day/night split marked with ‡), effective Fo, effective Fc, effective Fd, annual energy (kWh/a), simplified LENI (kWh/m²·a); when any room on that storey includes parasitic / standby energy, a parasitic energy (kWh/a) column is added. The last row is the storey total, with LENI = storey annual energy / storey area. Table values are the same figures already shown in the room-results chapter and storey energy totals — nothing is recalculated. Long room names wrap, numbers are right-aligned, and the table fits the page width. The table is included only when the project-summary (energy) content is selected for export. When the project has more than one storey, a short project-total line (annual energy and LENI) follows the last storey table.
 
 Display: below the occupancy control type, the Energy section shows the effective Fo and the FOC of the chosen control. Under annual energy, the results strip shows "Fo … · Manual on/off", or with automatic presence detection "Effective Fo … · chosen control (user Fo …)". In the Full PDF project-summary and room-results chapters, the occupancy factor Fo lists the effective Fo, followed by "Occupancy control" (with the FOC and user-set Fo → effective Fo for automatic presence detection). View-only / embed can see the occupancy control type and effective Fo but cannot change them.
 
