@@ -19,6 +19,8 @@ import {
   officialLightingEnergyMetricsForSettings,
   officialOperatingHoursSplit,
   officialParasiticEnergyReportLines,
+  officialEnergyBreakdownReportLines,
+  officialEnergyMetricsForBreakdownPresentation,
   officialProjectLightingEnergyMetrics,
   officialResolveDaylightDependencyForRoom,
   officialProjectDaylightDependencyBasis,
@@ -837,6 +839,7 @@ class ReportPdfBuilder {
       ),
       annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
       leni: formatLeni(energy.leni),
+      energyBreakdownLines: officialEnergyBreakdownReportLines(energy, lang),
       parasiticLines: officialParasiticEnergyReportLines(energy, energySettings, totalArea, lang),
       totalFlux: totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : null,
       efficacy: totals.efficacy != null ? `${totals.efficacy.toFixed(1)} lm/W` : null,
@@ -861,6 +864,24 @@ class ReportPdfBuilder {
           lpd: formatLpd(summary.lpd),
           annualEnergy: formatAnnualEnergyKwh(summary.annualEnergyKwh),
           leni: formatLeni(summary.leni),
+          energyBreakdownLines: officialEnergyBreakdownReportLines(
+            officialEnergyMetricsForBreakdownPresentation(
+              summary,
+              storeyAgg.results.meta,
+              storeyAgg.parasiticMetrics,
+              (() => {
+                const split = officialOperatingHoursSplit(energySettings);
+                return split.inUse
+                  ? {
+                      daytimeOperatingHours: split.daytimeOperatingHours,
+                      nighttimeOperatingHours: split.nighttimeOperatingHours,
+                      inUse: true,
+                    }
+                  : null;
+              })()
+            ),
+            lang
+          ),
           parasiticLines: storeyAgg.parasiticMetrics
             ? officialParasiticEnergyReportLines(
                 storeyAgg.parasiticMetrics,
@@ -1562,6 +1583,7 @@ class ReportPdfBuilder {
           constantIlluminanceControl: reportConstantIlluminanceRoomText(energySettings, room, lang),
           annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
           leni: formatLeni(energy.leni),
+          energyBreakdownLines: officialEnergyBreakdownReportLines(energy, lang),
           parasiticLines: officialParasiticEnergyReportLines(
             energy,
             energySettings,
