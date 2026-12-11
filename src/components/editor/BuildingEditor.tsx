@@ -71,6 +71,10 @@ import {
   officialRoomOccupancyControlType,
   officialRoomWithOccupancyControlType,
   officialOccupancyControlTypeForRoom,
+  officialRoomConstantIlluminanceControl,
+  officialRoomWithConstantIlluminanceControl,
+  officialRoomsHaveConstantIlluminanceControlOverride,
+  officialConstantIlluminanceControlForRoom,
   officialResolveOccupancyFactorForRoom,
   officialEnergyMetricsForBreakdownPresentation,
   parseOfficialAbsenceFactorInput,
@@ -5253,7 +5257,9 @@ export function BuildingEditor({
       return {
         effectiveConstantIlluminanceFactor: r.effectiveConstantIlluminanceFactor,
         userConstantIlluminanceFactor: r.userConstantIlluminanceFactor,
-        on: officialConstantIlluminanceControlOn(energySettings),
+        on:
+          officialConstantIlluminanceControlForRoom(energySettings, stripRoomForDisplay)
+            .constantIlluminanceControl === "constant-illuminance",
         fallback: r.source === "user-fallback-no-mf",
         maintenanceFactor: r.maintenanceFactor,
         scope: "room" as const,
@@ -8486,6 +8492,27 @@ export function BuildingEditor({
                     const userFc = (
                       energySettings.constantIlluminanceFactor ?? DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
                     ).toFixed(2);
+                    if (
+                      activeRoom &&
+                      officialRoomConstantIlluminanceControl(activeRoom) != null
+                    ) {
+                      return tx(
+                        `${activeRoom.name}: the project text below does not apply; see "Room constant illuminance control" for this room's choice and effective Fc. / ${activeRoom.name}：以下專案說明不適用；本房間的選擇與有效 Fc 請見「房間恆照度控制」。`
+                      );
+                    }
+                    if (
+                      !activeRoom &&
+                      officialRoomsHaveConstantIlluminanceControlOverride(scene.rooms)
+                    ) {
+                      const all = officialEffectiveConstantIlluminanceFactorForRooms(
+                        scene.rooms,
+                        results,
+                        energySettings
+                      );
+                      return tx(
+                        `Some rooms set their own constant illuminance control. Effective Fc ${all.effectiveConstantIlluminanceFactor.toFixed(2)} (power-weighted across calculated rooms, using each room's choice). User-set Fc ${userFc} is kept in the settings. / 部分房間自行設定了恆照度控制。有效 Fc ${all.effectiveConstantIlluminanceFactor.toFixed(2)}（已計算房間按功率加權，按各房間的選擇）。設定中保留使用者 Fc ${userFc}。`
+                      );
+                    }
                     if (!officialConstantIlluminanceControlOn(energySettings)) {
                       return tx(
                         `Effective Fc ${userFc} = user-set Fc (constant illuminance control none / off, default). Turn on constant illuminance control to derive Fc = (1 + MF) / 2 from each room's maintenance factor. / 有效 Fc ${userFc}＝使用者 Fc（恆照度控制：無／關閉，預設）。開啟恆照度控制後，會按各房維護係數以 Fc＝（1＋MF）÷2 推導。`
@@ -8520,6 +8547,69 @@ export function BuildingEditor({
                     ) + fb;
                   })()}
                 </p>
+                {activeRoom && (
+                  <div className="space-y-1" data-energy-room-constant-illuminance-control-group="">
+                    <label className="label" htmlFor="officialRoomConstantIlluminanceControl">
+                      {tx("Room constant illuminance control / 房間恆照度控制")} · {activeRoom.name}
+                    </label>
+                    <select
+                      id="officialRoomConstantIlluminanceControl"
+                      className="select"
+                      disabled={readOnly}
+                      value={officialRoomConstantIlluminanceControl(activeRoom) ?? ""}
+                      onChange={(e) => {
+                        const roomId = activeRoom.id;
+                        const raw = e.target.value;
+                        const constantIlluminanceControl =
+                          raw === "" ? null : parseOfficialConstantIlluminanceControl(raw);
+                        patchScene((sc) => ({
+                          ...sc,
+                          rooms: sc.rooms.map((r) =>
+                            r.id === roomId
+                              ? officialRoomWithConstantIlluminanceControl(r, constantIlluminanceControl)
+                              : r
+                          ),
+                        }));
+                      }}
+                      data-energy-room-constant-illuminance-control=""
+                    >
+                      <option value="">{tx("Use project / 使用專案")}</option>
+                      {OFFICIAL_CONSTANT_ILLUMINANCE_CONTROLS.map((control) => (
+                        <option key={control} value={control}>
+                          {tx(officialConstantIlluminanceControlLabel(control))}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-[var(--muted)]" data-energy-room-constant-illuminance-control-status="">
+                      {(() => {
+                        const choice = officialConstantIlluminanceControlForRoom(energySettings, activeRoom);
+                        const r = officialResolveConstantIlluminanceForRoom(energySettings, activeRoom);
+                        const label = tx(officialConstantIlluminanceControlLabel(choice.constantIlluminanceControl));
+                        const source =
+                          choice.source === "room"
+                            ? tx("room constant illuminance control / 房間恆照度控制")
+                            : tx("project constant illuminance control / 專案恆照度控制");
+                        const userFc = r.userConstantIlluminanceFactor.toFixed(2);
+                        const eff = r.effectiveConstantIlluminanceFactor.toFixed(2);
+                        const fcText =
+                          r.source === "constant-illuminance"
+                            ? tx(
+                                `Effective Fc ${eff} = (1 + MF ${(r.maintenanceFactor ?? 0).toFixed(2)}) / 2 for this room (simplified). User-set Fc ${userFc} is kept. / 本房間有效 Fc ${eff}＝（1＋MF ${(r.maintenanceFactor ?? 0).toFixed(2)}）÷2（簡化）。使用者 Fc ${userFc} 會保留。`
+                              )
+                            : r.source === "user-fallback-no-mf"
+                              ? tx(
+                                  `No usable maintenance factor — user-set Fc ${userFc} kept for this room. / 沒有可用的維護係數 — 本房間沿用使用者 Fc ${userFc}。`
+                                )
+                              : tx(
+                                  `Effective Fc ${eff} = user-set Fc for this room. / 本房間有效 Fc ${eff}＝使用者 Fc。`
+                                );
+                        return `${label} (${source}). ${fcText} ${tx(
+                          'Choose "Use project" to use the project constant illuminance control. / 選擇「使用專案」即使用專案恆照度控制。'
+                        )}`;
+                      })()}
+                    </p>
+                  </div>
+                )}
                 <label className="flex items-center gap-2 text-xs" htmlFor="officialAutomaticDaylightDimming">
                   <input
                     id="officialAutomaticDaylightDimming"

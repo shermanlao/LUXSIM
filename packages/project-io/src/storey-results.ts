@@ -18,6 +18,7 @@ import {
   officialEnergySettingsForRoom,
   officialRoomsHaveEnergyOverride,
   officialRoomsHaveAnnualOperatingHoursOverride,
+  officialRoomsHaveConstantIlluminanceControlOverride,
   officialParasiticEnergyForRoom,
   officialApplySummedParasiticEnergy,
   officialOperatingHoursSplit,
@@ -133,6 +134,9 @@ export function aggregateStoreyResults(
   const roomOverride = energy
     ? officialRoomsHaveEnergyOverride(parts.map((p) => p.room))
     : false;
+  const roomFcOverride = energy
+    ? officialRoomsHaveConstantIlluminanceControlOverride(parts.map((p) => p.room))
+    : false;
   const roomHoursOverride = energy
     ? officialRoomsHaveAnnualOperatingHoursOverride(parts.map((p) => p.room))
     : false;
@@ -169,9 +173,10 @@ export function aggregateStoreyResults(
             energy.daylightDependencyFactor,
             DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR
           );
-      const roomFc = fcOn
-        ? officialEffectiveConstantIlluminanceFactorForRoom(energy, p.room)
-        : energy.constantIlluminanceFactor;
+      const roomFc =
+        fcOn || roomFcOverride
+          ? officialEffectiveConstantIlluminanceFactorForRoom(energy, p.room)
+          : energy.constantIlluminanceFactor;
       const m = officialLightingEnergyMetricsForSettings(
         watts,
         0,
@@ -180,7 +185,7 @@ export function aggregateStoreyResults(
         roomFc
       );
       resolvedFdForWeight = fd;
-      if (fcOn) {
+      if (fcOn || roomFcOverride) {
         fcCount += 1;
         fcPlainSum += roomFc;
       }
@@ -201,7 +206,7 @@ export function aggregateStoreyResults(
     );
     annualEnergyKwh = totalWatts > 0 ? energySum : null;
     leni = annualEnergyKwh != null && areaM2 > 0 ? annualEnergyKwh / areaM2 : null;
-    if (fcOn) {
+    if (fcOn || roomFcOverride) {
       constantIlluminanceFactor = clampOfficialEnergyFactor(
         Math.round(
           (wattsForFd > 0

@@ -30,6 +30,10 @@ import {
   officialDaylightControlTypeScopeSummary,
   officialRoomOccupancyControlType,
   officialOccupancyControlTypeScopeSummary,
+  officialRoomConstantIlluminanceControl,
+  officialConstantIlluminanceControlForRoom,
+  officialConstantIlluminanceControlScopeSummary,
+  officialConstantIlluminanceControlLabel,
   DEFAULT_DAYTIME_HOURS_SHARE,
   type OfficialLightingEnergyMetrics,
   type RoomV2,
@@ -284,11 +288,47 @@ export function EditorResultsStrip({
                     ? (() => {
                         const fc = constantIlluminanceInfo;
                         const eff = fc.effectiveConstantIlluminanceFactor.toFixed(2);
-                        if (!fc.on) return `${tx("Fc")} ${eff}`;
+                        const projectSettings = projectEnergySettings ?? energySettings;
+                        const roomOwn =
+                          !!occupancyRoom &&
+                          officialRoomConstantIlluminanceControl(occupancyRoom) != null;
+                        const scope =
+                          !occupancyRoom && occupancyScopeRooms && projectSettings
+                            ? officialConstantIlluminanceControlScopeSummary(
+                                projectSettings,
+                                occupancyScopeRooms
+                              )
+                            : null;
+                        const scopeOwn = !!scope?.hasRoomOverride;
+                        const roomTag = roomOwn
+                          ? ` (${tx("room constant illuminance control / 房間恆照度控制")})`
+                          : scopeOwn && !(scope?.differs || scope?.sharedConstantIlluminanceControl == null)
+                            ? ` (${tx("room constant illuminance control / 房間恆照度控制")})`
+                            : "";
+                        const differsTag =
+                          scopeOwn && (scope?.differs || scope?.sharedConstantIlluminanceControl == null)
+                            ? ` · ${tx(
+                                "constant illuminance control differs by room / 恆照度控制按房間不同"
+                              )}`
+                            : "";
+                        if (!fc.on) {
+                          if (roomOwn || scopeOwn) {
+                            const off = tx(
+                              officialConstantIlluminanceControlLabel(
+                                roomOwn && occupancyRoom
+                                  ? officialConstantIlluminanceControlForRoom(projectSettings, occupancyRoom)
+                                      .constantIlluminanceControl
+                                  : scope?.sharedConstantIlluminanceControl ?? "none"
+                              )
+                            );
+                            return `${tx("Fc")} ${eff}${differsTag ? differsTag : ` · ${off}${roomTag}`}`;
+                          }
+                          return `${tx("Fc")} ${eff}`;
+                        }
                         if (fc.fallback) {
                           return `${tx("Effective Fc / 有效 Fc")} ${eff} · ${tx(
                             "constant illuminance control · no usable MF · user Fc / 恆照度控制 · 沒有可用 MF · 使用者 Fc"
-                          )}`;
+                          )}${roomTag}${differsTag}`;
                         }
                         const mf =
                           fc.maintenanceFactor != null
@@ -298,7 +338,7 @@ export function EditorResultsStrip({
                               : "";
                         return `${tx("Effective Fc / 有效 Fc")} ${eff} · ${tx(
                           "constant illuminance control / 恆照度控制"
-                        )}${mf} (${tx("user Fc / 使用者 Fc")} ${fc.userConstantIlluminanceFactor.toFixed(2)})`;
+                        )}${mf} (${tx("user Fc / 使用者 Fc")} ${fc.userConstantIlluminanceFactor.toFixed(2)})${roomTag}${differsTag}`;
                       })()
                     : null,
                   energySettings

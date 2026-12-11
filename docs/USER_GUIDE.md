@@ -809,6 +809,16 @@ Display: when Wp is greater than 0, the storey total likewise includes that stor
 
 顯示：選取房間時，下拉選單下方會顯示該房間實際使用的在室控制類型、其 FOC 及來源（房間或專案），以及該房間的有效 Fo 與 FA 來源。計算結果列在房間有房間在室控制類型時，於年能耗下方顯示「有效 Fo … · 所選控制（房間在室控制類型…）」；選取樓層時，如樓層內房間的在室控制類型不同，顯示「在室控制類型按房間不同」，如各房間使用相同的房間類型，則顯示該類型與有效 Fo。完整 PDF 的房間結果章節，「在室控制」會列出房間在室控制類型與其 FOC（並註明專案類型不適用於該房）；專案摘要與樓層能源段落在有房間在室控制類型時同樣列出該類型，或註明「在室控制類型按房間不同」。唯讀／嵌入可看到相同結果，房間在室控制類型選單與其他能源欄一樣只可閱讀。
 
+**房間恆照度控制（可選，預設使用專案）**：選取房間時，Calculation 右側 Energy 區會在專案恆照度控制說明下方顯示可選的**房間恆照度控制**（Room constant illuminance control）下拉選單，預設為「使用專案」。選項與專案恆照度控制相同：無（關閉）、恆照度控制。只有選擇了房間恆照度控制時，該值才會寫入該房間（`room.energy.constantIlluminanceControl`）；選回「使用專案」即移除，房間回復使用專案恆照度控制。沒有房間恆照度控制的舊專案載入後完全不變。
+
+- **優先次序（每個房間的恆照度控制）**：房間恆照度控制已設定 → 使用房間選擇；否則使用專案恆照度控制。只會改變該房間的有效 Fc：開啟時按該房維護係數以簡化 Fc＝（1＋MF）÷2 推導；該房沒有可用維護係數時沿用使用者 Fc；關閉時有效 Fc＝使用者 Fc。使用者設定的 Fc 不會被覆蓋。
+- **能耗合計**：只要有任何房間設定了房間恆照度控制、房間在室控制類型、房間缺席係數 FA、房間年運行時數或房間日光控制類型，樓層合計與專案合計就改為**各房間能耗之和**（專案恆照度控制開啟時亦一樣按各房間能耗相加）。沒有任何房間能源覆寫時，數字與上一版本完全相同。
+- 複製樓層時，房間恆照度控制會一併複製。
+
+例子：房間 A、B 各 400 W，2500 h/a，Fo＝Fd＝1，使用者 Fc 1.00，兩房 MF 均為 0.80，專案恆照度控制為無（關閉）。兩房有效 Fc 1.00，各 1000.0 kWh/a，合計 2000.0 kWh/a。房間 B 設定房間恆照度控制為開啟：B 房有效 Fc＝（1＋0.80）÷2＝0.90，年能耗 400 × 2500 × 0.90 ÷ 1000 ＝ 900.0 kWh/a，合計 1900.0 kWh/a。反過來，若專案恆照度控制為開啟而房間 B 設定為無（關閉），A 房有效 Fc 0.90（900.0 kWh/a），B 房有效 Fc 1.00（1000.0 kWh/a），合計 1900.0 kWh/a。
+
+顯示：選取房間時，下拉選單下方會顯示該房間實際使用的恆照度控制及來源（房間或專案），以及該房間的有效 Fc。計算結果列在選取的房間有房間恆照度控制時，標示「房間恆照度控制」及其有效 Fc；選取樓層時，如樓層內房間的恆照度控制不同，顯示「恆照度控制按房間不同」。完整 PDF 的房間結果章節，「恆照度控制」會列出房間恆照度控制（並註明專案選擇不適用於該房）及有效 Fc；專案摘要與樓層能源段落在有房間恆照度控制時列出相同選擇，或註明「恆照度控制按房間不同」。唯讀／嵌入可看到相同結果，房間恆照度控制選單與其他能源欄一樣只可閱讀。
+
 **房間年運行時數（可選，預設使用專案）**：選取房間時，Calculation 右側 Energy 區會在房間在室控制類型下方顯示可選的**房間年運行時數**（Room annual operating hours）輸入欄，範圍 0–8760 小時／年，預設留空（顯示「使用專案」）。只有輸入了房間年運行時數時，該值才會寫入該房間（`room.energy.annualOperatingHours`）；清空即移除，房間回復使用專案年運行時數。沒有房間年運行時數的舊專案載入後完全不變。
 
 - **優先次序（每個房間的年運行時數）**：房間年運行時數已設定 → 使用房間時數；否則使用專案年運行時數。
@@ -928,6 +938,16 @@ MF 使用房間的官方維護係數（啟用 CIE 97 分項時用分項乘積，
 使用者設定的 Fc **不會被覆蓋**；關閉恆照度控制後即恢復使用使用者 Fc。恆照度控制影響日間與夜間的運行照明能耗。年照明能耗與簡化 LENI 使用**有效 Fc**（包括日間／夜間分配的計算）；樓層加總與專案合計按各房功率加權。寄生／待機能耗不受 Fc 或恆照度控制影響。恆照度控制儲存在 `scene.energy`（`constantIlluminanceControl`），儲存後重新開啟仍保留。
 
 顯示：恆照度控制下方會顯示有效 Fc——已選房間時顯示該房的有效 Fc 與 MF；未選房間時顯示已計算房間按功率加權的有效 Fc。計算結果列的年能耗下方會顯示「Fc …」；開啟時顯示「有效 Fc … · 恆照度控制 · MF …（使用者 Fc …）」，沒有可用 MF 時會註明沿用使用者 Fc。完整 PDF 的專案摘要章節與房間結果章節在「恆照度係數 Fc」之後列出「恆照度控制」；開啟時 Fc 行顯示有效 Fc，控制行說明 MF 推導或沒有可用 MF 的情況。唯讀／嵌入可看到恆照度控制與有效 Fc，但不能修改。
+
+**Room constant illuminance control (optional, default uses the project):** when a room is selected, the Calculation right-rail Energy section shows an optional **Room constant illuminance control** (房間恆照度控制) list below the project constant illuminance control text, set to "Use project" by default. The choices are the same as the project constant illuminance control: none (off) and constant illuminance control. The value is stored on that room (`room.energy.constantIlluminanceControl`) only when chosen; choosing "Use project" removes it and the room uses the project constant illuminance control again. Older projects without a room constant illuminance control load unchanged.
+
+- **Precedence (each room's constant illuminance control):** room constant illuminance control set → use the room choice; otherwise use the project constant illuminance control. Only that room's effective Fc changes: when on, simplified Fc = (1 + MF) / 2 is derived from that room's maintenance factor; a room without a usable maintenance factor keeps the user-set Fc; when off, the effective Fc is the user-set Fc. The user-set Fc is never overwritten.
+- **Energy totals:** when any room has a room constant illuminance control, a room occupancy control type, a room absence factor FA, room annual operating hours, or a room daylight control type, the storey and project totals become the **sum of the room energies** (as they already are when the project constant illuminance control is on). When no room has any room energy override, the numbers are exactly the same as in the previous version.
+- Copying a storey also copies the room constant illuminance control.
+
+Example: rooms A and B, 400 W each, 2500 h/a, Fo = Fd = 1, user-set Fc 1.00, MF 0.80 in both rooms, project constant illuminance control none (off). Both rooms have effective Fc 1.00, 1000.0 kWh/a each, total 2000.0 kWh/a. Room B sets room constant illuminance control to on: room B effective Fc = (1 + 0.80) / 2 = 0.90, annual energy 400 × 2500 × 0.90 / 1000 = 900.0 kWh/a, total 1900.0 kWh/a. Conversely, with the project constant illuminance control on and room B set to none (off): room A effective Fc 0.90 (900.0 kWh/a), room B effective Fc 1.00 (1000.0 kWh/a), total 1900.0 kWh/a.
+
+Display: when a room is selected, the line below the list shows the constant illuminance control that room actually uses and its source (room or project), and that room's effective Fc. When the selected room has a room constant illuminance control, the results strip marks "room constant illuminance control" with its effective Fc; when a storey is selected and its rooms use different constant illuminance controls, it shows "constant illuminance control differs by room". In the Full PDF room-results chapter, "Constant illuminance control" lists the room constant illuminance control (and that the project choice does not apply to that room) with the effective Fc; the project summary and the storey energy blocks list the shared choice, or note that the constant illuminance control differs by room, when a room constant illuminance control exists. View-only / embed shows the same results; the room constant illuminance control list is read-only like the other energy fields.
 
 **Constant illuminance control (default: none / off):** below "Constant illuminance factor Fc", the Energy section now has a **Constant illuminance control** list with two choices:
 
