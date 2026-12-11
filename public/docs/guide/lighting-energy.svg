@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="344" viewBox="0 0 840 344" role="img" aria-label="Lighting energy assessment">
-  <rect width="840" height="344" fill="#0f1c24"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="366" viewBox="0 0 840 366" role="img" aria-label="Lighting energy assessment">
+  <rect width="840" height="366" fill="#0f1c24"/>
   <text x="24" y="36" fill="#e8eef2" font-size="18" font-family="system-ui,sans-serif">Lighting energy assessment</text>
   <text x="24" y="58" fill="#8aa0ad" font-size="14" font-family="system-ui,sans-serif">照明能源評估</text>
-  <rect x="24" y="80" width="360" height="234" rx="8" fill="#12202a" stroke="#2a3842"/>
+  <rect x="24" y="80" width="360" height="256" rx="8" fill="#12202a" stroke="#2a3842"/>
   <text x="44" y="108" fill="#e8eef2" font-size="14" font-family="system-ui,sans-serif">Calculation → Energy</text>
   <text x="44" y="130" fill="#c5d0d6" font-size="12" font-family="system-ui,sans-serif">1. Hours (default 2500 h/a)</text>
   <text x="44" y="148" fill="#c5d0d6" font-size="12" font-family="system-ui,sans-serif">2. Fo occupancy / absence (default 1.0)</text>
@@ -11,10 +11,12 @@
   <text x="44" y="202" fill="#7ec8a3" font-size="12" font-family="system-ui,sans-serif">5. Optional automatic daylight dimming</text>
   <text x="44" y="220" fill="#7ec8a3" font-size="12" font-family="system-ui,sans-serif">6. Daytime tD / nighttime tN (tD + tN = hours)</text>
   <text x="44" y="238" fill="#7ec8a3" font-size="12" font-family="system-ui,sans-serif">7. Daylight control type (FDC)</text>
-  <text x="44" y="256" fill="#c5d0d6" font-size="12" font-family="system-ui,sans-serif">8. Calc → Power · LPD · Energy · LENI · Fd</text>
-  <text x="44" y="276" fill="#8aa0ad" font-size="11" font-family="system-ui,sans-serif">1. 年時數　2. Fo　3. Fc　4. Fd</text>
-  <text x="44" y="294" fill="#8aa0ad" font-size="11" font-family="system-ui,sans-serif">5. 自動日光聯動調光　6. tD／tN　7. 控制類型　8. 結果列</text>
-  <rect x="420" y="80" width="396" height="234" rx="8" fill="#12202a" stroke="#2a3842"/>
+  <text x="44" y="256" fill="#7ec8a3" font-size="12" font-family="system-ui,sans-serif">8. Standby Pci / emergency charging Pem (W/m², default 0)</text>
+  <text x="44" y="274" fill="#c5d0d6" font-size="12" font-family="system-ui,sans-serif">9. Calc → Power · LPD · Energy · LENI · Fd</text>
+  <text x="44" y="296" fill="#8aa0ad" font-size="11" font-family="system-ui,sans-serif">1. 年時數　2. Fo　3. Fc　4. Fd</text>
+  <text x="44" y="314" fill="#8aa0ad" font-size="11" font-family="system-ui,sans-serif">5. 自動日光聯動調光　6. tD／tN　7. 控制類型</text>
+  <text x="44" y="330" fill="#8aa0ad" font-size="11" font-family="system-ui,sans-serif">8. 待機 Pci／應急充電 Pem　9. 結果列</text>
+  <rect x="420" y="80" width="396" height="256" rx="8" fill="#12202a" stroke="#2a3842"/>
   <text x="440" y="112" fill="#e8eef2" font-size="14" font-family="system-ui,sans-serif">E = P × t × Fo × Fc × Fd ÷ 1000</text>
   <text x="440" y="138" fill="#7ec8a3" font-size="12" font-family="system-ui,sans-serif">Energy (kWh/a) = watts × hours × Fo × Fc × Fd / 1000</text>
   <text x="440" y="160" fill="#7ec8a3" font-size="12" font-family="system-ui,sans-serif">LENI (kWh/m²·a) = Energy / area</text>
@@ -25,4 +27,5 @@
   <text x="440" y="268" fill="#8aa0ad" font-size="12" font-family="system-ui,sans-serif">No daylight room keeps user-set Fd</text>
   <text x="440" y="290" fill="#7ec8a3" font-size="12" font-family="system-ui,sans-serif">Split in use: E = P × Fo × Fc × (tD × Fd + tN) ÷ 1000</text>
   <text x="440" y="308" fill="#8aa0ad" font-size="11" font-family="system-ui,sans-serif">Default split 90% tD / 10% tN · 預設 90% 日間／10% 夜間</text>
+  <text x="440" y="328" fill="#7ec8a3" font-size="12" font-family="system-ui,sans-serif">Parasitic Wp = (Pci + Pem) × area × (8760 − t) ÷ 1000</text>
 </svg>

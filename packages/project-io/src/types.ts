@@ -203,6 +203,18 @@ export interface OfficialEnergySettings {
    * automaticDaylightDimming is false.
    */
   daylightControlType?: OfficialDaylightControlType;
+  /**
+   * Control standby power density Pci (W/m²): standby power of lighting controls
+   * (sensors, dimming / daylight controls) per m² of floor area. Default 0.
+   * Used only for the simplified parasitic energy; not installed power or LPD.
+   */
+  controlStandbyPowerDensity?: number;
+  /**
+   * Emergency-lighting charging power density Pem (W/m²): charging power of
+   * emergency luminaires / batteries per m² of floor area. Default 0.
+   * Used only for the simplified parasitic energy; not installed power or LPD.
+   */
+  emergencyChargingPowerDensity?: number;
 }
 
 /** Daylight control type for automatic daylight-linked dimming (simplified FDC). */

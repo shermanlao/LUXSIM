@@ -13,6 +13,7 @@ import {
   officialEnergyOf,
   officialLightingEnergyMetricsForSettings,
   officialOperatingHoursSplit,
+  officialParasiticEnergyReportLines,
   officialProjectLightingEnergyMetrics,
   officialResolveDaylightDependencyForRoom,
 } from "./official-energy";
@@ -792,6 +793,7 @@ class ReportPdfBuilder {
       daylightControlType: reportDaylightControlTypeText(energySettings, lang),
       annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
       leni: formatLeni(energy.leni),
+      parasiticLines: officialParasiticEnergyReportLines(energy, energySettings, totalArea, lang),
       totalFlux: totals.totalFlux != null ? `${Math.round(totals.totalFlux)} lm` : null,
       efficacy: totals.efficacy != null ? `${totals.efficacy.toFixed(1)} lm/W` : null,
     });
@@ -815,6 +817,14 @@ class ReportPdfBuilder {
           lpd: formatLpd(summary.lpd),
           annualEnergy: formatAnnualEnergyKwh(summary.annualEnergyKwh),
           leni: formatLeni(summary.leni),
+          parasiticLines: storeyAgg.parasiticMetrics
+            ? officialParasiticEnergyReportLines(
+                storeyAgg.parasiticMetrics,
+                energySettings,
+                summary.areaM2,
+                lang
+              )
+            : [],
         };
       })
     );
@@ -1499,6 +1509,12 @@ class ReportPdfBuilder {
           daylightControlType: reportDaylightControlTypeText(energySettings, lang),
           annualEnergy: formatAnnualEnergyKwh(energy.annualEnergyKwh),
           leni: formatLeni(energy.leni),
+          parasiticLines: officialParasiticEnergyReportLines(
+            energy,
+            energySettings,
+            summary.areaM2,
+            lang
+          ),
           ugr: summary.ugr != null ? summary.ugr.toFixed(1) : undefined,
         })
       );

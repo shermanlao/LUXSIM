@@ -164,6 +164,19 @@ export const DEFAULT_DAYTIME_HOURS_SHARE = 0.9;
 export const MIN_ENERGY_FACTOR = 0;
 export const MAX_ENERGY_FACTOR = 1;
 
+/** Hours in a year, used for the simplified parasitic / standby hours. */
+export const HOURS_PER_YEAR = 8760;
+
+/** Official default control standby power density Pci (W/m²): 0 (no parasitic energy). */
+export const DEFAULT_CONTROL_STANDBY_POWER_DENSITY = 0;
+
+/** Official default emergency-lighting charging power density Pem (W/m²): 0. */
+export const DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY = 0;
+
+export const MIN_PARASITIC_POWER_DENSITY = 0;
+/** Sanity cap for a typed parasitic power density (W/m²); not a standard value. */
+export const MAX_PARASITIC_POWER_DENSITY = 100;
+
 export type OfficialLightingEnergyMetrics = {
   /** Installed lighting power (W). Always a finite number (≥ 0). */
   installedPowerW: number;
@@ -190,6 +203,18 @@ export type OfficialLightingEnergyMetrics = {
   nighttimeOperatingHours?: number | null;
   /** True when Fd was applied to the daytime hours only (day/night split in use). */
   hoursSplitInUse?: boolean;
+  /**
+   * Operating lighting energy (kWh/a) before parasitic energy. Present only when
+   * parasitic energy is included (parasiticInUse). Null when power is 0.
+   */
+  operatingEnergyKwh?: number | null;
+  /**
+   * Simplified parasitic / standby energy (kWh/a) for this area. Present only when
+   * parasitic energy is included; absent when both parasitic inputs are 0.
+   */
+  parasiticEnergyKwh?: number | null;
+  /** True when parasitic energy > 0 was added to annualEnergyKwh and leni. */
+  parasiticInUse?: boolean;
 };
 
 export type OfficialOperatingHoursSplit = {
@@ -288,7 +313,34 @@ export function defaultOfficialEnergySettings(): OfficialEnergySettings {
     daylightDependencyFactor: DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,
     automaticDaylightDimming: DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING,
     daylightControlType: DEFAULT_DAYLIGHT_CONTROL_TYPE,
+    controlStandbyPowerDensity: DEFAULT_CONTROL_STANDBY_POWER_DENSITY,
+    emergencyChargingPowerDensity: DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY,
   };
+}
+
+/** Clamp a parasitic power density (W/m²) to 0–100; non-numeric → fallback (default 0). */
+export function clampOfficialParasiticPowerDensity(
+  raw: unknown,
+  fallback: number = DEFAULT_CONTROL_STANDBY_POWER_DENSITY
+): number {
+  if (raw === undefined || raw === null) return fallback;
+  if (typeof raw === "string" && raw.trim() === "") return fallback;
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(MAX_PARASITIC_POWER_DENSITY, Math.max(MIN_PARASITIC_POWER_DENSITY, n));
+}
+
+/** Official parasitic power-density field parse: typed negatives / blanks → 0; clamp 0–100. */
+export function parseOfficialParasiticPowerDensityInput(raw: unknown): number {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (trimmed === "" || trimmed === "-" || trimmed === "+") return MIN_PARASITIC_POWER_DENSITY;
+    if (/^-/.test(trimmed)) return MIN_PARASITIC_POWER_DENSITY;
+  }
+  if (typeof raw === "number" && Number.isFinite(raw) && raw < 0) {
+    return MIN_PARASITIC_POWER_DENSITY;
+  }
+  return clampOfficialParasiticPowerDensity(raw, DEFAULT_CONTROL_STANDBY_POWER_DENSITY);
 }
 
 export function officialNormalizeEnergySettings(raw: unknown): OfficialEnergySettings {
@@ -314,6 +366,14 @@ export function officialNormalizeEnergySettings(raw: unknown): OfficialEnergySet
         ? DEFAULT_AUTOMATIC_DAYLIGHT_DIMMING
         : parseOfficialAutomaticDaylightDimming(rec.automaticDaylightDimming),
     daylightControlType: parseOfficialDaylightControlType(rec.daylightControlType),
+    controlStandbyPowerDensity: clampOfficialParasiticPowerDensity(
+      rec.controlStandbyPowerDensity,
+      DEFAULT_CONTROL_STANDBY_POWER_DENSITY
+    ),
+    emergencyChargingPowerDensity: clampOfficialParasiticPowerDensity(
+      rec.emergencyChargingPowerDensity,
+      DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY
+    ),
   };
   const split = storedHoursSplit(rec, out.annualOperatingHours);
   if (!split) return out;
@@ -527,7 +587,11 @@ export function officialLightingEnergyMetricsForSettings(
     daylightDependencyFactor
   );
   if (!split.inUse) {
-    return { ...base, daytimeOperatingHours: null, nighttimeOperatingHours: null, hoursSplitInUse: false };
+    return officialApplyParasiticEnergy(
+      { ...base, daytimeOperatingHours: null, nighttimeOperatingHours: null, hoursSplitInUse: false },
+      energy,
+      areaM2
+    );
   }
   const annualEnergyKwh =
     base.annualEnergyKwh == null
@@ -544,7 +608,7 @@ export function officialLightingEnergyMetricsForSettings(
           energy.constantIlluminanceFactor) /
           1000;
   const area = typeof areaM2 === "number" && Number.isFinite(areaM2) && areaM2 > 0 ? areaM2 : 0;
-  return {
+  const result: OfficialLightingEnergyMetrics = {
     ...base,
     annualOperatingHours: split.annualOperatingHours,
     annualEnergyKwh,
@@ -553,6 +617,7 @@ export function officialLightingEnergyMetricsForSettings(
     nighttimeOperatingHours: split.nighttimeOperatingHours,
     hoursSplitInUse: true,
   };
+  return officialApplyParasiticEnergy(result, energy, areaM2);
 }
 
 export function formatOfficialOperatingHours(hours: number): string {
@@ -981,7 +1046,8 @@ export function officialProjectLightingEnergyMetrics(
     );
     wattsSum += watts;
     weightedFd += watts * m.daylightDependencyFactor;
-    energySum += m.annualEnergyKwh ?? 0;
+    // Operating energy only: with area 0 no parasitic is added here.
+    energySum += m.operatingEnergyKwh !== undefined ? m.operatingEnergyKwh ?? 0 : m.annualEnergyKwh ?? 0;
   }
 
   if (!anyRoom) {
@@ -1003,7 +1069,7 @@ export function officialProjectLightingEnergyMetrics(
       ? clampOfficialEnergyFactor(weightedFd / wattsSum, DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR)
       : energy.daylightDependencyFactor;
 
-  return {
+  const operating: OfficialLightingEnergyMetrics = {
     installedPowerW: wattsSum,
     lpd: area > 0 && wattsSum > 0 ? wattsSum / area : null,
     annualEnergyKwh: wattsSum > 0 ? energySum : null,
@@ -1016,6 +1082,153 @@ export function officialProjectLightingEnergyMetrics(
     nighttimeOperatingHours: split.inUse ? split.nighttimeOperatingHours : null,
     hoursSplitInUse: split.inUse,
   };
+  // Rooms above were summed with area 0 (operating energy only); add project parasitic once.
+  return officialApplyParasiticEnergy(operating, energy, totalAreaM2);
+}
+
+export type OfficialParasiticEnergy = {
+  /** Control standby power density Pci (W/m²). */
+  controlStandbyPowerDensity: number;
+  /** Emergency-lighting charging power density Pem (W/m²). */
+  emergencyChargingPowerDensity: number;
+  /** Pci + Pem (W/m²). */
+  parasiticPowerDensity: number;
+  /** Annual operating hours used (h/a). */
+  annualOperatingHours: number;
+  /**
+   * Simplified parasitic hours tp = max(0, 8760 − annual operating hours): the hours
+   * of the year outside lighting operation, when controls stay on standby and
+   * emergency luminaires charge.
+   */
+  parasiticHours: number;
+  /** Floor area used (m²); 0 when unusable. */
+  areaM2: number;
+  /** Parasitic energy (kWh/a) = (Pci + Pem) × area × tp / 1000. */
+  parasiticEnergyKwh: number;
+  /** True when either input is > 0. */
+  inputsSet: boolean;
+};
+
+/**
+ * Simplified parasitic / standby lighting energy for a floor area.
+ * Documented simplified approach (not a full EN 15193 parasitic table):
+ *   tp = max(0, 8760 − annual operating hours)
+ *   Wp = (Pci + Pem) × area × tp / 1000   (kWh/a)
+ * Both inputs default to 0, so Wp = 0 unless the user enters a value.
+ */
+export function officialParasiticEnergy(
+  settings: OfficialEnergySettings | null | undefined,
+  areaM2: number
+): OfficialParasiticEnergy {
+  const energy = officialNormalizeEnergySettings(settings);
+  const pci = energy.controlStandbyPowerDensity ?? DEFAULT_CONTROL_STANDBY_POWER_DENSITY;
+  const pem = energy.emergencyChargingPowerDensity ?? DEFAULT_EMERGENCY_CHARGING_POWER_DENSITY;
+  const density = pci + pem;
+  const annual = energy.annualOperatingHours;
+  const tp = Math.max(0, HOURS_PER_YEAR - annual);
+  const area = typeof areaM2 === "number" && Number.isFinite(areaM2) && areaM2 > 0 ? areaM2 : 0;
+  return {
+    controlStandbyPowerDensity: pci,
+    emergencyChargingPowerDensity: pem,
+    parasiticPowerDensity: density,
+    annualOperatingHours: annual,
+    parasiticHours: tp,
+    areaM2: area,
+    parasiticEnergyKwh: (density * area * tp) / 1000,
+    inputsSet: density > 0,
+  };
+}
+
+/** True when either parasitic power-density input is greater than 0. */
+export function officialEnergyHasParasiticInputs(
+  settings: OfficialEnergySettings | null | undefined
+): boolean {
+  return officialParasiticEnergy(settings, 0).inputsSet;
+}
+
+/**
+ * Add simplified parasitic energy to operating metrics for `areaM2`.
+ * Returns the metrics unchanged (no extra fields) when parasitic energy is 0,
+ * so both inputs at 0 — or annual hours of 8760, or no usable area — keep the
+ * previous annual energy and LENI exactly. When parasitic energy > 0:
+ *   annual lighting energy = (operating energy ?? 0) + parasitic energy
+ *   LENI = annual lighting energy / area
+ * A room / storey with no installed power (operating energy null) then shows its
+ * parasitic energy instead of "—".
+ */
+export function officialApplyParasiticEnergy(
+  metrics: OfficialLightingEnergyMetrics,
+  settings: OfficialEnergySettings | null | undefined,
+  areaM2: number
+): OfficialLightingEnergyMetrics {
+  if (!settings) return metrics;
+  const p = officialParasiticEnergy(settings, areaM2);
+  if (!(p.parasiticEnergyKwh > 0)) return metrics;
+  const operating = metrics.annualEnergyKwh;
+  const total = (operating ?? 0) + p.parasiticEnergyKwh;
+  return {
+    ...metrics,
+    annualEnergyKwh: total,
+    leni: p.areaM2 > 0 ? total / p.areaM2 : metrics.leni,
+    operatingEnergyKwh: operating,
+    parasiticEnergyKwh: p.parasiticEnergyKwh,
+    parasiticInUse: true,
+  };
+}
+
+function formatKwhNumber(kwh: number | null | undefined): string {
+  if (kwh == null || !Number.isFinite(kwh)) return "—";
+  return kwh.toFixed(1);
+}
+
+/** Compact parasitic breakdown, e.g. "Operating 123.4 + parasitic 5.6 kWh/a". */
+export function formatOfficialParasiticEnergySub(
+  operatingEnergyKwh: number | null,
+  parasiticEnergyKwh: number
+): string {
+  const op = formatKwhNumber(operatingEnergyKwh ?? 0);
+  const par = formatKwhNumber(parasiticEnergyKwh);
+  return `Operating ${op} + parasitic ${par} kWh/a / 運行 ${op} ＋ 寄生 ${par} kWh/a`;
+}
+
+function formatDensity(v: number): string {
+  const r = Math.round(v * 1000) / 1000;
+  return String(r);
+}
+
+/**
+ * Full PDF lines for parasitic energy, or [] when parasitic energy is not included.
+ * Lists the two inputs (W/m²), the hours assumption, operating energy, parasitic
+ * energy, and the total annual lighting energy.
+ */
+export function officialParasiticEnergyReportLines(
+  metrics: OfficialLightingEnergyMetrics,
+  settings: OfficialEnergySettings | null | undefined,
+  areaM2: number,
+  lang: ReportLang | undefined
+): string[] {
+  if (metrics.parasiticInUse !== true || !((metrics.parasiticEnergyKwh ?? 0) > 0)) return [];
+  const p = officialParasiticEnergy(settings, areaM2);
+  const zh = lang === "zh";
+  const pci = formatDensity(p.controlStandbyPowerDensity);
+  const pem = formatDensity(p.emergencyChargingPowerDensity);
+  const tp = formatOfficialOperatingHours(p.parasiticHours);
+  const annual = formatOfficialOperatingHours(p.annualOperatingHours);
+  const op = formatAnnualEnergyKwh(metrics.operatingEnergyKwh ?? 0);
+  const par = formatAnnualEnergyKwh(metrics.parasiticEnergyKwh);
+  const total = formatAnnualEnergyKwh(metrics.annualEnergyKwh);
+  if (zh) {
+    return [
+      `控制待機功率 Pci：${pci} W/m² · 應急照明充電功率 Pem：${pem} W/m²`,
+      `寄生時數 tp：8760 − ${annual} = ${tp} h/a（照明不運行的時間）`,
+      `運行照明能耗：${op} · 寄生／待機能耗：${par} · 年照明能耗（含寄生）：${total}`,
+    ];
+  }
+  return [
+    `Control standby power Pci: ${pci} W/m² · Emergency-lighting charging power Pem: ${pem} W/m²`,
+    `Parasitic hours tp: 8760 − ${annual} = ${tp} h/a (hours outside lighting operation)`,
+    `Operating lighting energy: ${op} · Parasitic / standby energy: ${par} · Annual lighting energy (incl. parasitic): ${total}`,
+  ];
 }
 
 export function formatInstalledPowerW(watts: number | null | undefined): string {
@@ -1050,6 +1263,8 @@ export function resultsStripEnergyMetrics(
   power: string;
   energy: string;
   leni: string;
+  /** "Operating … + parasitic …" when parasitic energy > 0 is included; otherwise null. */
+  parasiticSub: string | null;
   hoursSub: string;
   hoursSplitSub: string | null;
 } {
@@ -1076,6 +1291,7 @@ export function resultsStripEnergyMetrics(
         constantIlluminanceFactor,
         daylightDependencyFactor
       );
+  const parasitic = m.parasiticInUse === true && (m.parasiticEnergyKwh ?? 0) > 0;
   const splitShown =
     m.hoursSplitInUse === true &&
     m.daytimeOperatingHours != null &&
@@ -1084,6 +1300,12 @@ export function resultsStripEnergyMetrics(
     power: formatInstalledPowerW(m.installedPowerW > 0 ? m.installedPowerW : null),
     energy: formatAnnualEnergyKwh(m.annualEnergyKwh),
     leni: formatLeni(m.leni),
+    parasiticSub: parasitic
+      ? formatOfficialParasiticEnergySub(
+          m.operatingEnergyKwh ?? null,
+          m.parasiticEnergyKwh as number
+        )
+      : null,
     hoursSub: `${m.annualOperatingHours.toFixed(0)} h/a`,
     hoursSplitSub: splitShown
       ? formatOfficialHoursSplit(m.daytimeOperatingHours as number, m.nighttimeOperatingHours as number)
