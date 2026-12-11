@@ -74,10 +74,10 @@ Electric interreflection can couple two rooms on the same storey through an **of
 
 - Each coupled door is a **transmitting aperture**: illuminance leaving room A through the opening (enclosure gather on A’s side plus A’s direct luminaires, receiver facing into A) becomes a Lambertian exitance source facing into room B, and vice versa.
 - Coupling iterations equal the bounce count (clamped 1–5). A room with **Interreflection** off stays direct-only and does not receive door light; a neighbour with **Interreflection** off **sends nothing**.
-- Applied to the electric workplane and to wall / vertical / ceiling / tilted calc surfaces that gather from the same enclosure. **Daylight IRC is unchanged** (still single-room; no door exchange for daylight).
+- Applied to the electric workplane and to wall / vertical / ceiling / tilted calc surfaces that gather from the same enclosure. This electric exchange does not change daylight; daylight IRC has its own door exchange through the same doors (see below).
 - Rooms with no coupled door match the previous single-room enclosure solve exactly.
 
-Design-assist only — centroid-approximation radiosity, not certified, not a DIN 18599 or flux-balance calculation. Electric light exchange between rooms exists **only through official doors**; there is no exchange through solid walls or for daylight.
+Design-assist only — centroid-approximation radiosity, not certified, not a DIN 18599 or flux-balance calculation. Light exchange between rooms exists **only through official doors**; there is no exchange through solid walls.
 
 ### Daylight IRC (internally reflected component)
 
@@ -88,7 +88,19 @@ Daylight IRC on the workplane now uses the **same enclosure radiosity mesh** as 
 - Each inside workplane point gathers its IRC from the solved patch radiosities with the upward normal, so daylight IRC varies across the workplane and follows the real room polygon. Outside-polygon samples stay 0.
 - `includeInternallyReflected: false` gives no IRC; all reflectances 0 give zero IRC. Official daylight always includes IRC and is not gated by the electric **Interreflection** flag.
 - `meta.ircBoostLux` is a single number: now the **mean** IRC over inside workplane samples.
-- Design-assist only — centroid-approximation radiosity, not certified. Daylight IRC has **no** room-to-room / door exchange (electric door exchange is separate).
+- Design-assist only — centroid-approximation radiosity, not certified.
+
+#### Daylight IRC door exchange (room-to-room)
+
+Official daylight IRC can pass between two rooms on the same storey through an **official door** on a wall shared by both. It reuses the electric door exchange’s door matching (`findOfficialDoorRoomCouplings`) and aperture placement (`apertureInRoomLocal`); a door to the outside couples nothing, and no exterior daylight is added through a door.
+
+- Each room’s daylight enclosure is the same daylight-driven mesh as single-room daylight IRC (`solveEnclosureRadiosityFromDirect` with the same daylight IRC driver as `calculateDaylight`, ERC included on patches). Daylight leaving room A through the opening (enclosure gather on A’s side plus A’s direct daylight and ERC on a receiver facing into A) becomes a Lambertian exitance source facing into room B, and vice versa.
+- Coupling iterations equal the bounce count (clamped 1–5). A daylit room raises the neighbouring room’s daylight IRC near the doorway; it falls off with distance.
+- Workplane direct daylight and ERC before IRC are unchanged; door-received light is part of IRC. `meta.ircBoostLux` stays the mean IRC over inside points, now including door-received IRC. Overcast DF is recomputed from the final lux, so it includes door-received IRC.
+- A room with **no** windows or skylights of its own that receives daylight IRC through a coupled door gets a daylight result with direct daylight and ERC 0. If no room in its door-connected group has daylight openings, it stays without a daylight result.
+- Official daylight always includes IRC and is **not** gated by the electric **Interreflection** flag; daylight door exchange ignores that flag as well.
+- Rooms that receive no door daylight keep the previous single-room daylight IRC exactly. Electric door exchange is unchanged.
+- Implemented in `packages/project-io/src/daylight-door-exchange.ts`; `calculateOfficialRoomDaylight(scene, room)` (used by the official client calc) sees the scene, so it finds neighbouring rooms and doors itself.
 
 ## Non-claims
 

@@ -14,8 +14,11 @@ import {
 } from "./interreflect";
 import {
   gatherIndirectAtPoint,
+  illuminanceFromApertures,
+  resolveRoomPolygon,
   solveEnclosureRadiosityFromDirect,
   type PlanPoint,
+  type RadiosityApertureSource,
 } from "./radiosity";
 import type { Vec3 } from "./geometry";
 import { sunDirectionScene, type SolarPosition } from "./solar";
@@ -373,6 +376,12 @@ interface DaylightIrcSource {
   polygon?: PlanPoint[] | null;
   /** Workplane grid sample points (AABB-local), row-major like the lux array. */
   points: Array<{ x: number; y: number; z: number }>;
+  /**
+   * Optional door apertures (AABB-local) carrying daylight IRC from a
+   * neighbouring room through an official door. Not gated by the electric
+   * Interreflection flag.
+   */
+  apertures?: RadiosityApertureSource[] | null;
 }
 
 function gridPoints(g: ReturnType<typeof buildGrid>): Array<{ x: number; y: number; z: number }> {
@@ -468,7 +477,8 @@ function summarize(
  * `includeInternallyReflected: false` → no IRC. All reflectances 0 → zero IRC.
  *
  * `ircBoostLux` is the mean IRC over inside points (single number kept for
- * compatibility; IRC itself is no longer uniform).
+ * compatibility; IRC itself is no longer uniform), including daylight IRC
+ * received through official doors when `source.apertures` is given.
  */
 export function applyDaylightIrc(
   room: DaylightCalcOptions["room"],
@@ -496,9 +506,28 @@ export function applyDaylightIrc(
     bounces,
     polygon: source.polygon,
     patchDirect: (point, normal) => source.directAt(point, normal) + ercPatch,
+    apertures: source.apertures,
   });
-  if (!solved) {
+  const apertures = source.apertures?.length ? source.apertures : null;
+  if (!solved && !apertures) {
     return { lux, ircBoostLux: 0, includesIrc: true };
+  }
+  if (!solved && apertures) {
+    // Zero-ρ room with door apertures only: gather aperture light, no bounce mesh.
+    const polygon = resolveRoomPolygon(room, source.polygon);
+    let sumA = 0;
+    let insideA = 0;
+    for (let i = 0; i < lux.length; i += 1) {
+      if (opts?.mask && !opts.mask[i]) continue;
+      insideA += 1;
+      const p = source.points[i];
+      if (!p) continue;
+      const irc = illuminanceFromApertures(p, { x: 0, y: 0, z: 1 }, apertures, polygon);
+      if (!(irc > 0)) continue;
+      lux[i] = luxDirect[i]! + irc;
+      sumA += irc;
+    }
+    return { lux, ircBoostLux: insideA > 0 ? sumA / insideA : 0, includesIrc: true };
   }
   let sum = 0;
   let inside = 0;
@@ -507,7 +536,14 @@ export function applyDaylightIrc(
     inside += 1;
     const p = source.points[i];
     if (!p) continue;
-    const irc = gatherIndirectAtPoint(p, solved.patches, solved.B, solved.polygon);
+    const irc = gatherIndirectAtPoint(
+      p,
+      solved!.patches,
+      solved!.B,
+      solved!.polygon,
+      undefined,
+      solved!.apertures ?? apertures
+    );
     if (!(irc > 0)) continue;
     lux[i] = luxDirect[i]! + irc;
     sum += irc;
@@ -660,6 +696,7 @@ function calculateOvercast(options: DaylightCalcOptions): DaylightResults {
       ercBoostLux,
       polygon: options.polygon,
       points: gridPoints(g),
+      apertures: options.ircDoorApertures,
       // Same conversion as the workplane: (E / Lz) / (E_h / Lz) · E_ext.
       directAt: (p, normal) => {
         let sum = 0;
@@ -843,6 +880,7 @@ function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
         ercBoostLux,
         polygon: options.polygon,
         points: gridPoints(g),
+        apertures: options.ircDoorApertures,
         directAt: (p, normal) => {
           let eSky = 0;
           if (Lz > 0 && sunElev > 0) {
@@ -926,3 +964,110 @@ export function calculateDaylight(options: DaylightCalcOptions): DaylightResults
 }
 
 export type { SolarPosition };
+
+export type DaylightIrcDriver = {
+  /** Daylight (sky, plus sun for clear / intermediate) at a point with a receiver normal. */
+  directAt: (point: { x: number; y: number; z: number }, normal?: Vec3) => number;
+  /** Uniform workplane ERC boost (lux) that IRC also reflects; 0 when ERC off. */
+  ercBoostLux: number;
+  bounces: number;
+};
+
+/**
+ * Daylight source that drives the enclosure radiosity for IRC, exactly as
+ * `calculateDaylight` builds it (same sky, windows, skylights, ERC, bounces).
+ * Used by daylight door exchange to solve the same per-room daylight
+ * enclosure and to measure daylight leaving a room through a door.
+ */
+export function daylightIrcDriver(options: DaylightCalcOptions): DaylightIrcDriver {
+  const skyType: OfficialSkyType = options.skyType ?? "cie_overcast";
+  const bounces = options.bounces ?? 2;
+  const ercOf = (windows: DaylightCalcOptions["windows"], outdoor: number) =>
+    applyDaylightErc([], windows, options.room, outdoor, {
+      includeExternallyReflected: options.includeExternallyReflected,
+      groundReflectance: options.groundReflectance,
+    }).ercBoostLux;
+
+  if (skyType === "cie_overcast") {
+    const windows = options.windows;
+    const eExt =
+      Number.isFinite(options.designOutdoorHorizontalLux) &&
+      options.designOutdoorHorizontalLux! > 0
+        ? options.designOutdoorHorizontalLux!
+        : DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX;
+    const luxPerOverLz = eExt / CIE_OVERCAST_EH_OVER_LZ;
+    return {
+      bounces,
+      ercBoostLux: ercOf(windows, eExt),
+      directAt: (p, normal) => {
+        let sum = 0;
+        for (const w of windows) {
+          sum += integrateWindowSky(
+            p,
+            w,
+            (elev) => cieOvercastRelativeLuminance(elev),
+            undefined,
+            normal
+          );
+        }
+        for (const sk of options.skylights ?? []) {
+          sum += integrateSkylightSky(
+            p,
+            sk,
+            (elev) => cieOvercastRelativeLuminance(elev),
+            undefined,
+            normal
+          );
+        }
+        return sum * luxPerOverLz;
+      },
+    };
+  }
+
+  const cfg = clearFamilyParams(skyType)!;
+  const solar = options.solar;
+  const north = options.northDegCwFromPosY ?? 0;
+  const sunElev = solar?.elevationRad ?? -1;
+  const sunDir = solar ? sunDirectionScene(solar, north) : null;
+  const Ebn = sunDir ? beamNormalIlluminance(sunElev, cfg.kind) : 0;
+  const Edh = diffuseHorizontalIlluminance(Math.max(sunElev, 0), cfg.kind);
+  const ehOverLz =
+    sunElev > 0 ? integrateDiffuseHorizontalOverLz(sunElev, cfg.params) : 0;
+  const Lz = ehOverLz > 1e-12 ? Edh / ehOverLz : 0;
+  const sunAz = solar?.azimuthRadFromNorthCw ?? 0;
+  const outdoorHorizontal = Edh + (sunDir && sunElev > 0 ? Ebn * Math.sin(sunElev) : 0);
+  const relClearPatch = (elev: number, azFromPosY: number) => {
+    const viewAzGeo = azFromPosY + (north * Math.PI) / 180;
+    let dAz = viewAzGeo - sunAz;
+    while (dAz > Math.PI) dAz -= 2 * Math.PI;
+    while (dAz < -Math.PI) dAz += 2 * Math.PI;
+    return cieClearFamilyRelativeLuminance(elev, sunElev, dAz, cfg.params);
+  };
+  return {
+    bounces,
+    ercBoostLux: ercOf(options.windows, outdoorHorizontal),
+    directAt: (p, normal) => {
+      let eSky = 0;
+      if (Lz > 0 && sunElev > 0) {
+        for (const w of options.windows) {
+          eSky += Lz * integrateWindowSky(p, w, relClearPatch, undefined, normal);
+        }
+        for (const sk of options.skylights ?? []) {
+          eSky += Lz * integrateSkylightSky(p, sk, relClearPatch, undefined, normal);
+        }
+      }
+      const eSun =
+        sunDir && Ebn > 0
+          ? directSunIlluminance(
+              p,
+              options.windows,
+              sunDir,
+              Ebn,
+              options.skylights ?? [],
+              normal
+            )
+          : 0;
+      return eSky + eSun;
+    },
+  };
+}

@@ -6,8 +6,10 @@
  * leaving one enclosure through the door becomes a Lambertian exitance source
  * facing into the neighbour. Coupling iterations equal the bounce count
  * (clamped 1–5). Design-assist only — not certified. Daylight IRC is unchanged
- * (single-room). A neighbour with Interreflection off sends nothing; a room
- * with Interreflection off stays direct-only and does not receive door light.
+ * (single-room) here; daylight IRC door exchange in daylight-door-exchange.ts
+ * reuses this matching and aperture placement. A neighbour with
+ * Interreflection off sends nothing; a room with Interreflection off stays
+ * direct-only and does not receive door light.
  */
 import {
   gatherIndirectAtPoint,
@@ -200,7 +202,7 @@ function localPolygon(room: RoomV2): Vec2[] {
   return room.polygon.map((p) => ({ x: p.x - b.minX, y: p.y - b.minY }));
 }
 
-function apertureInRoomLocal(
+export function apertureInRoomLocal(
   coupling: OfficialDoorRoomCoupling,
   roomId: string,
   originX: number,
