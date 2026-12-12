@@ -8254,9 +8254,13 @@ export function BuildingEditor({
                     if (occ.absenceFactor != null) {
                       const fa = occ.absenceFactor.toFixed(2);
                       const foc = officialOccupancyControlFactor(occ.occupancyControlType).toFixed(2);
-                      return tx(
-                        `Effective Fo ${eff} from absence factor FA ${fa} (${tx(officialOccupancyControlTypeLabel(occ.occupancyControlType))}, FOC ${foc}; simplified EN 15193-1 Annex E curve). User-set Fo ${user} is kept but not used while FA is set. Clear FA to return to the previous behaviour. / 有效 Fo ${eff} 由缺席係數 FA ${fa} 推導（${tx(officialOccupancyControlTypeLabel(occ.occupancyControlType))}，FOC ${foc}；簡化 EN 15193-1 附錄 E 曲線）。使用者 Fo ${user} 會保留，但設定 FA 期間不會使用。清空 FA 即回復原本行為。`
-                      );
+                      // Build each language separately so the nested control label cannot break the bilingual split.
+                      const controlLabel = officialOccupancyControlTypeLabel(occ.occupancyControlType);
+                      const controlEn = localizeBilingualText("en", controlLabel);
+                      const controlZh = localizeBilingualText("zh", controlLabel);
+                      return lang === "zh"
+                        ? `有效 Fo ${eff} 由缺席係數 FA ${fa} 推導（${controlZh}，FOC ${foc}；簡化 EN 15193-1 附錄 E 曲線）。使用者 Fo ${user} 會保留，但設定 FA 期間不會使用。清空 FA 即回復原本行為。`
+                        : `Effective Fo ${eff} from absence factor FA ${fa} (${controlEn}, FOC ${foc}; simplified EN 15193-1 Annex E curve). User-set Fo ${user} is kept but not used while FA is set. Clear FA to return to the previous behaviour.`;
                     }
                     if (!occ.automatic) {
                       return tx(
@@ -8979,20 +8983,22 @@ export function BuildingEditor({
                         );
                         const roomFdRaw = officialRoomDaylightDependencyFactor(activeRoom);
                         const roomFd = roomFdRaw != null ? formatOfficialDaylightDependencyFactor(roomFdRaw) : "";
-                        const clear = tx('Clear the field to use the project Fd. / 清空此欄即使用專案 Fd。');
+                        const clearFor = (l: "en" | "zh") =>
+                          localizeBilingualText(l, "Clear the field to use the project Fd. / 清空此欄即使用專案 Fd。");
                         if (src === "derived") {
+                          // Build each language separately so the nested clear sentence cannot break the bilingual split.
                           return roomFdRaw != null
-                            ? tx(
-                                `Effective Fd ${eff} for this room is derived from daylight. Room Fd ${roomFd} does not override the Fd derived from daylight, so it is not used while this room has calculated daylight. ${clear} / 本房間有效 Fd ${eff} 由日光推導。房間 Fd ${roomFd} 不會覆寫由日光推導的 Fd，因此本房間有已計算日光期間不會使用。${clear}`
-                              )
-                            : tx(
-                                `Effective Fd ${eff} for this room is derived from daylight. A room Fd would not override the Fd derived from daylight. / 本房間有效 Fd ${eff} 由日光推導。房間 Fd 不會覆寫由日光推導的 Fd。`
-                              );
+                            ? lang === "zh"
+                              ? `本房間有效 Fd ${eff} 由日光推導。房間 Fd ${roomFd} 不會覆寫由日光推導的 Fd，因此本房間有已計算日光期間不會使用。${clearFor("zh")}`
+                              : `Effective Fd ${eff} for this room is derived from daylight. Room Fd ${roomFd} does not override the Fd derived from daylight, so it is not used while this room has calculated daylight. ${clearFor("en")}`
+                            : lang === "zh"
+                              ? `本房間有效 Fd ${eff} 由日光推導。房間 Fd 不會覆寫由日光推導的 Fd。`
+                              : `Effective Fd ${eff} for this room is derived from daylight. A room Fd would not override the Fd derived from daylight.`;
                         }
                         if (src === "room-fallback-no-daylight") {
-                          return tx(
-                            `No daylight calculated for this room — effective Fd ${eff} = room Fd (project Fd ${projectFd} fallback does not apply to this room). ${clear} / 本房間未有計算日光 — 有效 Fd ${eff}＝房間 Fd（專案 Fd ${projectFd} 後備不適用於本房間）。${clear}`
-                          );
+                          return lang === "zh"
+                            ? `本房間未有計算日光 — 有效 Fd ${eff}＝房間 Fd（專案 Fd ${projectFd} 後備不適用於本房間）。${clearFor("zh")}`
+                            : `No daylight calculated for this room — effective Fd ${eff} = room Fd (project Fd ${projectFd} fallback does not apply to this room). ${clearFor("en")}`;
                         }
                         if (src === "project-fallback-no-daylight") {
                           return tx(
@@ -9000,9 +9006,9 @@ export function BuildingEditor({
                           );
                         }
                         if (src === "room") {
-                          return tx(
-                            `Effective Fd ${eff} for this room = room Fd (project Fd ${projectFd} does not apply to this room). ${clear} / 本房間有效 Fd ${eff}＝房間 Fd（專案 Fd ${projectFd} 不適用於本房間）。${clear}`
-                          );
+                          return lang === "zh"
+                            ? `本房間有效 Fd ${eff}＝房間 Fd（專案 Fd ${projectFd} 不適用於本房間）。${clearFor("zh")}`
+                            : `Effective Fd ${eff} for this room = room Fd (project Fd ${projectFd} does not apply to this room). ${clearFor("en")}`;
                         }
                         return tx(
                           `This room uses the project Fd ${projectFd}. Enter a room Fd to override it for this room only. / 本房間使用專案 Fd ${projectFd}。輸入房間 Fd 可只覆寫本房間。`
