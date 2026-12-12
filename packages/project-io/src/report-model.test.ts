@@ -148,10 +148,10 @@ describe("storey / project Energy and LENI display helpers", () => {
     );
     expect(src).toContain("aggregateStoreyResults(scene.rooms, results, scene.ui.activeStoreyId");
     expect(src).toContain("const stripResults = activeResults ?? storeyAggregate?.results ?? null");
-    expect(src).toContain("annualOperatingHours={energySettings.annualOperatingHours}");
+    expect(src).toContain("annualOperatingHours={stripAnnualOperatingHoursForDisplay}");
     expect(src).toContain("occupancyFactor={energySettings.occupancyFactor}");
-    expect(src).toContain("daylightDependencyFactor={stripDaylightDependencyFactor}");
-    expect(src).toContain("daylightDependencySource={stripFdResolution.source}");
+    expect(src).toContain("daylightDependencyFactor={stripDaylightDependencyFactorForDisplay}");
+    expect(src).toContain("daylightDependencySource={stripFdResolutionForDisplay.source}");
     expect(src).toContain('scope={stripRoomForDisplay ? "room" : activeStorey ? "storey" : "room"}');
   });
 

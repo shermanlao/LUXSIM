@@ -105,7 +105,8 @@ describe("official energy Fo/Fc/Fd UI", () => {
       editor.indexOf('data-official-daylight-settings=""', energyChunkStart)
     );
     expect(energyChunk).not.toMatch(/e\.key === "-"\s*\|\|/);
-    expect(energyChunk.match(/OfficialEnergyClampInput/g)?.length).toBe(4);
+    // Project hours, tD, tN, Fo, Fc, Fd, Pci, Pem.
+    expect(energyChunk.match(/OfficialEnergyClampInput/g)?.length).toBe(8);
   });
 
   it("coerces typed negative Fo/Fc/Fd to 0 and clamps above 1", () => {

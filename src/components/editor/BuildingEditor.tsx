@@ -511,6 +511,7 @@ import { AskBuildAfterPlanDialog } from "./AskBuildAfterPlanDialog";
 import { officialShouldAskBuildAfterPlanImport } from "@/lib/official-ask-build-after-plan";
 import { DiscardResultsDialog } from "./DiscardResultsDialog";
 import { useLocalizedText } from "@/components/AppLangProvider";
+import { localizeBilingualText } from "@/lib/app-lang";
 import { useMobileReviewLayout } from "@/lib/mobile-review-layout";
 import {
   buildMobileReviewResultsList,
@@ -7747,7 +7748,7 @@ export function BuildingEditor({
                   });
                 }}
               >
-                <summary className="cursor-pointer text-xs font-semibold">{tx("UGR / UGR")}</summary>
+                <summary className="cursor-pointer text-xs font-semibold">{"UGR"}</summary>
                 <div className="space-y-2 pt-1">
               <div className="border-t border-[var(--border)] pt-2 mt-2 space-y-2" data-official-ugr-view-settings="">
                 <div className="flex items-center justify-between gap-1">
@@ -8304,20 +8305,24 @@ export function BuildingEditor({
                       {(() => {
                         const occ = officialResolveOccupancyFactorForRoom(energySettings, activeRoom);
                         const eff = occ.effectiveOccupancyFactor.toFixed(2);
-                        const control = tx(officialOccupancyControlTypeLabel(occ.occupancyControlType));
+                        // Localize the control label per language: a nested tx() would put
+                        // Chinese into the English half and stop the bilingual split.
+                        const controlLabel = officialOccupancyControlTypeLabel(occ.occupancyControlType);
+                        const controlEn = localizeBilingualText("en", controlLabel);
+                        const controlZh = localizeBilingualText("zh", controlLabel);
                         if (occ.absenceFactorSource === "room" && occ.absenceFactor != null) {
-                          return tx(
-                            `Effective Fo ${eff} for this room from room absence factor FA ${occ.absenceFactor.toFixed(2)} (${control}). Clear the field to use the project setting. / 本房間有效 Fo ${eff}，由房間缺席係數 FA ${occ.absenceFactor.toFixed(2)} 推導（${control}）。清空此欄即使用專案設定。`
-                          );
+                          return lang === "zh"
+                            ? `本房間有效 Fo ${eff}，由房間缺席係數 FA ${occ.absenceFactor.toFixed(2)} 推導（${controlZh}）。清空此欄即使用專案設定。`
+                            : `Effective Fo ${eff} for this room from room absence factor FA ${occ.absenceFactor.toFixed(2)} (${controlEn}). Clear the field to use the project setting.`;
                         }
                         if (occ.absenceFactorSource === "project" && occ.absenceFactor != null) {
-                          return tx(
-                            `This room uses the project absence factor FA ${occ.absenceFactor.toFixed(2)} (effective Fo ${eff}, ${control}). Enter a room FA to override it for this room only. / 本房間使用專案缺席係數 FA ${occ.absenceFactor.toFixed(2)}（有效 Fo ${eff}，${control}）。輸入房間 FA 可只覆寫本房間。`
-                          );
+                          return lang === "zh"
+                            ? `本房間使用專案缺席係數 FA ${occ.absenceFactor.toFixed(2)}（有效 Fo ${eff}，${controlZh}）。輸入房間 FA 可只覆寫本房間。`
+                            : `This room uses the project absence factor FA ${occ.absenceFactor.toFixed(2)} (effective Fo ${eff}, ${controlEn}). Enter a room FA to override it for this room only.`;
                         }
-                        return tx(
-                          `This room uses the project occupancy setting (effective Fo ${eff}, ${control}). Enter a room FA to override it for this room only. / 本房間使用專案在室設定（有效 Fo ${eff}，${control}）。輸入房間 FA 可只覆寫本房間。`
-                        );
+                        return lang === "zh"
+                          ? `本房間使用專案在室設定（有效 Fo ${eff}，${controlZh}）。輸入房間 FA 可只覆寫本房間。`
+                          : `This room uses the project occupancy setting (effective Fo ${eff}, ${controlEn}). Enter a room FA to override it for this room only.`;
                       })()}
                     </p>
                   </div>
@@ -8359,24 +8364,32 @@ export function BuildingEditor({
                       {(() => {
                         const choice = officialOccupancyControlTypeForRoom(energySettings, activeRoom);
                         const occ = officialResolveOccupancyFactorForRoom(energySettings, activeRoom);
-                        const label = tx(officialOccupancyControlTypeLabel(choice.occupancyControlType));
+                        const labelFor = (l: "en" | "zh") =>
+                          localizeBilingualText(l, officialOccupancyControlTypeLabel(choice.occupancyControlType));
                         const foc = officialOccupancyControlFactor(choice.occupancyControlType).toFixed(2);
                         const eff = occ.effectiveOccupancyFactor.toFixed(2);
-                        const source =
-                          choice.source === "room"
-                            ? tx("room occupancy control type / 房間在室控制類型")
-                            : tx("project occupancy control type / 專案在室控制類型");
-                        const faSource =
-                          occ.absenceFactorSource === "room"
-                            ? tx("room absence factor FA / 房間缺席係數 FA")
-                            : occ.absenceFactorSource === "project"
-                              ? tx("project absence factor FA / 專案缺席係數 FA")
-                              : tx("user-set Fo / 使用者 Fo");
+                        const sourceFor = (l: "en" | "zh") =>
+                          localizeBilingualText(
+                            l,
+                            choice.source === "room"
+                              ? "room occupancy control type / 房間在室控制類型"
+                              : "project occupancy control type / 專案在室控制類型"
+                          );
+                        const faSourceFor = (l: "en" | "zh") =>
+                          localizeBilingualText(
+                            l,
+                            occ.absenceFactorSource === "room"
+                              ? "room absence factor FA / 房間缺席係數 FA"
+                              : occ.absenceFactorSource === "project"
+                                ? "project absence factor FA / 專案缺席係數 FA"
+                                : "user-set Fo / 使用者 Fo"
+                          );
                         const fa =
                           occ.absenceFactor != null ? ` ${occ.absenceFactor.toFixed(2)}` : "";
-                        return tx(
-                          `${label} · FOC ${foc} (${source}). Effective Fo ${eff} for this room (${faSource}${fa}). Choose "Use project" to use the project occupancy control type. / ${label} · FOC ${foc}（${source}）。本房間有效 Fo ${eff}（${faSource}${fa}）。選擇「使用專案」即使用專案在室控制類型。`
-                        );
+                        // Build each language separately so nested labels cannot break the bilingual split.
+                        return lang === "zh"
+                          ? `${labelFor("zh")} · FOC ${foc}（${sourceFor("zh")}）。本房間有效 Fo ${eff}（${faSourceFor("zh")}${fa}）。選擇「使用專案」即使用專案在室控制類型。`
+                          : `${labelFor("en")} · FOC ${foc} (${sourceFor("en")}). Effective Fo ${eff} for this room (${faSourceFor("en")}${fa}). Choose "Use project" to use the project occupancy control type.`;
                       })()}
                     </p>
                   </div>
@@ -8421,19 +8434,32 @@ export function BuildingEditor({
                           activeRoom
                         );
                         const split = officialOperatingHoursSplit(roomSettings);
-                        const splitText = split.inUse
-                          ? ` · ${formatOfficialHoursSplit(split.daytimeOperatingHours, split.nighttimeOperatingHours)}/a (${tx(
-                              "project daytime share / 專案日間比例"
-                            )})`
-                          : "";
-                        if (roomHours != null) {
-                          return tx(
-                            `This room uses room annual operating hours ${formatOfficialOperatingHours(roomHours)} h/a${splitText} (project annual operating hours ${projectHours} h/a). Clear the field to use the project hours. / 本房間使用房間年運行時數 ${formatOfficialOperatingHours(roomHours)} 小時／年${splitText}（專案年運行時數 ${projectHours} 小時／年）。清空此欄即使用專案時數。`
+                        // Same source words as the day/night split caption: "room split" when the
+                        // room stores its own tD / tN, otherwise "project daytime share".
+                        const ownSplit = officialRoomHasHoursSplitOverride(activeRoom);
+                        const splitSourceFor = (l: "en" | "zh") =>
+                          localizeBilingualText(
+                            l,
+                            ownSplit ? "room split / 房間分配" : "project daytime share / 專案日間比例"
                           );
-                        }
-                        return tx(
-                          `This room uses the project annual operating hours ${projectHours} h/a. Enter room annual operating hours to override them for this room only. / 本房間使用專案年運行時數 ${projectHours} 小時／年。輸入房間年運行時數可只覆寫本房間。`
+                        const splitBody = formatOfficialHoursSplit(
+                          split.daytimeOperatingHours,
+                          split.nighttimeOperatingHours
                         );
+                        // Build each language separately so the nested source label cannot break the bilingual split.
+                        if (roomHours != null) {
+                          const h = formatOfficialOperatingHours(roomHours);
+                          return lang === "zh"
+                            ? `本房間使用房間年運行時數 ${h} 小時／年${
+                                split.inUse ? ` · ${splitBody}/a（${splitSourceFor("zh")}）` : ""
+                              }（專案年運行時數 ${projectHours} 小時／年）。清空此欄即使用專案時數。`
+                            : `This room uses room annual operating hours ${h} h/a${
+                                split.inUse ? ` · ${splitBody}/a (${splitSourceFor("en")})` : ""
+                              } (project annual operating hours ${projectHours} h/a). Clear the field to use the project hours.`;
+                        }
+                        return lang === "zh"
+                          ? `本房間使用專案年運行時數 ${projectHours} 小時／年。輸入房間年運行時數可只覆寫本房間。`
+                          : `This room uses the project annual operating hours ${projectHours} h/a. Enter room annual operating hours to override them for this room only.`;
                       })()}
                     </p>
                   </div>
@@ -8518,12 +8544,15 @@ export function BuildingEditor({
                         }
                         const tD = formatOfficialOperatingHours(applied.daytimeOperatingHours);
                         const tN = formatOfficialOperatingHours(applied.nighttimeOperatingHours);
-                        const src = own
-                          ? tx("room split / 房間分配")
-                          : tx("project daytime share / 專案日間比例");
-                        return tx(
-                          `This room uses tD ${tD} h/a · tN ${tN} h/a (${src}); tD + tN = ${annual} h/a. Changing tD or tN updates the other. Clear either field to use the project share. / 本房間使用 tD ${tD} 小時／年 · tN ${tN} 小時／年（${src}）；tD＋tN＝${annual} 小時／年。修改 tD 或 tN 時另一項會相應調整。清空任一欄即使用專案比例。`
-                        );
+                        const srcFor = (l: "en" | "zh") =>
+                          localizeBilingualText(
+                            l,
+                            own ? "room split / 房間分配" : "project daytime share / 專案日間比例"
+                          );
+                        // Build each language separately so the nested source label cannot break the bilingual split.
+                        return lang === "zh"
+                          ? `本房間使用 tD ${tD} 小時／年 · tN ${tN} 小時／年（${srcFor("zh")}）；tD＋tN＝${annual} 小時／年。修改 tD 或 tN 時另一項會相應調整。清空任一欄即使用專案比例。`
+                          : `This room uses tD ${tD} h/a · tN ${tN} h/a (${srcFor("en")}); tD + tN = ${annual} h/a. Changing tD or tN updates the other. Clear either field to use the project share.`;
                       })()}
                     </p>
                   </div>
@@ -9104,19 +9133,23 @@ export function BuildingEditor({
                         const roomPem = officialRoomEmergencyChargingPowerDensity(activeRoom);
                         const pci = info.controlStandbyPowerDensity.toFixed(2);
                         const pem = info.emergencyChargingPowerDensity.toFixed(2);
-                        const pciSrc =
-                          roomPci != null ? tx("room Pci / 房間 Pci") : tx("project Pci / 專案 Pci");
-                        const pemSrc =
-                          roomPem != null ? tx("room Pem / 房間 Pem") : tx("project Pem / 專案 Pem");
+                        const pciSrcFor = (l: "en" | "zh") =>
+                          localizeBilingualText(l, roomPci != null ? "room Pci / 房間 Pci" : "project Pci / 專案 Pci");
+                        const pemSrcFor = (l: "en" | "zh") =>
+                          localizeBilingualText(
+                            l,
+                            roomPem != null ? "room Pem / 房間 Pem" : "project Pem / 專案 Pem"
+                          );
                         const roomHours = officialRoomAnnualOperatingHours(activeRoom);
                         const tp = formatOfficialOperatingHours(info.parasiticHours);
-                        return tx(
-                          `This room uses Pci ${pci} W/m² (${pciSrc}) and Pem ${pem} W/m² (${pemSrc}); parasitic hours tp = ${tp} h/a${
-                            roomHours != null ? " (room hours)" : ""
-                          }. Room parasitic energy = (Pci + Pem) × room floor area × tp ÷ 1000 (kWh/a). When any room sets a room Pci or Pem, storey and project parasitic energy are the sum of the room parasitic energies. Clear a field to use the project value. / 本房間使用 Pci ${pci} W／m²（${pciSrc}）、Pem ${pem} W／m²（${pemSrc}）；寄生時數 tp＝${tp} 小時／年${
-                            roomHours != null ? "（房間時數）" : ""
-                          }。房間寄生能耗＝（Pci＋Pem）×房間樓面面積×tp÷1000（kWh／年）。任何房間設定了房間 Pci 或 Pem 時，樓層與專案寄生能耗為各房間寄生能耗之和。清空欄位即使用專案值。`
-                        );
+                        // Build each language separately so nested labels cannot break the bilingual split.
+                        return lang === "zh"
+                          ? `本房間使用 Pci ${pci} W／m²（${pciSrcFor("zh")}）、Pem ${pem} W／m²（${pemSrcFor("zh")}）；寄生時數 tp＝${tp} 小時／年${
+                              roomHours != null ? "（房間時數）" : ""
+                            }。房間寄生能耗＝（Pci＋Pem）×房間樓面面積×tp÷1000（kWh／年）。任何房間設定了房間 Pci 或 Pem 時，樓層與專案寄生能耗為各房間寄生能耗之和。清空欄位即使用專案值。`
+                          : `This room uses Pci ${pci} W/m² (${pciSrcFor("en")}) and Pem ${pem} W/m² (${pemSrcFor("en")}); parasitic hours tp = ${tp} h/a${
+                              roomHours != null ? " (room hours)" : ""
+                            }. Room parasitic energy = (Pci + Pem) × room floor area × tp ÷ 1000 (kWh/a). When any room sets a room Pci or Pem, storey and project parasitic energy are the sum of the room parasitic energies. Clear a field to use the project value.`;
                       })()}
                     </p>
                   </div>

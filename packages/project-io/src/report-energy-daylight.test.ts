@@ -308,11 +308,11 @@ describe("Full PDF energy settings and daylight results", () => {
         sections: ["projectSummary", "perRoomSummary"],
       })
     );
-    expect(en).toContain("Annual operating hours: 2500 h/a");
+    expect(en).toContain("Annual operating hours: 2500\u00a0h/a");
     expect(en).toContain("Occupancy factor Fo: 0.90");
     expect(en).toContain("Constant-illuminance factor Fc: 0.80");
     expect(en).toContain("Daylight dependency factor Fd: 0.70");
-    expect(en).toContain("Annual lighting energy:");
+    expect(en).toContain("Annual lighting energy (total):");
     expect(en).toContain("Simplified LENI:");
 
     const zh = pdfText(
@@ -326,11 +326,11 @@ describe("Full PDF energy settings and daylight results", () => {
         sections: ["projectSummary", "perRoomSummary"],
       })
     );
-    expect(zh).toContain("年運行時數：2500 h/a");
+    expect(zh).toContain("年運行時數：2500\u00a0h/a");
     expect(zh).toContain("在室係數 Fo：0.90");
     expect(zh).toContain("恆照度係數 Fc：0.80");
     expect(zh).toContain("日光依存係數 Fd：0.70");
-    expect(zh).toContain("年照明能耗：");
+    expect(zh).toContain("年照明能耗（合計）：");
     expect(zh).toContain("簡化 LENI：");
   });
 
@@ -553,14 +553,14 @@ describe("Full PDF storey energy totals in project summary", () => {
     expect(en).toContain("Storey energy totals");
     expect(en).toContain("GF");
     expect(en).toContain("Installed power: 480.0 W");
-    expect(en).toContain("LPD: 4.80 W/m²");
-    expect(en).toContain("Annual lighting energy: 1200.0 kWh/a");
-    expect(en).toContain("Simplified LENI: 12.00 kWh/m²·a");
+    expect(en).toContain("LPD: 4.80\u00a0W/m²");
+    expect(en).toContain("Annual lighting energy (total): 1200.0 kWh/a");
+    expect(en).toContain("Simplified LENI: 12.00\u00a0kWh/m²·a");
     expect(en).toContain("1F");
     expect(en).toContain("Not calculated");
     // Project-level totals remain (same arithmetic over all fixtures in the project).
     expect(en).toMatch(/Installed power: 480\.0 W/);
-    expect(en).toContain("Annual operating hours: 2500 h/a");
+    expect(en).toContain("Annual operating hours: 2500\u00a0h/a");
 
     const zh = pdfText(
       buildFullReportPdf({
@@ -576,12 +576,12 @@ describe("Full PDF storey energy totals in project summary", () => {
     expect(zh).toContain("樓層能源合計");
     expect(zh).toContain("GF");
     expect(zh).toContain("裝置功率：480.0 W");
-    expect(zh).toContain("LPD：4.80 W/m²");
-    expect(zh).toContain("年照明能耗：1200.0 kWh/a");
-    expect(zh).toContain("簡化 LENI：12.00 kWh/m²·a");
+    expect(zh).toContain("LPD：4.80\u00a0W/m²");
+    expect(zh).toContain("年照明能耗（合計）：1200.0 kWh/a");
+    expect(zh).toContain("簡化 LENI：12.00\u00a0kWh/m²·a");
     expect(zh).toContain("1F");
     expect(zh).toContain("尚未計算");
-    expect(zh).toContain("年運行時數：2500 h/a");
+    expect(zh).toContain("年運行時數：2500\u00a0h/a");
   });
 });
 

@@ -956,7 +956,7 @@ describe("official lighting energy guide", () => {
     const figure = read("public/docs/guide/lighting-energy.svg");
     expect(figure).toMatch(/Fo × Fc × Fd/);
     expect(figure).toMatch(/Optional automatic daylight dimming/i);
-    expect(figure).toMatch(/Fd = 1 − FDS × FDC from daylight/i);
+    expect(figure).toMatch(/Auto on: Fd = 1 − FDS × FDC \(FDC 0\.9 \/ 0\.6 \/ 0\)/i);
     expect(figure).toMatch(/No daylight room keeps user-set Fd/i);
   });
 });

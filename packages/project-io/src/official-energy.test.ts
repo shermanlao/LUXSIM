@@ -54,6 +54,12 @@ describe("official lighting energy", () => {
       constantIlluminanceFactor: 0.9,
       daylightDependencyFactor: 0.7,
       automaticDaylightDimming: true,
+      // Defaults filled in by normalization for the later energy settings.
+      daylightControlType: "automatic-continuous-dimming",
+      controlStandbyPowerDensity: 0,
+      emergencyChargingPowerDensity: 0,
+      occupancyControlType: "manual-on-off",
+      constantIlluminanceControl: "none",
     });
   });
 
