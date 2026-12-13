@@ -145,9 +145,9 @@ describe("gridToFalseColorJpegDataUrl", () => {
     const jpegBytes = dataUrlBytes(jpeg!);
     const pngBytes = dataUrlBytes(png!);
     expect(jpegBytes).toBeGreaterThan(1_000);
-    // Smooth low-contrast workplanes can compress smaller as PNG; JPEG must still
-    // encode and stay within the official max-edge budget for Full PDF figures.
-    expect(jpegBytes).toBeLessThan(pngBytes * 3);
+    // Continuous false colour no longer makes PNG more than 3× the JPEG, but the
+    // JPEG figure must still be smaller than the PNG.
+    expect(jpegBytes).toBeLessThan(pngBytes);
     const size = falseColorJpegPixelSize(results.grid.nx, results.grid.ny);
     expect(Math.max(size.width, size.height)).toBeLessThanOrEqual(FALSE_COLOR_JPEG_MAX_EDGE);
   });
