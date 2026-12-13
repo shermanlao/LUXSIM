@@ -27,8 +27,9 @@ describe("official Full PDF image compression", () => {
     expect(falseColor).toContain("FALSE_COLOR_JPEG_MAX_EDGE = 1100");
     expect(falseColor).toContain("FALSE_COLOR_JPEG_QUALITY = 0.75");
 
-    const editor = read("src/components/editor/BuildingEditor.tsx");
-    expect(editor).toContain("gridToFalseColorJpegDataUrlAsync");
+    const exportPath = read("src/lib/official-full-pdf-export.ts");
+    expect(exportPath).toContain("gridToFalseColorJpegDataUrlAsync");
+    expect(exportPath).toContain("collectOfficialIsoluxSnapshotsAsync");
 
     expect(REPORT_3D_OVERVIEW_WIDTH).toBe(1280);
     expect(REPORT_3D_OVERVIEW_HEIGHT).toBe(720);

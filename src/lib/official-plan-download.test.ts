@@ -14,7 +14,7 @@ describe("official Import plan download", () => {
     expect(editor).toContain("officialPlanAssetFileUrl");
     expect(editor).toContain("officialPlanAssetFileUrl(assetApiBase, planAsset.id, { download: true })");
     expect(editor).toContain("underlay.assetId");
-    expect(editor).toMatch(/Download\s*<\/a>/);
+    expect(editor).toContain('tx("Download / 下載")');
     expect(editor).toContain("function renderCurrentPlanFile");
     expect(editor).toContain("{renderCurrentPlanFile()}");
     expect(editor).toContain("showConstructionPlan && readOnly && underlay");

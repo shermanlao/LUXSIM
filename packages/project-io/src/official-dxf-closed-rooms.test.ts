@@ -79,8 +79,9 @@ describe("officialCanCreateRoomsFromDxf", () => {
     const scene = sceneWithDxf([CLOSED_4X3]);
     expect(officialCanCreateRoomsFromDxf(scene.underlays[0])).toBe(true);
     expect(officialCanCreateRoomsFromDxf(sceneWithDxf(RECT_LINES).underlays[0])).toBe(true);
+    // Cheap enablement: any parsed CAD linework enables the button; append still creates 0 from open stubs.
     expect(officialCanCreateRoomsFromDxf(sceneWithDxf([OPEN_L, OPEN_LINE]).underlays[0])).toBe(
-      false
+      true
     );
     expect(officialCanCreateRoomsFromDxf(null)).toBe(false);
     const image = officialImportedUnderlay({
@@ -238,7 +239,7 @@ describe("officialAppendRoomsFromDxfClosedPolylines", () => {
       heightM: 2.8,
       nextId: ids().nextId,
     });
-    expect(officialCanCreateRoomsFromDxf(scene.underlays[0])).toBe(false);
+    expect(officialCanCreateRoomsFromDxf(scene.underlays[0])).toBe(true);
     expect(out.created).toBe(0);
     expect(out.skipped).toBe(0);
     expect(out.scene.rooms).toEqual([]);
@@ -507,7 +508,7 @@ describe("officialAppendRoomsFromDxfClosedPolylines line loops", () => {
       heightM: 2.8,
       nextId: ids().nextId,
     });
-    expect(officialCanCreateRoomsFromDxf(scene.underlays[0])).toBe(false);
+    expect(officialCanCreateRoomsFromDxf(scene.underlays[0])).toBe(true);
     expect(out.created).toBe(0);
     expect(out.scene.rooms).toEqual([]);
     expect(out.status).toBe(DXF_CLOSED_ROOMS_NONE_STATUS);
@@ -1033,7 +1034,8 @@ describe("officialAppendRoomsFromDxfClosedPolylines ELLIPSE", () => {
     expect(parseDxfEntities("")).toEqual([]);
     expect(parseDxfEntities(dxfFile(""))).toEqual([]);
     const emptyScene = sceneWithDxf(parseDxfEntities(dxfFile("")));
-    expect(officialCanCreateRoomsFromDxf(emptyScene.underlays[0])).toBe(false);
+    // Cheap enablement: DXF kind enables the control even when no closed room can be made.
+    expect(officialCanCreateRoomsFromDxf(emptyScene.underlays[0])).toBe(true);
     const emptyOut = officialAppendRoomsFromDxfClosedPolylines(emptyScene, {
       heightM: 2.8,
       nextId: ids().nextId,
@@ -1204,7 +1206,8 @@ describe("officialAppendRoomsFromDxfClosedPolylines SPLINE", () => {
     expect(parseDxfEntities("")).toEqual([]);
     expect(parseDxfEntities(dxfFile(""))).toEqual([]);
     const emptyScene = sceneWithDxf(parseDxfEntities(dxfFile("")));
-    expect(officialCanCreateRoomsFromDxf(emptyScene.underlays[0])).toBe(false);
+    // Cheap enablement: DXF kind enables the control even when no closed room can be made.
+    expect(officialCanCreateRoomsFromDxf(emptyScene.underlays[0])).toBe(true);
     const emptyOut = officialAppendRoomsFromDxfClosedPolylines(emptyScene, {
       heightM: 2.8,
       nextId: ids().nextId,
@@ -1304,7 +1307,7 @@ describe("officialAppendRoomsFromDxfClosedPolylines paperspace and 3D POLYLINE",
     const entities = parseDxfEntities(dxfFile(closedPoly(1, 1)));
     expect(entities).toEqual([]);
     const scene = sceneWithDxf(entities);
-    expect(officialCanCreateRoomsFromDxf(scene.underlays[0])).toBe(false);
+    expect(officialCanCreateRoomsFromDxf(scene.underlays[0])).toBe(true);
     const out = officialAppendRoomsFromDxfClosedPolylines(scene, {
       heightM: 2.8,
       nextId: ids().nextId,
@@ -1320,7 +1323,7 @@ describe("officialAppendRoomsFromDxfClosedPolylines paperspace and 3D POLYLINE",
     );
     expect(onlyPaper).toEqual([]);
     const paperScene = sceneWithDxf(onlyPaper);
-    expect(officialCanCreateRoomsFromDxf(paperScene.underlays[0])).toBe(false);
+    expect(officialCanCreateRoomsFromDxf(paperScene.underlays[0])).toBe(true);
     const paperOut = officialAppendRoomsFromDxfClosedPolylines(paperScene, {
       heightM: 2.8,
       nextId: ids().nextId,
@@ -1381,7 +1384,7 @@ describe("officialAppendRoomsFromDxfClosedPolylines paperspace and 3D POLYLINE",
     const entities = parseDxfEntities(dxfFile(closedPoly(16) + closedPoly(64)));
     expect(entities).toEqual([]);
     const scene = sceneWithDxf(entities);
-    expect(officialCanCreateRoomsFromDxf(scene.underlays[0])).toBe(false);
+    expect(officialCanCreateRoomsFromDxf(scene.underlays[0])).toBe(true);
     const out = officialAppendRoomsFromDxfClosedPolylines(scene, {
       heightM: 2.8,
       nextId: ids().nextId,

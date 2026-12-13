@@ -18,14 +18,16 @@ describe("visible Undo and Redo buttons", () => {
     expect(src).toMatch(/disabled=\{!canRedo\}/);
     expect(src).toContain("onClick={undoEdit}");
     expect(src).toContain("onClick={redoEdit}");
-    expect(src).toMatch(/>\s*Undo\s*</);
-    expect(src).toMatch(/>\s*Redo\s*</);
+    expect(src).toContain('tx("Undo / 復原")');
+    expect(src).toContain('tx("Redo / 重做")');
   });
 
   it("keeps the keyboard shortcuts and mentions both buttons and shortcuts in the status hint", () => {
     expect(src).toContain("editorUndoKeyAction");
     expect(src).toContain('if (action === "undo") undoEdit()');
     expect(src).toContain("else redoEdit()");
-    expect(src).toContain("Undo / Redo (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z)");
+    // Status bar no longer repeats the long Undo/Redo shortcut sentence; buttons stay bilingual.
+    expect(src).toContain('tx("Undo / 復原")');
+    expect(src).toContain('tx("Redo / 重做")');
   });
 });

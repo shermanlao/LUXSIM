@@ -19,7 +19,7 @@ describe("Place from plan codes editor wiring", () => {
     expect(panel).toContain("Calc after commit / 提交後計算");
     expect(panel).not.toMatch(/DIALux/i);
     expect(editor).toContain("PlanCodePlacePanel");
-    expect(editor).toContain("workflow === \"light\" && !readOnly");
+    expect(editor).toMatch(/workflow === "light"[\s\S]{0,200}PlanCodePlacePanel/);
     expect(editor).toContain("officialWait.run(OFFICIAL_WAIT_COPY.scanningPlanCodes");
     expect(editor).toContain("officialWait.run(OFFICIAL_WAIT_COPY.committingPlanCodes");
     expect(editor).toContain("PLAN_CODE_REFUSE_NO_PLAN");

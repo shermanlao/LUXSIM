@@ -488,7 +488,9 @@ export function worldLuminairesForRoom(
   for (const inst of instances) {
     if (inst.roomId !== room.id) continue;
     const photo = photometry[inst.luminaireId];
-    if (!photo) continue;
+    // Empty or incomplete photometry objects are truthy but crash radiosity/direct
+    // sampling when intensities are missing — treat them as absent.
+    if (!photo || !Array.isArray((photo as { intensities?: unknown }).intensities)) continue;
     out.push({
       id: inst.instanceId,
       name: inst.name,

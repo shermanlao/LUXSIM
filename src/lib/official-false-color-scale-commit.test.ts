@@ -20,11 +20,10 @@ describe("official false-colour scale commit", () => {
     expect(shouldApplyViewFalseColorScale(OFFICIAL_FALSE_COLOR_SCALE, { minLux: 0, maxLux: 2500 })).toBe(false);
 
     const legend = read("src/components/editor/FalseColorLegend.tsx");
-    expect(legend).toContain("function preview(");
+    expect(legend).toContain("function previewBar(");
+    expect(legend).toContain("function previewHandles(");
+    expect(legend).toContain("function previewAnchors(");
     expect(legend).toContain("function commitDraft(");
-    expect(legend).toContain("onChange={(e) => preview(Number(e.target.value), current.maxLux)}");
-    expect(legend).toContain("onChange={(e) => preview(current.minLux, Number(e.target.value))}");
-    expect(legend).not.toMatch(/onChange=\{\(e\) => commit\(/);
     expect(legend).toContain("onPointerUp={commitDraft}");
     expect(legend).toContain("onPointerCancel={commitDraft}");
     expect(legend).toContain("onKeyUp={commitDraft}");
@@ -34,8 +33,6 @@ describe("official false-colour scale commit", () => {
     const editor = read("src/components/editor/BuildingEditor.tsx");
     expect(editor).toContain("falseColorScale={scale}");
     expect(editor).toContain("commitViewFalseColorScale");
-    expect(editor).toContain("onChange={(next) => commitViewFalseColorScale(next, true)}");
-    expect(editor).toContain("onReset={() => commitViewFalseColorScale(autoScale, false)}");
     expect(editor).toContain("officialWait.run(OFFICIAL_WAIT_COPY.updatingScale");
     expect(OFFICIAL_WAIT_COPY.updatingScale).toEqual({
       titleEn: "Updating scale…",

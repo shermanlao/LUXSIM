@@ -68,7 +68,7 @@ export function aggregateStoreyResults(
   storeyId: string,
   energyContext?: AggregateStoreyEnergyContext
 ): StoreyResultsAggregate | null {
-  const parts: { summary: CalcResults["summary"]; meta: CalcResults["meta"]; area: number; mf: number; room: RoomV2 }[] = [];
+  const parts: { summary: CalcResults["summary"]; meta: CalcResults["meta"] | undefined; area: number; mf: number; room: RoomV2 }[] = [];
 
   for (const room of rooms) {
     if (room.storeyId !== storeyId) continue;
@@ -94,7 +94,7 @@ export function aggregateStoreyResults(
   const totalWatts = parts.reduce((sum, p) => sum + p.summary.totalWatts, 0);
   const lpd = totalWatts > 0 && areaM2 > 0 ? totalWatts / areaM2 : null;
   const hoursList = parts
-    .map((p) => p.meta.annualOperatingHours)
+    .map((p) => p.meta?.annualOperatingHours)
     .filter((h): h is number => typeof h === "number" && Number.isFinite(h));
   const energy = energyContext
     ? officialNormalizeEnergySettings(energyContext.settings)
@@ -104,7 +104,7 @@ export function aggregateStoreyResults(
       (hoursList.length ? hoursList[hoursList.length - 1]! : DEFAULT_ANNUAL_OPERATING_HOURS)
   );
   const foList = parts
-    .map((p) => p.meta.occupancyFactor)
+    .map((p) => p.meta?.occupancyFactor)
     .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
   // Effective Fo: the user-set Fo for manual on/off; derived for automatic occupancy control.
   const occupancyFactor = energy
@@ -114,7 +114,7 @@ export function aggregateStoreyResults(
         DEFAULT_OCCUPANCY_FACTOR
       );
   const fcList = parts
-    .map((p) => p.meta.constantIlluminanceFactor)
+    .map((p) => p.meta?.constantIlluminanceFactor)
     .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
   // Constant illuminance control on: each room's effective Fc from its MF; the storey
   // value is the power-weighted effective Fc. Off: the user-set Fc, unchanged.
@@ -241,7 +241,7 @@ export function aggregateStoreyResults(
     }
   } else {
     const fdList = parts
-      .map((p) => p.meta.daylightDependencyFactor)
+      .map((p) => p.meta?.daylightDependencyFactor)
       .filter((f): f is number => typeof f === "number" && Number.isFinite(f));
     daylightDependencyFactor = clampOfficialEnergyFactor(
       energy?.daylightDependencyFactor ??
@@ -328,7 +328,7 @@ export function aggregateStoreyResults(
     eaveSum > 1e-6 ? maintainedSum / eaveSum : parts.reduce((sum, p) => sum + p.mf * p.area, 0) / areaM2;
 
   const latestAt = parts
-    .map((p) => p.meta.calculatedAt)
+    .map((p) => p.meta?.calculatedAt)
     .filter(Boolean)
     .sort()
     .at(-1) ?? new Date().toISOString();
@@ -353,10 +353,10 @@ export function aggregateStoreyResults(
         leni,
       },
       meta: {
-        interreflection: parts.every((p) => p.meta.interreflection),
-        bounces: Math.max(...parts.map((p) => p.meta.bounces)),
+        interreflection: parts.every((p) => Boolean(p.meta?.interreflection)),
+        bounces: Math.max(0, ...parts.map((p) => p.meta?.bounces ?? 0)),
         calculatedAt: latestAt,
-        disclaimer: parts[0]!.meta.disclaimer,
+        disclaimer: parts[0]!.meta?.disclaimer ?? "",
         annualOperatingHours,
         occupancyFactor,
         constantIlluminanceFactor,

@@ -525,7 +525,7 @@ describe("runOfficialClientCalc — Calc current view", () => {
         luminaireNames: { lum_missing: "Downlight A" },
         viewQuery: {
           kind: "plan",
-          storeyId: storey,
+          storeyId: scene.ui.activeStoreyId,
           aabb: { minX: -1, maxX: 10, minY: -1, maxY: 10 },
         },
       }

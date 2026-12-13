@@ -623,8 +623,8 @@ describe("user guide", () => {
   });
 
   it("documents Fillet corner for rounding one selected room corner", () => {
-    expect(guide).toMatch(/use \*\*Fillet corner\*\* in Construction tools/);
-    expect(guide).toMatch(/可在 Construction tools 按 \*\*Fillet corner\*\*/);
+    expect(guide).toMatch(/expand \*\*More room tools \/ 更多房間工具\*\* on the Construction left rail, use \*\*Fillet corner\*\*/);
+    expect(guide).toMatch(/可在 Construction 左側展開 \*\*More room tools \/ 更多房間工具\*\*，按 \*\*Fillet corner\*\*/);
     expect(guide).toMatch(/radius in millimetres/);
     expect(guide).toMatch(/輸入半徑（毫米/);
     expect(guide).toMatch(/click a corner handle of that room to fillet that corner/);
@@ -649,8 +649,8 @@ describe("user guide", () => {
   });
 
   it("documents Fillet all corners for rounding every remaining sharp corner in one command", () => {
-    expect(guide).toMatch(/use \*\*Fillet all corners\*\* in Construction tools/);
-    expect(guide).toMatch(/可在 Construction tools 按 \*\*Fillet all corners\*\*/);
+    expect(guide).toMatch(/expand \*\*More room tools \/ 更多房間工具\*\* on the Construction left rail, use \*\*Fillet all corners\*\*/);
+    expect(guide).toMatch(/可在 Construction 左側展開 \*\*More room tools \/ 更多房間工具\*\*，按 \*\*Fillet all corners\*\*/);
     expect(guide).toMatch(/same field used by \*\*Fillet corner\*\*/);
     expect(guide).toMatch(/與 \*\*Fillet corner\*\* 相同的半徑欄/);
     expect(guide).toMatch(/clicking the button applies immediately/);

@@ -53,7 +53,7 @@ export function roomToCalcOptions(
   for (const inst of instances) {
     if (inst.roomId !== room.id) continue;
     const photo = photometryById[inst.luminaireId];
-    if (!photo) continue;
+    if (!photo || !Array.isArray(photo.intensities)) continue;
     // Local coords relative to room AABB origin
     luminaires.push({
       id: inst.instanceId,
@@ -146,27 +146,27 @@ export function clipResultsToPolygon(
   const totalWatts = results.summary.totalWatts;
   const lpd = totalWatts > 0 && areaM2 > 0 ? totalWatts / areaM2 : null;
   const hours = clampAnnualOperatingHours(
-    typeof results.meta.annualOperatingHours === "number" &&
+    typeof results.meta?.annualOperatingHours === "number" &&
       Number.isFinite(results.meta.annualOperatingHours)
       ? results.meta.annualOperatingHours
       : DEFAULT_ANNUAL_OPERATING_HOURS
   );
   const occupancyFactor = clampOfficialEnergyFactor(
-    typeof results.meta.occupancyFactor === "number" &&
+    typeof results.meta?.occupancyFactor === "number" &&
       Number.isFinite(results.meta.occupancyFactor)
       ? results.meta.occupancyFactor
       : DEFAULT_OCCUPANCY_FACTOR,
     DEFAULT_OCCUPANCY_FACTOR
   );
   const constantIlluminanceFactor = clampOfficialEnergyFactor(
-    typeof results.meta.constantIlluminanceFactor === "number" &&
+    typeof results.meta?.constantIlluminanceFactor === "number" &&
       Number.isFinite(results.meta.constantIlluminanceFactor)
       ? results.meta.constantIlluminanceFactor
       : DEFAULT_CONSTANT_ILLUMINANCE_FACTOR,
     DEFAULT_CONSTANT_ILLUMINANCE_FACTOR
   );
   const daylightDependencyFactor = clampOfficialEnergyFactor(
-    typeof results.meta.daylightDependencyFactor === "number" &&
+    typeof results.meta?.daylightDependencyFactor === "number" &&
       Number.isFinite(results.meta.daylightDependencyFactor)
       ? results.meta.daylightDependencyFactor
       : DEFAULT_DAYLIGHT_DEPENDENCY_FACTOR,

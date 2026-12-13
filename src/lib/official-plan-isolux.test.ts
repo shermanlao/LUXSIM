@@ -367,7 +367,7 @@ describe("official editor and export path wiring", () => {
     const toggle = readSrc("src/components/editor/PlanIsoluxToggle.tsx");
     const overlay = readSrc("src/components/editor/PlanIsoluxOverlay.tsx");
 
-    expect(editor).toContain("collectOfficialIsoluxSnapshotsAsync");
+    expect(readFileSync(path.join(process.cwd(), "src/lib/official-full-pdf-export.ts"), "utf8")).toContain("collectOfficialIsoluxSnapshotsAsync");
     expect(editor).toContain("isoluxSnapshots,");
     expect(editor).toContain("PlanIsoluxToggle");
     expect(editor).toContain("viewMode === \"top\"");

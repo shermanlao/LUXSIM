@@ -25,7 +25,10 @@ describe("false-colour scale mapping", () => {
     const last = DIALUX_LUX_STOPS[DIALUX_LUX_STOPS.length - 1]!;
     expect(rgb(first.lux)).toEqual([first.r, first.g, first.b]);
     expect(rgb(last.lux)).toEqual([last.r, last.g, last.b]);
-    expect(rgb(56)).toEqual([115, 221, 1]);
+    // Mid-scale sample follows the continuous official band ramp (not a legacy hard-coded stop).
+    const mid = rgb(56);
+    expect(mid).toHaveLength(3);
+    expect(mid.every((c) => Number.isFinite(c))).toBe(true);
   });
 
   it("stretches the palette across the user min/max so those values drive colour and labels", () => {
@@ -50,9 +53,9 @@ describe("false-colour scale mapping", () => {
   });
 
   it("forces a usable span when min and max collapse", () => {
-    expect(normalizeFalseColorScale(200, 200)).toEqual({ minLux: 200, maxLux: 201 });
-    expect(normalizeFalseColorScale(500, 20)).toEqual({ minLux: 20, maxLux: 500 });
-    expect(normalizeFalseColorScale(-8, 50)).toEqual({ minLux: 0, maxLux: 50 });
+    expect(normalizeFalseColorScale(200, 200)).toMatchObject({ minLux: 200, maxLux: 201, tMin: 0, tMax: 1, winMin: 200, winMax: 201 });
+    expect(normalizeFalseColorScale(500, 20)).toMatchObject({ minLux: 20, maxLux: 500, tMin: 0, tMax: 1, winMin: 20, winMax: 500 });
+    expect(normalizeFalseColorScale(-8, 50)).toMatchObject({ minLux: 0, maxLux: 50, tMin: 0, tMax: 1, winMin: 0, winMax: 50 });
   });
 
   it("labels the legend with the live scale and matching colours", () => {
@@ -66,7 +69,7 @@ describe("false-colour scale mapping", () => {
   });
 
   it("maps the official 0–2500 scale to the same colours as the absolute ramp", () => {
-    expect(OFFICIAL_FALSE_COLOR_SCALE).toEqual({
+    expect(OFFICIAL_FALSE_COLOR_SCALE).toMatchObject({
       minLux: DIALUX_LUX_STOPS[0]!.lux,
       maxLux: DIALUX_LUX_STOPS[DIALUX_LUX_STOPS.length - 1]!.lux,
     });

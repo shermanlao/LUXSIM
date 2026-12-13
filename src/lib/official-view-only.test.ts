@@ -17,7 +17,8 @@ describe("view-only projects cannot be edited", () => {
     expect(editor).toContain("OfficialMaybeSelect");
     expect(editor).toContain("{!readOnly && (");
     expect(editor).toContain('readOnly ? "cad-project-name official-view-value" : "cad-project-input"');
-    expect(editor).toContain('status || (readOnly ? "View only');
+    expect(editor).toMatch(/readOnly \? [\s\S]{0,40}View only/);
+    expect(editor).toContain("status ||");
     expect(editor).toContain("if (readOnly) return false;");
     expect(editor).toContain("pendingDiscardRoomIds != null && !readOnly");
 

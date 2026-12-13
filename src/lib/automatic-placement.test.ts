@@ -322,7 +322,8 @@ describe("official Automatic Placement wiring", () => {
     expect(panel).toContain('helpKey="tool.automaticPlacement"');
     expect(editor).toContain("planAutomaticPlacement");
     expect(editor).toContain("OFFICIAL_WAIT_COPY.planningAutomaticPlacement");
-    expect(editor).toContain("workflow === \"light\" && !readOnly && (");
+    expect(editor).toContain("{!readOnly && (");
+    expect(editor).toContain("<FixtureArrayPanel");
     expect(editor).toContain("runOfficialWait={officialWait.run}");
     expect(editor).toContain("formatAutomaticPlacementRefusal");
     expect(editor).toContain("requestFixtureWrite");

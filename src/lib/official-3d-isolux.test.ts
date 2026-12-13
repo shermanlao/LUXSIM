@@ -353,8 +353,8 @@ describe("official 3D isolux editor and PDF path wiring", () => {
     expect(defaultDisplay3d({ version: 2, byRoomId: {} }, undefined)).toBe("greyscale");
 
     const toggle = readSrc("src/components/editor/Display3dToggle.tsx");
-    expect(toggle).toContain('btn("greyscale", "Greyscale")');
-    expect(toggle).toContain('btn("falsecolor", "False colour")');
+    expect(toggle).toContain('btn("greyscale", tx("Greyscale / 灰階"))');
+    expect(toggle).toContain('btn("falsecolor", tx("False colour / 偽彩"))');
     expect(toggle).toContain("isolinesOn");
     expect(toggle).toContain("Isolines");
     expect(toggle).toContain("Value labels");
