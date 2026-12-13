@@ -257,18 +257,20 @@ describe("official editor Copy storey wiring", () => {
       path.join(process.cwd(), "src/components/editor/BuildingEditor.tsx"),
       "utf8"
     );
-    expect(src).toContain("Copy storey");
+    expect(src).toContain('tx("Copy storey / 複製樓層")');
     expect(src).toContain("function copyStorey");
     expect(src).toContain("officialCopyStorey");
     expect(src).toContain('helpKey="tool.copyStorey"');
     expect(src).toContain('data-help-key="tool.copyStorey"');
     expect(src).toContain("endCoalesce()");
-    const addBtn = src.indexOf("Add storey");
-    const copyBtn = src.indexOf("Copy storey");
+    const addBtn = src.indexOf('tx("Add storey / 新增樓層")');
+    const copyBtn = src.indexOf('tx("Copy storey / 複製樓層")');
     expect(addBtn).toBeGreaterThan(0);
     expect(copyBtn).toBeGreaterThan(addBtn);
-    const buildingStart = src.indexOf('<p className="cad-section-title">Building</p>');
-    const tools = src.indexOf(">Tools</h3>");
+    const buildingStart = src.indexOf('tx("Building / 建築")');
+    const tools = src.indexOf('tx("Tools / 工具")');
+    expect(buildingStart).toBeGreaterThan(-1);
+    expect(tools).toBeGreaterThan(buildingStart);
     expect(copyBtn).toBeGreaterThan(buildingStart);
     expect(copyBtn).toBeLessThan(tools);
   });

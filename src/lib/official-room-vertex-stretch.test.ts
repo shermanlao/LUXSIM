@@ -40,7 +40,7 @@ describe("official vertex stretch wiring", () => {
     expect(top).toContain("snappedWorldAt");
     const roomDown = top.slice(
       top.indexOf("onMouseDown={(e) => {"),
-      top.indexOf("{instances.map((inst) => {")
+      top.indexOf("{showFixtures && instances.map((inst) => {")
     );
     const vertexIdx = roomDown.indexOf("shouldBeginVertexStretch");
     const edgeIdx = roomDown.indexOf("shouldBeginEdgeInsert");
@@ -62,7 +62,7 @@ describe("official vertex stretch wiring", () => {
     expect(top).toContain("applyDrawRoomBackspace(lengthBuf, draft)");
     expect(top).not.toContain("startVertex");
     expect(top).not.toMatch(/filletRoom|boolean union/i);
-    const fixtureDown = top.slice(top.indexOf("{instances.map((inst) => {"));
+    const fixtureDown = top.slice(top.indexOf("{showFixtures && instances.map((inst) => {"));
     expect(fixtureDown).toContain("beginMove(inst.instanceId");
     expect(fixtureDown).not.toContain("shouldBeginVertexStretch");
     expect(fixtureDown).not.toContain("shouldBeginEdgeInsert");

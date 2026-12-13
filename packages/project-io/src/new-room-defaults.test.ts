@@ -125,7 +125,10 @@ describe("official editor create-room paths", () => {
     expect(drawStart).toBeGreaterThan(-1);
     expect(createStart).toBeGreaterThan(drawStart);
     expect(uploadStart).toBeGreaterThan(createStart);
-    const drawFn = src.slice(drawStart, createStart);
+    // Only the drawRoomPolygon function body — later helpers between these
+    // markers may mention activeRoom for unrelated tools.
+    const drawFnEnd = src.indexOf("\n  function ", drawStart + 1);
+    const drawFn = src.slice(drawStart, drawFnEnd > drawStart ? drawFnEnd : createStart);
     const createFn = src.slice(createStart, uploadStart);
     expect(drawFn).toContain("officialAppendDrawnRoom");
     expect(drawFn).not.toMatch(/activeRoom/);

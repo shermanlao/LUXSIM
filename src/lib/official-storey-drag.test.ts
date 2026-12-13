@@ -45,7 +45,7 @@ describe("official storey drag wiring", () => {
 
   it("lets a fixture hit move the fixture, not the storey", () => {
     const top = readSrc("src/components/editor/TopView2D.tsx");
-    const fixtureDown = top.slice(top.indexOf("{instances.map((inst) => {"));
+    const fixtureDown = top.slice(top.indexOf("{showFixtures && instances.map((inst) => {"));
     expect(fixtureDown).toContain("e.stopPropagation()");
     expect(fixtureDown).toContain("beginMove(inst.instanceId");
     expect(fixtureDown).not.toContain("shouldBeginStoreyDrag");

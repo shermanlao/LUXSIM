@@ -25,10 +25,8 @@ describe("false-colour scale mapping", () => {
     const last = DIALUX_LUX_STOPS[DIALUX_LUX_STOPS.length - 1]!;
     expect(rgb(first.lux)).toEqual([first.r, first.g, first.b]);
     expect(rgb(last.lux)).toEqual([last.r, last.g, last.b]);
-    // Mid-scale sample follows the continuous official band ramp (not a legacy hard-coded stop).
-    const mid = rgb(56);
-    expect(mid).toHaveLength(3);
-    expect(mid.every((c) => Number.isFinite(c))).toBe(true);
+    // 56 lx on the official 0-2500 continuous nine-stop ramp (between black and violet).
+    expect(rgb(56)).toEqual([30, 0, 46]);
   });
 
   it("stretches the palette across the user min/max so those values drive colour and labels", () => {

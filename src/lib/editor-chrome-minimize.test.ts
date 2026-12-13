@@ -82,18 +82,27 @@ function declsOf(css: string, selector: string): Record<string, string> {
 function media1100(css: string): string {
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "");
   const re = /@media\s*\(\s*max-width:\s*1100px\s*\)\s*\{/g;
-  const match = re.exec(stripped);
-  expect(match, "missing @media (max-width: 1100px)").toBeTruthy();
-  const open = match!.index + match![0].lastIndexOf("{");
-  let depth = 0;
-  for (let i = open; i < stripped.length; i++) {
-    if (stripped[i] === "{") depth += 1;
-    else if (stripped[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return stripped.slice(open + 1, i);
+  let match: RegExpExecArray | null;
+  let chosen: string | null = null;
+  while ((match = re.exec(stripped))) {
+    const open = match.index + match[0].lastIndexOf("{");
+    let depth = 0;
+    for (let i = open; i < stripped.length; i++) {
+      if (stripped[i] === "{") depth += 1;
+      else if (stripped[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          const body = stripped.slice(open + 1, i);
+          if (body.includes(".cad-body.cad-body--no-left") && body.includes("grid-template-rows")) {
+            chosen = body;
+          }
+          break;
+        }
+      }
     }
   }
-  throw new Error("unclosed 1100px media block");
+  expect(chosen, "missing @media (max-width: 1100px) cad-body grid rows").toBeTruthy();
+  return chosen!;
 }
 
 function compact(value: string | undefined): string {
@@ -340,7 +349,7 @@ describe("editor chrome minimize wiring and CSS", () => {
     expect(fixturesGate).not.toMatch(/\{!readOnly && \(\s*<EditorChromeToggle/);
     const resultsGate = editor.slice(
       editor.indexOf("{showResultsStrip && ("),
-      editor.indexOf("{showResultsStrip && (") + 1800,
+      editor.indexOf("{showResultsStrip && (") + 6000,
     );
     expect(resultsGate).toContain('panel="results"');
     expect(resultsGate).not.toMatch(/\{!readOnly && \(\s*<EditorChromeToggle/);

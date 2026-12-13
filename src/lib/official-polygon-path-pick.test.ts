@@ -113,7 +113,7 @@ describe("official Polygon custom-path pick wiring", () => {
     expect(top).toContain("if (polygonPickActive && onPolygonPickChange)");
     // Mid-pick still blocks zoom-reset the same way line / circle already do.
     expect(top).toContain("if (drawing || linePickActive || circlePickActive) return;");
-    const fixtureDown = top.slice(top.indexOf("{instances.map((inst) => {"));
+    const fixtureDown = top.slice(top.indexOf("{showFixtures && instances.map((inst) => {"));
     expect(fixtureDown).toContain("if (polygonPickActive && onPolygonPickChange)");
     expect(fixtureDown).not.toContain("shouldBeginRoomDrag");
     expect(fixtureDown).not.toContain("beginRoomDrag");

@@ -43,15 +43,15 @@ function editorSrc() {
 }
 
 function buildingSection(src: string) {
-  const start = src.indexOf('<p className="cad-section-title">Building</p>');
-  const props = src.indexOf('<p className="cad-section-title">Properties</p>');
+  const start = src.indexOf('tx("Building / 建築")');
+  const props = src.indexOf('tx("Properties / 屬性")');
   expect(start).toBeGreaterThan(-1);
   expect(props).toBeGreaterThan(start);
   return src.slice(start, props);
 }
 
 function propertiesSection(src: string) {
-  const start = src.indexOf('<p className="cad-section-title">Properties</p>');
+  const start = src.indexOf('tx("Properties / 屬性")');
   expect(start).toBeGreaterThan(-1);
   return src.slice(start);
 }

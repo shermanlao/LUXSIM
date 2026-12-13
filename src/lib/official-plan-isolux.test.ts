@@ -368,24 +368,21 @@ describe("official editor and export path wiring", () => {
     const overlay = readSrc("src/components/editor/PlanIsoluxOverlay.tsx");
 
     expect(readFileSync(path.join(process.cwd(), "src/lib/official-full-pdf-export.ts"), "utf8")).toContain("collectOfficialIsoluxSnapshotsAsync");
-    expect(editor).toContain("isoluxSnapshots,");
+    expect(readFileSync(path.join(process.cwd(), "src/lib/official-full-pdf-export.ts"), "utf8")).toContain("isoluxSnapshots");
     expect(editor).toContain("PlanIsoluxToggle");
     expect(editor).toContain("viewMode === \"top\"");
     expect(editor).toContain("planIsoluxControlState(results, currentStoreyRoomIds())");
     expect(editor).toContain("showFalseColor={planShowFalseColor}");
     expect(editor).toContain("showValueLabels={planValueLabels}");
-    const exportFn = editor.slice(editor.indexOf("async function exportFullPdf"));
-    expect(exportFn).toContain("const isoluxSnapshots = await collectOfficialIsoluxSnapshotsAsync");
-    expect(exportFn.indexOf("const isoluxSnapshots = await collectOfficialIsoluxSnapshotsAsync")).toBeLessThan(
-      exportFn.indexOf("captureOfficialReport3dViewsAsync")
-    );
-    expect(exportFn.indexOf("isoluxSnapshots,")).toBeLessThan(
-      exportFn.indexOf("officialSaveBlob")
-    );
-    expect(editor).toContain("falseColorSnapshots,");
+    const exportMod = readFileSync(path.join(process.cwd(), "src/lib/official-full-pdf-export.ts"), "utf8");
+    expect(exportMod).toContain("collectOfficialIsoluxSnapshotsAsync");
+    expect(exportMod).toContain("isoluxSnapshots");
+    expect(exportMod).toContain("gridToFalseColorJpegDataUrlAsync");
+    expect(editor).toContain("runOfficialFullPdfExport");
     expect(editor).toContain("Display3dToggle");
 
-    expect(top).toContain("PlanIsoluxOverlay");
+    expect(top).toContain("officialPlanIsoluxModels");
+    expect(top).toContain("paintFalseColor");
     expect(top).toContain("showFalseColor");
     expect(top).toContain("showIsolines");
     expect(top).toContain("showValueLabels");

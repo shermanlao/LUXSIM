@@ -17,10 +17,11 @@ describe("view-only projects cannot be edited", () => {
     expect(editor).toContain("OfficialMaybeSelect");
     expect(editor).toContain("{!readOnly && (");
     expect(editor).toContain('readOnly ? "cad-project-name official-view-value" : "cad-project-input"');
-    expect(editor).toMatch(/readOnly \? [\s\S]{0,40}View only/);
+    expect(editor).toContain('tx("View only / 唯讀")');
+    expect(editor).toMatch(/View only · browse this project/);
     expect(editor).toContain("status ||");
     expect(editor).toContain("if (readOnly) return false;");
-    expect(editor).toContain("pendingDiscardRoomIds != null && !readOnly");
+    expect(editor).toContain("pendingDiscard != null && !readOnly");
 
     const fields = read("src/components/editor/OfficialViewField.tsx");
     expect(fields).toContain("official-view-value");
@@ -29,7 +30,7 @@ describe("view-only projects cannot be edited", () => {
     const top = read("src/components/editor/TopView2D.tsx");
     expect(top).toContain("readOnly = false");
     expect(top).toContain("if (readOnly) return;");
-    expect(top).toContain('cursor: readOnly ? "pointer"');
+    expect(top).toContain('cursor: readOnly ? "default" : "pointer"');
     expect(top).toContain("!readOnly &&");
 
     const elev = read("src/components/editor/ElevationView2D.tsx");

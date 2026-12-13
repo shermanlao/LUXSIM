@@ -35,7 +35,7 @@ describe("official room drag wiring", () => {
     expect(top).toContain("if (drawing || scene.ui.tool === \"calibrate\") return;");
     expect(top).toContain("if (linePickActive && onLinePickChange)");
     // Fixture path still stops bubbling and starts instance move, not room drag.
-    const fixtureDown = top.slice(top.indexOf("{instances.map((inst) => {"));
+    const fixtureDown = top.slice(top.indexOf("{showFixtures && instances.map((inst) => {"));
     expect(fixtureDown).toContain("e.stopPropagation()");
     expect(fixtureDown).toContain("beginMove(inst.instanceId");
     expect(fixtureDown).not.toContain("shouldBeginRoomDrag");

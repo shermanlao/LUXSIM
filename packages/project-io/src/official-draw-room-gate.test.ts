@@ -342,8 +342,9 @@ describe("official editor create-room paths use the same helper", () => {
     const src = topViewSrc();
     expect(src).toContain("officialDrawRoomAllowed");
     expect(src).toMatch(
-      /const drawing =\s*\(scene\.ui\.tool === "drawRoom" \|\| drawingContour\) &&\s*officialDrawRoomAllowed\(underlay\);/
+      /const drawing =\s*\(\(scene\.ui\.tool === "drawRoom" \|\| drawingContour\) &&\s*officialDrawRoomAllowed\(underlay\)\)/
     );
+    expect(src).toContain("officialDrawRoomAllowed(underlay)");
     expect(src).toContain("finishDraft(draft)");
     expect(src).toContain("onDrawRoomPolygon");
     expect(src).toContain('if (e.key === "Enter")');

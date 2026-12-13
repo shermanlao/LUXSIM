@@ -126,7 +126,7 @@ describe("official 3D workplane display", () => {
     expect(scene).not.toMatch(/showWorkplane && res && \(/);
     expect(scene).toMatch(/showWorkplane=\{showWorkplane\}/);
     expect(scene).toContain("createWorkplanePlateGeometry");
-    expect(scene).toMatch(/showWorkplane && !\(results && results\.byRoomId\[room\.id\]\)/);
+    expect(scene).toMatch(/showWorkplane && !\(results && officialDisplayIlluminanceResults\(results, room\.id\)\)/);
     const plane = read("src/components/editor/FalseColorPlane.tsx");
     expect(plane).toContain("showWorkplane");
     expect(plane).toContain("createOfficialFalseColorWorkplane(room, results, elevationM, scale, palette, showWorkplane)");

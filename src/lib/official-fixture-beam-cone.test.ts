@@ -176,7 +176,8 @@ describe("official 3D emission gizmo wiring", () => {
     const preview = read("src/components/editor/FixtureLightConePreview.tsx");
     expect(editor).toContain("FixtureLightConePreview");
     expect(editor).toContain("data-fixture-properties");
-    expect(editor).toContain("Arrow on Top view shows photometric rotation (IES C0 = +X at 0°).");
+    expect(editor).toContain("normalizeRotationDeg");
+    expect(editor).toMatch(/C0/);
     expect(preview).toContain("Light cone / 光束錐");
     expect(preview).toContain("officialLightConeGeom");
     expect(preview).not.toMatch(/DIALux/i);

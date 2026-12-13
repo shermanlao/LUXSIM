@@ -137,17 +137,17 @@ describe("BuildingEditor and user-guide wiring", () => {
   const tips = uiTips();
 
   it("shows elevation, storey height, and the official help tip in Building", () => {
-    const start = src.indexOf('<p className="cad-section-title">Building</p>');
-    const tools = src.indexOf(">Tools</h3>");
+    const start = src.indexOf('tx("Building / 建築")');
+    const tools = src.indexOf('tx("Tools / 工具")');
     expect(start).toBeGreaterThan(-1);
     expect(tools).toBeGreaterThan(start);
     const building = src.slice(start, tools);
     expect(building).toContain('helpKey="tool.storeyHeight"');
     expect(building).not.toContain("STOREY_METRICS_EXPLANATION");
     expect(building).toContain('id="storeyElevationM"');
-    expect(building).toContain("Elevation (m)");
+    expect(building).toContain('tx("Elevation (m) / 標高（米）")');
     expect(building).toContain('id="storeyHeightM"');
-    expect(building).toContain("Storey height (m)");
+    expect(building).toContain('tx("Storey height (m) / 樓層高度（米）")');
     expect(building).toContain("applyStoreyMetrics");
   });
 

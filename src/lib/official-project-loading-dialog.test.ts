@@ -59,8 +59,10 @@ describe("official project loading dialog", () => {
     expect(loading).toContain("CadEditorRoot");
     expect(loading).toContain("ProjectRouteLoading");
 
-    expect(page).toContain("ProjectEditorLoadGate");
-    expect(page).toContain("<BuildingEditor");
+    expect(page).toContain("OfficialProjectEditorLoader");
+    const loader = read("src/components/OfficialProjectEditorLoader.tsx");
+    expect(loader).toContain("ProjectEditorLoadGate");
+    expect(loader).toContain("<BuildingEditor");
     expect(gate).toContain("ProjectLoadingDialog");
     expect(gate).toContain("setReady(true)");
     expect(gate).toContain("requestAnimationFrame");

@@ -46,14 +46,19 @@ export const GOLDEN_FIXTURES: FixtureInstance[] = [
   },
 ];
 
-/** Published reference (regenerate via `npm run ab-golden:refresh`). */
+/**
+ * Published reference after the enclosure-radiosity solver (regenerate via
+ * npm run ab-golden:refresh). The Oct 2026 phase-1 numbers (eave 186.11 lx)
+ * were the initial direct+simple-IR baseline; finer radiosity mesh / form
+ * factors supersede them — see docs/ab-golden-room/README.md.
+ */
 export const GOLDEN_LUXSIM_EXPECTED = {
-  eave_lx: 186.11,
-  emin_lx: 59.49,
-  emax_lx: 405.56,
-  uo: 0.32,
-  ugr: 27.73,
-  maintained_eave_lx: 148.89,
+  eave_lx: 169.15,
+  emin_lx: 30.32,
+  emax_lx: 397.46,
+  uo: 0.18,
+  ugr: 28.06,
+  maintained_eave_lx: 135.32,
   lpd_w_m2: 3.0,
   total_watts: 60,
   area_m2: 20,

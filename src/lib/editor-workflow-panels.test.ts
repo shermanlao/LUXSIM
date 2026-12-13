@@ -69,18 +69,27 @@ function declsOf(css: string, selector: string): Record<string, string> {
 function media1100(css: string): string {
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "");
   const re = /@media\s*\(\s*max-width:\s*1100px\s*\)\s*\{/g;
-  const match = re.exec(stripped);
-  expect(match, "missing @media (max-width: 1100px)").toBeTruthy();
-  const open = match!.index + match![0].lastIndexOf("{");
-  let depth = 0;
-  for (let i = open; i < stripped.length; i++) {
-    if (stripped[i] === "{") depth += 1;
-    else if (stripped[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return stripped.slice(open + 1, i);
+  let match: RegExpExecArray | null;
+  let chosen: string | null = null;
+  while ((match = re.exec(stripped))) {
+    const open = match.index + match[0].lastIndexOf("{");
+    let depth = 0;
+    for (let i = open; i < stripped.length; i++) {
+      if (stripped[i] === "{") depth += 1;
+      else if (stripped[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          const body = stripped.slice(open + 1, i);
+          if (body.includes(".cad-body.cad-body--no-left") && body.includes("grid-template-rows")) {
+            chosen = body;
+          }
+          break;
+        }
+      }
     }
   }
-  throw new Error("unclosed 1100px media block");
+  expect(chosen, "missing @media (max-width: 1100px) cad-body grid rows").toBeTruthy();
+  return chosen!;
 }
 
 describe("editor workflow panels are tab-specific", () => {
@@ -174,7 +183,9 @@ describe("editor workflow panels are tab-specific", () => {
     expect(rightRail).toContain("<ScheduleImportPanel");
     expect(rightRail).toContain("<FixtureCodeMapPanel");
     expect(rightRail).toContain("<FixtureArrayPanel");
-    expect(editor).toMatch(/workflow === "light" && !readOnly && \(\s*<PlanCodePlacePanel/);
+    expect(editor).toContain('workflow === "light" && (');
+    expect(editor).toContain('data-light-automation=""');
+    expect(editor).toMatch(/\{!readOnly && \(\s*<PlanCodePlacePanel/);
     expect(fixturesTable).toContain("Fixtures in project");
     expect(editor).toContain("{showFixturesTable && (");
     expect(leftRail).toContain('cad-section-title">{tx("Building / 建築")}');
@@ -194,7 +205,8 @@ describe("editor workflow panels are tab-specific", () => {
     expect(calculationCard).toContain('data-show-workplane=""');
     expect(calculationCard).toContain("Grid spacing (m)");
     expect(calculationCard).toContain("Maintenance factor (CIE 97)");
-    expect(calculationCard).toContain("EN 12464-1 assist");
+    expect(calculationCard).toContain("lightingStandardAssistHeading");
+    expect(calculationCard).toContain("tx(lightingStandardAssistHeading");
     expect(calculationCard).toContain("Area");
     expect(calculationCard).toContain("{activeRoom.name}");
     expect(calculationCard).not.toContain("Height (mm)");
@@ -214,7 +226,7 @@ describe("editor workflow panels are tab-specific", () => {
     expect(editor).toContain("editorWorkflowRailPlacement");
     expect(editor).toContain("showLeftDocumentation");
     expect(editor).toContain("showLeftBuilding");
-    expect(editor).toContain("{showLeftRail && (");
+    expect(editor).toContain("{showLeftRail && showReviewRails && (");
     expect(editor).toContain("{showLeftDocumentation && (");
     expect(editor).toContain("{showLeftBuilding && (");
     expect(editor).not.toContain("showRightDocumentation");
@@ -249,7 +261,7 @@ describe("editor workflow panels are tab-specific", () => {
   });
 
   it("hides a rail completely and collapses the grid when that tab has no content for it", () => {
-    expect(editor).toContain("{showRightRail && (");
+    expect(editor).toContain("{showRightRail && showReviewRails && (");
     expect(editor).toContain("editorChromeBodyClassName({");
     expect(editor).toContain("showLeftRail");
     expect(editor).toContain("showRightRail");

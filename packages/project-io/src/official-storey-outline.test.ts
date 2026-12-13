@@ -80,7 +80,7 @@ describe("official storey outline", () => {
       path.join(process.cwd(), "src/components/editor/TopView2D.tsx"),
       "utf8"
     );
-    expect(src).toContain('["drawStoreyContour", "Draw storey contour"');
+    expect(src).toContain('["drawStoreyContour", "Draw storey contour / 樓層輪廓"');
     expect(src).toContain("onDrawStoreyContour={drawStoreyContour}");
     expect(src).toContain("officialSetStoreyOutline");
     expect(src).toContain("function drawStoreyContour");

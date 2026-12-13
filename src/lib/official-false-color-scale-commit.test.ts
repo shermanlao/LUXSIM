@@ -27,7 +27,8 @@ describe("official false-colour scale commit", () => {
     expect(legend).toContain("onPointerUp={commitDraft}");
     expect(legend).toContain("onPointerCancel={commitDraft}");
     expect(legend).toContain("onKeyUp={commitDraft}");
-    expect(legend).toContain("onBlur={commitDraft}");
+    expect(legend).toContain("onCommit={commitDraft}");
+    expect(legend).toContain("onBlur={(e) => commitText(e.currentTarget.value)}");
     expect(legend).toContain('if (e.key === "Enter")');
 
     const editor = read("src/components/editor/BuildingEditor.tsx");
@@ -40,8 +41,8 @@ describe("official false-colour scale commit", () => {
     });
 
     const guide = read("docs/USER_GUIDE.md");
-    expect(guide).toMatch(/the bar, gradient ticks, and number fields update immediately/);
-    expect(guide).toMatch(/刻度條、色階刻度與數值欄會即時更新/);
+    expect(guide).toMatch(/the bar updates immediately/);
+    expect(guide).toMatch(/刻度條會即時更新/);
     expect(guide).toMatch(/Updating scale…/);
     expect(guide).toMatch(/正在更新比例尺…/);
     expect(guide).toMatch(/When the workplane is hidden, Greyscale, False colour, Isolines, and Value labels stay visible, drawn on the floor/);

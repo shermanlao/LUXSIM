@@ -24,13 +24,15 @@ describe("official editor view chrome", () => {
     expect(editor).toContain("<Display3dToggle");
     expect(editor).toContain("<PlanIsoluxToggle");
     expect(editor).toContain("EditorDisplaySnapButtons");
-    expect(editor).toContain("Display / 顯示");
-    expect(editor).toContain("Snap / 捕捉");
+    expect(editor).toContain("EditorDisplaySnapButtons");
+    const displaySnap = read("components/editor/EditorDisplaySnapButtons.tsx");
+    expect(displaySnap).toContain("Display / 顯示");
+    expect(displaySnap).toContain("Snap / 捕捉");
     const clusterIdx = editor.indexOf("editor-view-cluster");
     const fullscreenIdx = editor.indexOf('editor-viewbar__fullscreen');
     const isoluxIdx = editor.indexOf("<PlanIsoluxToggle");
     const displayIdx = editor.indexOf("<Display3dToggle");
-    const snapBtnIdx = editor.indexOf("EditorDisplaySnapButtons");
+    const snapBtnIdx = editor.indexOf("<EditorDisplaySnapButtons");
     expect(clusterIdx).toBeGreaterThan(0);
     expect(fullscreenIdx).toBeGreaterThan(clusterIdx);
     expect(snapBtnIdx).toBeGreaterThan(clusterIdx);

@@ -392,7 +392,9 @@ describe("TopView2D wiring", () => {
     expect(src).toContain("applyDrawRoomBackspace");
     expect(src).toContain("drawRoomEscapeAction");
     expect(src).not.toContain("setLengthBuf((s) => s.slice(0, -1))");
-    expect(src).toContain("[...draft, preview ?? draft[draft.length - 1]!]");
+    expect(src).toContain("preview ?? draft[draft.length - 1]!");
+    expect(src).toContain("[...draft]");
+    expect(src).toContain("expandDraftCornersWithArcs");
   });
 
   it("layers user wheel zoom on the official fit and still ignores draft in auto-fit constants", () => {

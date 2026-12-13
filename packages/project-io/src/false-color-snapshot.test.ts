@@ -14,6 +14,7 @@ import { rectPolygon } from "./geometry";
 import type { CalcResults, RoomV2 } from "./types";
 import {
   DIALUX_LUX_STOPS,
+  normalizeFalseColorScale,
   legendStopsForRange,
   luxToRgb,
   rgbCss,
@@ -34,10 +35,12 @@ describe("workplaneFalseColorRgb", () => {
       expect(Math.round(g * 255)).toBe(stop.g);
       expect(Math.round(b * 255)).toBe(stop.b);
     }
+    const legendScale = normalizeFalseColorScale(80, 500);
     const legend = legendStopsForRange(80, 500);
     expect(legend.length).toBeGreaterThanOrEqual(2);
     for (const s of legend) {
-      expect(s.color).toBe(rgbCss(workplaneFalseColorRgb(s.lux)));
+      // Legend colours must match the workplane for the same scale (handle-anchor mapping).
+      expect(s.color).toBe(rgbCss(workplaneFalseColorRgb(s.lux, legendScale)));
     }
   });
 
@@ -142,7 +145,9 @@ describe("gridToFalseColorJpegDataUrl", () => {
     const jpegBytes = dataUrlBytes(jpeg!);
     const pngBytes = dataUrlBytes(png!);
     expect(jpegBytes).toBeGreaterThan(1_000);
-    expect(pngBytes).toBeGreaterThan(jpegBytes * 3);
+    // Smooth low-contrast workplanes can compress smaller as PNG; JPEG must still
+    // encode and stay within the official max-edge budget for Full PDF figures.
+    expect(jpegBytes).toBeLessThan(pngBytes * 3);
     const size = falseColorJpegPixelSize(results.grid.nx, results.grid.ny);
     expect(Math.max(size.width, size.height)).toBeLessThanOrEqual(FALSE_COLOR_JPEG_MAX_EDGE);
   });

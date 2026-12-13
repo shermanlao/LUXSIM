@@ -23,18 +23,20 @@ Fixed indoor reference case for manual AB tests. **Not** a CIE 171 or EN 12464 c
 
 Mounting height z = 2.7 m (ceiling − 0.1 m).
 
-## LUXSIM expected (initial calc, Oct 2026 solver)
+## LUXSIM expected (enclosure radiosity solver)
 
 Regenerate: `npm run ab-golden:refresh` (or run `ab-golden-room.test.ts` after updating constants).
 
+The Oct 2026 phase-1 published eave was **186.11 lx**. After official enclosure radiosity and finer mesh / form factors, the living reference is the table below.
+
 | Metric | Value |
 |--------|-------|
-| Ēm (eave) | **186.1 lx** |
-| Emin | 59.5 lx |
-| Emax | 405.6 lx |
-| Uo | **0.32** |
-| UGR (assist) | **27.7** |
-| Maintained Ēm (× MF 0.8) | **148.9 lx** |
+| Ēm (eave) | **169.2 lx** |
+| Emin | 30.3 lx |
+| Emax | 397.5 lx |
+| Uo | **0.18** |
+| UGR (assist) | **28.1** |
+| Maintained Ēm (× MF 0.8) | **135.3 lx** |
 | LPD | 3.0 W/m² |
 
 Machine-readable: [`luxsim-expected.csv`](./luxsim-expected.csv), [`room-spec.csv`](./room-spec.csv), [`fixtures.csv`](./fixtures.csv).
@@ -46,7 +48,7 @@ Machine-readable: [`luxsim-expected.csv`](./luxsim-expected.csv), [`room-spec.cs
 3. Import **`fixtures/sample-downlight.ies`** twice (or duplicate luminaire).
 4. Place at table coordinates; apply **rotation** (C0/plan rotation per DIALux UI).
 5. Workplane **0.75 m**; calculate direct + interreflection as available.
-6. Compare DIALux **maintained** average lux to **148.9 lx** order-of-magnitude; UGR and Uo will **not** match exactly (different UGR model / radiosity).
+6. Compare DIALux **maintained** average lux to **135.3 lx** order-of-magnitude; UGR and Uo will **not** match exactly (different UGR model / radiosity).
 
 ## Code entry point
 
