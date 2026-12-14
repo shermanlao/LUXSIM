@@ -13,6 +13,8 @@ import type {
   RoadResult,
   OfficialEscapeRoute,
   EscapeRouteResult,
+  OfficialAntiPanicArea,
+  AntiPanicAreaResult,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
   OfficialTiltedCalcSurface,
@@ -48,6 +50,7 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "outdoorAreas",
   "roads",
   "escapeRoutes",
+  "antiPanicAreas",
   "calcSurfaces",
   "verticalCalcSurfaces",
   "tiltedCalcSurfaces",
@@ -60,6 +63,7 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "outdoorAreaResults",
   "roadResults",
   "escapeRouteResults",
+  "antiPanicAreaResults",
   "calcSurfaceResults",
   "verticalCalcSurfaceResults",
   "tiltedCalcSurfaceResults",
@@ -97,6 +101,7 @@ export type OfficialSyncDocument = {
   outdoorAreas: OfficialOutdoorArea[];
   roads: OfficialRoad[];
   escapeRoutes: OfficialEscapeRoute[];
+  antiPanicAreas: OfficialAntiPanicArea[];
   calcSurfaces: OfficialCalcSurface[];
   verticalCalcSurfaces: OfficialVerticalCalcSurface[];
   tiltedCalcSurfaces: OfficialTiltedCalcSurface[];
@@ -189,6 +194,7 @@ export function officialSyncDocumentFrom(input: {
     outdoorAreas: scene.outdoorAreas ?? [],
     roads: scene.roads ?? [],
     escapeRoutes: scene.escapeRoutes ?? [],
+    antiPanicAreas: scene.antiPanicAreas ?? [],
     calcSurfaces: scene.calcSurfaces ?? [],
     verticalCalcSurfaces: scene.verticalCalcSurfaces ?? [],
     tiltedCalcSurfaces: scene.tiltedCalcSurfaces ?? [],
@@ -227,6 +233,7 @@ export function officialApplySyncDocumentToScene(
     outdoorAreas: doc.outdoorAreas,
     roads: doc.roads,
     escapeRoutes: doc.escapeRoutes,
+    antiPanicAreas: doc.antiPanicAreas,
     calcSurfaces: doc.calcSurfaces,
     verticalCalcSurfaces: doc.verticalCalcSurfaces,
     tiltedCalcSurfaces: doc.tiltedCalcSurfaces,
@@ -529,6 +536,18 @@ export function officialMergeSyncDocuments(args: {
     label,
     overlaps
   );
+  const antiPanicAreaRows = officialMergeIdList(
+    {
+      collection: "antiPanicAreaResults",
+      idOf: (row) => row.id,
+      base: recordByRoom(args.base.results.antiPanicAreasByStoreyId),
+      current: recordByRoom(args.current.results.antiPanicAreasByStoreyId),
+      incoming: recordByRoom(args.incoming.results.antiPanicAreasByStoreyId),
+    },
+    user,
+    label,
+    overlaps
+  );
   const calcSurfaceRows = officialMergeIdList(
     {
       collection: "calcSurfaceResults",
@@ -579,6 +598,7 @@ export function officialMergeSyncDocuments(args: {
     outdoorAreas: mergeList("outdoorAreas", (row: OfficialOutdoorArea) => row.id, "outdoorAreas"),
     roads: mergeList("roads", (row: OfficialRoad) => row.id, "roads"),
     escapeRoutes: mergeList("escapeRoutes", (row: OfficialEscapeRoute) => row.id, "escapeRoutes"),
+    antiPanicAreas: mergeList("antiPanicAreas", (row: OfficialAntiPanicArea) => row.id, "antiPanicAreas"),
     calcSurfaces: mergeList("calcSurfaces", (row: OfficialCalcSurface) => row.id, "calcSurfaces"),
     verticalCalcSurfaces: mergeList(
       "verticalCalcSurfaces",
@@ -615,6 +635,9 @@ export function officialMergeSyncDocuments(args: {
       escapeRoutesByStoreyId: escapeRouteRows.length
         ? toRecord(escapeRouteRows as Array<{ id: string; value: EscapeRouteResult[] }>)
         : args.current.results.escapeRoutesByStoreyId,
+      antiPanicAreasByStoreyId: antiPanicAreaRows.length
+        ? toRecord(antiPanicAreaRows as Array<{ id: string; value: AntiPanicAreaResult[] }>)
+        : args.current.results.antiPanicAreasByStoreyId,
       calcSurfacesByRoomId: calcSurfaceRows.length
         ? toRecord(calcSurfaceRows as Array<{ id: string; value: CalcSurfaceResult[] }>)
         : args.current.results.calcSurfacesByRoomId,
@@ -661,6 +684,12 @@ export function officialMergeSyncDocuments(args: {
     !args.incoming.results.escapeRoutesByStoreyId
   ) {
     delete doc.results.escapeRoutesByStoreyId;
+  }
+  if (
+    !args.current.results.antiPanicAreasByStoreyId &&
+    !args.incoming.results.antiPanicAreasByStoreyId
+  ) {
+    delete doc.results.antiPanicAreasByStoreyId;
   }
   if (
     !calcSurfaceRows.length &&
@@ -731,6 +760,8 @@ export function officialSyncValueAt(
       return doc.results.roadsByStoreyId?.[id] ?? { __deleted: true };
     case "escapeRouteResults":
       return doc.results.escapeRoutesByStoreyId?.[id] ?? { __deleted: true };
+    case "antiPanicAreaResults":
+      return doc.results.antiPanicAreasByStoreyId?.[id] ?? { __deleted: true };
     case "calcSurfaceResults":
       return doc.results.calcSurfacesByRoomId?.[id] ?? { __deleted: true };
     case "verticalCalcSurfaceResults":
@@ -759,6 +790,8 @@ export function officialSyncValueAt(
       return doc.roads.find((row) => row.id === id) ?? { __deleted: true };
     case "escapeRoutes":
       return doc.escapeRoutes.find((row) => row.id === id) ?? { __deleted: true };
+    case "antiPanicAreas":
+      return doc.antiPanicAreas.find((row) => row.id === id) ?? { __deleted: true };
     case "calcSurfaces":
       return doc.calcSurfaces.find((row) => row.id === id) ?? { __deleted: true };
     case "verticalCalcSurfaces":
@@ -888,6 +921,7 @@ export function officialPutSyncValue(
     outdoorAreas: doc.outdoorAreas.slice(),
     roads: doc.roads.slice(),
     escapeRoutes: doc.escapeRoutes.slice(),
+    antiPanicAreas: doc.antiPanicAreas.slice(),
     calcSurfaces: doc.calcSurfaces.slice(),
     verticalCalcSurfaces: doc.verticalCalcSurfaces.slice(),
     tiltedCalcSurfaces: doc.tiltedCalcSurfaces.slice(),
@@ -911,6 +945,9 @@ export function officialPutSyncValue(
         : undefined,
       escapeRoutesByStoreyId: doc.results.escapeRoutesByStoreyId
         ? { ...doc.results.escapeRoutesByStoreyId }
+        : undefined,
+      antiPanicAreasByStoreyId: doc.results.antiPanicAreasByStoreyId
+        ? { ...doc.results.antiPanicAreasByStoreyId }
         : undefined,
       calcSurfacesByRoomId: doc.results.calcSurfacesByRoomId
         ? { ...doc.results.calcSurfacesByRoomId }
@@ -1009,6 +1046,20 @@ export function officialPutSyncValue(
         delete next.results.escapeRoutesByStoreyId;
       }
       return next;
+case "antiPanicAreaResults":
+      if (!next.results.antiPanicAreasByStoreyId) next.results.antiPanicAreasByStoreyId = {};
+      if (deleted) delete next.results.antiPanicAreasByStoreyId[id];
+      else
+        next.results.antiPanicAreasByStoreyId[id] = value as NonNullable<
+          ResultsV2["antiPanicAreasByStoreyId"]
+        >[string];
+      if (
+        next.results.antiPanicAreasByStoreyId &&
+        Object.keys(next.results.antiPanicAreasByStoreyId).length === 0
+      ) {
+        delete next.results.antiPanicAreasByStoreyId;
+      }
+      return next;
     case "calcSurfaceResults":
       if (!next.results.calcSurfacesByRoomId) next.results.calcSurfacesByRoomId = {};
       if (deleted) delete next.results.calcSurfacesByRoomId[id];
@@ -1083,6 +1134,8 @@ export function officialPutSyncValue(
       return next;
     case "escapeRoutes":
       next.escapeRoutes = replace(next.escapeRoutes, (row) => row.id);
+    case "antiPanicAreas":
+      next.antiPanicAreas = replace(next.antiPanicAreas, (row) => row.id);
       return next;
     case "calcSurfaces":
       next.calcSurfaces = replace(next.calcSurfaces, (row) => row.id);
@@ -1139,6 +1192,8 @@ export function officialSyncCollectionLabel(collection: OfficialSyncCollection):
     roads: "Road / 道路",
     roadResults: "Road results / 道路結果",
     escapeRoutes: "Escape route / 逃生路線",
+    antiPanicAreas: "Anti-panic area / 防恐慌區域",
+    antiPanicAreaResults: "Anti-panic area results / 防恐慌區域結果",
     escapeRouteResults: "Escape route results / 逃生路線結果",
     calcSurfaces: "Calculation surface / 計算面",
     verticalCalcSurfaces: "Vertical calculation surface / 垂直計算面",

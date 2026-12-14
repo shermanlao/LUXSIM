@@ -1,4 +1,4 @@
-import { clearAllOutdoorResults, clearAllRoadResults, clearAllEscapeRouteResults, clearResultsForRooms } from "@/lib/write-instances";
+import { clearAllOutdoorResults, clearAllRoadResults, clearAllEscapeRouteResults, clearAllAntiPanicAreaResults, clearResultsForRooms } from "@/lib/write-instances";
 import type { ResultsV2 } from "@luxsim/project-io";
 
 export const DISCARD_RESULTS_TITLE_EN = "Discard calculation results?";
@@ -71,12 +71,13 @@ export function resultsHaveEscapeRoutes(results: ResultsV2): boolean {
 export function resultsAfterDiscardConfirm(
   results: ResultsV2,
   roomIdsToClear: string[],
-  options?: { clearOutdoorAll?: boolean; clearRoadsAll?: boolean; clearEscapeRoutesAll?: boolean }
+  options?: { clearOutdoorAll?: boolean; clearRoadsAll?: boolean; clearEscapeRoutesAll?: boolean; clearAntiPanicAreasAll?: boolean }
 ): ResultsV2 {
   let next = clearResultsForRooms(results, roomIdsToClear);
   if (options?.clearOutdoorAll) next = clearAllOutdoorResults(next);
   if (options?.clearRoadsAll) next = clearAllRoadResults(next);
   if (options?.clearEscapeRoutesAll) next = clearAllEscapeRouteResults(next);
+  if (options?.clearAntiPanicAreasAll) next = clearAllAntiPanicAreaResults(next);
   return next;
 }
 

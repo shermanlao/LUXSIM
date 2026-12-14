@@ -380,6 +380,22 @@ export interface OfficialEscapeRoute {
   widthM: number;
 }
 
+/**
+ * Official anti-panic (open-area) emergency polygon inside a room.
+ * Floor-level direct illuminance from emergency fixtures. Not a room.
+ */
+export interface OfficialAntiPanicArea {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  /** Default "Anti-panic area N / 防恐慌區域 N"; user may rename. */
+  name: string;
+  /** Simple polygon in plan metres (inside the room, no holes). */
+  polygon: Vec2[];
+  /** Grid spacing in metres (default 1). */
+  gridSpacingM?: number;
+}
+
 
 /**
  * Official furniture / object in a room (axis-aligned box footprint, plan rotation).
@@ -801,6 +817,11 @@ export interface ProjectSceneV2 {
    */
   escapeRoutes?: OfficialEscapeRoute[];
   /**
+   * Official anti-panic (open-area) emergency polygons inside rooms.
+   * Omitted on older projects (treated as none).
+   */
+  antiPanicAreas?: OfficialAntiPanicArea[];
+  /**
    * Official furniture / objects inside rooms (simple boxes).
    * Omitted on older projects (treated as none). Modelling/display only
    * in the first slice — not used by the lighting solver.
@@ -841,7 +862,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "addFurniture" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "addFurniture" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawAntiPanicArea" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
@@ -1039,7 +1060,6 @@ export interface RoadResult {
   maintenanceFactor: number;
 }
 
-/** Horizontal user-drawn calculation surface result at a chosen height. */
 /** Emergency escape-route centre-line illuminance result (direct only). */
 export interface EscapeRouteResult {
   id: string;
@@ -1067,6 +1087,36 @@ export interface EscapeRouteResult {
   };
 }
 
+/** Floor-level anti-panic (open-area) emergency result (direct only). */
+export interface AntiPanicAreaResult {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  antiPanicAreaId: string;
+  name: string;
+  polygon: Vec2[];
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+  /** Assist check vs 0.5 lx open-area minimum (not certification). */
+  assistCheck: {
+    minLx: number;
+    pass: boolean;
+  };
+}
 
 export interface CalcSurfaceResult {
   id: string;
@@ -1201,6 +1251,8 @@ export interface ResultsV2 {
   roadsByStoreyId?: Record<string, RoadResult[]>;
   /** Escape-route emergency results keyed by storeyId. Absent on older projects. */
   escapeRoutesByStoreyId?: Record<string, EscapeRouteResult[]>;
+  /** Anti-panic area emergency results keyed by storeyId. Absent on older projects. */
+  antiPanicAreasByStoreyId?: Record<string, AntiPanicAreaResult[]>;
   /** User-drawn calculation-surface results keyed by roomId. Absent on older projects. */
   calcSurfacesByRoomId?: Record<string, CalcSurfaceResult[]>;
   /** User-drawn vertical calculation-surface results keyed by roomId. Absent on older projects. */

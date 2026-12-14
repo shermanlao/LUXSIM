@@ -66,6 +66,7 @@ import {
   officialRoadCarriagewayPolygon,
   officialEscapeRoutesOf,
   officialEscapeRouteOutlinePolygon,
+  officialAntiPanicAreasOf,
   buildIsoluxModel,
   officialCalcSurfacesOf,
   officialVerticalCalcSurfacesOf,
@@ -295,6 +296,11 @@ type Props = {
   onSelectEscapeRoute?: (id: string | null) => void;
   onDeleteEscapeRoute?: (routeId: string) => void;
   onCancelDrawEscapeRoute?: () => void;
+  onDrawAntiPanicAreaPolygon?: (points: Vec2[]) => void;
+  selectedAntiPanicAreaId?: string | null;
+  onSelectAntiPanicArea?: (id: string | null) => void;
+  onDeleteAntiPanicArea?: (areaId: string) => void;
+  onCancelDrawAntiPanicArea?: () => void;
   selectedCalcSurfaceId?: string | null;
   onSelectCalcSurface?: (id: string | null) => void;
   onDeleteCalcSurface?: (surfaceId: string) => void;
@@ -430,6 +436,11 @@ export function TopView2D({
   onSelectEscapeRoute,
   onDeleteEscapeRoute,
   onCancelDrawEscapeRoute,
+  onDrawAntiPanicAreaPolygon,
+  selectedAntiPanicAreaId = null,
+  onSelectAntiPanicArea,
+  onDeleteAntiPanicArea,
+  onCancelDrawAntiPanicArea,
   selectedCalcSurfaceId = null,
   onSelectCalcSurface,
   onDeleteCalcSurface,
@@ -520,6 +531,7 @@ export function TopView2D({
   const drawingOutdoorArea = scene.ui.tool === "drawOutdoorArea";
   const drawingRoad = scene.ui.tool === "drawRoad";
   const drawingEscapeRoute = scene.ui.tool === "drawEscapeRoute";
+  const drawingAntiPanicArea = scene.ui.tool === "drawAntiPanicArea";
   const drawingCalcSurface = scene.ui.tool === "drawCalcSurface";
   const drawingVerticalCalcSurface = scene.ui.tool === "drawVerticalCalcSurface";
   const drawingTiltedCalcSurface = scene.ui.tool === "drawTiltedCalcSurface";
@@ -531,7 +543,8 @@ export function TopView2D({
     drawingCalcSurface ||
     drawingVerticalCalcSurface ||
     drawingTiltedCalcSurface ||
-    drawingEscapeRoute;
+    drawingEscapeRoute ||
+    drawingAntiPanicArea;
   const activeStorey = scene.storeys.find((s) => s.id === storeyId);
   const storeyOutlines = useMemo(
     () => (activeStorey?.outline ? [activeStorey.outline] : []),
@@ -757,6 +770,10 @@ export function TopView2D({
   const storeyEscapeRoutes = useMemo(
     () => officialEscapeRoutesOf(scene).filter((r) => r.storeyId === storeyId),
     [scene.escapeRoutes, storeyId]
+  );
+  const storeyAntiPanicAreas = useMemo(
+    () => officialAntiPanicAreasOf(scene).filter((a) => a.storeyId === storeyId),
+    [scene.antiPanicAreas, storeyId]
   );
   const storeyCalcSurfaces = useMemo(
     () => officialCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
@@ -1075,6 +1092,7 @@ export function TopView2D({
   function finishDraft(points: Vec2[]) {
     if (drawingContour && onDrawStoreyContour) onDrawStoreyContour(points);
     else if (drawingTaskArea && onDrawTaskAreaPolygon) onDrawTaskAreaPolygon(points);
+    else if (drawingAntiPanicArea && onDrawAntiPanicAreaPolygon) onDrawAntiPanicAreaPolygon(points);
     else if (drawingOutdoorArea && onDrawOutdoorAreaPolygon) onDrawOutdoorAreaPolygon(points);
     else if (drawingCalcSurface && onDrawCalcSurfacePolygon) onDrawCalcSurfacePolygon(points);
     else if (drawingTiltedCalcSurface && onDrawTiltedCalcSurfacePolygon) {
@@ -1252,6 +1270,11 @@ export function TopView2D({
         onCancelDrawEscapeRoute?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "drawAntiPanicArea") {
+        clearDraftState();
+        onCancelDrawAntiPanicArea?.();
+        return;
+      }
       if (e.key === "Escape" && scene.ui.tool === "drawCalcSurface") {
         e.preventDefault();
         onCancelDrawCalcSurface?.();
@@ -1330,6 +1353,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteEscapeRoute(selectedEscapeRouteId);
+        return;
+      }
+      if (
+        !readOnly &&
+        selectedAntiPanicAreaId &&
+        onDeleteAntiPanicArea &&
+        (e.key === "Delete" || e.key === "Backspace")
+      ) {
+        e.preventDefault();
+        onDeleteAntiPanicArea(selectedAntiPanicAreaId);
         return;
       }
       if (
@@ -2845,6 +2878,47 @@ export function TopView2D({
                 pointerEvents="none"
               />
             </g>
+          );
+        })}
+
+        {storeyAntiPanicAreas
+          .filter((area) => surfaceOutlineRoomIds.has(area.roomId))
+          .map((area) => {
+          const selected = area.id === selectedAntiPanicAreaId;
+          const pts = area.polygon
+            .map((p) => {
+              const s = toScreen(p.x, p.y);
+              return `${s.x},${s.y}`;
+            })
+            .join(" ");
+          return (
+            <polygon
+              key={`antipanic-${area.id}`}
+              data-anti-panic-area=""
+              points={pts}
+              fill={selected ? "rgba(220,120,80,0.24)" : "rgba(180,90,60,0.14)"}
+              stroke={selected ? "#e89060" : "#c07050"}
+              strokeWidth={selected ? 2 : 1.25}
+              strokeDasharray="5 3"
+              style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || readOnly) return;
+                if (drawing || scene.ui.tool === "drawAntiPanicArea" || scene.ui.tool === "drawEscapeRoute") return;
+                if (scene.ui.tool !== "select") return;
+                e.stopPropagation();
+                onSelectAntiPanicArea?.(area.id);
+                onSelectEscapeRoute?.(null);
+                onSelectTaskArea?.(null);
+                onSelectOutdoorArea?.(null);
+                onSelectCalcSurface?.(null);
+                onSelectVerticalCalcSurface?.(null);
+                onSelectRoom?.(area.roomId);
+                onSelect?.(null);
+                onSelectWindow?.(null);
+                onSelectDoor?.(null);
+                onSelectSkylight?.(null);
+              }}
+            />
           );
         })}
 

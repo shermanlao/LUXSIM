@@ -201,6 +201,20 @@ export function IconDrawEscapeRoute({ className = "w-4 h-4" }: { className?: str
   );
 }
 
+export function IconDrawAntiPanicArea({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M5 6h14v12H5V6z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeDasharray="3 2"
+      />
+      <path d="M9 12h6M12 9v6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function IconDrawTaskArea({ className = "w-4 h-4" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>

@@ -5,10 +5,12 @@ import {
   calculateSceneStoreyOutdoorAreas,
   calculateSceneStoreyRoads,
   calculateSceneStoreyEscapeRoutes,
+  calculateSceneStoreyAntiPanicAreas,
   officialDaylightIncluded,
   officialOutdoorAreasOf,
   officialRoadsOf,
   officialEscapeRoutesOf,
+  officialAntiPanicAreasOf,
   outdoorAreaStoreyInstances,
   roadStoreyInstances,
   emergencyStoreyInstances,
@@ -32,6 +34,7 @@ import {
   clearOutdoorResultsForStoreys,
   clearRoadResultsForStoreys,
   clearEscapeRouteResultsForStoreys,
+  clearAntiPanicAreaResultsForStoreys,
   type WriteInstancesCalcDeps,
 } from "@/lib/write-instances";
 import { runSolverClient } from "@/lib/run-solver";
@@ -382,6 +385,100 @@ async function runEscapeRoutesForStoreys(
 }
 
 
+function antiPanicStoreyIdsForScope(
+  scene: ProjectSceneV2,
+  scope: CalcScope,
+  viewQuery?: CalcViewQuery | null
+): string[] {
+  const areas = officialAntiPanicAreasOf(scene);
+  if (!areas.length) return [];
+  if (scope === "all") {
+    return [...new Set(areas.map((a) => a.storeyId))];
+  }
+  if (scope === "storey" || scope === "room" || scope === "view") {
+    return areas.some((a) => a.storeyId === scene.ui.activeStoreyId)
+      ? [scene.ui.activeStoreyId]
+      : [];
+  }
+  return [];
+}
+
+async function runAntiPanicAreasForStoreys(
+  scene: ProjectSceneV2,
+  results: ResultsV2,
+  storeyIds: string[],
+  deps: WriteInstancesCalcDeps
+): Promise<{
+  results: ResultsV2;
+  calculated: boolean;
+  missingLuminaireIds: string[];
+  noEmergencyFixtures: boolean;
+}> {
+  if (!storeyIds.length) {
+    return { results, calculated: false, missingLuminaireIds: [], noEmergencyFixtures: false };
+  }
+  let next = clearAntiPanicAreaResultsForStoreys(results, storeyIds);
+  const antiMap = { ...(next.antiPanicAreasByStoreyId ?? {}) };
+  const missing = new Set<string>();
+  let calculated = false;
+  let noEmergencyFixtures = false;
+
+  for (const storeyId of storeyIds) {
+    const areas = officialAntiPanicAreasOf(scene).filter((a) => a.storeyId === storeyId);
+    if (!areas.length) {
+      delete antiMap[storeyId];
+      continue;
+    }
+    const emergency = emergencyStoreyInstances(scene.instances, storeyId);
+    const watts: Record<string, number | null | undefined> = {};
+    const photo: Record<string, PhotometricData> = {};
+    for (const inst of emergency) {
+      const phot = await deps.ensurePhotometry(inst.luminaireId);
+      if (!phot) missing.add(inst.luminaireId);
+      else {
+        photo[inst.luminaireId] = phot;
+        watts[inst.luminaireId] = deps.getWatts(inst.luminaireId);
+      }
+    }
+    if (!emergency.length || !Object.keys(photo).length) {
+      noEmergencyFixtures = true;
+    }
+    try {
+      const anti = await calculateSceneStoreyAntiPanicAreas(
+        scene,
+        storeyId,
+        scene.instances,
+        photo,
+        watts
+      );
+      if (anti.noEmergencyFixtures) noEmergencyFixtures = true;
+      if (anti.results.length) {
+        antiMap[storeyId] = anti.results;
+        calculated = true;
+      } else {
+        delete antiMap[storeyId];
+      }
+    } catch {
+      delete antiMap[storeyId];
+    }
+  }
+
+  next = {
+    ...next,
+    ...(Object.keys(antiMap).length ? { antiPanicAreasByStoreyId: antiMap } : {}),
+  };
+  if (!Object.keys(antiMap).length && next.antiPanicAreasByStoreyId) {
+    const { antiPanicAreasByStoreyId: _drop, ...rest } = next;
+    next = rest as ResultsV2;
+  }
+  return {
+    results: next,
+    calculated,
+    missingLuminaireIds: [...missing],
+    noEmergencyFixtures,
+  };
+}
+
 /**
  * Official Calc room / Calc storey / Calc all / Calc current view path. Calc storey,
  * Calc all, and Calc current view skip rooms that lack photometry the same way they
@@ -415,11 +512,13 @@ export async function runOfficialClientCalc(
     const outdoorStoreyIds = outdoorStoreyIdsForScope(scene, scope, options?.viewQuery);
     const roadStoreyIds = roadStoreyIdsForScope(scene, scope, options?.viewQuery);
     const escapeStoreyIds = escapeRouteStoreyIdsForScope(scene, scope, options?.viewQuery);
+    const antiPanicStoreyIds = antiPanicStoreyIdsForScope(scene, scope, options?.viewQuery);
     let nextResults = results;
     const missingIds: string[] = [];
     let calculatedOutdoor = false;
     let calculatedRoad = false;
     let calculatedEscape = false;
+    let calculatedAntiPanic = false;
     let noEmergencyFixtures = false;
     if (outdoorStoreyIds.length && scope !== "room") {
       const outdoor = await runOutdoorAreasForStoreys(scene, nextResults, outdoorStoreyIds, deps);
@@ -440,7 +539,14 @@ export async function runOfficialClientCalc(
       noEmergencyFixtures = esc.noEmergencyFixtures;
       missingIds.push(...esc.missingLuminaireIds);
     }
-    if (calculatedOutdoor || calculatedRoad || calculatedEscape) {
+    if (antiPanicStoreyIds.length && scope !== "room") {
+      const anti = await runAntiPanicAreasForStoreys(scene, nextResults, antiPanicStoreyIds, deps);
+      nextResults = anti.results;
+      calculatedAntiPanic = anti.calculated;
+      if (anti.noEmergencyFixtures) noEmergencyFixtures = true;
+      missingIds.push(...anti.missingLuminaireIds);
+    }
+    if (calculatedOutdoor || calculatedRoad || calculatedEscape || calculatedAntiPanic) {
       let status =
         calculatedOutdoor && calculatedRoad
           ? "Outdoor areas and roads calculated. / 已計算室外區域與道路。"
@@ -454,8 +560,12 @@ export async function runOfficialClientCalc(
         // keep bilingual simple:
         status =
           "Outdoor/road and escape routes calculated. / 已計算室外／道路與逃生路線。";
-      } else if (calculatedEscape && !calculatedOutdoor && !calculatedRoad) {
+      } else if (calculatedEscape && !calculatedOutdoor && !calculatedRoad && !calculatedAntiPanic) {
         status = "Escape routes calculated. / 已計算逃生路線。";
+      } else if (calculatedAntiPanic && !calculatedOutdoor && !calculatedRoad && !calculatedEscape) {
+        status = "Anti-panic areas calculated. / 已計算防恐慌區域。";
+      } else if (calculatedEscape || calculatedAntiPanic) {
+        status = "Emergency objects calculated. / 已計算緊急物件。";
       }
       if (noEmergencyFixtures) {
         status = EMERGENCY_NO_FIXTURES_STATUS;
@@ -574,6 +684,18 @@ export async function runOfficialClientCalc(
     const check = await runEscapeRoutesForStoreys(scene, nextResults, escapeStoreyIds, deps);
     nextResults = check.results;
     if (check.noEmergencyFixtures) escapeNote = EMERGENCY_NO_FIXTURES_STATUS;
+  }
+
+  const antiPanicStoreyIdsDone = antiPanicStoreyIdsForScope(scene, scope, options?.viewQuery);
+  const extraAntiPanic = antiPanicStoreyIdsDone.filter((id) => !roomStoreyIds.has(id));
+  if (extraAntiPanic.length) {
+    const anti = await runAntiPanicAreasForStoreys(scene, nextResults, extraAntiPanic, deps);
+    nextResults = anti.results;
+    if (anti.noEmergencyFixtures) escapeNote = EMERGENCY_NO_FIXTURES_STATUS;
+  } else if (antiPanicStoreyIdsDone.length) {
+    const checkAnti = await runAntiPanicAreasForStoreys(scene, nextResults, antiPanicStoreyIdsDone, deps);
+    nextResults = checkAnti.results;
+    if (checkAnti.noEmergencyFixtures) escapeNote = EMERGENCY_NO_FIXTURES_STATUS;
   }
 
   return {

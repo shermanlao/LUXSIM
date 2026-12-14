@@ -56,7 +56,7 @@ import {
   type OfficialDaylightDependencyFactorScopeSummary,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
-import type { CalcSurfaceResult, CeilingSurfaceResult, OutdoorAreaResult, RoadResult, EscapeRouteResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
+import type { CalcSurfaceResult, CeilingSurfaceResult, OutdoorAreaResult, RoadResult, EscapeRouteResult, AntiPanicAreaResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
 /** Effective Fc for the results strip (constant illuminance control). */
@@ -133,6 +133,7 @@ type Props = {
   outdoorAreaResults?: OutdoorAreaResult[] | null;
   roadResults?: RoadResult[] | null;
   escapeRouteResults?: EscapeRouteResult[] | null;
+  antiPanicAreaResults?: AntiPanicAreaResult[] | null;
   /** User-drawn calculation-surface summaries for the active room (optional). */
   calcSurfaceResults?: CalcSurfaceResult[] | null;
   verticalCalcSurfaceResults?: VerticalCalcSurfaceResult[] | null;
@@ -144,6 +145,7 @@ type Props = {
   selectedOutdoorAreaId?: string | null;
   selectedRoadId?: string | null;
   selectedEscapeRouteId?: string | null;
+  selectedAntiPanicAreaId?: string | null;
   /** Selected calculation surface id — that surface's figures are emphasised when present. */
   selectedCalcSurfaceId?: string | null;
   selectedVerticalCalcSurfaceId?: string | null;
@@ -178,6 +180,7 @@ export function EditorResultsStrip({
   outdoorAreaResults = null,
   roadResults = null,
   escapeRouteResults = null,
+  antiPanicAreaResults = null,
   calcSurfaceResults = null,
   verticalCalcSurfaceResults = null,
   tiltedCalcSurfaceResults = null,
@@ -186,6 +189,7 @@ export function EditorResultsStrip({
   selectedOutdoorAreaId = null,
   selectedRoadId = null,
   selectedEscapeRouteId = null,
+  selectedAntiPanicAreaId = null,
   selectedCalcSurfaceId = null,
   selectedVerticalCalcSurfaceId = null,
   selectedTiltedCalcSurfaceId = null,
@@ -816,6 +820,21 @@ export function EditorResultsStrip({
               label={`${selected ? "★ " : ""}${tx("Escape route / 逃生路線")} · ${a.name}`}
               value={`Emin ${a.summary.emin.toFixed(2)} lx`}
               sub={`Emax ${a.summary.emax.toFixed(2)} · Emin/Emax ${a.summary.eminOverEmax.toFixed(2)}${assist}`}
+            />
+          );
+        })}
+        {(antiPanicAreaResults ?? []).map((a) => {
+          const selected =
+            selectedAntiPanicAreaId != null && a.antiPanicAreaId === selectedAntiPanicAreaId;
+          const assist = a.assistCheck.pass
+            ? " · assist 0.5 lx pass / 輔助 0.5 lx 通過"
+            : " · assist 0.5 lx fail / 輔助 0.5 lx 未達";
+          return (
+            <Metric
+              key={a.id}
+              label={`${selected ? "★ " : ""}${tx("Anti-panic area / 防恐慌區域")} · ${a.name}`}
+              value={`Emin ${a.summary.emin.toFixed(2)} lx`}
+              sub={`Eave ${a.summary.eave.toFixed(2)} · Emax ${a.summary.emax.toFixed(2)} · Uo ${a.summary.uo.toFixed(2)}${assist}`}
             />
           );
         })}

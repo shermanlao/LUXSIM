@@ -32,6 +32,7 @@ export type {
   OfficialOutdoorArea,
   OfficialRoad,
   OfficialEscapeRoute,
+  OfficialAntiPanicArea,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
   OfficialTiltedCalcSurface,
@@ -44,6 +45,7 @@ export type {
   OutdoorAreaResult,
   RoadResult,
   EscapeRouteResult,
+  AntiPanicAreaResult,
   CalcSurfaceResult,
   VerticalCalcSurfaceResult,
   TiltedCalcSurfaceResult,
@@ -1542,6 +1544,36 @@ export {
 } from "./escape-route-calc";
 export type { CalculateEscapeRoutesInput } from "./escape-route-calc";
 
+export {
+  ANTI_PANIC_MIN_AREA_M2,
+  ANTI_PANIC_DEFAULT_GRID_SPACING_M,
+  ANTI_PANIC_ASSIST_MIN_LX,
+  ANTI_PANIC_ADDED_STATUS,
+  ANTI_PANIC_RENAMED_STATUS,
+  ANTI_PANIC_DELETED_STATUS,
+  ANTI_PANIC_DRAW_HINT_STATUS,
+  ANTI_PANIC_REFUSE_NO_ROOM_STATUS,
+  officialAntiPanicAreasOf,
+  officialAntiPanicAreasForStorey,
+  officialAntiPanicAreasForRoom,
+  officialDefaultAntiPanicAreaName,
+  officialNextAntiPanicAreaName,
+  officialValidateAntiPanicArea,
+  officialNormalizeAntiPanicAreas,
+  officialAddAntiPanicArea,
+  officialRenameAntiPanicArea,
+  officialDeleteAntiPanicArea,
+} from "./official-anti-panic-areas";
+export type {
+  OfficialAntiPanicRefuseReason,
+  OfficialAddAntiPanicResult,
+} from "./official-anti-panic-areas";
+
+export {
+  calculateStoreyAntiPanicAreas,
+  calculateSceneStoreyAntiPanicAreas,
+} from "./anti-panic-area-calc";
+export type { CalculateAntiPanicAreasInput } from "./anti-panic-area-calc";
 
 export type { CalculateOutdoorAreasInput } from "./outdoor-area-calc";
 

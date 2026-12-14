@@ -1744,6 +1744,92 @@ class ReportPdfBuilder {
       }
       y = this.drawOfficialTable(y, ceilCols, ceilRows, this.chrome("calculationObjects"));
     }
+
+    const escapeRows: string[][] = [];
+    for (const storey of scene.storeys) {
+      for (const a of results.escapeRoutesByStoreyId?.[storey.id] ?? []) {
+        const assist =
+          a.assistCheck.applied && a.assistCheck.pass != null
+            ? a.assistCheck.pass
+              ? "assist pass"
+              : "assist fail"
+            : a.assistCheck.applied
+              ? "—"
+              : "assist N/A";
+        escapeRows.push([
+          a.name,
+          formatLux(a.summary.emin),
+          formatLux(a.summary.emax),
+          a.summary.eminOverEmax.toFixed(2),
+          assist,
+        ]);
+      }
+    }
+    const antiRows: string[][] = [];
+    for (const storey of scene.storeys) {
+      for (const a of results.antiPanicAreasByStoreyId?.[storey.id] ?? []) {
+        antiRows.push([
+          a.name,
+          formatLux(a.summary.eave),
+          formatLux(a.summary.emin),
+          formatLux(a.summary.emax),
+          a.summary.uo.toFixed(2),
+          a.assistCheck.pass ? "0.5 lx assist pass" : "0.5 lx assist fail",
+        ]);
+      }
+    }
+    if (escapeRows.length || antiRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(this.chrome("emergencyLighting"), MARGIN, y);
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        "Emergency figures are direct illuminance only. Assist checks are design assist — not certification. / 緊急數值只計直接照度。輔助檢查僅設計輔助，非認證。",
+        this.chrome("calculationObjects")
+      );
+      if (escapeRows.length) {
+        y += 4;
+        y = this.ensureY(y, 16, this.chrome("calculationObjects"));
+        this.font("bold");
+        this.doc.text(this.chrome("escapeRoutes"), MARGIN, y);
+        this.font("normal");
+        y += 8;
+        const escW = this.contentWidth();
+        const escCols: OfficialPdfTableCol[] = [
+          { label: this.chrome("name"), w: 70 },
+          { label: "Emin", w: 22, align: "right" },
+          { label: "Emax", w: 22, align: "right" },
+          { label: "Emin/Emax", w: 28, align: "right" },
+          { label: "Assist", w: 36 },
+        ];
+        escCols[0]!.w += escW - escCols.reduce((s, c) => s + c.w, 0);
+        y = this.drawOfficialTable(y, escCols, escapeRows, this.chrome("calculationObjects"));
+      }
+      if (antiRows.length) {
+        y += 4;
+        y = this.ensureY(y, 16, this.chrome("calculationObjects"));
+        this.font("bold");
+        this.doc.text(this.chrome("antiPanicAreas"), MARGIN, y);
+        this.font("normal");
+        y += 8;
+        const antiW = this.contentWidth();
+        const antiCols: OfficialPdfTableCol[] = [
+          { label: this.chrome("name"), w: 64 },
+          { label: "Eavg", w: 18, align: "right" },
+          { label: "Emin", w: 18, align: "right" },
+          { label: "Emax", w: 18, align: "right" },
+          { label: "Uo", w: 16, align: "right" },
+          { label: "Assist", w: 40 },
+        ];
+        antiCols[0]!.w += antiW - antiCols.reduce((s, c) => s + c.w, 0);
+        y = this.drawOfficialTable(y, antiCols, antiRows, this.chrome("calculationObjects"));
+      }
+    }
+
     this.finishPage(this.chrome("calculationObjects"));
   }
 

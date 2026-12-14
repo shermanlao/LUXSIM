@@ -187,6 +187,13 @@ import {
   ESCAPE_ROUTE_DEFAULT_WIDTH_M,
   ESCAPE_ROUTE_DRAW_HINT_STATUS,
   ESCAPE_ROUTE_REFUSE_NO_ROOM_STATUS,
+  officialAntiPanicAreasOf,
+  officialAntiPanicAreasForStorey,
+  officialAddAntiPanicArea,
+  officialRenameAntiPanicArea,
+  officialDeleteAntiPanicArea,
+  ANTI_PANIC_DRAW_HINT_STATUS,
+  ANTI_PANIC_REFUSE_NO_ROOM_STATUS,
   officialFixtureEmergencyMode,
   officialClampEmergencyFluxFactor,
   officialCalcSurfacesOf,
@@ -409,6 +416,7 @@ import {
   clearAllOutdoorResults,
   clearAllRoadResults,
   clearAllEscapeRouteResults,
+  clearAllAntiPanicAreaResults,
   clearResultsForRooms,
   writeFixtureInstances,
   type WriteInstancesCalcDeps,
@@ -612,6 +620,7 @@ import {
   IconDrawOutdoorArea,
   IconDrawRoad,
   IconDrawEscapeRoute,
+  IconDrawAntiPanicArea,
   IconDrawCalcSurface,
   IconDrawVerticalCalcSurface,
   IconDrawTiltedCalcSurface,
@@ -763,6 +772,7 @@ export function BuildingEditor({
   const [roadWidthMm, setRoadWidthMm] = useState(() => String(Math.round(mToMm(ROAD_DEFAULT_WIDTH_M))));
   const [selectedEscapeRouteId, setSelectedEscapeRouteId] = useState<string | null>(null);
   const [escapeRouteWidthMm, setEscapeRouteWidthMm] = useState(() => String(Math.round(mToMm(ESCAPE_ROUTE_DEFAULT_WIDTH_M))));
+  const [selectedAntiPanicAreaId, setSelectedAntiPanicAreaId] = useState<string | null>(null);
   const [selectedCalcSurfaceId, setSelectedCalcSurfaceId] = useState<string | null>(null);
   const [calcSurfaceHeightMm, setCalcSurfaceHeightMm] = useState("750");
   const [selectedVerticalCalcSurfaceId, setSelectedVerticalCalcSurfaceId] = useState<string | null>(null);
@@ -957,6 +967,11 @@ export function BuildingEditor({
     officialEscapeRoutesOf(scene).find((r) => r.id === selectedEscapeRouteId) ?? null;
   const activeStoreyEscapeRoutes = activeStorey
     ? officialEscapeRoutesForStorey(scene, activeStorey.id)
+    : [];
+  const selectedAntiPanicArea =
+    officialAntiPanicAreasOf(scene).find((a) => a.id === selectedAntiPanicAreaId) ?? null;
+  const activeStoreyAntiPanicAreas = activeStorey
+    ? officialAntiPanicAreasForStorey(scene, activeStorey.id)
     : [];
   const energySettings = officialEnergyOf(scene);
   const hoursSplit = officialOperatingHoursSplit(energySettings);
@@ -1765,6 +1780,13 @@ export function BuildingEditor({
         setStatus(ESCAPE_ROUTE_DRAW_HINT_STATUS);
       }
     }
+    if (tool === "drawAntiPanicArea") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(ANTI_PANIC_REFUSE_NO_ROOM_STATUS);
+      } else {
+        setStatus(ANTI_PANIC_DRAW_HINT_STATUS);
+      }
+    }
     if (tool === "drawCalcSurface") {
       if (!scene.ui.activeRoomId) {
         setStatus(CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
@@ -2467,6 +2489,56 @@ export function BuildingEditor({
     });
     if (selectedEscapeRouteId === routeId) setSelectedEscapeRouteId(null);
   }
+
+  function drawAntiPanicAreaPolygon(points: Vec2[]) {
+    if (readOnly) return;
+    const roomId = scene.ui.activeRoomId;
+    if (!roomId) {
+      setStatus(ANTI_PANIC_REFUSE_NO_ROOM_STATUS);
+      return;
+    }
+    const id = nid("antipanic");
+    const preview = officialAddAntiPanicArea(scene, { id, roomId, polygon: points });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddAntiPanicArea(s, { id, roomId, polygon: points });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedAntiPanicAreaId(id);
+    setSelectedEscapeRouteId(null);
+    setSelectedTaskAreaId(null);
+    setSelectedOutdoorAreaId(null);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedAntiPanicArea(name: string) {
+    if (readOnly || !selectedAntiPanicAreaId) return;
+    const preview = officialRenameAntiPanicArea(scene, selectedAntiPanicAreaId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameAntiPanicArea(s, selectedAntiPanicAreaId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "anti-panic-area-name" }
+    );
+  }
+
+  function deleteAntiPanicAreaById(areaId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteAntiPanicArea(scene, areaId);
+    setStatus(preview.status);
+    if (!preview.deleted) return;
+    patchScene((s) => officialDeleteAntiPanicArea(s, areaId).scene);
+    if (selectedAntiPanicAreaId === areaId) setSelectedAntiPanicAreaId(null);
+  }
+
 
   function setSelectedFixtureEmergencyMode(mode: "normal" | "emergency" | "both") {
     if (readOnly || !selectedId) return;
@@ -3987,6 +4059,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       next = clearAllOutdoorResults(next);
       next = clearAllRoadResults(next);
       next = clearAllEscapeRouteResults(next);
+      next = clearAllAntiPanicAreaResults(next);
     }
     setResults(next);
     setStatus(formatDiscardResultsDoneStatus(scope));
@@ -5668,6 +5741,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (tool === "drawOutdoorArea") setCalcPropsOpen("outdoorAreas");
     if (tool === "drawRoad") setCalcPropsOpen("roads");
     if (tool === "drawEscapeRoute") setCalcPropsOpen("emergency");
+    if (tool === "drawAntiPanicArea") setCalcPropsOpen("emergency");
     else if (tool === "drawCalcSurface") setCalcPropsOpen("calcSurfaces");
     else if (tool === "drawVerticalCalcSurface") setCalcPropsOpen("vertical");
     else if (tool === "drawTiltedCalcSurface") setCalcPropsOpen("tilted");
@@ -6286,6 +6360,22 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onDeleteEscapeRoute={deleteEscapeRouteById}
           onCancelDrawEscapeRoute={() => selectEditorTool("select")}
           onDrawEscapeRoutePolyline={drawEscapeRoutePolyline}
+          selectedAntiPanicAreaId={selectedAntiPanicAreaId}
+          onSelectAntiPanicArea={(id) => {
+            setSelectedAntiPanicAreaId(id);
+            if (id) {
+              setSelectedEscapeRouteId(null);
+              setSelectedRoadId(null);
+              setSelectedOutdoorAreaId(null);
+              setSelectedTaskAreaId(null);
+              setSelectedCalcSurfaceId(null);
+              setSelectedVerticalCalcSurfaceId(null);
+              setSelectedTiltedCalcSurfaceId(null);
+            }
+          }}
+          onDeleteAntiPanicArea={deleteAntiPanicAreaById}
+          onCancelDrawAntiPanicArea={() => selectEditorTool("select")}
+          onDrawAntiPanicAreaPolygon={drawAntiPanicAreaPolygon}
           onSelectCalcSurface={(id) => {
             setSelectedCalcSurfaceId(id);
             setSelectedVerticalCalcSurfaceId(null);
@@ -7847,7 +7937,9 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               open={
                 calcPropsOpen === "emergency" ||
                 !!selectedEscapeRouteId ||
-                scene.ui.tool === "drawEscapeRoute"
+                !!selectedAntiPanicAreaId ||
+                scene.ui.tool === "drawEscapeRoute" ||
+                scene.ui.tool === "drawAntiPanicArea"
               }
               onToggle={(e) => {
                 if (e.target !== e.currentTarget) return;
@@ -7862,7 +7954,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               <div className="space-y-2 pt-1">
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
-                    "Mark fixtures (Light tab) as Emergency only or Both. Escape routes use direct illuminance only. Assist 1 lx check when width ≤ 2 m — not certification. / 在 Light 分頁將燈具標為「只作緊急」或「正常與緊急」。逃生路線只計直接照度。寬度 ≤ 2 m 時有 1 lx 輔助檢查（非認證）。"
+                    "Mark fixtures (Light tab) as Emergency only or Both. Escape routes and anti-panic areas use direct illuminance only. Assist checks (1 lx routes ≤ 2 m; 0.5 lx anti-panic) are design assist — not certification. / 在 Light 分頁將燈具標為「只作緊急」或「正常與緊急」。逃生路線與防恐慌區域只計直接照度。輔助檢查（路線 ≤ 2 m 時 1 lx；防恐慌 0.5 lx）僅設計輔助，非認證。"
                   )}
                 </p>
                 {!readOnly && (
@@ -7878,6 +7970,18 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                         {tx("Draw escape route / 畫逃生路線")}
                       </button>
                       <HelpTip helpKey="tool.drawEscapeRoute" />
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-help-key="tool.drawAntiPanicArea"
+                        className={`btn w-full !text-xs justify-start ${scene.ui.tool === "drawAntiPanicArea" ? "btn-accent" : "btn-secondary"}`}
+                        onClick={() => selectEditorTool("drawAntiPanicArea")}
+                      >
+                        <IconDrawAntiPanicArea className="w-4 h-4 shrink-0 opacity-90" />
+                        {tx("Draw anti-panic area / 畫防恐慌區域")}
+                      </button>
+                      <HelpTip helpKey="tool.drawAntiPanicArea" />
                     </div>
                     <label className="label">{tx("Route width (mm) / 路線寬度（毫米）")}</label>
                     <OfficialMaybeInput
@@ -7934,6 +8038,51 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                         onClick={() => deleteEscapeRouteById(selectedEscapeRoute.id)}
                       >
                         {tx("Delete escape route / 刪除逃生路線")}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {activeStoreyAntiPanicAreas.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="label mb-0">{tx("Anti-panic areas / 防恐慌區域")}</p>
+                    {activeStoreyAntiPanicAreas.map((area) => {
+                      const selected = area.id === selectedAntiPanicAreaId;
+                      return (
+                        <button
+                          key={area.id}
+                          type="button"
+                          className={`btn w-full !text-xs justify-start ${selected ? "btn-accent" : "btn-secondary"}`}
+                          onClick={() => {
+                            setSelectedAntiPanicAreaId(area.id);
+                            setSelectedEscapeRouteId(null);
+                            setSelectedRoadId(null);
+                            setSelectedOutdoorAreaId(null);
+                            setSelectedTaskAreaId(null);
+                          }}
+                        >
+                          {area.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {selectedAntiPanicArea && selectedAntiPanicArea.storeyId === activeStorey?.id && (
+                  <div className="space-y-1">
+                    <label className="label">{tx("Anti-panic area name / 防恐慌區域名稱")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      value={selectedAntiPanicArea.name}
+                      onChange={(e) => renameSelectedAntiPanicArea(e.target.value)}
+                      onBlur={endCoalesce}
+                    />
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteAntiPanicAreaById(selectedAntiPanicArea.id)}
+                      >
+                        {tx("Delete anti-panic area / 刪除防恐慌區域")}
                       </button>
                     )}
                   </div>
@@ -10858,6 +11007,12 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             : null
         }
         selectedEscapeRouteId={selectedEscapeRouteId}
+        antiPanicAreaResults={
+          activeStorey
+            ? results.antiPanicAreasByStoreyId?.[activeStorey.id] ?? null
+            : null
+        }
+        selectedAntiPanicAreaId={selectedAntiPanicAreaId}
         verticalCalcSurfaceResults={
           stripRoomForDisplay
             ? results.verticalCalcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
@@ -10921,6 +11076,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                                   ? ROAD_DRAW_HINT_STATUS
                                   : scene.ui.tool === "drawEscapeRoute"
                                     ? ESCAPE_ROUTE_DRAW_HINT_STATUS
+                                  : scene.ui.tool === "drawAntiPanicArea"
+                                    ? ANTI_PANIC_DRAW_HINT_STATUS
                               : scene.ui.tool === "drawCalcSurface"
                                 ? "Click corners to draw a calculation surface. Close on the start. Esc cancels. / 點選角點畫計算面。閉合起點。Esc 取消。"
                                 : scene.ui.tool === "drawVerticalCalcSurface"

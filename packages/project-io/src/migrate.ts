@@ -21,6 +21,7 @@ import { officialNormalizeTaskAreas } from "./official-task-areas";
 import { officialNormalizeOutdoorAreas } from "./official-outdoor-areas";
 import { officialNormalizeRoads } from "./official-roads";
 import { officialNormalizeEscapeRoutes } from "./official-escape-routes";
+import { officialNormalizeAntiPanicAreas } from "./official-anti-panic-areas";
 import { officialNormalizeEmergencyMode, officialClampEmergencyFluxFactor } from "./emergency-fixtures";
 import { officialNormalizeCalcSurfaces } from "./official-calc-surfaces";
 import { officialNormalizeVerticalCalcSurfaces } from "./official-vertical-calc-surfaces";
@@ -92,6 +93,7 @@ export function defaultSceneV2(): ProjectSceneV2 {
     outdoorAreas: [],
     roads: [],
     escapeRoutes: [],
+    antiPanicAreas: [],
     calcSurfaces: [],
     verticalCalcSurfaces: [],
     tiltedCalcSurfaces: [],
@@ -154,6 +156,7 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     outdoorAreas: [],
     roads: [],
     escapeRoutes: [],
+    antiPanicAreas: [],
     calcSurfaces: [],
     verticalCalcSurfaces: [],
     tiltedCalcSurfaces: [],
@@ -318,6 +321,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     next.outdoorAreas = officialNormalizeOutdoorAreas(scene.outdoorAreas, next);
     next.roads = officialNormalizeRoads(scene.roads, next);
     next.escapeRoutes = officialNormalizeEscapeRoutes(scene.escapeRoutes, next);
+    next.antiPanicAreas = officialNormalizeAntiPanicAreas(scene.antiPanicAreas, next);
     next.instances = next.instances.map((inst) => {
       const mode = officialNormalizeEmergencyMode(inst.emergencyMode);
       let nextInst = inst;
@@ -366,6 +370,7 @@ export function normalizeResults(
       ...(r.outdoorAreasByStoreyId ? { outdoorAreasByStoreyId: r.outdoorAreasByStoreyId } : {}),
       ...(r.roadsByStoreyId ? { roadsByStoreyId: r.roadsByStoreyId } : {}),
       ...(r.escapeRoutesByStoreyId ? { escapeRoutesByStoreyId: r.escapeRoutesByStoreyId } : {}),
+      ...(r.antiPanicAreasByStoreyId ? { antiPanicAreasByStoreyId: r.antiPanicAreasByStoreyId } : {}),
       ...(r.calcSurfacesByRoomId ? { calcSurfacesByRoomId: r.calcSurfacesByRoomId } : {}),
       ...(r.verticalCalcSurfacesByRoomId ? { verticalCalcSurfacesByRoomId: r.verticalCalcSurfacesByRoomId } : {}),
       ...(r.tiltedCalcSurfacesByRoomId ? { tiltedCalcSurfacesByRoomId: r.tiltedCalcSurfacesByRoomId } : {}),

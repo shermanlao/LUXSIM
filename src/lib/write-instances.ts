@@ -9,7 +9,9 @@ import {
   calculateSceneStoreyRoads,
   officialRoadsOf,
   calculateSceneStoreyEscapeRoutes,
+  calculateSceneStoreyAntiPanicAreas,
   officialEscapeRoutesOf,
+  officialAntiPanicAreasOf,
   EMERGENCY_NO_FIXTURES_STATUS,
   calculateSceneRoomCalcSurfaces,
   calculateSceneRoomVerticalCalcSurfaces,
@@ -142,6 +144,9 @@ export function clearResultsForRooms(
   if (results.escapeRoutesByStoreyId) {
     next.escapeRoutesByStoreyId = { ...results.escapeRoutesByStoreyId };
   }
+  if (results.antiPanicAreasByStoreyId) {
+    next.antiPanicAreasByStoreyId = { ...results.antiPanicAreasByStoreyId };
+  }
   return next;
 }
 
@@ -208,6 +213,26 @@ export function clearAllEscapeRouteResults(results: ResultsV2): ResultsV2 {
   if (!results.escapeRoutesByStoreyId) return results;
   const next: ResultsV2 = { ...results };
   delete next.escapeRoutesByStoreyId;
+  return next;
+}
+
+export function clearAntiPanicAreaResultsForStoreys(
+  results: ResultsV2,
+  storeyIds: string[]
+): ResultsV2 {
+  if (!storeyIds.length || !results.antiPanicAreasByStoreyId) return results;
+  const nextAnti = { ...results.antiPanicAreasByStoreyId };
+  for (const id of storeyIds) delete nextAnti[id];
+  const next: ResultsV2 = { ...results };
+  if (Object.keys(nextAnti).length) next.antiPanicAreasByStoreyId = nextAnti;
+  else delete next.antiPanicAreasByStoreyId;
+  return next;
+}
+
+export function clearAllAntiPanicAreaResults(results: ResultsV2): ResultsV2 {
+  if (!results.antiPanicAreasByStoreyId) return results;
+  const next: ResultsV2 = { ...results };
+  delete next.antiPanicAreasByStoreyId;
   return next;
 }
 
@@ -286,6 +311,7 @@ export async function runClientCalcForRooms(
   const nextOutdoorAreas = { ...(results.outdoorAreasByStoreyId ?? {}) };
   const nextRoads = { ...(results.roadsByStoreyId ?? {}) };
   const nextEscapeRoutes = { ...(results.escapeRoutesByStoreyId ?? {}) };
+  const nextAntiPanicAreas = { ...(results.antiPanicAreasByStoreyId ?? {}) };
   const nextCalcSurfaces = { ...(results.calcSurfacesByRoomId ?? {}) };
   const nextVerticalCalcSurfaces = { ...(results.verticalCalcSurfacesByRoomId ?? {}) };
   const nextTiltedCalcSurfaces = { ...(results.tiltedCalcSurfacesByRoomId ?? {}) };
@@ -570,20 +596,38 @@ export async function runClientCalcForRooms(
     const routes = officialEscapeRoutesOf(scene).filter((r) => r.storeyId === storeyId);
     if (!routes.length) {
       delete nextEscapeRoutes[storeyId];
-      continue;
+    } else {
+      try {
+        const esc = await calculateSceneStoreyEscapeRoutes(
+          scene,
+          storeyId,
+          scene.instances,
+          photometry,
+          watts
+        );
+        if (esc.results.length) nextEscapeRoutes[storeyId] = esc.results;
+        else delete nextEscapeRoutes[storeyId];
+      } catch {
+        delete nextEscapeRoutes[storeyId];
+      }
     }
-    try {
-      const esc = await calculateSceneStoreyEscapeRoutes(
-        scene,
-        storeyId,
-        scene.instances,
-        photometry,
-        watts
-      );
-      if (esc.results.length) nextEscapeRoutes[storeyId] = esc.results;
-      else delete nextEscapeRoutes[storeyId];
-    } catch {
-      delete nextEscapeRoutes[storeyId];
+    const antiAreas = officialAntiPanicAreasOf(scene).filter((a) => a.storeyId === storeyId);
+    if (!antiAreas.length) {
+      delete nextAntiPanicAreas[storeyId];
+    } else {
+      try {
+        const anti = await calculateSceneStoreyAntiPanicAreas(
+          scene,
+          storeyId,
+          scene.instances,
+          photometry,
+          watts
+        );
+        if (anti.results.length) nextAntiPanicAreas[storeyId] = anti.results;
+        else delete nextAntiPanicAreas[storeyId];
+      } catch {
+        delete nextAntiPanicAreas[storeyId];
+      }
     }
   }
 
@@ -595,6 +639,7 @@ export async function runClientCalcForRooms(
     ...(Object.keys(nextOutdoorAreas).length ? { outdoorAreasByStoreyId: nextOutdoorAreas } : {}),
     ...(Object.keys(nextRoads).length ? { roadsByStoreyId: nextRoads } : {}),
     ...(Object.keys(nextEscapeRoutes).length ? { escapeRoutesByStoreyId: nextEscapeRoutes } : {}),
+    ...(Object.keys(nextAntiPanicAreas).length ? { antiPanicAreasByStoreyId: nextAntiPanicAreas } : {}),
     ...(Object.keys(nextCalcSurfaces).length ? { calcSurfacesByRoomId: nextCalcSurfaces } : {}),
     ...(Object.keys(nextVerticalCalcSurfaces).length
       ? { verticalCalcSurfacesByRoomId: nextVerticalCalcSurfaces }
