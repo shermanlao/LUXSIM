@@ -8023,7 +8023,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 )}
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(
-                    "Roads are not rooms. Click centre-line start and end on Top. Direct horizontal illuminance on the carriageway only. / 道路不是房間。於俯視圖點選中心線起點與終點。只計車道直接水平照度。"
+                    "Roads are not rooms. Click centre-line start and end on Top. Direct horizontal illuminance plus simplified Lavg≈q0·Ēm (default q0 0.07) — labelled not EN 13201 certified. / 道路不是房間。於俯視圖點選中心線起點與終點。直接水平照度加上簡化 Lavg≈q0·Ēm（預設 q0 0.07）— 標明非 EN 13201 認證。"
                   )}
                 </p>
                 {activeStoreyRoads.length > 0 && (

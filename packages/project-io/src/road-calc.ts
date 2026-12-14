@@ -12,6 +12,8 @@ import {
   ROAD_DEFAULT_GRID_SPACING_M,
   ROAD_DEFAULT_HEIGHT_M,
   ROAD_DEFAULT_MAINTENANCE_FACTOR,
+  ROAD_DEFAULT_Q0,
+  officialClampRoadQ0,
   officialRoadCarriagewayPolygon,
   officialRoadsForStorey,
 } from "./official-roads";
@@ -137,6 +139,15 @@ export function roadResultFromCalc(road: OfficialRoad, calc: CalcResults): RoadR
       areaM2: calc.summary.areaM2,
     },
     maintenanceFactor: road.maintenanceFactor ?? ROAD_DEFAULT_MAINTENANCE_FACTOR,
+    luminanceEstimate: (() => {
+      const q0 = officialClampRoadQ0(road.q0ReducedLuminance ?? ROAD_DEFAULT_Q0);
+      return {
+        q0,
+        lavg: q0 * calc.summary.eave,
+        notCertified: true as const,
+        method: "simplified-q0-eave" as const,
+      };
+    })(),
   };
 }
 

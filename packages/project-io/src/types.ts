@@ -371,6 +371,11 @@ export interface OfficialRoad {
   gridSpacingM?: number;
   /** Overall maintenance factor for maintained illuminance (0.5–1). Default 0.8. */
   maintenanceFactor?: number;
+  /**
+   * Simplified reduced luminance coefficient q0 (cd·m⁻²·lx⁻¹) for L≈q0·E estimate.
+   * Default 0.07. Not an r-table / CIE observer EN 13201 calculation.
+   */
+  q0ReducedLuminance?: number;
 }
 
 /**
@@ -1079,6 +1084,17 @@ export interface RoadResult {
     areaM2: number;
   };
   maintenanceFactor: number;
+  /**
+   * Simplified average luminance estimate Lavg ≈ q0 · Eave (cd/m²).
+   * Labelled assist only — not a certified EN 13201 / CIE observer result.
+   */
+  luminanceEstimate?: {
+    q0: number;
+    lavg: number;
+    /** Always true for this simplified path. */
+    notCertified: true;
+    method: "simplified-q0-eave";
+  };
 }
 
 /** Emergency escape-route centre-line illuminance result (direct only). */

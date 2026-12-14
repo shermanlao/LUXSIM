@@ -14,6 +14,15 @@ export const ROAD_DEFAULT_LANE_COUNT = 2;
 export const ROAD_DEFAULT_HEIGHT_M = 0;
 export const ROAD_DEFAULT_GRID_SPACING_M = 1;
 export const ROAD_DEFAULT_MAINTENANCE_FACTOR = 0.8;
+/** Simplified q0 for L≈q0·E (cd·m⁻²·lx⁻¹). Not EN 13201 r-table. */
+export const ROAD_DEFAULT_Q0 = 0.07;
+export const ROAD_Q0_MIN = 0.01;
+export const ROAD_Q0_MAX = 0.2;
+
+export function officialClampRoadQ0(raw: number): number {
+  if (!Number.isFinite(raw)) return ROAD_DEFAULT_Q0;
+  return Math.min(ROAD_Q0_MAX, Math.max(ROAD_Q0_MIN, raw));
+}
 export const ROAD_MIN_AREA_M2 = 0.01;
 
 export const ROAD_ADDED_STATUS = "Road added. / 已加入道路。";
@@ -197,6 +206,10 @@ export function officialNormalizeRoads(
         typeof row.maintenanceFactor === "number" && Number.isFinite(row.maintenanceFactor)
           ? Math.min(1, Math.max(0.5, row.maintenanceFactor))
           : ROAD_DEFAULT_MAINTENANCE_FACTOR,
+      q0ReducedLuminance:
+        typeof row.q0ReducedLuminance === "number" && Number.isFinite(row.q0ReducedLuminance)
+          ? officialClampRoadQ0(row.q0ReducedLuminance)
+          : ROAD_DEFAULT_Q0,
     };
     if (officialValidateRoad(scene, road) != null) continue;
     seen.add(road.id);
@@ -235,6 +248,7 @@ export function officialAddRoad(
     heightM: ROAD_DEFAULT_HEIGHT_M,
     gridSpacingM: ROAD_DEFAULT_GRID_SPACING_M,
     maintenanceFactor: ROAD_DEFAULT_MAINTENANCE_FACTOR,
+    q0ReducedLuminance: ROAD_DEFAULT_Q0,
   };
   // If caller passed an out-of-range width before clamp check validation on raw
   if (

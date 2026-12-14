@@ -798,15 +798,18 @@ export function EditorResultsStrip({
           const selected =
             selectedRoadId != null && a.roadId === selectedRoadId;
           const mf = a.maintenanceFactor ?? 0.8;
+          const L = a.luminanceEstimate;
+          const Lsub = L
+            ? ` · Lavg (est.) ${L.lavg.toFixed(2)} cd/m² · q0 ${L.q0.toFixed(3)} · not EN 13201 certified / 非 EN 13201 認證`
+            : "";
           return (
             <Metric
               key={a.id}
               label={`${selected ? "★ " : ""}${tx("Road / 道路")} · ${a.name}`}
               value={`${a.summary.eave.toFixed(0)} lx`}
-              sub={`Emin ${a.summary.emin.toFixed(0)} · Emax ${a.summary.emax.toFixed(0)} · Uo ${a.summary.uo.toFixed(2)} · Maint. ${(a.summary.eave * mf).toFixed(0)} lx`}
+              sub={`Emin ${a.summary.emin.toFixed(0)} · Emax ${a.summary.emax.toFixed(0)} · Uo ${a.summary.uo.toFixed(2)} · Maint. ${(a.summary.eave * mf).toFixed(0)} lx${Lsub}`}
             />
-          );
-        })}
+          );        })}
         {(escapeRouteResults ?? []).map((a) => {
           const selected =
             selectedEscapeRouteId != null && a.escapeRouteId === selectedEscapeRouteId;
