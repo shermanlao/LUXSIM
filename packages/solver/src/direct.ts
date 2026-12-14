@@ -1,6 +1,6 @@
 import { sampleIntensityCd } from "../../photometry/src/interpolate";
 import type { PhotometricData } from "../../photometry/src/types";
-import { length, normalize, radToDeg, rotateZ, sub, type Vec3 } from "./geometry";
+import { length, normalize, radToDeg, rotateX, rotateZ, sub, type Vec3 } from "./geometry";
 import type { DirectOccluder, LuminaireInstance } from "./types";
 
 export type { DirectOccluder };
@@ -129,8 +129,10 @@ export function directIlluminance(
   );
   if (cosInc <= 0) return 0;
 
-  // Photometric angles in luminaire frame (nadir = -Z world)
-  const local = rotateZ(dirFromLum, -lum.rotationDeg);
+  // Photometric angles in luminaire frame (nadir = -Z). Heading then aim tilt from nadir toward C0 (+Y).
+  let local = rotateZ(dirFromLum, -lum.rotationDeg);
+  const tilt = lum.tiltDeg ?? 0;
+  if (tilt !== 0) local = rotateX(local, -tilt);
   const theta = radToDeg(Math.acos(Math.min(1, Math.max(-1, -local.z))));
   const phi = radToDeg(Math.atan2(local.y, local.x));
   const I = sampleIntensityCd(lum.photometry, theta, phi); // cd

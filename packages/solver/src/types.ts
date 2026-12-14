@@ -32,6 +32,11 @@ export interface LuminaireInstance {
   position: { x: number; y: number; z: number };
   /** Rotation around vertical axis (degrees) */
   rotationDeg: number;
+  /**
+   * Aim tilt from nadir toward C0 / heading (degrees). 0 = straight down (default).
+   * Floodlights typically 30–70. Clamped 0–90 in project-io.
+   */
+  tiltDeg?: number;
   photometry: PhotometricData;
   watts?: number | null;
 }

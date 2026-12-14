@@ -190,12 +190,19 @@ import {
   officialAntiPanicAreasOf,
   officialAntiPanicAreasForStorey,
   officialAddAntiPanicArea,
+  officialAddObtrusiveObserver,
+  officialDeleteObtrusiveObserver,
+  officialObtrusiveObserversOf,
+  officialObtrusiveObserversForStorey,
+  OBTRUSIVE_DRAW_HINT_STATUS,
   officialRenameAntiPanicArea,
   officialDeleteAntiPanicArea,
   ANTI_PANIC_DRAW_HINT_STATUS,
   ANTI_PANIC_REFUSE_NO_ROOM_STATUS,
   officialFixtureEmergencyMode,
   officialClampEmergencyFluxFactor,
+  officialClampAimTiltDeg,
+  officialFixtureAimTiltDeg,
   officialCalcSurfacesOf,
   officialCalcSurfacesForRoom,
   officialAddCalcSurface,
@@ -417,6 +424,7 @@ import {
   clearAllRoadResults,
   clearAllEscapeRouteResults,
   clearAllAntiPanicAreaResults,
+  clearAllObtrusiveObserverResults,
   clearResultsForRooms,
   writeFixtureInstances,
   type WriteInstancesCalcDeps,
@@ -773,6 +781,8 @@ export function BuildingEditor({
   const [selectedEscapeRouteId, setSelectedEscapeRouteId] = useState<string | null>(null);
   const [escapeRouteWidthMm, setEscapeRouteWidthMm] = useState(() => String(Math.round(mToMm(ESCAPE_ROUTE_DEFAULT_WIDTH_M))));
   const [selectedAntiPanicAreaId, setSelectedAntiPanicAreaId] = useState<string | null>(null);
+  const [selectedObtrusiveObserverId, setSelectedObtrusiveObserverId] = useState<string | null>(null);
+  const [obtrusiveHeightMm, setObtrusiveHeightMm] = useState("1500");
   const [selectedCalcSurfaceId, setSelectedCalcSurfaceId] = useState<string | null>(null);
   const [calcSurfaceHeightMm, setCalcSurfaceHeightMm] = useState("750");
   const [selectedVerticalCalcSurfaceId, setSelectedVerticalCalcSurfaceId] = useState<string | null>(null);
@@ -973,6 +983,10 @@ export function BuildingEditor({
   const activeStoreyAntiPanicAreas = activeStorey
     ? officialAntiPanicAreasForStorey(scene, activeStorey.id)
     : [];
+  const activeStoreyObtrusiveObservers = activeStorey
+    ? officialObtrusiveObserversForStorey(scene, activeStorey.id)
+    : [];
+  const selectedObtrusiveObserver = officialObtrusiveObserversOf(scene).find((o) => o.id === selectedObtrusiveObserverId) ?? null;
   const energySettings = officialEnergyOf(scene);
   const hoursSplit = officialOperatingHoursSplit(energySettings);
   const parasiticInfo = officialParasiticEnergy(energySettings, 0);
@@ -1764,6 +1778,13 @@ export function BuildingEditor({
         setStatus(
           "Click corners on the Top plan to draw an outdoor area. Close on the start. Esc cancels. / 在俯視圖點選角點畫室外區域。閉合起點。Esc 取消。"
         );
+      }
+    }
+    if (tool === "placeObtrusiveObserver") {
+      if (!scene.ui.activeStoreyId) {
+        setStatus("Select a storey first. / 請先選取樓層。");
+      } else {
+        setStatus(OBTRUSIVE_DRAW_HINT_STATUS);
       }
     }
     if (tool === "drawRoad") {
@@ -2612,6 +2633,64 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     setSelectedDoorId(null);
     setSelectedSkylightId(null);
   }
+
+  function setSelectedFixtureAimTiltDeg(raw: string) {
+    if (readOnly || !selectedId) return;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    const tilt = officialClampAimTiltDeg(parsed);
+    patchScene(
+      (s) => ({
+        ...s,
+        instances: s.instances.map((i) =>
+          i.instanceId === selectedId
+            ? { ...i, aimTiltDeg: tilt === 0 ? undefined : tilt }
+            : i
+        ),
+      }),
+      { coalesce: "fixture-aim-tilt" }
+    );
+  }
+
+  function placeObtrusiveObserverAt(point: { x: number; y: number }) {
+    if (readOnly) return;
+    const storeyId = scene.ui.activeStoreyId;
+    if (!storeyId) {
+      setStatus("Select a storey first. / 請先選取樓層。");
+      return;
+    }
+    const id = nid("obtrusive");
+    const heightM = Math.max(0, Number(obtrusiveHeightMm) / 1000);
+    const preview = officialAddObtrusiveObserver(scene, {
+      id,
+      storeyId,
+      position: point,
+      heightM: Number.isFinite(heightM) ? heightM : 1.5,
+    });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddObtrusiveObserver(s, {
+        id,
+        storeyId,
+        position: point,
+        heightM: Number.isFinite(heightM) ? heightM : 1.5,
+      });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedObtrusiveObserverId(id);
+    selectEditorTool("select");
+  }
+
+  function deleteObtrusiveObserverById(observerId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteObtrusiveObserver(scene, observerId);
+    setStatus(preview.status);
+    if (!preview.deleted) return;
+    patchScene((s) => officialDeleteObtrusiveObserver(s, observerId).scene);
+    if (selectedObtrusiveObserverId === observerId) setSelectedObtrusiveObserverId(null);
+  }
+
 
   function renameSelectedCalcSurface(name: string) {
     if (readOnly || !selectedCalcSurfaceId) return;
@@ -4060,6 +4139,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       next = clearAllRoadResults(next);
       next = clearAllEscapeRouteResults(next);
       next = clearAllAntiPanicAreaResults(next);
+      next = clearAllObtrusiveObserverResults(next);
     }
     setResults(next);
     setStatus(formatDiscardResultsDoneStatus(scope));
@@ -5739,6 +5819,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     const tool = scene.ui.tool;
     if (tool === "drawTaskArea") setCalcPropsOpen("taskAreas");
     if (tool === "drawOutdoorArea") setCalcPropsOpen("outdoorAreas");
+    if (tool === "placeObtrusiveObserver") setCalcPropsOpen("outdoorAreas");
     if (tool === "drawRoad") setCalcPropsOpen("roads");
     if (tool === "drawEscapeRoute") setCalcPropsOpen("emergency");
     if (tool === "drawAntiPanicArea") setCalcPropsOpen("emergency");
@@ -6449,6 +6530,11 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             }
           }}
           onPlaceUgrUserObserverAt={placeUgrUserObserverAt}
+          onPlaceObtrusiveObserverAt={placeObtrusiveObserverAt}
+          selectedObtrusiveObserverId={selectedObtrusiveObserverId}
+          onSelectObtrusiveObserver={(id) => setSelectedObtrusiveObserverId(id)}
+          onDeleteObtrusiveObserver={deleteObtrusiveObserverById}
+          onCancelPlaceObtrusiveObserver={() => selectEditorTool("select")}
           onMoveUgrUserObserverTo={moveUgrUserObserverTo}
           onDeleteUgrUserObserver={deleteUgrUserObserverById}
           onCancelPlaceUgrUserObserver={() => selectEditorTool("select")}
@@ -7749,7 +7835,12 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             <details
               className="cad-props-card space-y-2"
               data-outdoor-areas-panel=""
-              open={calcPropsOpen === "outdoorAreas" || !!selectedOutdoorAreaId}
+              open={
+                calcPropsOpen === "outdoorAreas" ||
+                !!selectedOutdoorAreaId ||
+                !!selectedObtrusiveObserverId ||
+                scene.ui.tool === "placeObtrusiveObserver"
+              }
               onToggle={(e) => {
                 if (e.target !== e.currentTarget) return;
                 const nextOpen = (e.target as HTMLDetailsElement).open;
@@ -7780,6 +7871,62 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                     "Outdoor areas are not rooms. Direct horizontal illuminance only (no walls or ceiling). / 室外區域不是房間。只計直接水平照度（無牆無天花）。"
                   )}
                 </p>
+                {!readOnly && (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-help-key="tool.placeObtrusiveObserver"
+                        className={`btn w-full !text-xs justify-start ${scene.ui.tool === "placeObtrusiveObserver" ? "btn-accent" : "btn-secondary"}`}
+                        onClick={() => selectEditorTool("placeObtrusiveObserver")}
+                      >
+                        {tx("Place obtrusive observer / 放置溢光觀測點")}
+                      </button>
+                      <HelpTip helpKey="tool.placeObtrusiveObserver" />
+                    </div>
+                    <label className="label">{tx("Observer height (mm) / 觀測高度（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      value={obtrusiveHeightMm}
+                      onChange={(e) => setObtrusiveHeightMm(e.target.value)}
+                      onBlur={endCoalesce}
+                    />
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "Vertical Ev at the point; assist 25 lx — design assist, not CIE 150 / EN certification. Aim tilt on Light tab affects floodlights. / 點上垂直照度 Ev；輔助 25 lx — 僅設計輔助，非 CIE 150／EN 認證。Light 分頁瞄準傾角影響投光燈。"
+                      )}
+                    </p>
+                  </>
+                )}
+                {activeStoreyObtrusiveObservers.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="label mb-0">{tx("Obtrusive observers / 溢光觀測點")}</p>
+                    {activeStoreyObtrusiveObservers.map((obs) => {
+                      const selected = obs.id === selectedObtrusiveObserverId;
+                      return (
+                        <button
+                          key={obs.id}
+                          type="button"
+                          className={`btn w-full !text-xs justify-start ${selected ? "btn-accent" : "btn-secondary"}`}
+                          onClick={() => setSelectedObtrusiveObserverId(obs.id)}
+                        >
+                          {obs.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {selectedObtrusiveObserver && selectedObtrusiveObserver.storeyId === activeStorey?.id && !readOnly && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary w-full !text-xs"
+                    onClick={() => deleteObtrusiveObserverById(selectedObtrusiveObserver.id)}
+                  >
+                    {tx("Delete obtrusive observer / 刪除溢光觀測點")}
+                  </button>
+                )}
                 {activeStoreyOutdoorAreas.length > 0 && (
                   <div className="space-y-1">
                     <p className="label mb-0">{tx("Outdoor areas / 室外區域")}</p>
@@ -10650,6 +10797,21 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 </p>
               </div>
               <div data-fixture-emergency="">
+                
+                <label className="label mt-2">{tx("Aim tilt from nadir (°) / 自天底瞄準傾角（°）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  inputMode="decimal"
+                  value={String(officialFixtureAimTiltDeg(selected))}
+                  onChange={(e) => setSelectedFixtureAimTiltDeg(e.target.value)}
+                  onBlur={endCoalesce}
+                />
+                <p className="text-[10px] text-[var(--muted)] mt-1">
+                  {tx(
+                    "0 = straight down. Floodlights often 30–70°. Aiming only — not a certified glare or obtrusive assessment. / 0 = 垂直向下。投光燈常用 30–70°。僅瞄準，非眩光或溢光認證。"
+                  )}
+                </p>
                 <label className="label">{tx("Emergency use / 緊急照明用途")}</label>
                 <OfficialMaybeSelect
                   readOnly={readOnly}
@@ -11013,6 +11175,12 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             : null
         }
         selectedAntiPanicAreaId={selectedAntiPanicAreaId}
+        obtrusiveObserverResults={
+          activeStorey
+            ? results.obtrusiveObserversByStoreyId?.[activeStorey.id] ?? null
+            : null
+        }
+        selectedObtrusiveObserverId={selectedObtrusiveObserverId}
         verticalCalcSurfaceResults={
           stripRoomForDisplay
             ? results.verticalCalcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
@@ -11072,6 +11240,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                               ? "Click corners to draw a task area. Close on the start. Esc cancels. / 點選角點畫作業區。閉合起點。Esc 取消。"
                               : scene.ui.tool === "drawOutdoorArea"
                                 ? "Click corners to draw an outdoor area. Close on the start. Esc cancels. / 點選角點畫室外區域。閉合起點。Esc 取消。"
+                                : scene.ui.tool === "placeObtrusiveObserver"
+                                  ? OBTRUSIVE_DRAW_HINT_STATUS
                                 : scene.ui.tool === "drawRoad"
                                   ? ROAD_DRAW_HINT_STATUS
                                   : scene.ui.tool === "drawEscapeRoute"

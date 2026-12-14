@@ -33,6 +33,7 @@ export type {
   OfficialRoad,
   OfficialEscapeRoute,
   OfficialAntiPanicArea,
+  OfficialObtrusiveObserver,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
   OfficialTiltedCalcSurface,
@@ -46,6 +47,7 @@ export type {
   RoadResult,
   EscapeRouteResult,
   AntiPanicAreaResult,
+  ObtrusiveObserverResult,
   CalcSurfaceResult,
   VerticalCalcSurfaceResult,
   TiltedCalcSurfaceResult,
@@ -1536,6 +1538,14 @@ export {
 export type { OfficialEmergencyMode } from "./emergency-fixtures";
 
 export {
+  AIM_TILT_MIN_DEG,
+  AIM_TILT_MAX_DEG,
+  AIM_TILT_DEFAULT_DEG,
+  officialClampAimTiltDeg,
+  officialFixtureAimTiltDeg,
+} from "./official-aim-tilt";
+
+export {
   sampleEscapeRouteCentreLine,
   emergencyStoreyInstances,
   calculateEscapeRouteDirect,
@@ -1574,6 +1584,22 @@ export {
   calculateSceneStoreyAntiPanicAreas,
 } from "./anti-panic-area-calc";
 export type { CalculateAntiPanicAreasInput } from "./anti-panic-area-calc";
+
+export {
+  OBTRUSIVE_ASSIST_EV_MAX_LX,
+  OBTRUSIVE_DEFAULT_HEIGHT_M,
+  OBTRUSIVE_ADDED_STATUS,
+  OBTRUSIVE_DELETED_STATUS,
+  OBTRUSIVE_DRAW_HINT_STATUS,
+  officialObtrusiveObserversOf,
+  officialObtrusiveObserversForStorey,
+  officialDefaultObtrusiveName,
+  officialNextObtrusiveName,
+  officialAddObtrusiveObserver,
+  officialDeleteObtrusiveObserver,
+  officialNormalizeObtrusiveObservers,
+  calculateSceneStoreyObtrusiveObservers,
+} from "./official-obtrusive";
 
 export type { CalculateOutdoorAreasInput } from "./outdoor-area-calc";
 

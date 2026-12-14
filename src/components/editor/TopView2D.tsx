@@ -67,6 +67,7 @@ import {
   officialEscapeRoutesOf,
   officialEscapeRouteOutlinePolygon,
   officialAntiPanicAreasOf,
+  officialObtrusiveObserversOf,
   buildIsoluxModel,
   officialCalcSurfacesOf,
   officialVerticalCalcSurfacesOf,
@@ -316,6 +317,12 @@ type Props = {
   selectedUgrUserObserverId?: string | null;
   onSelectUgrUserObserver?: (id: string | null) => void;
   onPlaceUgrUserObserverAt?: (point: Vec2) => void;
+  onPlaceObtrusiveObserverAt?: (point: Vec2) => void;
+  selectedObtrusiveObserverId?: string | null;
+  onSelectObtrusiveObserver?: (id: string | null) => void;
+  onDeleteObtrusiveObserver?: (id: string) => void;
+  onCancelPlaceObtrusiveObserver?: () => void;
+  obtrusiveObserverResults?: { observerId: string; ev: number }[] | null;
   onMoveUgrUserObserverTo?: (observerId: string, point: Vec2) => void;
   onDeleteUgrUserObserver?: (observerId: string) => void;
   onCancelPlaceUgrUserObserver?: () => void;
@@ -456,6 +463,12 @@ export function TopView2D({
   selectedUgrUserObserverId = null,
   onSelectUgrUserObserver,
   onPlaceUgrUserObserverAt,
+  onPlaceObtrusiveObserverAt,
+  selectedObtrusiveObserverId = null,
+  onSelectObtrusiveObserver,
+  onDeleteObtrusiveObserver,
+  onCancelPlaceObtrusiveObserver,
+  obtrusiveObserverResults = null,
   onMoveUgrUserObserverTo,
   onDeleteUgrUserObserver,
   onCancelPlaceUgrUserObserver,
@@ -774,6 +787,10 @@ export function TopView2D({
   const storeyAntiPanicAreas = useMemo(
     () => officialAntiPanicAreasOf(scene).filter((a) => a.storeyId === storeyId),
     [scene.antiPanicAreas, storeyId]
+  );
+  const storeyObtrusiveObservers = useMemo(
+    () => officialObtrusiveObserversOf(scene).filter((o) => o.storeyId === storeyId),
+    [scene.obtrusiveObservers, storeyId]
   );
   const storeyCalcSurfaces = useMemo(
     () => officialCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
@@ -1295,6 +1312,10 @@ export function TopView2D({
         onCancelPlaceUgrUserObserver?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "placeObtrusiveObserver") {
+        onCancelPlaceObtrusiveObserver?.();
+        return;
+      }
       if (
         (e.key === "Delete" || e.key === "Backspace") &&
         selectedSkylightId &&
@@ -1363,6 +1384,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteAntiPanicArea(selectedAntiPanicAreaId);
+        return;
+      }
+      if (
+        !readOnly &&
+        selectedObtrusiveObserverId &&
+        onDeleteObtrusiveObserver &&
+        (e.key === "Delete" || e.key === "Backspace")
+      ) {
+        e.preventDefault();
+        onDeleteObtrusiveObserver(selectedObtrusiveObserverId);
         return;
       }
       if (
@@ -2225,6 +2256,10 @@ export function TopView2D({
             onPlaceUgrUserObserverAt(w);
             return;
           }
+          if (scene.ui.tool === "placeObtrusiveObserver" && onPlaceObtrusiveObserverAt && !readOnly) {
+            onPlaceObtrusiveObserverAt(w);
+            return;
+          }
           setActiveVertex(null);
           onSelect(null);
           onSelectUgrUserObserver?.(null);
@@ -2254,6 +2289,7 @@ export function TopView2D({
             scene.ui.tool === "calibrate" ||
             scene.ui.tool === "drawRoad" ||
             scene.ui.tool === "placeUgrObserver" ||
+            scene.ui.tool === "placeObtrusiveObserver" ||
             scene.ui.tool === "addWindow" ||
             scene.ui.tool === "addDoor" ||
             scene.ui.tool === "addSkylight" ||
@@ -2921,6 +2957,37 @@ export function TopView2D({
             />
           );
         })}
+
+        {storeyObtrusiveObservers.map((obs) => {
+          const selected = obs.id === selectedObtrusiveObserverId;
+          const s = toScreen(obs.position.x, obs.position.y);
+          return (
+            <g
+              key={`obtrusive-${obs.id}`}
+              data-obtrusive-observer=""
+              style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || readOnly) return;
+                if (drawing || scene.ui.tool === "placeObtrusiveObserver") return;
+                if (scene.ui.tool !== "select") return;
+                e.stopPropagation();
+                onSelectObtrusiveObserver?.(obs.id);
+                onSelectOutdoorArea?.(null);
+                onSelect?.(null);
+              }}
+            >
+              <circle
+                cx={s.x}
+                cy={s.y}
+                r={selected ? 7 : 5}
+                fill={selected ? "rgba(220,120,80,0.9)" : "rgba(180,90,60,0.75)"}
+                stroke={selected ? "#fff" : "#c07050"}
+                strokeWidth={1.5}
+              />
+            </g>
+          );
+        })}
+
 
         {storeyCalcSurfaces
           .filter((surface) => surfaceOutlineRoomIds.has(surface.roomId))

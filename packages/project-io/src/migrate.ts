@@ -22,6 +22,8 @@ import { officialNormalizeOutdoorAreas } from "./official-outdoor-areas";
 import { officialNormalizeRoads } from "./official-roads";
 import { officialNormalizeEscapeRoutes } from "./official-escape-routes";
 import { officialNormalizeAntiPanicAreas } from "./official-anti-panic-areas";
+import { officialClampAimTiltDeg } from "./official-aim-tilt";
+import { officialNormalizeObtrusiveObservers } from "./official-obtrusive";
 import { officialNormalizeEmergencyMode, officialClampEmergencyFluxFactor } from "./emergency-fixtures";
 import { officialNormalizeCalcSurfaces } from "./official-calc-surfaces";
 import { officialNormalizeVerticalCalcSurfaces } from "./official-vertical-calc-surfaces";
@@ -94,6 +96,7 @@ export function defaultSceneV2(): ProjectSceneV2 {
     roads: [],
     escapeRoutes: [],
     antiPanicAreas: [],
+    obtrusiveObservers: [],
     calcSurfaces: [],
     verticalCalcSurfaces: [],
     tiltedCalcSurfaces: [],
@@ -157,6 +160,7 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     roads: [],
     escapeRoutes: [],
     antiPanicAreas: [],
+    obtrusiveObservers: [],
     calcSurfaces: [],
     verticalCalcSurfaces: [],
     tiltedCalcSurfaces: [],
@@ -322,6 +326,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     next.roads = officialNormalizeRoads(scene.roads, next);
     next.escapeRoutes = officialNormalizeEscapeRoutes(scene.escapeRoutes, next);
     next.antiPanicAreas = officialNormalizeAntiPanicAreas(scene.antiPanicAreas, next);
+    next.obtrusiveObservers = officialNormalizeObtrusiveObservers(scene.obtrusiveObservers, next);
     next.instances = next.instances.map((inst) => {
       const mode = officialNormalizeEmergencyMode(inst.emergencyMode);
       let nextInst = inst;
@@ -336,6 +341,16 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         nextInst = {
           ...nextInst,
           emergencyFluxFactor: officialClampEmergencyFluxFactor(inst.emergencyFluxFactor),
+        };
+      }
+      if (
+        inst.aimTiltDeg != null &&
+        Number.isFinite(inst.aimTiltDeg) &&
+        Math.abs(officialClampAimTiltDeg(inst.aimTiltDeg)) > 1e-12
+      ) {
+        nextInst = {
+          ...nextInst,
+          aimTiltDeg: officialClampAimTiltDeg(inst.aimTiltDeg),
         };
       }
       return nextInst;
@@ -371,6 +386,7 @@ export function normalizeResults(
       ...(r.roadsByStoreyId ? { roadsByStoreyId: r.roadsByStoreyId } : {}),
       ...(r.escapeRoutesByStoreyId ? { escapeRoutesByStoreyId: r.escapeRoutesByStoreyId } : {}),
       ...(r.antiPanicAreasByStoreyId ? { antiPanicAreasByStoreyId: r.antiPanicAreasByStoreyId } : {}),
+      ...(r.obtrusiveObserversByStoreyId ? { obtrusiveObserversByStoreyId: r.obtrusiveObserversByStoreyId } : {}),
       ...(r.calcSurfacesByRoomId ? { calcSurfacesByRoomId: r.calcSurfacesByRoomId } : {}),
       ...(r.verticalCalcSurfacesByRoomId ? { verticalCalcSurfacesByRoomId: r.verticalCalcSurfacesByRoomId } : {}),
       ...(r.tiltedCalcSurfacesByRoomId ? { tiltedCalcSurfacesByRoomId: r.tiltedCalcSurfacesByRoomId } : {}),

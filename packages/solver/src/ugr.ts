@@ -1,6 +1,6 @@
 import { sampleIntensityCd } from "../../photometry/src/interpolate";
 import type { PhotometricData } from "../../photometry/src/types";
-import { length, normalize, radToDeg, rotateZ, sub, type Vec3 } from "./geometry";
+import { length, normalize, radToDeg, rotateX, rotateZ, sub, type Vec3 } from "./geometry";
 import type { LuminaireInstance, RoomSpec } from "./types";
 
 /** Seated eye height used by the documented simplified CIE 117 assist. */
@@ -119,7 +119,9 @@ export function computeUgr(
       if (gammaDeg > 60) continue;
 
       const fromLum = normalize(sub(eye, lum.position));
-      const local = rotateZ(fromLum, -lum.rotationDeg);
+      let local = rotateZ(fromLum, -lum.rotationDeg);
+      const tilt = lum.tiltDeg ?? 0;
+      if (tilt !== 0) local = rotateX(local, -tilt);
       const theta = radToDeg(Math.acos(Math.min(1, Math.max(-1, -local.z))));
       const phi = radToDeg(Math.atan2(local.y, local.x));
       const I = sampleIntensityCd(lum.photometry, theta, phi);

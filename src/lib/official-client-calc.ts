@@ -6,11 +6,13 @@ import {
   calculateSceneStoreyRoads,
   calculateSceneStoreyEscapeRoutes,
   calculateSceneStoreyAntiPanicAreas,
+  calculateSceneStoreyObtrusiveObservers,
   officialDaylightIncluded,
   officialOutdoorAreasOf,
   officialRoadsOf,
   officialEscapeRoutesOf,
   officialAntiPanicAreasOf,
+  officialObtrusiveObserversOf,
   outdoorAreaStoreyInstances,
   roadStoreyInstances,
   emergencyStoreyInstances,
@@ -35,6 +37,7 @@ import {
   clearRoadResultsForStoreys,
   clearEscapeRouteResultsForStoreys,
   clearAntiPanicAreaResultsForStoreys,
+  clearObtrusiveObserverResultsForStoreys,
   type WriteInstancesCalcDeps,
 } from "@/lib/write-instances";
 import { runSolverClient } from "@/lib/run-solver";
@@ -479,6 +482,90 @@ async function runAntiPanicAreasForStoreys(
   };
 }
 
+function obtrusiveStoreyIdsForScope(
+  scene: ProjectSceneV2,
+  scope: CalcScope,
+  viewQuery?: CalcViewQuery | null
+): string[] {
+  const observers = officialObtrusiveObserversOf(scene);
+  if (!observers.length) return [];
+  if (scope === "all") {
+    return [...new Set(observers.map((o) => o.storeyId))];
+  }
+  if (scope === "storey" || scope === "room" || scope === "view") {
+    return observers.some((o) => o.storeyId === scene.ui.activeStoreyId)
+      ? [scene.ui.activeStoreyId]
+      : [];
+  }
+  return [];
+}
+
+async function runObtrusiveObserversForStoreys(
+  scene: ProjectSceneV2,
+  results: ResultsV2,
+  storeyIds: string[],
+  deps: WriteInstancesCalcDeps
+): Promise<{
+  results: ResultsV2;
+  calculated: boolean;
+  missingLuminaireIds: string[];
+}> {
+  if (!storeyIds.length) {
+    return { results, calculated: false, missingLuminaireIds: [] };
+  }
+  let next = clearObtrusiveObserverResultsForStoreys(results, storeyIds);
+  const map = { ...(next.obtrusiveObserversByStoreyId ?? {}) };
+  const missing = new Set<string>();
+  let calculated = false;
+
+  for (const storeyId of storeyIds) {
+    const observers = officialObtrusiveObserversOf(scene).filter((o) => o.storeyId === storeyId);
+    if (!observers.length) {
+      delete map[storeyId];
+      continue;
+    }
+    const instances = scene.instances.filter((i) => i.storeyId === storeyId);
+    const watts: Record<string, number | null | undefined> = {};
+    const photo: Record<string, PhotometricData> = {};
+    for (const inst of instances) {
+      const phot = await deps.ensurePhotometry(inst.luminaireId);
+      if (!phot) missing.add(inst.luminaireId);
+      else {
+        photo[inst.luminaireId] = phot;
+        watts[inst.luminaireId] = deps.getWatts(inst.luminaireId);
+      }
+    }
+    try {
+      const obs = await calculateSceneStoreyObtrusiveObservers(
+        scene,
+        storeyId,
+        scene.instances,
+        photo,
+        watts
+      );
+      if (obs.results.length) {
+        map[storeyId] = obs.results;
+        calculated = true;
+      } else {
+        delete map[storeyId];
+      }
+    } catch {
+      delete map[storeyId];
+    }
+  }
+
+  next = {
+    ...next,
+    ...(Object.keys(map).length ? { obtrusiveObserversByStoreyId: map } : {}),
+  };
+  if (!Object.keys(map).length && next.obtrusiveObserversByStoreyId) {
+    const { obtrusiveObserversByStoreyId: _drop, ...rest } = next;
+    next = rest as ResultsV2;
+  }
+  return { results: next, calculated, missingLuminaireIds: [...missing] };
+}
+
+
 /**
  * Official Calc room / Calc storey / Calc all / Calc current view path. Calc storey,
  * Calc all, and Calc current view skip rooms that lack photometry the same way they
@@ -510,12 +597,14 @@ export async function runOfficialClientCalc(
 
   if (!plan.ok) {
     const outdoorStoreyIds = outdoorStoreyIdsForScope(scene, scope, options?.viewQuery);
+    const obtrusiveStoreyIds = obtrusiveStoreyIdsForScope(scene, scope, options?.viewQuery);
     const roadStoreyIds = roadStoreyIdsForScope(scene, scope, options?.viewQuery);
     const escapeStoreyIds = escapeRouteStoreyIdsForScope(scene, scope, options?.viewQuery);
     const antiPanicStoreyIds = antiPanicStoreyIdsForScope(scene, scope, options?.viewQuery);
     let nextResults = results;
     const missingIds: string[] = [];
     let calculatedOutdoor = false;
+    let calculatedObtrusive = false;
     let calculatedRoad = false;
     let calculatedEscape = false;
     let calculatedAntiPanic = false;
@@ -525,6 +614,12 @@ export async function runOfficialClientCalc(
       nextResults = outdoor.results;
       calculatedOutdoor = outdoor.calculated;
       missingIds.push(...outdoor.missingLuminaireIds);
+    }
+    if (obtrusiveStoreyIds.length && scope !== "room") {
+      const obs = await runObtrusiveObserversForStoreys(scene, nextResults, obtrusiveStoreyIds, deps);
+      nextResults = obs.results;
+      calculatedObtrusive = obs.calculated;
+      missingIds.push(...obs.missingLuminaireIds);
     }
     if (roadStoreyIds.length && scope !== "room") {
       const roads = await runRoadsForStoreys(scene, nextResults, roadStoreyIds, deps);
@@ -546,7 +641,7 @@ export async function runOfficialClientCalc(
       if (anti.noEmergencyFixtures) noEmergencyFixtures = true;
       missingIds.push(...anti.missingLuminaireIds);
     }
-    if (calculatedOutdoor || calculatedRoad || calculatedEscape || calculatedAntiPanic) {
+    if (calculatedOutdoor || calculatedRoad || calculatedEscape || calculatedAntiPanic || calculatedObtrusive) {
       let status =
         calculatedOutdoor && calculatedRoad
           ? "Outdoor areas and roads calculated. / 已計算室外區域與道路。"
@@ -566,6 +661,11 @@ export async function runOfficialClientCalc(
         status = "Anti-panic areas calculated. / 已計算防恐慌區域。";
       } else if (calculatedEscape || calculatedAntiPanic) {
         status = "Emergency objects calculated. / 已計算緊急物件。";
+      }
+      if (calculatedObtrusive && !calculatedOutdoor && !calculatedRoad && !calculatedEscape && !calculatedAntiPanic) {
+        status = "Obtrusive-light observers calculated. / 已計算溢光觀測點。";
+      } else if (calculatedObtrusive && (calculatedOutdoor || calculatedRoad || calculatedEscape || calculatedAntiPanic)) {
+        status = "Outdoor/emergency and obtrusive observers calculated. / 已計算室外／緊急與溢光觀測點。";
       }
       if (noEmergencyFixtures) {
         status = EMERGENCY_NO_FIXTURES_STATUS;
@@ -696,6 +796,16 @@ export async function runOfficialClientCalc(
     const checkAnti = await runAntiPanicAreasForStoreys(scene, nextResults, antiPanicStoreyIdsDone, deps);
     nextResults = checkAnti.results;
     if (checkAnti.noEmergencyFixtures) escapeNote = EMERGENCY_NO_FIXTURES_STATUS;
+  }
+
+  const obtrusiveStoreyIdsDone = obtrusiveStoreyIdsForScope(scene, scope, options?.viewQuery);
+  const extraObtrusive = obtrusiveStoreyIdsDone.filter((id) => !roomStoreyIds.has(id));
+  if (extraObtrusive.length) {
+    const obs = await runObtrusiveObserversForStoreys(scene, nextResults, extraObtrusive, deps);
+    nextResults = obs.results;
+  } else if (obtrusiveStoreyIdsDone.length) {
+    const checkObs = await runObtrusiveObserversForStoreys(scene, nextResults, obtrusiveStoreyIdsDone, deps);
+    nextResults = checkObs.results;
   }
 
   return {

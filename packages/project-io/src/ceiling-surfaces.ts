@@ -14,6 +14,7 @@ import type { PhotometricData } from "../../photometry/src/types";
 import { pointInOrOnPolygon, roomAreaM2, roomBounds } from "./geometry";
 import { wallZoneM } from "./report-model";
 import type { CeilingSurfaceResult, FixtureInstance, RoomV2 } from "./types";
+import { officialFixtureAimTiltDeg } from "./official-aim-tilt";
 import {
   WALL_SURFACE_OFFSET_M,
   buildRoomCalcSurfaceRadiosity,
@@ -80,6 +81,7 @@ export function calculateRoomCeiling(input: CalculateCeilingInput): CeilingSurfa
       name: inst.name,
       position: { ...inst.position },
       rotationDeg: inst.rotationDeg,
+      tiltDeg: officialFixtureAimTiltDeg(inst),
       photometry: photo,
       watts: wattsById?.[inst.luminaireId] ?? photo.watts,
     });

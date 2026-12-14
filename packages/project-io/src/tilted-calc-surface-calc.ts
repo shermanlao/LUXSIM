@@ -24,6 +24,7 @@ import {
   officialTiltedCalcSurfacesForRoom,
 } from "./official-tilted-calc-surfaces";
 import { wallZoneM } from "./report-model";
+import { officialFixtureAimTiltDeg } from "./official-aim-tilt";
 import {
   buildRoomCalcSurfaceRadiosity,
   gatherRoomCalcSurfaceIndirect,
@@ -84,6 +85,7 @@ export function calculateRoomTiltedCalcSurfaces(
       name: inst.name,
       position: { ...inst.position },
       rotationDeg: inst.rotationDeg,
+      tiltDeg: officialFixtureAimTiltDeg(inst),
       photometry: photo,
       watts: wattsById?.[inst.luminaireId] ?? photo.watts,
     });

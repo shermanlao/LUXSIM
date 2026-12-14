@@ -45,3 +45,11 @@ export function rotateZ(v: Vec3, deg: number): Vec3 {
   const s = Math.sin(r);
   return { x: v.x * c - v.y * s, y: v.x * s + v.y * c, z: v.z };
 }
+
+/** Rotate vector around X by degrees (right-hand). */
+export function rotateX(v: Vec3, deg: number): Vec3 {
+  const r = degToRad(deg);
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return { x: v.x, y: v.y * c - v.z * s, z: v.y * s + v.z * c };
+}

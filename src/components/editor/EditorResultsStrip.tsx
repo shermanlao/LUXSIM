@@ -56,7 +56,7 @@ import {
   type OfficialDaylightDependencyFactorScopeSummary,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
-import type { CalcSurfaceResult, CeilingSurfaceResult, OutdoorAreaResult, RoadResult, EscapeRouteResult, AntiPanicAreaResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
+import type { CalcSurfaceResult, CeilingSurfaceResult, OutdoorAreaResult, RoadResult, EscapeRouteResult, AntiPanicAreaResult, ObtrusiveObserverResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
 /** Effective Fc for the results strip (constant illuminance control). */
@@ -134,6 +134,7 @@ type Props = {
   roadResults?: RoadResult[] | null;
   escapeRouteResults?: EscapeRouteResult[] | null;
   antiPanicAreaResults?: AntiPanicAreaResult[] | null;
+  obtrusiveObserverResults?: ObtrusiveObserverResult[] | null;
   /** User-drawn calculation-surface summaries for the active room (optional). */
   calcSurfaceResults?: CalcSurfaceResult[] | null;
   verticalCalcSurfaceResults?: VerticalCalcSurfaceResult[] | null;
@@ -146,6 +147,7 @@ type Props = {
   selectedRoadId?: string | null;
   selectedEscapeRouteId?: string | null;
   selectedAntiPanicAreaId?: string | null;
+  selectedObtrusiveObserverId?: string | null;
   /** Selected calculation surface id — that surface's figures are emphasised when present. */
   selectedCalcSurfaceId?: string | null;
   selectedVerticalCalcSurfaceId?: string | null;
@@ -181,6 +183,7 @@ export function EditorResultsStrip({
   roadResults = null,
   escapeRouteResults = null,
   antiPanicAreaResults = null,
+  obtrusiveObserverResults = null,
   calcSurfaceResults = null,
   verticalCalcSurfaceResults = null,
   tiltedCalcSurfaceResults = null,
@@ -190,6 +193,7 @@ export function EditorResultsStrip({
   selectedRoadId = null,
   selectedEscapeRouteId = null,
   selectedAntiPanicAreaId = null,
+  selectedObtrusiveObserverId = null,
   selectedCalcSurfaceId = null,
   selectedVerticalCalcSurfaceId = null,
   selectedTiltedCalcSurfaceId = null,
@@ -835,6 +839,21 @@ export function EditorResultsStrip({
               label={`${selected ? "★ " : ""}${tx("Anti-panic area / 防恐慌區域")} · ${a.name}`}
               value={`Emin ${a.summary.emin.toFixed(2)} lx`}
               sub={`Eave ${a.summary.eave.toFixed(2)} · Emax ${a.summary.emax.toFixed(2)} · Uo ${a.summary.uo.toFixed(2)}${assist}`}
+            />
+          );
+        })}
+        {(obtrusiveObserverResults ?? []).map((a) => {
+          const selected =
+            selectedObtrusiveObserverId != null && a.observerId === selectedObtrusiveObserverId;
+          const assist = a.assistCheck.pass
+            ? " · assist 25 lx pass / 輔助 25 lx 通過"
+            : " · assist 25 lx fail / 輔助 25 lx 未達";
+          return (
+            <Metric
+              key={a.id}
+              label={`${selected ? "★ " : ""}${tx("Obtrusive observer / 溢光觀測點")} · ${a.name}`}
+              value={`Ev ${a.ev.toFixed(1)} lx`}
+              sub={`${a.heightM.toFixed(2)} m · facing ${a.facingDeg.toFixed(0)}°${assist}`}
             />
           );
         })}

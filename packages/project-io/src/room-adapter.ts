@@ -4,6 +4,7 @@ import type { PhotometricData } from "../../photometry/src/types";
 import type { FixtureInstance, OfficialEnergySettings, OfficialFurniture, RoomV2 } from "./types";
 import { officialFurnitureSolverContribution } from "./official-furniture";
 import { officialFixtureContributesToNormal } from "./emergency-fixtures";
+import { officialFixtureAimTiltDeg } from "./official-aim-tilt";
 import { pointInPolygon, roomAreaM2, roomBounds } from "./geometry";
 import {
   DEFAULT_ANNUAL_OPERATING_HOURS,
@@ -72,6 +73,7 @@ export function roomToCalcOptions(
         z: inst.position.z,
       },
       rotationDeg: inst.rotationDeg,
+      tiltDeg: officialFixtureAimTiltDeg(inst),
       photometry: photo,
       watts: wattsById[inst.luminaireId] ?? photo.watts,
     });

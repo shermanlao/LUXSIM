@@ -10,8 +10,10 @@ import {
   officialRoadsOf,
   calculateSceneStoreyEscapeRoutes,
   calculateSceneStoreyAntiPanicAreas,
+  calculateSceneStoreyObtrusiveObservers,
   officialEscapeRoutesOf,
   officialAntiPanicAreasOf,
+  officialObtrusiveObserversOf,
   EMERGENCY_NO_FIXTURES_STATUS,
   calculateSceneRoomCalcSurfaces,
   calculateSceneRoomVerticalCalcSurfaces,
@@ -147,6 +149,9 @@ export function clearResultsForRooms(
   if (results.antiPanicAreasByStoreyId) {
     next.antiPanicAreasByStoreyId = { ...results.antiPanicAreasByStoreyId };
   }
+  if (results.obtrusiveObserversByStoreyId) {
+    next.obtrusiveObserversByStoreyId = { ...results.obtrusiveObserversByStoreyId };
+  }
   return next;
 }
 
@@ -236,6 +241,26 @@ export function clearAllAntiPanicAreaResults(results: ResultsV2): ResultsV2 {
   return next;
 }
 
+export function clearObtrusiveObserverResultsForStoreys(
+  results: ResultsV2,
+  storeyIds: string[]
+): ResultsV2 {
+  if (!storeyIds.length || !results.obtrusiveObserversByStoreyId) return results;
+  const nextMap = { ...results.obtrusiveObserversByStoreyId };
+  for (const id of storeyIds) delete nextMap[id];
+  const next: ResultsV2 = { ...results };
+  if (Object.keys(nextMap).length) next.obtrusiveObserversByStoreyId = nextMap;
+  else delete next.obtrusiveObserversByStoreyId;
+  return next;
+}
+
+export function clearAllObtrusiveObserverResults(results: ResultsV2): ResultsV2 {
+  if (!results.obtrusiveObserversByStoreyId) return results;
+  const next: ResultsV2 = { ...results };
+  delete next.obtrusiveObserversByStoreyId;
+  return next;
+}
+
 
 export function mergeInstanceDrafts(
   scene: ProjectSceneV2,
@@ -312,6 +337,7 @@ export async function runClientCalcForRooms(
   const nextRoads = { ...(results.roadsByStoreyId ?? {}) };
   const nextEscapeRoutes = { ...(results.escapeRoutesByStoreyId ?? {}) };
   const nextAntiPanicAreas = { ...(results.antiPanicAreasByStoreyId ?? {}) };
+  const nextObtrusiveObservers = { ...(results.obtrusiveObserversByStoreyId ?? {}) };
   const nextCalcSurfaces = { ...(results.calcSurfacesByRoomId ?? {}) };
   const nextVerticalCalcSurfaces = { ...(results.verticalCalcSurfacesByRoomId ?? {}) };
   const nextTiltedCalcSurfaces = { ...(results.tiltedCalcSurfacesByRoomId ?? {}) };
@@ -629,6 +655,24 @@ export async function runClientCalcForRooms(
         delete nextAntiPanicAreas[storeyId];
       }
     }
+    const obtrusive = officialObtrusiveObserversOf(scene).filter((o) => o.storeyId === storeyId);
+    if (!obtrusive.length) {
+      delete nextObtrusiveObservers[storeyId];
+    } else {
+      try {
+        const obs = await calculateSceneStoreyObtrusiveObservers(
+          scene,
+          storeyId,
+          scene.instances,
+          photometry,
+          watts
+        );
+        if (obs.results.length) nextObtrusiveObservers[storeyId] = obs.results;
+        else delete nextObtrusiveObservers[storeyId];
+      } catch {
+        delete nextObtrusiveObservers[storeyId];
+      }
+    }
   }
 
   return {
@@ -640,6 +684,7 @@ export async function runClientCalcForRooms(
     ...(Object.keys(nextRoads).length ? { roadsByStoreyId: nextRoads } : {}),
     ...(Object.keys(nextEscapeRoutes).length ? { escapeRoutesByStoreyId: nextEscapeRoutes } : {}),
     ...(Object.keys(nextAntiPanicAreas).length ? { antiPanicAreasByStoreyId: nextAntiPanicAreas } : {}),
+    ...(Object.keys(nextObtrusiveObservers).length ? { obtrusiveObserversByStoreyId: nextObtrusiveObservers } : {}),
     ...(Object.keys(nextCalcSurfaces).length ? { calcSurfacesByRoomId: nextCalcSurfaces } : {}),
     ...(Object.keys(nextVerticalCalcSurfaces).length
       ? { verticalCalcSurfacesByRoomId: nextVerticalCalcSurfaces }

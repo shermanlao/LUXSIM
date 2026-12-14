@@ -21,6 +21,7 @@ import type { PhotometricData } from "../../photometry/src/types";
 import { pointInPolygon, roomBounds } from "./geometry";
 import { wallZoneM } from "./report-model";
 import type { FixtureInstance, RoomV2, Vec2, WallSurfaceResult } from "./types";
+import { officialFixtureAimTiltDeg } from "./official-aim-tilt";
 
 export const WALL_MERGE_DEG = 20;
 export const WALL_ABSORB_SHORT_M = 0.15;
@@ -355,6 +356,7 @@ export function calculateRoomWalls(input: CalculateWallsInput): WallSurfaceResul
       name: inst.name,
       position: { ...inst.position },
       rotationDeg: inst.rotationDeg,
+      tiltDeg: officialFixtureAimTiltDeg(inst),
       photometry: photo,
       watts: wattsById?.[inst.luminaireId] ?? photo.watts,
     });

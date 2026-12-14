@@ -14,6 +14,7 @@ import type { PhotometricData } from "../../photometry/src/types";
 import { pointInOrOnPolygon } from "./geometry";
 import { officialVerticalCalcSurfacesForRoom } from "./official-vertical-calc-surfaces";
 import { wallZoneM } from "./report-model";
+import { officialFixtureAimTiltDeg } from "./official-aim-tilt";
 import type {
   FixtureInstance,
   OfficialVerticalCalcSurface,
@@ -165,6 +166,7 @@ export function calculateRoomVerticalCalcSurfaces(
       name: inst.name,
       position: { ...inst.position },
       rotationDeg: inst.rotationDeg,
+      tiltDeg: officialFixtureAimTiltDeg(inst),
       photometry: photo,
       watts: wattsById?.[inst.luminaireId] ?? photo.watts,
     });

@@ -337,6 +337,21 @@ export interface OfficialOutdoorArea {
  * Not a room and not a free outdoor polygon. Width/heights are metres; editor types mm.
  * This slice stores geometry for later road luminance attachment.
  */
+/**
+ * Outdoor obtrusive-light observer (facade / neighbour check point).
+ * Vertical illuminance; assist limit only — not certification.
+ */
+export interface OfficialObtrusiveObserver {
+  id: string;
+  storeyId: string;
+  name: string;
+  position: Vec2;
+  /** Eye / facade height (m). Default 1.5. */
+  heightM: number;
+  /** Horizontal facing heading degrees (0 = +Y). */
+  facingDeg: number;
+}
+
 export interface OfficialRoad {
   id: string;
   storeyId: string;
@@ -740,6 +755,11 @@ export interface FixtureInstance {
   emergencyMode?: "normal" | "emergency" | "both";
   /** Multiplier applied only to emergency calculation luminous intensity (default 1). */
   emergencyFluxFactor?: number;
+  /**
+   * Floodlight / projector aim tilt from nadir toward C0 (degrees). 0 = straight down (default).
+   * Editor may show millimetre-style numeric input; value is degrees 0–90.
+   */
+  aimTiltDeg?: number;
 }
 
 /** RCP / schedule fixture code → org luminaire (exact/alias only; stored on project scene). */
@@ -821,6 +841,7 @@ export interface ProjectSceneV2 {
    * Omitted on older projects (treated as none).
    */
   antiPanicAreas?: OfficialAntiPanicArea[];
+  obtrusiveObservers?: OfficialObtrusiveObserver[];
   /**
    * Official furniture / objects inside rooms (simple boxes).
    * Omitted on older projects (treated as none). Modelling/display only
@@ -862,7 +883,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "addFurniture" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawAntiPanicArea" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "addFurniture" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawAntiPanicArea" | "placeObtrusiveObserver" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
@@ -1088,6 +1109,24 @@ export interface EscapeRouteResult {
 }
 
 /** Floor-level anti-panic (open-area) emergency result (direct only). */
+/** Vertical illuminance at an obtrusive-light observer (direct only). */
+export interface ObtrusiveObserverResult {
+  id: string;
+  storeyId: string;
+  observerId: string;
+  name: string;
+  position: Vec2;
+  heightM: number;
+  facingDeg: number;
+  /** Vertical illuminance (lx). */
+  ev: number;
+  /** Assist check vs OBTRUSIVE_ASSIST_EV_MAX_LX — not certification. */
+  assistCheck: {
+    maxLx: number;
+    pass: boolean;
+  };
+}
+
 export interface AntiPanicAreaResult {
   id: string;
   storeyId: string;
@@ -1253,6 +1292,7 @@ export interface ResultsV2 {
   escapeRoutesByStoreyId?: Record<string, EscapeRouteResult[]>;
   /** Anti-panic area emergency results keyed by storeyId. Absent on older projects. */
   antiPanicAreasByStoreyId?: Record<string, AntiPanicAreaResult[]>;
+  obtrusiveObserversByStoreyId?: Record<string, ObtrusiveObserverResult[]>;
   /** User-drawn calculation-surface results keyed by roomId. Absent on older projects. */
   calcSurfacesByRoomId?: Record<string, CalcSurfaceResult[]>;
   /** User-drawn vertical calculation-surface results keyed by roomId. Absent on older projects. */

@@ -106,6 +106,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "在 Calculation 分頁，於俯視圖點選角點，在目前樓層畫室外計算區域。輸入毫米長度可鎖定下一點；Shift 限制為 90°。點近第一點（或在閉合吸附範圍內按 Enter）閉合。Esc 取消未完成點選，不會退出全螢幕。室外區域不是房間：無牆無天花。自交、空白或低於 0.01 m² 會被拒絕。可在「室外區域」面板重新命名或刪除已選區域。Calc storey／Calc all 只以直接水平照度計算各室外區域（無圍護互反射），並裁切到多邊形內。結果顯示在計算結果列。唯讀／嵌入可看見室外區域與結果，但不能繪製或編輯。",
   },
   {
+    helpKey: "tool.placeObtrusiveObserver",
+    title: "Place obtrusive observer",
+    titleZh: "放置溢光觀測點",
+    body: "On the Calculation tab, open Outdoor areas and click Place obtrusive observer. Click once on Top to place a facade/neighbour check point. Height is in millimetres (default 1500). Calc storey/all compute vertical Ev with an assist 25 lx check (design assist only — not CIE 150 / EN certification). Set floodlight Aim tilt on the Light tab.",
+    bodyZh: "在 Calculation 分頁開啟「室外區域」，按「放置溢光觀測點」。於俯視圖點一下放置立面／鄰舍檢查點。高度為毫米（預設 1500）。Calc storey／all 計算垂直 Ev，並有 25 lx 輔助檢查（僅設計輔助，非 CIE 150／EN 認證）。投光瞄準傾角在 Light 分頁設定。",
+  },
+  {
     helpKey: "tool.drawRoad",
     title: "Draw road",
     titleZh: "畫道路",

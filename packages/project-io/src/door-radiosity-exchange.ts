@@ -26,6 +26,7 @@ import { officialWindowHostPolygon } from "./official-windows";
 import { pointInOrOnPolygon } from "../../solver/src/radiosity";
 import { roomSpecFromV2 } from "./room-adapter";
 import { officialFurnitureOf, officialFurnitureSolverContribution } from "./official-furniture";
+import { officialClampAimTiltDeg } from "./official-aim-tilt";
 
 const PROBE_M = 0.05;
 const BOUNDARY_EPS_M = 0.08;
@@ -498,7 +499,7 @@ export function solveDoorCoupledRadiosityByRoom(
  */
 export function worldLuminairesForRoom(
   room: RoomV2,
-  instances: { roomId: string | null; instanceId: string; name: string; position: { x: number; y: number; z: number }; rotationDeg: number; luminaireId: string }[],
+  instances: { roomId: string | null; instanceId: string; name: string; position: { x: number; y: number; z: number }; rotationDeg: number; luminaireId: string; aimTiltDeg?: number }[],
   photometry: Record<string, { intensities?: unknown } & object>,
   wattsById?: Record<string, number | null | undefined>
 ): LuminaireInstance[] {
@@ -514,6 +515,7 @@ export function worldLuminairesForRoom(
       name: inst.name,
       position: { ...inst.position },
       rotationDeg: inst.rotationDeg,
+      tiltDeg: officialClampAimTiltDeg(inst.aimTiltDeg ?? 0),
       photometry: photo as LuminaireInstance["photometry"],
       watts: wattsById?.[inst.luminaireId] ?? (photo as { watts?: number | null }).watts,
     });

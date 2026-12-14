@@ -28,6 +28,7 @@ import type {
   Vec2,
 } from "./types";
 import { officialFurnitureSolverContribution } from "./official-furniture";
+import { officialFixtureAimTiltDeg } from "./official-aim-tilt";
 
 const SAMPLE_SPACING_M = 0.5;
 
@@ -86,6 +87,7 @@ function buildEmergencyLuminaires(
       name: inst.name,
       position: { x: inst.position.x, y: inst.position.y, z: inst.position.z },
       rotationDeg: inst.rotationDeg,
+      tiltDeg: officialFixtureAimTiltDeg(inst),
       photometry: photo,
       watts: wattsById?.[inst.luminaireId] ?? photo.watts,
     });
