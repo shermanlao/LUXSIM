@@ -96,7 +96,8 @@ export function calculateEscapeRouteDirect(
   room: RoomV2,
   luminaires: LuminaireInstance[]
 ): EscapeRouteResult {
-  const z = room.workplaneHeightM;
+  // EN 1838 escape-route illuminance is on the floor, not the room workplane.
+  const z = 0;
   const normal = { x: 0, y: 0, z: 1 };
   const samples = sampleEscapeRouteCentreLine(route.centreLine).map((p) => {
     const lux = luminaires.length
