@@ -1473,7 +1473,7 @@ export function officialRoomOperatingHoursReportText(
   const h = formatOfficialOperatingHours(roomHours);
   const p = formatOfficialOperatingHours(projectHours);
   return lang === "zh"
-    ? `${h} h/a（房間年運行時數；專案年運行時數 ${p} h/a 不適用於本房間）`
+    ? `${h} 小時／年（房間年運行時數；專案年運行時數 ${p} 小時／年 不適用於本房間）`
     : `${h} h/a (room annual operating hours; project annual operating hours ${p} h/a do not apply to this room)`;
 }
 
@@ -1496,7 +1496,7 @@ export function officialOperatingHoursScopeReportText(
   if (summary.sharedAnnualOperatingHours == null) return null;
   const h = formatOfficialOperatingHours(summary.sharedAnnualOperatingHours);
   return lang === "zh"
-    ? `${h} h/a（房間年運行時數，各房間相同）`
+    ? `${h} 小時／年（房間年運行時數，各房間相同）`
     : `${h} h/a (room annual operating hours, same for every room)`;
 }
 

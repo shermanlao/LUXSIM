@@ -132,7 +132,8 @@ export function reportRoomEnergyTableHoursSplitFootnote(
     .filter((r) => !r.isTotal && r.roomHoursSplit)
     .map((r) => {
       const name = r.roomName.trim() || reportText(lang, "Room", "房間");
-      return `${name} ${formatOfficialHoursSplit(r.daytimeOperatingHours ?? 0, r.nighttimeOperatingHours ?? 0)}`;
+      const split = formatOfficialHoursSplit(r.daytimeOperatingHours ?? 0, r.nighttimeOperatingHours ?? 0);
+      return `${name} ${lang === "zh" ? split.replace(/ h\b/g, " 小時／年") : split}`;
     });
   const list = parts.join(lang === "zh" ? "；" : "; ");
   return reportText(

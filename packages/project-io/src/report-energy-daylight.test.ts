@@ -326,7 +326,7 @@ describe("Full PDF energy settings and daylight results", () => {
         sections: ["projectSummary", "perRoomSummary"],
       })
     );
-    expect(zh).toContain("年運行時數：2500\u00a0h/a");
+    expect(zh).toContain("年運行時數：2500 小時／年");
     expect(zh).toContain("在室係數 Fo：0.90");
     expect(zh).toContain("恆照度係數 Fc：0.80");
     expect(zh).toContain("日光依存係數 Fd：0.70");
@@ -581,7 +581,7 @@ describe("Full PDF storey energy totals in project summary", () => {
     expect(zh).toContain("簡化 LENI：12.00\u00a0kWh/m²·a");
     expect(zh).toContain("1F");
     expect(zh).toContain("尚未計算");
-    expect(zh).toContain("年運行時數：2500\u00a0h/a");
+    expect(zh).toContain("年運行時數：2500 小時／年");
   });
 });
 

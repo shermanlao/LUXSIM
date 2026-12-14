@@ -90,7 +90,7 @@ export function OfficialFurniturePanel({
       <p className="text-[10px] text-[var(--muted)]">{hostLabel}</p>
       <p className="text-[10px] text-[var(--muted)]">
         {tx(
-          "Modelling and display only — does not change lighting calculation. / 僅供建模與顯示——不改動照明計算。"
+          "Blocks direct light in Calculate. With room interreflection on, the top face uses its reflectance ρ. Design assist — not a full furniture mesh or a certified calculation. / 計算時會阻擋直接光。開啟房間互反射時，頂面會以其反射率 ρ 參與。設計輔助，不是完整家具網格或認證計算。"
         )}
       </p>
       <label className="label" htmlFor="officialFurnitureName">

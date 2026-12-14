@@ -643,6 +643,7 @@ import type { OfficialFullPdfSelection } from "@luxsim/project-io";
 import { officialFormatPlanUploadAt } from "@/lib/official-plan-upload-label";
 import { officialPlanAssetFileUrl } from "@/lib/official-content-disposition";
 import { OfficialMaybeInput, OfficialMaybeSelect } from "@/components/editor/OfficialViewField";
+import { OfficialDraftNumberInput } from "@/components/editor/OfficialDraftNumberInput";
 import { formatRotationDegDisplay, normalizeRotationDeg } from "@/lib/fixture-rotation";
 import { OfficialEnergyClampInput } from "@/components/editor/OfficialEnergyClampInput";
 import { OfficialEnergyOptionalFactorInput } from "@/components/editor/OfficialEnergyOptionalFactorInput";
@@ -1453,12 +1454,23 @@ export function BuildingEditor({
         destination: picked.destination,
       });
       if (result === "cancelled") return;
-      const parts: string[] = [];
-      if (exported.roomCount) parts.push(`${exported.roomCount} spaces / ${exported.roomCount} 空間`);
-      if (exported.furnitureCount) parts.push(`${exported.furnitureCount} furniture / ${exported.furnitureCount} 傢俬`);
-      if (exported.fixtureCount) parts.push(`${exported.fixtureCount} fixtures / ${exported.fixtureCount} 燈具`);
-      const detail = parts.length ? parts.join(", ") : "empty / 空白";
-      setStatus(`Exported IFC (${detail}) / 已匯出 IFC（${detail}）`);
+      const partsEn: string[] = [];
+      const partsZh: string[] = [];
+      if (exported.roomCount) {
+        partsEn.push(`${exported.roomCount} spaces`);
+        partsZh.push(`${exported.roomCount} 空間`);
+      }
+      if (exported.furnitureCount) {
+        partsEn.push(`${exported.furnitureCount} furniture`);
+        partsZh.push(`${exported.furnitureCount} 傢俬`);
+      }
+      if (exported.fixtureCount) {
+        partsEn.push(`${exported.fixtureCount} fixtures`);
+        partsZh.push(`${exported.fixtureCount} 燈具`);
+      }
+      const detailEn = partsEn.length ? partsEn.join(", ") : "empty";
+      const detailZh = partsZh.length ? partsZh.join("、") : "空白";
+      setStatus(`Exported IFC (${detailEn}) / 已匯出 IFC（${detailZh}）`);
     });
   }
 
@@ -8807,15 +8819,15 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       onBlur={endCoalesce}
                     />
                     <label className="label">{tx("Target Ēm (lx) / 目標平均照度（lx）")}</label>
-                    <OfficialMaybeInput
+                    <OfficialDraftNumberInput
+                      key={`sports-target-${selectedSportsArea.id}`}
                       readOnly={readOnly}
                       className="input"
-                      inputMode="decimal"
-                      value={String(selectedSportsArea.targetEmLx ?? SPORTS_AREA_DEFAULT_TARGET_EM)}
-                      onChange={(e) => {
-                        const v = Number(String(e.target.value).replace(",", "."));
-                        if (!Number.isFinite(v)) return;
-                        patchScene((s) => officialSetSportsAreaTargetEm(s, selectedSportsArea.id, v).scene, {
+                      min={1}
+                      max={5000}
+                      value={selectedSportsArea.targetEmLx ?? SPORTS_AREA_DEFAULT_TARGET_EM}
+                      onCommit={(v) => {
+                        patchScene((sc) => officialSetSportsAreaTargetEm(sc, selectedSportsArea.id, v).scene, {
                           coalesce: "sports-target-em",
                         });
                       }}
@@ -11400,15 +11412,15 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                     <label className="label mt-2">
                       {tx("Scene dim (0–1) / 情境調光（0–1）")} · {selectedLightingScene.name}
                     </label>
-                    <OfficialMaybeInput
+                    <OfficialDraftNumberInput
+                      key={`scene-dim-${selectedLightingScene.id}-${selected.instanceId}`}
                       readOnly={readOnly}
                       className="input"
-                      inputMode="decimal"
                       step={0.05}
                       min={0}
                       max={1}
-                      value={String(officialFixtureSceneDim(scene, selected.instanceId))}
-                      onChange={(e) => setSelectedFixtureSceneDim(e.target.value)}
+                      value={officialFixtureSceneDim(scene, selected.instanceId)}
+                      onCommit={(v) => setSelectedFixtureSceneDim(String(v))}
                       onBlur={endCoalesce}
                     />
                     <p className="text-[10px] text-[var(--muted)] mt-1">
@@ -11440,12 +11452,14 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   )}
                 </p>
                 <label className="label mt-2">{tx("Aim tilt from nadir (°) / 自天底瞄準傾角（°）")}</label>
-                <OfficialMaybeInput
+                <OfficialDraftNumberInput
+                  key={`aim-tilt-${selected.instanceId}`}
                   readOnly={readOnly}
                   className="input"
-                  inputMode="decimal"
-                  value={String(officialFixtureAimTiltDeg(selected))}
-                  onChange={(e) => setSelectedFixtureAimTiltDeg(e.target.value)}
+                  min={0}
+                  max={90}
+                  value={officialFixtureAimTiltDeg(selected)}
+                  onCommit={(v) => setSelectedFixtureAimTiltDeg(String(v))}
                   onBlur={endCoalesce}
                 />
                 <p className="text-[10px] text-[var(--muted)] mt-1">

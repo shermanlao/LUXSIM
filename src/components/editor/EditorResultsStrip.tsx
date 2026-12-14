@@ -202,7 +202,7 @@ export function EditorResultsStrip({
   selectedVerticalCalcSurfaceId = null,
   selectedTiltedCalcSurfaceId = null,
 }: Props) {
-  const { tx } = useLocalizedText();
+  const { tx, lang } = useLocalizedText();
   const mf = clampMf(maintenanceFactor);
   const s = results?.summary;
   const d = daylightResults?.summary;
@@ -288,6 +288,19 @@ export function EditorResultsStrip({
     scopeRoomSplit && energyMetric.hoursSplitSub
       ? { ...energyMetric, hoursSplitSub: tx("tD / tN differ by room / tD／tN 按房間不同") }
       : energyMetric;
+  // Chinese UI shows hour units as 小時／年 (the metric text is built with h/a and h).
+  const localizeHoursUnit = (text: string | null | undefined): string | null | undefined =>
+    lang === "zh" && text
+      ? text.replace(/ h\/a\b/g, " 小時／年").replace(/(\d) h\b/g, "$1 小時／年")
+      : text;
+  const energyMetricLocalized =
+    lang === "zh"
+      ? {
+          ...energyMetricShown,
+          hoursSub: localizeHoursUnit(energyMetricShown.hoursSub) as string,
+          hoursSplitSub: (localizeHoursUnit(energyMetricShown.hoursSplitSub) ?? null) as string | null,
+        }
+      : energyMetricShown;
 
   return (
     <div className="cad-results-strip" role="region" aria-label={tx("Calculation results / 計算結果")}>
@@ -340,7 +353,7 @@ export function EditorResultsStrip({
         <Metric
           label={tx("Power / 功率")}
           value={s ? energyMetric.power : "—"}
-          sub={s ? energyMetric.hoursSub : undefined}
+          sub={s ? energyMetricLocalized.hoursSub : undefined}
         />
         <Metric
           label={tx("Energy / 年能耗")}
@@ -348,9 +361,9 @@ export function EditorResultsStrip({
           sub={
             s
               ? [
-                  energyMetricShown.hoursSplitSub
-                    ? `${energyMetric.hoursSub} · ${energyMetricShown.hoursSplitSub}`
-                    : energyMetric.hoursSub,
+                  energyMetricLocalized.hoursSplitSub
+                    ? `${energyMetricLocalized.hoursSub} · ${energyMetricLocalized.hoursSplitSub}`
+                    : energyMetricLocalized.hoursSub,
                   energyMetric.breakdownSub ? tx(energyMetric.breakdownSub) : null,
                   (() => {
                     // Room Pci / Pem: the selected room shows its own Pci / Pem and room
