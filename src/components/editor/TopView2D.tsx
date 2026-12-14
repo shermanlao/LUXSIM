@@ -55,6 +55,8 @@ import {
   officialWindowPlanEnds,
   officialWindowEdge,
   officialSkylightsOnStorey,
+  officialFurnitureOnStorey,
+  officialFurniturePlanCorners,
   officialSkylightPlanRect,
   officialDoorsOnStorey,
   officialDoorPlanEnds,
@@ -265,6 +267,16 @@ type Props = {
   ) => void;
   onDeleteSkylight?: (skylightId: string) => void;
   onCancelAddSkylight?: () => void;
+  selectedFurnitureId?: string | null;
+  onSelectFurniture?: (id: string | null) => void;
+  onAddFurnitureAt?: (point: Vec2) => void;
+  onMoveFurnitureCenter?: (
+    furnitureId: string,
+    center: { x: number; y: number },
+    opts?: { discrete?: boolean }
+  ) => void;
+  onDeleteFurniture?: (furnitureId: string) => void;
+  onCancelAddFurniture?: () => void;
   selectedTaskAreaId?: string | null;
   onSelectTaskArea?: (id: string | null) => void;
   onDeleteTaskArea?: (taskAreaId: string) => void;
@@ -394,6 +406,12 @@ export function TopView2D({
   onMoveSkylightCenter,
   onDeleteSkylight,
   onCancelAddSkylight,
+  selectedFurnitureId = null,
+  onSelectFurniture,
+  onAddFurnitureAt,
+  onMoveFurnitureCenter,
+  onDeleteFurniture,
+  onCancelAddFurniture,
   selectedTaskAreaId = null,
   onSelectTaskArea,
   onDeleteTaskArea,
@@ -721,6 +739,7 @@ export function TopView2D({
 
   const storeyWindows = officialWindowsOnStorey(scene, storeyId);
   const storeySkylights = officialSkylightsOnStorey(scene, storeyId);
+  const storeyFurniture = officialFurnitureOnStorey(scene, storeyId);
   const storeyTaskAreas = useMemo(
     () => officialTaskAreasOf(scene).filter((t) => t.storeyId === storeyId),
     [scene.taskAreas, storeyId]
@@ -1207,6 +1226,11 @@ export function TopView2D({
         onCancelAddSkylight?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "addFurniture") {
+        e.preventDefault();
+        onCancelAddFurniture?.();
+        return;
+      }
       if (e.key === "Escape" && scene.ui.tool === "drawTaskArea") {
         e.preventDefault();
         onCancelDrawTaskArea?.();
@@ -1256,6 +1280,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteSkylight(selectedSkylightId);
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedFurnitureId &&
+        onDeleteFurniture &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteFurniture(selectedFurnitureId);
         return;
       }
       if (
@@ -2150,6 +2184,10 @@ export function TopView2D({
             onAddSkylightAt(w);
             return;
           }
+          if (scene.ui.tool === "addFurniture" && onAddFurnitureAt && !readOnly) {
+            onAddFurnitureAt(w);
+            return;
+          }
           if (scene.ui.tool === "placeUgrObserver" && onPlaceUgrUserObserverAt && !readOnly) {
             onPlaceUgrUserObserverAt(w);
             return;
@@ -2159,6 +2197,7 @@ export function TopView2D({
           onSelectUgrUserObserver?.(null);
           onSelectWindow?.(null);
           onSelectDoor?.(null);
+          onSelectFurniture?.(null);
         }}
         onMouseMove={(e) => {
           if (panningRef.current) return;
@@ -3025,6 +3064,7 @@ export function TopView2D({
                 onSelect(null);
                 onSelectWindow?.(null);
                 onSelectDoor?.(null);
+                onSelectFurniture?.(null);
                 if (
                   readOnly ||
                   scene.ui.tool === "addWindow" ||
@@ -3075,6 +3115,90 @@ export function TopView2D({
                   data-official-skylight-reveal={skylightItem.id}
                 />
               ) : null}
+            </g>
+          );
+        })}
+
+
+        {storeyFurniture.map((furnitureItem) => {
+          const corners = officialFurniturePlanCorners(furnitureItem);
+          const selected = furnitureItem.id === selectedFurnitureId;
+          const stroke = selected ? "#e8c27a" : "#c4a574";
+          const pts = corners
+            .map((p) => {
+              const s = toScreen(p.x, p.y);
+              return `${s.x},${s.y}`;
+            })
+            .join(" ");
+          const label = toScreen(furnitureItem.center.x, furnitureItem.center.y);
+          return (
+            <g
+              key={furnitureItem.id}
+              data-official-furniture={furnitureItem.id}
+              data-official-furniture-selected={selected ? "true" : undefined}
+              style={{ cursor: "pointer" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || panningRef.current) return;
+                e.stopPropagation();
+                onSelectFurniture?.(furnitureItem.id);
+                onSelect(null);
+                onSelectWindow?.(null);
+                onSelectDoor?.(null);
+                onSelectSkylight?.(null);
+                if (
+                  readOnly ||
+                  scene.ui.tool === "addWindow" ||
+                  scene.ui.tool === "addDoor" ||
+                  scene.ui.tool === "addSkylight" ||
+                  scene.ui.tool === "addFurniture"
+                ) {
+                  return;
+                }
+                if (!onMoveFurnitureCenter) return;
+                const startWorld = toWorld(e.clientX, e.clientY);
+                const origin = { ...furnitureItem.center };
+                const onMove = (ev: MouseEvent) => {
+                  const now = toWorld(ev.clientX, ev.clientY);
+                  onMoveFurnitureCenter(furnitureItem.id, {
+                    x: origin.x + (now.x - startWorld.x),
+                    y: origin.y + (now.y - startWorld.y),
+                  });
+                };
+                const finish = (ev: MouseEvent) => {
+                  window.removeEventListener("mousemove", onMove);
+                  window.removeEventListener("mouseup", finish);
+                  const now = toWorld(ev.clientX, ev.clientY);
+                  onMoveFurnitureCenter(
+                    furnitureItem.id,
+                    {
+                      x: origin.x + (now.x - startWorld.x),
+                      y: origin.y + (now.y - startWorld.y),
+                    },
+                    { discrete: true }
+                  );
+                };
+                window.addEventListener("mousemove", onMove);
+                window.addEventListener("mouseup", finish);
+              }}
+            >
+              <polygon
+                points={pts}
+                fill={selected ? "rgba(232,194,122,0.22)" : "rgba(196,165,116,0.18)"}
+                stroke="transparent"
+                strokeWidth={10}
+              />
+              <polygon points={pts} fill="none" stroke={stroke} strokeWidth={selected ? 2.5 : 2} />
+              <text
+                x={label.x}
+                y={label.y}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fill={stroke}
+                fontSize={11}
+                style={{ pointerEvents: "none", userSelect: "none" }}
+              >
+                {furnitureItem.name.split(" / ")[0]}
+              </text>
             </g>
           );
         })}

@@ -148,6 +148,14 @@ import {
   officialDeleteSkylight,
   officialUpdateSkylight,
   officialSkylightsOf,
+  ADD_FURNITURE_HINT_STATUS,
+  OFFICIAL_FURNITURE_KIND_DEFAULTS,
+  OFFICIAL_FURNITURE_KINDS,
+  officialAddFurnitureAt,
+  officialDeleteFurniture,
+  officialFurnitureOf,
+  officialUpdateFurniture,
+  officialFurnitureKindOf,
   officialTaskAreasOf,
   officialTaskAreasForRoom,
   officialAddTaskArea,
@@ -577,6 +585,7 @@ import {
 import { useOfficialSceneSync } from "@/lib/useOfficialSceneSync";
 import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
 import { OfficialSkylightPanel } from "@/components/editor/OfficialSkylightPanel";
+import { OfficialFurniturePanel } from "@/components/editor/OfficialFurniturePanel";
 import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
 import { OFFICIAL_WAIT_COPY, officialWaitAfterPaint, officialWaitBeforeWork, officialWaitYield } from "@/lib/official-wait-dialog";
 import { officialPickSaveDestination, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
@@ -597,6 +606,7 @@ import {
   IconAddDoor,
   IconAddWindow,
   IconAddSkylight,
+  IconAddFurniture,
   IconDrawTaskArea,
   IconDrawOutdoorArea,
   IconDrawRoad,
@@ -744,6 +754,7 @@ export function BuildingEditor({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedWindowId, setSelectedWindowId] = useState<string | null>(null);
   const [selectedSkylightId, setSelectedSkylightId] = useState<string | null>(null);
+  const [selectedFurnitureId, setSelectedFurnitureId] = useState<string | null>(null);
   const [selectedDoorId, setSelectedDoorId] = useState<string | null>(null);
   const [selectedTaskAreaId, setSelectedTaskAreaId] = useState<string | null>(null);
   const [selectedOutdoorAreaId, setSelectedOutdoorAreaId] = useState<string | null>(null);
@@ -767,6 +778,10 @@ export function BuildingEditor({
   const [windowSillMm, setWindowSillMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_WINDOW_SILL_M))));
   const [skylightWidthMm, setSkylightWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_SKYLIGHT_WIDTH_M))));
   const [skylightDepthMm, setSkylightDepthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_SKYLIGHT_DEPTH_M))));
+  const [furnitureKind, setFurnitureKind] = useState<"box" | "table" | "chair" | "cabinet">("table");
+  const [furnitureWidthMm, setFurnitureWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_FURNITURE_KIND_DEFAULTS.table.widthM))));
+  const [furnitureDepthMm, setFurnitureDepthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_FURNITURE_KIND_DEFAULTS.table.depthM))));
+  const [furnitureHeightMm, setFurnitureHeightMm] = useState(() => String(Math.round(mToMm(OFFICIAL_FURNITURE_KIND_DEFAULTS.table.heightM))));
   const [doorWidthMm, setDoorWidthMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_DOOR_WIDTH_M))));
   const [doorHeightMm, setDoorHeightMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_DOOR_HEIGHT_M))));
   const [doorThresholdMm, setDoorThresholdMm] = useState(() => String(Math.round(mToMm(OFFICIAL_DEFAULT_DOOR_THRESHOLD_M))));
@@ -898,6 +913,7 @@ export function BuildingEditor({
   const selected = scene.instances.find((l) => l.instanceId === selectedId) ?? null;
   const selectedWindow = officialWindowsOf(scene).find((w) => w.id === selectedWindowId) ?? null;
   const selectedSkylight = officialSkylightsOf(scene).find((s) => s.id === selectedSkylightId) ?? null;
+  const selectedFurniture = officialFurnitureOf(scene).find((f) => f.id === selectedFurnitureId) ?? null;
   const selectedDoor = officialDoorsOf(scene).find((d) => d.id === selectedDoorId) ?? null;
   const selectedTaskArea =
     officialTaskAreasOf(scene).find((t) => t.id === selectedTaskAreaId) ?? null;
@@ -1647,6 +1663,7 @@ export function BuildingEditor({
     if (tool === "addWindow") setStatus(ADD_WINDOW_HINT_STATUS);
     if (tool === "addDoor") setStatus(ADD_DOOR_HINT_STATUS);
     if (tool === "addSkylight") setStatus(ADD_SKYLIGHT_HINT_STATUS);
+    if (tool === "addFurniture") setStatus(ADD_FURNITURE_HINT_STATUS);
     if (tool === "placeUgrObserver") {
       if (!scene.ui.activeRoomId) {
         setStatus(
@@ -1945,6 +1962,7 @@ export function BuildingEditor({
         setSelectedSkylightId(result.skylight.id);
         setSelectedWindowId(null);
         setSelectedDoorId(null);
+        setSelectedFurnitureId(null);
         setSelectedId(null);
         return result.scene;
       }
@@ -2012,6 +2030,106 @@ export function BuildingEditor({
     });
     setSelectedSkylightId((id) => (id === skylightId ? null : id));
   }
+
+  function furniturePlaceDims() {
+    const kind = officialFurnitureKindOf(furnitureKind);
+    const defaults = OFFICIAL_FURNITURE_KIND_DEFAULTS[kind];
+    return {
+      kind,
+      widthM: parseLengthToM(furnitureWidthMm) ?? defaults.widthM,
+      depthM: parseLengthToM(furnitureDepthMm) ?? defaults.depthM,
+      heightM: parseLengthToM(furnitureHeightMm) ?? defaults.heightM,
+    };
+  }
+
+  function addFurnitureAtPoint(point: { x: number; y: number }) {
+    if (readOnly) return;
+    const dims = furniturePlaceDims();
+    patchScene((s) => {
+      const result = officialAddFurnitureAt(s, {
+        id: nid("furniture"),
+        storeyId: s.ui.activeStoreyId,
+        point,
+        preferRoomId: s.ui.activeRoomId,
+        ...dims,
+      });
+      setStatus(result.status);
+      if (result.ok) {
+        setSelectedFurnitureId(result.furniture.id);
+        setSelectedSkylightId(null);
+        setSelectedWindowId(null);
+        setSelectedDoorId(null);
+        setSelectedId(null);
+        return result.scene;
+      }
+      return s;
+    });
+  }
+
+  function updateSelectedFurniture(
+    patch: Partial<{
+      name: string;
+      kind: "box" | "table" | "chair" | "cabinet";
+      widthM: number;
+      depthM: number;
+      heightM: number;
+      center: { x: number; y: number };
+      rotationDeg: number;
+      reflectance: number;
+    }>
+  ) {
+    if (readOnly || !selectedFurnitureId) return;
+    patchScene((s) => {
+      const result = officialUpdateFurniture(s, selectedFurnitureId, patch);
+      if (!result.ok) {
+        setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    });
+  }
+
+  function moveFurnitureCenter(
+    furnitureId: string,
+    center: { x: number; y: number },
+    opts?: { discrete?: boolean }
+  ) {
+    if (readOnly) return;
+    const apply = (s: ProjectSceneV2) => {
+      const result = officialUpdateFurniture(s, furnitureId, { center });
+      if (!result.ok) {
+        if (opts?.discrete) setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    };
+    if (opts?.discrete) {
+      endCoalesce();
+      patchScene(apply);
+      return;
+    }
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    patchScene(apply);
+  }
+
+  function deleteFurnitureById(furnitureId: string) {
+    if (readOnly) return;
+    endCoalesce();
+    patchScene((s) => {
+      const result = officialDeleteFurniture(s, furnitureId);
+      setStatus(result.status);
+      return result.deleted ? result.scene : s;
+    });
+    setSelectedFurnitureId((id) => (id === furnitureId ? null : id));
+  }
+
 
 
   function drawRoomPolygon(points: Vec2[]) {
@@ -5551,6 +5669,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   const showRightWindow = workflow === "construction" && !!selectedWindow;
   const showRightDoor = workflow === "construction" && !!selectedDoor;
   const showRightSkylight = workflow === "construction" && !!selectedSkylight;
+  const showRightFurniture = workflow === "construction" && !!selectedFurniture;
   const showRightCalculationRoom = workflow === "calculation" && !!activeRoom;
   const showRightFixtureProps = workflow === "light" && !!selected;
   const showRightFixtureLibrary = workflow === "light";
@@ -5566,6 +5685,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
         showRightWindow ||
         showRightDoor ||
         showRightSkylight ||
+        showRightFurniture ||
         showRightCalculationRoom ||
         showRightFixtureProps ||
         showRightFixtureLibrary ||
@@ -5975,6 +6095,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               setSelectedWindowId(null);
               setSelectedDoorId(null);
               setSelectedSkylightId(null);
+              setSelectedFurnitureId(null);
             }
           }}
           selectedWindowId={selectedWindowId}
@@ -5984,6 +6105,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               setSelectedId(null);
               setSelectedDoorId(null);
               setSelectedSkylightId(null);
+              setSelectedFurnitureId(null);
             }
           }}
           onAddWindowAt={addWindowAtPoint}
@@ -5997,6 +6119,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               setSelectedId(null);
               setSelectedWindowId(null);
               setSelectedSkylightId(null);
+              setSelectedFurnitureId(null);
             }
           }}
           onAddDoorAt={addDoorAtPoint}
@@ -6004,6 +6127,20 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onDeleteDoor={deleteDoorById}
           onCancelAddDoor={() => selectEditorTool("select")}
           selectedSkylightId={selectedSkylightId}
+          selectedFurnitureId={selectedFurnitureId}
+          onSelectFurniture={(id) => {
+            setSelectedFurnitureId(id);
+            if (id) {
+              setSelectedId(null);
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+            }
+          }}
+          onAddFurnitureAt={addFurnitureAtPoint}
+          onMoveFurnitureCenter={moveFurnitureCenter}
+          onDeleteFurniture={deleteFurnitureById}
+          onCancelAddFurniture={() => selectEditorTool("select")}
           selectedTaskAreaId={selectedTaskAreaId}
           selectedCalcSurfaceId={selectedCalcSurfaceId}
           onSelectSkylight={(id) => {
@@ -6016,6 +6153,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               setSelectedCalcSurfaceId(null);
               setSelectedVerticalCalcSurfaceId(null);
               setSelectedTiltedCalcSurfaceId(null);
+              setSelectedFurnitureId(null);
             }
           }}
           onAddSkylightAt={addSkylightAtPoint}
@@ -6316,6 +6454,16 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           viewQueryApiRef={scene3dViewQueryApiRef}
           selectedTiltedCalcSurfaceId={selectedTiltedCalcSurfaceId}
           onSelectTiltedCalcSurface={setSelectedTiltedCalcSurfaceId}
+          selectedFurnitureId={selectedFurnitureId}
+          onSelectFurniture={(id) => {
+            setSelectedFurnitureId(id);
+            if (id) {
+              setSelectedId(null);
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+            }
+          }}
         />
         </div>
       )}
@@ -6878,6 +7026,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 ["addWindow", "Add window / 加窗", "tool.addWindow", IconAddWindow] as const,
                 ["addDoor", "Add door / 加門", "tool.addDoor", IconAddDoor] as const,
                 ["addSkylight", "Add skylight / 加天窗", "tool.addSkylight", IconAddSkylight] as const,
+                ["addFurniture", "Add furniture / 加家具", "tool.addFurniture", IconAddFurniture] as const,
                 ["calibrate", "Calibrate scale / 校正比例", null, IconCalibrate] as const,
               ] as const
             ).map(([tool, label, helpKey, Icon]) => (
@@ -7012,6 +7161,60 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 />
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(ADD_DOOR_HINT_STATUS)}
+                </p>
+              </div>
+            )}
+            {scene.ui.tool === "addFurniture" && (
+              <div className="space-y-2" data-add-furniture-place="">
+                <label className="label" htmlFor="furnitureKindPlace">{tx("Kind / 種類")}</label>
+                <select
+                  id="furnitureKindPlace"
+                  className="input"
+                  value={furnitureKind}
+                  onChange={(e) => {
+                    const kind = officialFurnitureKindOf(e.target.value);
+                    setFurnitureKind(kind);
+                    const d = OFFICIAL_FURNITURE_KIND_DEFAULTS[kind];
+                    setFurnitureWidthMm(String(Math.round(mToMm(d.widthM))));
+                    setFurnitureDepthMm(String(Math.round(mToMm(d.depthM))));
+                    setFurnitureHeightMm(String(Math.round(mToMm(d.heightM))));
+                  }}
+                >
+                  {OFFICIAL_FURNITURE_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {k === "table"
+                        ? tx("Table / 桌子")
+                        : k === "chair"
+                          ? tx("Chair / 椅子")
+                          : k === "cabinet"
+                            ? tx("Cabinet / 櫃")
+                            : tx("Box / 方塊")}
+                    </option>
+                  ))}
+                </select>
+                <label className="label">{tx("Width (mm) / 寬度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={furnitureWidthMm}
+                  onChange={(e) => setFurnitureWidthMm(e.target.value)}
+                />
+                <label className="label">{tx("Depth (mm) / 進深（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={furnitureDepthMm}
+                  onChange={(e) => setFurnitureDepthMm(e.target.value)}
+                />
+                <label className="label">{tx("Height (mm) / 高度（毫米）")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  value={furnitureHeightMm}
+                  onChange={(e) => setFurnitureHeightMm(e.target.value)}
+                />
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(ADD_FURNITURE_HINT_STATUS)}
                 </p>
               </div>
             )}
@@ -7689,7 +7892,16 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               onDelete={() => deleteSkylightById(selectedSkylight.id)}
             />
           )}
-          {showRightConstructionRoom && !showRightWindow && !showRightDoor && !showRightSkylight && (
+          {showRightFurniture && selectedFurniture && (
+            <OfficialFurniturePanel
+              furniture={selectedFurniture}
+              scene={scene}
+              readOnly={readOnly}
+              onChange={updateSelectedFurniture}
+              onDelete={() => deleteFurnitureById(selectedFurniture.id)}
+            />
+          )}
+          {showRightConstructionRoom && !showRightWindow && !showRightDoor && !showRightSkylight && !showRightFurniture && (
             <div className="cad-props-card space-y-2" data-construction-room-props="">
               <p className="text-xs font-semibold">{activeRoom.name}</p>
               <div className="flex items-center justify-between">

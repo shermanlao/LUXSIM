@@ -162,6 +162,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "在俯視圖的房間內點一下，即可在該房間天花放置天窗。這是天花上的玻璃開孔，不是在房間多邊形上挖洞。放置前可先設定寬度（X）與進深（Y）（毫米；純數字即為毫米），也可在放置後於屬性中修改。可見光穿透率 τ 預設 0.75。在平面上拖曳可移動天窗。Delete 或 Backspace 會刪除已選天窗。天窗不可與同一房間內的另一個天窗重疊。官方門與樓層輪廓開孔不是採光口；天窗與房間牆上的窗戶才是。",
   },
   {
+    helpKey: "tool.addFurniture",
+    title: "Add furniture",
+    titleZh: "加家具",
+    body: "Click inside a room in Top view to place a simple furniture box (table, chair, cabinet, or generic box). Choose the kind and size in millimetres before placing, or edit width, depth, height, rotation, name, and reflectance ρ afterwards in Properties. Drag the object in plan to move it. Delete or Backspace removes the selected object. Furniture is modelling and display only in this first slice — it does not change lighting calculation results. Older projects without furniture load unchanged.",
+    bodyZh: "在俯視圖的房間內點一下，即可放置簡單家具方塊（桌子、椅子、櫃或通用方塊）。放置前可先選種類並以毫米設定尺寸，也可在屬性中修改寬度、進深、高度、旋轉、名稱與反射率 ρ。在平面上拖曳可移動物件。Delete 或 Backspace 會刪除已選物件。此第一段家具僅供建模與顯示——不會改動照明計算結果。沒有家具的舊專案載入後維持不變。",
+  },
+  {
     helpKey: "tool.addDoor",
     title: "Add door",
     titleZh: "加門",

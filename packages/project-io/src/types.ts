@@ -380,6 +380,39 @@ export interface OfficialEscapeRoute {
   widthM: number;
 }
 
+
+/**
+ * Official furniture / object in a room (axis-aligned box footprint, plan rotation).
+ * Modelling and display only in the first slice — not used by the lighting solver.
+ * Width/depth/height are metres; the editor types millimetres. Reflectance ρ is
+ * separate from the room floor / ceiling / wall reflectances.
+ */
+export type OfficialFurnitureKind = "box" | "table" | "chair" | "cabinet";
+
+export interface OfficialFurniture {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  /** Default "Table N / 桌子 N" (or Chair / Cabinet / Box); user may rename. */
+  name: string;
+  kind: OfficialFurnitureKind;
+  /** Plan centre in metres. */
+  center: Vec2;
+  /** Footprint width in metres (local X at rotation 0). */
+  widthM: number;
+  /** Footprint depth in metres (local Y at rotation 0). */
+  depthM: number;
+  /** Object height in metres (from the finished floor). */
+  heightM: number;
+  /**
+   * Plan rotation in degrees. 0° = local +Y toward plan +Y, clockwise
+   * (same sense as fixture rotationDeg). Normalised to [0, 360).
+   */
+  rotationDeg: number;
+  /** Diffuse reflectance ρ (0–1). Default 0.5 for a generic box / table. */
+  reflectance: number;
+}
+
 export interface OfficialCalcSurface {
   id: string;
   storeyId: string;
@@ -768,6 +801,12 @@ export interface ProjectSceneV2 {
    */
   escapeRoutes?: OfficialEscapeRoute[];
   /**
+   * Official furniture / objects inside rooms (simple boxes).
+   * Omitted on older projects (treated as none). Modelling/display only
+   * in the first slice — not used by the lighting solver.
+   */
+  furniture?: OfficialFurniture[];
+  /**
    * Official user-drawn horizontal calculation surfaces at a chosen height.
    * Omitted on older projects (treated as none). Distinct from task areas.
    */
@@ -802,7 +841,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "addFurniture" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */

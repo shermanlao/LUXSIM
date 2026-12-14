@@ -8,6 +8,7 @@ export function officialPlanToolPair(
     | "addWindow"
     | "addDoor"
     | "addSkylight"
+    | "addFurniture"
     | string,
 ): string {
   switch (tool) {
@@ -25,6 +26,8 @@ export function officialPlanToolPair(
       return "add door / 加門";
     case "addSkylight":
       return "add skylight / 加天窗";
+    case "addFurniture":
+      return "add furniture / 加家具";
     default:
       return tool;
   }

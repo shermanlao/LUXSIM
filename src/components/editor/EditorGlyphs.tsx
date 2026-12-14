@@ -138,6 +138,14 @@ export function IconAddSkylight({ className = "w-4 h-4" }: { className?: string 
     </svg>
   );
 }
+export function IconAddFurniture({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="4" y="10" width="16" height="8" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M6 10V7h12v3M7 18v2M17 18v2" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
 
 export function IconDrawOutdoorArea({ className = "w-4 h-4" }: { className?: string }) {
   return (

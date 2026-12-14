@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
@@ -283,6 +283,8 @@ export function BuildingScene3D({
   viewQueryApiRef,
   selectedTiltedCalcSurfaceId = null,
   onSelectTiltedCalcSurface,
+  selectedFurnitureId = null,
+  onSelectFurniture,
 }: {
   scene: ProjectSceneV2;
   results: ResultsV2 | null;
@@ -317,6 +319,8 @@ export function BuildingScene3D({
   viewQueryApiRef?: React.MutableRefObject<Scene3dViewQueryApi | null>;
   selectedTiltedCalcSurfaceId?: string | null;
   onSelectTiltedCalcSurface?: (id: string | null) => void;
+  selectedFurnitureId?: string | null;
+  onSelectFurniture?: (id: string | null) => void;
 }) {
   const storeyId = scene.ui.activeStoreyId;
   const storey = scene.storeys.find((s) => s.id === storeyId);
@@ -329,6 +333,9 @@ export function BuildingScene3D({
     if (i.storeyId !== storeyId) return false;
     return isolateId ? i.roomId === isolateId : true;
   });
+  const furnitureItems = officialFurnitureOnStorey(scene, storeyId ?? "").filter((f) =>
+    isolateId ? f.roomId === isolateId : true
+  );
   // Show plan wins over room-isolate: keep the storey underlay when the plan is shown,
   // even if only one room is isolated. Isolate still filters rooms / fixtures / outline.
   const underlay = scene.underlays.find((u) => u.storeyId === storeyId);
@@ -516,6 +523,36 @@ export function BuildingScene3D({
                   room={scene.rooms.find((r) => r.id === lum.roomId) ?? null}
                 />
               )}
+            </group>
+          );
+        })}
+        {furnitureItems.map((item) => {
+          const selected = item.id === selectedFurnitureId;
+          const color = selected ? "#e8c27a" : "#b08968";
+          return (
+            <group
+              key={item.id}
+              position={planToThree(
+                item.center.x,
+                item.center.y,
+                elev + item.heightM / 2
+              )}
+              rotation={[0, (-item.rotationDeg * Math.PI) / 180, 0]}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectFurniture?.(item.id);
+                onSelect(null);
+              }}
+            >
+              <mesh userData={{ officialFurniture: item.id }}>
+                <boxGeometry args={[item.widthM, item.heightM, item.depthM]} />
+                <meshStandardMaterial
+                  color={color}
+                  roughness={0.85}
+                  metalness={0.05}
+                />
+                <Edges threshold={15} color={selected ? "#ffe2a8" : "#6b5344"} />
+              </mesh>
             </group>
           );
         })}
