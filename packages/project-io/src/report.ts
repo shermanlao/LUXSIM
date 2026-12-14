@@ -343,25 +343,24 @@ function officialScopeOperatingHoursLineText(
 ): string {
   const summary = officialOperatingHoursScopeSummary(settings, rooms);
   const projectHours = formatReportOperatingHours(
-    officialNormalizeEnergySettings(settings).annualOperatingHours
+    officialNormalizeEnergySettings(settings).annualOperatingHours,
+    lang
   );
   if (summary.differs || summary.sharedAnnualOperatingHours == null) {
     const note =
       officialOperatingHoursScopeReportText(settings, rooms, lang) ??
       (lang === "zh" ? "按房間不同" : "operating hours differ by room");
-    // Chinese: keep "2500 h/a" as one wrap unit (nbsp + fullwidth slash so "/" does not break).
-    const zhHours = projectHours.replace(/\s+h\/a\b/i, "\u00a0h／a");
     return lang === "zh"
-      ? `${note}（專案年運行時數 ${zhHours}）`
+      ? `${note}（專案年運行時數 ${projectHours}）`
       : `${note} (project annual operating hours ${projectHours})`;
   }
   const shared = summary.sharedAnnualOperatingHours;
   const rep = rooms.find((room) => officialRoomAnnualOperatingHours(room) != null);
   const splitText = rep
-    ? reportHoursSplitText(officialEnergySettingsForRoomHours(settings, rep))
+    ? reportHoursSplitText(officialEnergySettingsForRoomHours(settings, rep), lang)
     : undefined;
   const note = officialOperatingHoursScopeReportText(settings, rooms, lang);
-  return `${formatReportOperatingHours(shared)}${splitText ? ` · ${splitText}` : ""}${
+  return `${formatReportOperatingHours(shared, lang)}${splitText ? ` · ${splitText}` : ""}${
     note ? ` · ${note}` : ""
   }`;
 }
@@ -372,20 +371,25 @@ function reportScopeHoursSplitText(
   rooms: Parameters<typeof officialRoomsHaveHoursSplitOverride>[0],
   lang: ReportLang | undefined
 ): string | undefined {
-  const base = reportHoursSplitText(settings);
+  const base = reportHoursSplitText(settings, lang);
   if (!base) return base;
   const note = officialHoursSplitScopeReportNote(settings, rooms, lang);
   return note ? `${base} · ${note}` : base;
 }
 
-function reportHoursSplitText(settings: ReturnType<typeof officialEnergyOf>): string | undefined {
+function reportHoursSplitText(
+  settings: ReturnType<typeof officialEnergyOf>,
+  lang?: ReportLang
+): string | undefined {
   const split = officialOperatingHoursSplit(settings);
   if (!split.inUse) return undefined;
-  return `tD ${formatOfficialOperatingHours(split.daytimeOperatingHours)} h/a · tN ${formatOfficialOperatingHours(split.nighttimeOperatingHours)} h/a`;
+  const unit = lang === "zh" ? "小時／年" : "h/a";
+  return `tD ${formatOfficialOperatingHours(split.daytimeOperatingHours)} ${unit} · tN ${formatOfficialOperatingHours(split.nighttimeOperatingHours)} ${unit}`;
 }
 
-function formatReportOperatingHours(hours: number): string {
-  return `${hours.toFixed(0)} h/a`;
+function formatReportOperatingHours(hours: number, lang?: ReportLang): string {
+  const unit = lang === "zh" ? "小時／年" : "h/a";
+  return `${hours.toFixed(0)} ${unit}`;
 }
 
 /** Effective Fd with the daylight basis used to derive it, when there is one. */
@@ -1019,7 +1023,7 @@ class ReportPdfBuilder {
           const note = officialHoursSplitScopeReportNote(energySettings, scene.rooms, lang);
           return note ? `${text} · ${note}` : text;
         }
-        return formatReportOperatingHours(energy.annualOperatingHours);
+        return formatReportOperatingHours(energy.annualOperatingHours, lang);
       })(),
       occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
       constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
@@ -1150,7 +1154,8 @@ class ReportPdfBuilder {
             if (!officialRoomsHaveAnnualOperatingHoursOverride(storeyRooms)) {
               if (!splitNote) return [];
               const split = officialOperatingHoursSplit(energySettings);
-              const base = `tD ${formatOfficialOperatingHours(split.daytimeOperatingHours)} h/a · tN ${formatOfficialOperatingHours(split.nighttimeOperatingHours)} h/a`;
+              const unit = lang === "zh" ? "小時／年" : "h/a";
+              const base = `tD ${formatOfficialOperatingHours(split.daytimeOperatingHours)} ${unit} · tN ${formatOfficialOperatingHours(split.nighttimeOperatingHours)} ${unit}`;
               return [
                 lang === "zh"
                   ? `日間／夜間時數：${base} · ${splitNote}`
@@ -2121,7 +2126,7 @@ class ReportPdfBuilder {
           ),
           annualOperatingHours:
             officialRoomOperatingHoursReportText(energySettings, room, lang) ??
-            formatReportOperatingHours(energy.annualOperatingHours),
+            formatReportOperatingHours(energy.annualOperatingHours, lang),
           occupancyFactor: formatReportEnergyFactor(energy.occupancyFactor),
           constantIlluminanceFactor: formatReportEnergyFactor(energy.constantIlluminanceFactor),
           daylightDependencyFactor:
@@ -2146,8 +2151,8 @@ class ReportPdfBuilder {
           hoursSplit:
             officialRoomHoursSplitReportText(energySettings, room, lang) ??
             (officialRoomAnnualOperatingHours(room) != null
-              ? reportHoursSplitText(officialEnergySettingsForRoomHours(energySettings, room))
-              : reportHoursSplitText(energySettings)),
+              ? reportHoursSplitText(officialEnergySettingsForRoomHours(energySettings, room), lang)
+              : reportHoursSplitText(energySettings, lang)),
           daylightControlType: energySettings.automaticDaylightDimming
             ? officialDaylightControlTypeRoomReportText(energySettings, room, lang)
             : undefined,

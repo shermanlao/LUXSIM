@@ -1,3 +1,4 @@
+import { officialSceneDimByInstanceId } from "./official-lighting-scenes";
 /**
  * Calculate direct horizontal illuminance on official road carriageways.
  * Not a room / not an outdoor free polygon. No enclosure interreflection.
@@ -33,6 +34,7 @@ export interface CalculateRoadsInput {
   photometry: Record<string, PhotometricData>;
   wattsById?: Record<string, number | null | undefined>;
   runSolver?: (opts: ReturnType<typeof roomToCalcOptions>) => CalcResults | Promise<CalcResults>;
+  dimByInstanceId?: Record<string, number> | null;
 }
 
 export function roadAsCalcRoom(road: OfficialRoad, instances: FixtureInstance[]): RoomV2 | null {
@@ -163,7 +165,7 @@ export function roadStoreyInstances(
 export async function calculateStoreyRoads(
   input: CalculateRoadsInput
 ): Promise<RoadResult[]> {
-  const { storeyId, roads, instances, photometry, wattsById } = input;
+  const { storeyId, roads, instances, photometry, wattsById, dimByInstanceId } = input;
   if (!roads.length) return [];
   const runSolver = input.runSolver ?? ((opts) => calculate(opts));
   const storeyInstances = roadStoreyInstances(instances, storeyId);
@@ -174,7 +176,7 @@ export async function calculateStoreyRoads(
     const roadRoom = roadAsCalcRoom(road, storeyInstances);
     if (!roadRoom) continue;
     const mapped = storeyInstances.map((inst) => ({ ...inst, roomId: roadRoom.id }));
-    const opts = roomToCalcOptions(roadRoom, mapped, photometry, wattsById ?? {});
+    const opts = roomToCalcOptions(roadRoom, mapped, photometry, wattsById ?? {}, undefined, null, dimByInstanceId);
     if (!opts.luminaires.length) continue;
     opts.interreflection = false;
     opts.bounces = 0;
@@ -201,5 +203,6 @@ export async function calculateSceneStoreyRoads(
     photometry,
     wattsById,
     runSolver,
+    dimByInstanceId: officialSceneDimByInstanceId(scene),
   });
 }

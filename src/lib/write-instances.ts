@@ -23,6 +23,7 @@ import {
   applyOfficialEnergyFactorsToCalcResults,
   findOfficialDoorRoomCouplings,
   officialEnergyOf,
+  officialSceneDimByInstanceId,
   officialDaylightIncluded,
   officialResolveDaylightDependencyForRoom,
   roomToCalcOptions,
@@ -427,7 +428,8 @@ export async function runClientCalcForRooms(
         photometry,
         watts,
         officialEnergyOf(scene),
-        scene.furniture ?? []
+        scene.furniture ?? [],
+        officialSceneDimByInstanceId(scene)
       );
       const bundle = bundlesByRoom.get(room.id);
       if (bundle?.apertures.length) {

@@ -52,7 +52,9 @@ export function roomToCalcOptions(
    * Optional furniture in this project; only objects for `room.id` are used.
    * Empty / omitted keeps rooms without furniture identical to the prior solver.
    */
-  furniture?: OfficialFurniture[] | null
+  furniture?: OfficialFurniture[] | null,
+  /** Optional lighting-scene dim factors by instanceId (0–1). Missing = 1. */
+  dimByInstanceId?: Record<string, number> | null
 ): CalcOptions {
   const b = roomBounds(room);
   const luminaires: LuminaireInstance[] = [];
@@ -74,6 +76,10 @@ export function roomToCalcOptions(
       },
       rotationDeg: inst.rotationDeg,
       tiltDeg: officialFixtureAimTiltDeg(inst),
+      dimFactor:
+        dimByInstanceId && dimByInstanceId[inst.instanceId] != null
+          ? Math.min(1, Math.max(0, dimByInstanceId[inst.instanceId]!))
+          : 1,
       photometry: photo,
       watts: wattsById[inst.luminaireId] ?? photo.watts,
     });

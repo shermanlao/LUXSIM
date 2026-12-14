@@ -341,6 +341,14 @@ export interface OfficialOutdoorArea {
  * Outdoor obtrusive-light observer (facade / neighbour check point).
  * Vertical illuminance; assist limit only — not certification.
  */
+/** Named lighting scene with optional per-fixture dim (0–1). */
+export interface OfficialLightingScene {
+  id: string;
+  name: string;
+  /** instanceId → dim factor. Omitted keys = 1 (full). */
+  dimByInstanceId?: Record<string, number>;
+}
+
 export interface OfficialObtrusiveObserver {
   id: string;
   storeyId: string;
@@ -847,6 +855,10 @@ export interface ProjectSceneV2 {
    */
   antiPanicAreas?: OfficialAntiPanicArea[];
   obtrusiveObservers?: OfficialObtrusiveObserver[];
+  /** Named lighting scenes (dim factors). Omitted = none. */
+  lightingScenes?: OfficialLightingScene[];
+  /** Active lighting scene id, or null/omitted for full output. */
+  activeLightingSceneId?: string | null;
   /**
    * Official furniture / objects inside rooms (simple boxes).
    * Omitted on older projects (treated as none). Modelling/display only

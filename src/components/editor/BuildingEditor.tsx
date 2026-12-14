@@ -199,6 +199,16 @@ import {
   officialDeleteAntiPanicArea,
   ANTI_PANIC_DRAW_HINT_STATUS,
   ANTI_PANIC_REFUSE_NO_ROOM_STATUS,
+  officialLightingScenesOf,
+  officialActiveLightingSceneId,
+  officialActiveLightingScene,
+  officialAddLightingScene,
+  officialRenameLightingScene,
+  officialDeleteLightingScene,
+  officialSetActiveLightingScene,
+  officialSetFixtureSceneDim,
+  officialFixtureSceneDim,
+  LIGHTING_SCENE_DEFAULT_DIM,
   officialFixtureEmergencyMode,
   officialClampEmergencyFluxFactor,
   officialClampAimTiltDeg,
@@ -783,6 +793,7 @@ export function BuildingEditor({
   const [selectedAntiPanicAreaId, setSelectedAntiPanicAreaId] = useState<string | null>(null);
   const [selectedObtrusiveObserverId, setSelectedObtrusiveObserverId] = useState<string | null>(null);
   const [obtrusiveHeightMm, setObtrusiveHeightMm] = useState("1500");
+  const [selectedLightingSceneId, setSelectedLightingSceneId] = useState<string | null>(null);
   const [selectedCalcSurfaceId, setSelectedCalcSurfaceId] = useState<string | null>(null);
   const [calcSurfaceHeightMm, setCalcSurfaceHeightMm] = useState("750");
   const [selectedVerticalCalcSurfaceId, setSelectedVerticalCalcSurfaceId] = useState<string | null>(null);
@@ -987,6 +998,13 @@ export function BuildingEditor({
     ? officialObtrusiveObserversForStorey(scene, activeStorey.id)
     : [];
   const selectedObtrusiveObserver = officialObtrusiveObserversOf(scene).find((o) => o.id === selectedObtrusiveObserverId) ?? null;
+  const lightingScenes = officialLightingScenesOf(scene);
+  const activeLightingScene = officialActiveLightingScene(scene);
+  const selectedLightingScene =
+    lightingScenes.find((s) => s.id === selectedLightingSceneId) ??
+    activeLightingScene ??
+    lightingScenes[0] ??
+    null;
   const energySettings = officialEnergyOf(scene);
   const hoursSplit = officialOperatingHoursSplit(energySettings);
   const parasiticInfo = officialParasiticEnergy(energySettings, 0);
@@ -1327,15 +1345,35 @@ export function BuildingEditor({
         destination: picked.destination,
       });
       if (result === "cancelled") return;
-      const parts: string[] = [];
-      if (exported.roomCount) parts.push(`${exported.roomCount} rooms / ${exported.roomCount} 房間`);
-      if (exported.fixtureCount) parts.push(`${exported.fixtureCount} fixtures / ${exported.fixtureCount} 燈具`);
-      if (exported.furnitureCount) parts.push(`${exported.furnitureCount} furniture / ${exported.furnitureCount} 傢俬`);
-      if (exported.outdoorCount) parts.push(`${exported.outdoorCount} outdoor / ${exported.outdoorCount} 室外`);
-      if (exported.roadCount) parts.push(`${exported.roadCount} roads / ${exported.roadCount} 道路`);
-      if (exported.escapeCount) parts.push(`${exported.escapeCount} escape / ${exported.escapeCount} 逃生`);
-      const detail = parts.length ? parts.join(", ") : "empty plan / 空白平面";
-      setStatus(`Exported CAD DXF (${detail}) / 已匯出 CAD DXF（${detail}）`);
+      const partsEn: string[] = [];
+      const partsZh: string[] = [];
+      if (exported.roomCount) {
+        partsEn.push(`${exported.roomCount} rooms`);
+        partsZh.push(`${exported.roomCount} 房間`);
+      }
+      if (exported.fixtureCount) {
+        partsEn.push(`${exported.fixtureCount} fixtures`);
+        partsZh.push(`${exported.fixtureCount} 燈具`);
+      }
+      if (exported.furnitureCount) {
+        partsEn.push(`${exported.furnitureCount} furniture`);
+        partsZh.push(`${exported.furnitureCount} 傢俬`);
+      }
+      if (exported.outdoorCount) {
+        partsEn.push(`${exported.outdoorCount} outdoor`);
+        partsZh.push(`${exported.outdoorCount} 室外`);
+      }
+      if (exported.roadCount) {
+        partsEn.push(`${exported.roadCount} roads`);
+        partsZh.push(`${exported.roadCount} 道路`);
+      }
+      if (exported.escapeCount) {
+        partsEn.push(`${exported.escapeCount} escape`);
+        partsZh.push(`${exported.escapeCount} 逃生`);
+      }
+      const detailEn = partsEn.length ? partsEn.join(", ") : "empty plan";
+      const detailZh = partsZh.length ? partsZh.join("、") : "空白平面";
+      setStatus(`Exported CAD DXF (${detailEn}) / 已匯出 CAD DXF（${detailZh}）`);
     });
   }
 
@@ -2691,6 +2729,65 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (selectedObtrusiveObserverId === observerId) setSelectedObtrusiveObserverId(null);
   }
 
+  function addLightingScene() {
+    if (readOnly) return;
+    const id = nid("lightscene");
+    const preview = officialAddLightingScene(scene, { id });
+    setStatus(preview.status);
+    patchScene((s) => officialAddLightingScene(s, { id }).scene);
+    setSelectedLightingSceneId(id);
+    setCalcPropsOpen("lightingScenes");
+  }
+
+  function renameSelectedLightingScene(name: string) {
+    if (readOnly || !selectedLightingScene) return;
+    const preview = officialRenameLightingScene(scene, selectedLightingScene.id, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => officialRenameLightingScene(s, selectedLightingScene.id, name).scene,
+      { coalesce: "lighting-scene-name" }
+    );
+  }
+
+  function deleteLightingSceneById(sceneId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteLightingScene(scene, sceneId);
+    setStatus(preview.status);
+    patchScene((s) => officialDeleteLightingScene(s, sceneId).scene);
+    if (selectedLightingSceneId === sceneId) setSelectedLightingSceneId(null);
+  }
+
+  function activateLightingScene(id: string | null) {
+    if (readOnly) return;
+    const preview = officialSetActiveLightingScene(scene, id);
+    setStatus(preview.status);
+    patchScene((s) => officialSetActiveLightingScene(s, id).scene);
+    if (id) setSelectedLightingSceneId(id);
+  }
+
+  function setSelectedFixtureSceneDim(raw: string) {
+    if (readOnly || !selected || !selectedLightingScene) return;
+    const parsed = Number(String(raw).replace(",", "."));
+    if (!Number.isFinite(parsed)) return;
+    const preview = officialSetFixtureSceneDim(
+      scene,
+      selectedLightingScene.id,
+      selected.instanceId,
+      parsed
+    );
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) =>
+        officialSetFixtureSceneDim(s, selectedLightingScene.id, selected.instanceId, parsed).scene,
+      { coalesce: "lighting-scene-dim" }
+    );
+  }
 
   function renameSelectedCalcSurface(name: string) {
     if (readOnly || !selectedCalcSurfaceId) return;
@@ -5890,6 +5987,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   const showRightOutdoor = workflow === "calculation";
   const showRightRoad = workflow === "calculation";
   const showRightEmergency = workflow === "calculation";
+  const showRightLightingScenes = workflow === "calculation";
   const { showLeftRail, showLeftBuilding, showLeftDocumentation, showRightRail } =
     editorWorkflowRailPlacement({
       workflow,
@@ -5905,7 +6003,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
         showRightIsolines ||
         showRightOutdoor ||
         showRightRoad ||
-        showRightEmergency,
+        showRightEmergency ||
+        showRightLightingScenes,
     });
   const showFixturesTable = workflow === "light" && !mobileReview;
   const showResultsStrip = workflow === "calculation" || mobileReview;
@@ -8232,6 +8331,100 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                         {tx("Delete anti-panic area / 刪除防恐慌區域")}
                       </button>
                     )}
+                  </div>
+                )}
+              </div>
+            </details>
+          )}
+
+          {showRightLightingScenes && (
+            <details
+              className="cad-props-card space-y-2"
+              data-lighting-scenes-panel=""
+              open={
+                calcPropsOpen === "lightingScenes" ||
+                !!selectedLightingSceneId ||
+                lightingScenes.length > 0
+              }
+              onToggle={(e) => {
+                if (e.target !== e.currentTarget) return;
+                const nextOpen = (e.target as HTMLDetailsElement).open;
+                setCalcPropsOpen((prev) => {
+                  if (nextOpen) return "lightingScenes";
+                  return prev === "lightingScenes" ? null : prev;
+                });
+              }}
+            >
+              <summary className="cursor-pointer text-xs font-semibold">
+                {tx("Lighting scenes / 照明情境")}
+              </summary>
+              <div className="space-y-2 pt-1">
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Named scenes store per-fixture dim (0–1). The active scene scales luminous intensity in Calc. No scene active = full output. / 具名情境儲存每盞燈調光（0–1）。啟用情境時計算會縮放光強。未啟用＝全輸出。"
+                  )}
+                </p>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary w-full !text-xs justify-start"
+                    onClick={() => addLightingScene()}
+                  >
+                    {tx("Add lighting scene / 加入照明情境")}
+                  </button>
+                )}
+                <div className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    className={`btn w-full !text-xs justify-start ${!officialActiveLightingSceneId(scene) ? "btn-accent" : "btn-secondary"}`}
+                    onClick={() => activateLightingScene(null)}
+                    disabled={readOnly}
+                  >
+                    {tx("No scene (full output) / 無情境（全輸出）")}
+                  </button>
+                  {lightingScenes.map((row) => {
+                    const active = officialActiveLightingSceneId(scene) === row.id;
+                    const selected = selectedLightingScene?.id === row.id;
+                    return (
+                      <button
+                        key={row.id}
+                        type="button"
+                        className={`btn w-full !text-xs justify-start ${active || selected ? "btn-accent" : "btn-secondary"}`}
+                        onClick={() => {
+                          setSelectedLightingSceneId(row.id);
+                          activateLightingScene(row.id);
+                        }}
+                      >
+                        {row.name}
+                        {active ? tx(" (active) / （啟用）") : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+                {selectedLightingScene && (
+                  <div className="space-y-2 border-t border-[var(--border)] pt-2">
+                    <label className="label">{tx("Scene name / 情境名稱")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      value={selectedLightingScene.name}
+                      onChange={(e) => renameSelectedLightingScene(e.target.value)}
+                      onBlur={endCoalesce}
+                    />
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteLightingSceneById(selectedLightingScene.id)}
+                      >
+                        {tx("Delete lighting scene / 刪除照明情境")}
+                      </button>
+                    )}
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "Select a fixture on the Light tab to set its dim for this scene. / 於 Light 分頁選取燈具，設定此情境的調光。"
+                      )}
+                    </p>
                   </div>
                 )}
               </div>
@@ -10797,7 +10990,29 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 </p>
               </div>
               <div data-fixture-emergency="">
-                
+                {selectedLightingScene && (
+                  <>
+                    <label className="label mt-2">
+                      {tx("Scene dim (0–1) / 情境調光（0–1）")} · {selectedLightingScene.name}
+                    </label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      value={String(officialFixtureSceneDim(scene, selected.instanceId))}
+                      onChange={(e) => setSelectedFixtureSceneDim(e.target.value)}
+                      onBlur={endCoalesce}
+                    />
+                    <p className="text-[10px] text-[var(--muted)] mt-1">
+                      {tx(
+                        "1 = full output for this scene. Applied when that scene is active during Calc. / 1＝此情境全輸出。該情境啟用並計算時套用。"
+                      )}
+                    </p>
+                  </>
+                )}
                 <label className="label mt-2">{tx("Aim tilt from nadir (°) / 自天底瞄準傾角（°）")}</label>
                 <OfficialMaybeInput
                   readOnly={readOnly}

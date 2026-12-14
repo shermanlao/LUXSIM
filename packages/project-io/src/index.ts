@@ -34,6 +34,7 @@ export type {
   OfficialEscapeRoute,
   OfficialAntiPanicArea,
   OfficialObtrusiveObserver,
+  OfficialLightingScene,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
   OfficialTiltedCalcSurface,
@@ -1767,3 +1768,25 @@ export {
 } from "./official-polar-tracking-ui";
 
 export { officialPerpendicularSnapUiFields } from "./official-perpendicular-snap-ui";
+
+
+export {
+  LIGHTING_SCENE_DEFAULT_DIM,
+  LIGHTING_SCENE_ADDED_STATUS,
+  LIGHTING_SCENE_DELETED_STATUS,
+  LIGHTING_SCENE_ACTIVATED_STATUS,
+  officialLightingScenesOf,
+  officialActiveLightingSceneId,
+  officialActiveLightingScene,
+  officialClampSceneDim,
+  officialFixtureSceneDim,
+  officialDefaultLightingSceneName,
+  officialNextLightingSceneName,
+  officialNormalizeLightingScenes,
+  officialAddLightingScene,
+  officialRenameLightingScene,
+  officialDeleteLightingScene,
+  officialSetActiveLightingScene,
+  officialSetFixtureSceneDim,
+  officialSceneDimByInstanceId,
+} from "./official-lighting-scenes";

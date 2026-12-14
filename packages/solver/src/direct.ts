@@ -136,8 +136,10 @@ export function directIlluminance(
   const theta = radToDeg(Math.acos(Math.min(1, Math.max(-1, -local.z))));
   const phi = radToDeg(Math.atan2(local.y, local.x));
   const I = sampleIntensityCd(lum.photometry, theta, phi); // cd
+  const dim = lum.dimFactor == null ? 1 : Math.min(1, Math.max(0, lum.dimFactor));
+  if (dim <= 0) return 0;
 
-  return (I * cosInc) / (dist * dist);
+  return (I * dim * cosInc) / (dist * dist);
 }
 
 export function totalDirectIlluminance(

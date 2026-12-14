@@ -1,3 +1,4 @@
+import { officialSceneDimByInstanceId } from "./official-lighting-scenes";
 /**
  * Calculate direct horizontal illuminance on official outdoor areas.
  * Not a room: no walls / ceiling, no enclosure interreflection.
@@ -33,6 +34,7 @@ export interface CalculateOutdoorAreasInput {
   wattsById?: Record<string, number | null | undefined>;
   /** Optional solver hook (tests / client). Defaults to packages/solver calculate. */
   runSolver?: (opts: ReturnType<typeof roomToCalcOptions>) => CalcResults | Promise<CalcResults>;
+  dimByInstanceId?: Record<string, number> | null;
 }
 
 /**
@@ -171,7 +173,7 @@ export function outdoorAreaStoreyInstances(
 export async function calculateStoreyOutdoorAreas(
   input: CalculateOutdoorAreasInput
 ): Promise<OutdoorAreaResult[]> {
-  const { storeyId, outdoorAreas, instances, photometry, wattsById } = input;
+  const { storeyId, outdoorAreas, instances, photometry, wattsById, dimByInstanceId } = input;
   if (!outdoorAreas.length) return [];
   const runSolver = input.runSolver ?? ((opts) => calculate(opts));
   const storeyInstances = outdoorAreaStoreyInstances(instances, storeyId);
@@ -185,7 +187,7 @@ export async function calculateStoreyOutdoorAreas(
       ...inst,
       roomId: outdoorRoom.id,
     }));
-    const opts = roomToCalcOptions(outdoorRoom, mapped, photometry, wattsById ?? {});
+    const opts = roomToCalcOptions(outdoorRoom, mapped, photometry, wattsById ?? {}, undefined, null, dimByInstanceId);
     if (!opts.luminaires.length) continue;
     // Force direct-only even if a caller mutated the synthetic room.
     opts.interreflection = false;
@@ -214,5 +216,6 @@ export async function calculateSceneStoreyOutdoorAreas(
     photometry,
     wattsById,
     runSolver,
+    dimByInstanceId: officialSceneDimByInstanceId(scene),
   });
 }

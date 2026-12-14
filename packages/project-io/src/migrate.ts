@@ -24,6 +24,7 @@ import { officialNormalizeEscapeRoutes } from "./official-escape-routes";
 import { officialNormalizeAntiPanicAreas } from "./official-anti-panic-areas";
 import { officialClampAimTiltDeg } from "./official-aim-tilt";
 import { officialNormalizeObtrusiveObservers } from "./official-obtrusive";
+import { officialNormalizeLightingScenes } from "./official-lighting-scenes";
 import { officialNormalizeEmergencyMode, officialClampEmergencyFluxFactor } from "./emergency-fixtures";
 import { officialNormalizeCalcSurfaces } from "./official-calc-surfaces";
 import { officialNormalizeVerticalCalcSurfaces } from "./official-vertical-calc-surfaces";
@@ -97,6 +98,7 @@ export function defaultSceneV2(): ProjectSceneV2 {
     escapeRoutes: [],
     antiPanicAreas: [],
     obtrusiveObservers: [],
+    lightingScenes: [],
     calcSurfaces: [],
     verticalCalcSurfaces: [],
     tiltedCalcSurfaces: [],
@@ -161,6 +163,7 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     escapeRoutes: [],
     antiPanicAreas: [],
     obtrusiveObservers: [],
+    lightingScenes: [],
     calcSurfaces: [],
     verticalCalcSurfaces: [],
     tiltedCalcSurfaces: [],
@@ -327,6 +330,14 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     next.escapeRoutes = officialNormalizeEscapeRoutes(scene.escapeRoutes, next);
     next.antiPanicAreas = officialNormalizeAntiPanicAreas(scene.antiPanicAreas, next);
     next.obtrusiveObservers = officialNormalizeObtrusiveObservers(scene.obtrusiveObservers, next);
+    next.lightingScenes = officialNormalizeLightingScenes(scene.lightingScenes);
+    next.activeLightingSceneId =
+      typeof scene.activeLightingSceneId === "string" &&
+      next.lightingScenes.some((s) => s.id === scene.activeLightingSceneId)
+        ? scene.activeLightingSceneId
+        : scene.activeLightingSceneId === null
+          ? null
+          : next.lightingScenes[0]?.id ?? null;
     next.instances = next.instances.map((inst) => {
       const mode = officialNormalizeEmergencyMode(inst.emergencyMode);
       let nextInst = inst;

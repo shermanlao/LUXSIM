@@ -37,6 +37,8 @@ export interface LuminaireInstance {
    * Floodlights typically 30–70. Clamped 0–90 in project-io.
    */
   tiltDeg?: number;
+  /** Output dim 0–1 (lighting scene). Default 1. */
+  dimFactor?: number;
   photometry: PhotometricData;
   watts?: number | null;
 }
