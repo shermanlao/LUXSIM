@@ -273,8 +273,10 @@ export {
   officialRenameFurniture,
   officialUpdateFurniture,
   officialValidateFurniture,
+  officialFurnitureSolverContribution,
 } from "./official-furniture";
 export type {
+  OfficialFurnitureRadiosityPatchSpec,
   OfficialAddFurnitureInput,
   OfficialAddFurnitureResult,
   OfficialFurnitureRefuseReason,

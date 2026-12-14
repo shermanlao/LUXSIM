@@ -21,11 +21,13 @@ import {
 import type {
   EscapeRouteResult,
   FixtureInstance,
+  OfficialFurniture,
   OfficialEscapeRoute,
   ProjectSceneV2,
   RoomV2,
   Vec2,
 } from "./types";
+import { officialFurnitureSolverContribution } from "./official-furniture";
 
 const SAMPLE_SPACING_M = 0.5;
 
@@ -94,14 +96,15 @@ function buildEmergencyLuminaires(
 export function calculateEscapeRouteDirect(
   route: OfficialEscapeRoute,
   room: RoomV2,
-  luminaires: LuminaireInstance[]
+  luminaires: LuminaireInstance[],
+  occluders?: import("../../solver/src/types").DirectOccluder[] | null
 ): EscapeRouteResult {
   // EN 1838 escape-route illuminance is on the floor, not the room workplane.
   const z = 0;
   const normal = { x: 0, y: 0, z: 1 };
   const samples = sampleEscapeRouteCentreLine(route.centreLine).map((p) => {
     const lux = luminaires.length
-      ? totalDirectIlluminance({ x: p.x, y: p.y, z }, normal, luminaires)
+      ? totalDirectIlluminance({ x: p.x, y: p.y, z }, normal, luminaires, occluders)
       : 0;
     return { x: p.x, y: p.y, lux };
   });
@@ -145,12 +148,13 @@ export interface CalculateEscapeRoutesInput {
   instances: FixtureInstance[];
   photometry: Record<string, PhotometricData>;
   wattsById?: Record<string, number | null | undefined>;
+  furniture?: OfficialFurniture[] | null;
 }
 
 export async function calculateStoreyEscapeRoutes(
   input: CalculateEscapeRoutesInput
 ): Promise<{ results: EscapeRouteResult[]; noEmergencyFixtures: boolean }> {
-  const { storeyId, routes, rooms, instances, photometry, wattsById } = input;
+  const { storeyId, routes, rooms, instances, photometry, wattsById, furniture } = input;
   const emergency = emergencyStoreyInstances(instances, storeyId);
   const luminaires = buildEmergencyLuminaires(emergency, photometry, wattsById);
   const noEmergencyFixtures = luminaires.length === 0;
@@ -159,7 +163,14 @@ export async function calculateStoreyEscapeRoutes(
     if (route.storeyId !== storeyId) continue;
     const room = rooms.find((r) => r.id === route.roomId);
     if (!room) continue;
-    out.push(calculateEscapeRouteDirect(route, room, luminaires));
+    // World-frame occluders (escape samples use world XY).
+    const { occluders } = officialFurnitureSolverContribution(
+      Array.isArray(furniture) ? furniture : [],
+      room.id,
+      0,
+      0
+    );
+    out.push(calculateEscapeRouteDirect(route, room, luminaires, occluders));
   }
   return { results: out, noEmergencyFixtures };
 }
@@ -174,6 +185,7 @@ export async function calculateSceneStoreyEscapeRoutes(
   return calculateStoreyEscapeRoutes({
     storeyId,
     routes: officialEscapeRoutesForStorey(scene, storeyId),
+    furniture: scene.furniture ?? [],
     rooms: scene.rooms,
     instances,
     photometry,

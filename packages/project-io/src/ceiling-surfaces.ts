@@ -33,6 +33,8 @@ export interface CalculateCeilingInput {
   workplaneDirectMean?: number;
   /** Precomputed enclosure (door-coupled). When set, replaces the single-room solve. */
   calcRadiosity?: RoomCalcSurfaceRadiosity | null;
+  /** Optional furniture occluders in world metres. */
+  occluders?: import("../../solver/src/types").DirectOccluder[] | null;
 }
 
 /**
@@ -98,7 +100,7 @@ export function calculateRoomCeiling(input: CalculateCeilingInput): CeilingSurfa
       const idx = j * nx + i;
       if (!pointInOrOnPolygon({ x, y }, room.polygon)) continue;
       inside[idx] = true;
-      const e = totalDirectIlluminance({ x, y, z }, down, luminaires);
+      const e = totalDirectIlluminance({ x, y, z }, down, luminaires, input.occluders);
       direct[idx] = e;
       nInside += 1;
     }

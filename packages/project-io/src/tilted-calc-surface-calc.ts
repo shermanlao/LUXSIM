@@ -12,6 +12,7 @@
  * results.
  */
 import { totalDirectIlluminance } from "../../solver/src/direct";
+import { officialFurnitureSolverContribution } from "./official-furniture";
 import { clampGridSpacingM } from "../../solver/src/grid-spacing";
 import type { LuminaireInstance } from "../../solver/src/types";
 import type { PhotometricData } from "../../photometry/src/types";
@@ -45,6 +46,8 @@ export interface CalculateTiltedCalcSurfacesInput {
   energy?: number | Partial<OfficialEnergySettings>;
   /** Precomputed enclosure (door-coupled). When set, replaces the single-room solve. */
   calcRadiosity?: RoomCalcSurfaceRadiosity | null;
+  /** Optional furniture occluders in world metres. */
+  occluders?: import("../../solver/src/types").DirectOccluder[] | null;
 }
 
 /** Plan AABB sample axes for a polygon with first-point inset (workplane-like). */
@@ -128,7 +131,7 @@ export function calculateRoomTiltedCalcSurfaces(
         inside[idx] = true;
         const z = officialTiltedCalcSurfaceZAt(x, y, c.x, c.y, surface.heightM, normal);
         zSamples[idx] = z;
-        const e = totalDirectIlluminance({ x, y, z }, normal, luminaires);
+        const e = totalDirectIlluminance({ x, y, z }, normal, luminaires, input.occluders);
         direct[idx] = e;
         nInside += 1;
       }
@@ -200,6 +203,7 @@ export function calculateSceneRoomTiltedCalcSurfaces(
   energy?: number | Partial<OfficialEnergySettings>,
   calcRadiosity?: RoomCalcSurfaceRadiosity | null
 ): TiltedCalcSurfaceResult[] {
+  const { occluders } = officialFurnitureSolverContribution(scene.furniture ?? [], room.id, 0, 0);
   return calculateRoomTiltedCalcSurfaces({
     room,
     surfaces: officialTiltedCalcSurfacesForRoom(scene, room.id),
@@ -207,6 +211,7 @@ export function calculateSceneRoomTiltedCalcSurfaces(
     photometry,
     wattsById,
     energy,
+    occluders,
     ...(calcRadiosity !== undefined ? { calcRadiosity } : {}),
   });
 }

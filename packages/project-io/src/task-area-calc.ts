@@ -27,6 +27,8 @@ export interface CalculateTaskAreasInput {
   photometry: Record<string, PhotometricData>;
   wattsById?: Record<string, number | null | undefined>;
   energy?: number | Partial<OfficialEnergySettings>;
+  /** Optional furniture; remapped onto the temporary task-room id for occlusion. */
+  furniture?: import("./types").OfficialFurniture[] | null;
   /** Optional solver hook (tests / client). Defaults to packages/solver calculate. */
   runSolver?: (opts: ReturnType<typeof roomToCalcOptions>) => CalcResults | Promise<CalcResults>;
 }
@@ -138,7 +140,7 @@ export function taskAreaResultFromCalc(
 export async function calculateRoomTaskAreas(
   input: CalculateTaskAreasInput
 ): Promise<TaskAreaResult[]> {
-  const { room, taskAreas, instances, photometry, wattsById, energy } = input;
+  const { room, taskAreas, instances, photometry, wattsById, energy, furniture } = input;
   if (!taskAreas.length) return [];
   const runSolver = input.runSolver ?? ((opts) => calculate(opts));
   const roomInstances = instances.filter((i) => i.roomId === room.id);
@@ -152,7 +154,10 @@ export async function calculateRoomTaskAreas(
       ...inst,
       roomId: taskRoom.id,
     }));
-    const opts = roomToCalcOptions(taskRoom, mapped, photometry, wattsById ?? {}, energy);
+    const furnitureMapped = (Array.isArray(furniture) ? furniture : [])
+      .filter((f) => f.roomId === room.id)
+      .map((f) => ({ ...f, roomId: taskRoom.id }));
+    const opts = roomToCalcOptions(taskRoom, mapped, photometry, wattsById ?? {}, energy, furnitureMapped);
     if (!opts.luminaires.length) continue;
     let calc = await Promise.resolve(runSolver(opts));
     calc = clipResultsToTaskPolygon(taskRoom, calc);
@@ -178,6 +183,7 @@ export async function calculateSceneRoomTaskAreas(
     photometry,
     wattsById,
     energy,
+    furniture: scene.furniture ?? [],
     runSolver,
   });
 }

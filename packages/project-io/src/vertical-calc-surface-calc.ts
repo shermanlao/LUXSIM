@@ -7,6 +7,7 @@
  * results. A surface that coincides with a wall is still calculated separately.
  */
 import { totalDirectIlluminance } from "../../solver/src/direct";
+import { officialFurnitureSolverContribution } from "./official-furniture";
 import { clampGridSpacingM } from "../../solver/src/grid-spacing";
 import type { LuminaireInstance } from "../../solver/src/types";
 import type { PhotometricData } from "../../photometry/src/types";
@@ -106,6 +107,8 @@ export interface CalculateVerticalCalcSurfacesInput {
   workplaneDirectMean?: number;
   /** Precomputed enclosure (door-coupled). When set, replaces the single-room solve. */
   calcRadiosity?: RoomCalcSurfaceRadiosity | null;
+  /** Optional furniture occluders in world metres. */
+  occluders?: import("../../solver/src/types").DirectOccluder[] | null;
 }
 
 /**
@@ -197,7 +200,7 @@ export function calculateRoomVerticalCalcSurfaces(
     for (const s of samples) {
       const i = us.indexOf(s.u);
       const j = vs.indexOf(s.v);
-      const e = totalDirectIlluminance(s.point, s.normal, luminaires);
+      const e = totalDirectIlluminance(s.point, s.normal, luminaires, input.occluders);
       direct[j * nu + i] = e;
     }
     const lux = direct.slice();
@@ -264,6 +267,7 @@ export function calculateSceneRoomVerticalCalcSurfaces(
   workplaneDirectMean?: number,
   calcRadiosity?: RoomCalcSurfaceRadiosity | null
 ): VerticalCalcSurfaceResult[] {
+  const { occluders } = officialFurnitureSolverContribution(scene.furniture ?? [], room.id, 0, 0);
   return calculateRoomVerticalCalcSurfaces({
     room,
     surfaces: officialVerticalCalcSurfacesForRoom(scene, room.id),
@@ -272,6 +276,7 @@ export function calculateSceneRoomVerticalCalcSurfaces(
     wattsById,
     energy,
     workplaneDirectMean,
+    occluders,
     ...(calcRadiosity !== undefined ? { calcRadiosity } : {}),
   });
 }

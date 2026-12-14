@@ -22,6 +22,7 @@ import {
   officialDaylightIncluded,
   officialResolveDaylightDependencyForRoom,
   roomToCalcOptions,
+  officialFurnitureSolverContribution,
   solveDoorCoupledRadiosityByRoom,
   worldLuminairesForRoom,
   type FixtureInstance,
@@ -386,13 +387,17 @@ export async function runClientCalcForRooms(
       electric = calc;
       const calcRadiosity = calcRadiosityFor(room);
       try {
-        nextWalls[room.id] = calculateRoomWalls({
-          room,
-          instances: inst,
-          photometry,
-          wattsById: watts,
-          ...(calcRadiosity !== undefined ? { calcRadiosity } : {}),
-        });
+        {
+          const { occluders } = officialFurnitureSolverContribution(scene.furniture ?? [], room.id, 0, 0);
+          nextWalls[room.id] = calculateRoomWalls({
+            room,
+            instances: inst,
+            photometry,
+            wattsById: watts,
+            occluders,
+            ...(calcRadiosity !== undefined ? { calcRadiosity } : {}),
+          });
+        }
       } catch {
         delete nextWalls[room.id];
       }
@@ -454,11 +459,13 @@ export async function runClientCalcForRooms(
         delete nextTiltedCalcSurfaces[room.id];
       }
       try {
+        const { occluders: ceilingOccluders } = officialFurnitureSolverContribution(scene.furniture ?? [], room.id, 0, 0);
         const ceiling = calculateRoomCeiling({
           room,
           instances: inst,
           photometry,
           wattsById: watts,
+          occluders: ceilingOccluders,
           ...(calcRadiosity !== undefined ? { calcRadiosity } : {}),
         });
         if (ceiling) nextCeilings[room.id] = ceiling;

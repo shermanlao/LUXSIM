@@ -332,6 +332,8 @@ export interface CalculateWallsInput {
   workplaneDirectMean?: number;
   /** Precomputed enclosure (door-coupled). When set, replaces the single-room solve. */
   calcRadiosity?: RoomCalcSurfaceRadiosity | null;
+  /** Optional furniture occluders in world metres (same frame as wall sample points). */
+  occluders?: import("../../solver/src/types").DirectOccluder[] | null;
 }
 
 /**
@@ -378,7 +380,7 @@ export function calculateRoomWalls(input: CalculateWallsInput): WallSurfaceResul
     for (const s of samples) {
       const i = us.indexOf(s.u);
       const j = vs.indexOf(s.v);
-      const e = totalDirectIlluminance(s.point, s.normal, luminaires);
+      const e = totalDirectIlluminance(s.point, s.normal, luminaires, input.occluders);
       direct[j * nu + i] = e;
     }
     const lux = direct.slice();
@@ -437,7 +439,8 @@ export function calculateRoomWalls(input: CalculateWallsInput): WallSurfaceResul
 export function estimateWorkplaneDirectMean(
   room: RoomV2,
   luminaires: LuminaireInstance[],
-  spacing: number
+  spacing: number,
+  occluders?: import("../../solver/src/types").DirectOccluder[] | null
 ): number {
   const inset = wallZoneM(room);
   const z = Math.min(room.workplaneHeightM, room.heightM - 0.05);
@@ -462,7 +465,7 @@ export function estimateWorkplaneDirectMean(
   for (const y of ys) {
     for (const x of xs) {
       if (!pointInPolygon({ x, y }, room.polygon)) continue;
-      sum += totalDirectIlluminance({ x, y, z }, up, luminaires);
+      sum += totalDirectIlluminance({ x, y, z }, up, luminaires, occluders);
       n += 1;
     }
   }
