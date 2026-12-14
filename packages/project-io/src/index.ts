@@ -28,6 +28,7 @@ export type {
   OfficialSkylight,
   OfficialTaskArea,
   OfficialOutdoorArea,
+  OfficialRoad,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
   OfficialTiltedCalcSurface,
@@ -38,6 +39,7 @@ export type {
   WallSurfaceGrid,
   TaskAreaResult,
   OutdoorAreaResult,
+  RoadResult,
   CalcSurfaceResult,
   VerticalCalcSurfaceResult,
   TiltedCalcSurfaceResult,
@@ -1371,6 +1373,58 @@ export {
   calculateStoreyOutdoorAreas,
   calculateSceneStoreyOutdoorAreas,
 } from "./outdoor-area-calc";
+
+export {
+  ROAD_MIN_LENGTH_M,
+  ROAD_MIN_WIDTH_M,
+  ROAD_MAX_WIDTH_M,
+  ROAD_DEFAULT_WIDTH_M,
+  ROAD_DEFAULT_LANE_COUNT,
+  ROAD_DEFAULT_HEIGHT_M,
+  ROAD_DEFAULT_GRID_SPACING_M,
+  ROAD_DEFAULT_MAINTENANCE_FACTOR,
+  ROAD_MIN_AREA_M2,
+  ROAD_ADDED_STATUS,
+  ROAD_RENAMED_STATUS,
+  ROAD_DELETED_STATUS,
+  ROAD_WIDTH_SET_STATUS,
+  ROAD_REFUSE_NO_STOREY_STATUS,
+  ROAD_REFUSE_LENGTH_STATUS,
+  ROAD_REFUSE_WIDTH_STATUS,
+  ROAD_REFUSE_AREA_STATUS,
+  ROAD_REFUSE_MISSING_STATUS,
+  ROAD_REFUSE_EMPTY_NAME_STATUS,
+  ROAD_DRAW_HINT_STATUS,
+  officialRoadsOf,
+  officialRoadsForStorey,
+  officialDefaultRoadName,
+  officialNextRoadName,
+  officialRoadCentreLengthM,
+  officialRoadCarriagewayPolygon,
+  officialClampRoadWidthM,
+  officialClampRoadLaneCount,
+  officialValidateRoad,
+  officialNormalizeRoads,
+  officialAddRoad,
+  officialRenameRoad,
+  officialSetRoadWidth,
+  officialDeleteRoad,
+} from "./official-roads";
+export type {
+  OfficialRoadRefuseReason,
+  OfficialAddRoadResult,
+  OfficialUpdateRoadResult,
+} from "./official-roads";
+
+export {
+  roadAsCalcRoom,
+  clipResultsToRoadPolygon,
+  roadResultFromCalc,
+  roadStoreyInstances,
+  calculateStoreyRoads,
+  calculateSceneStoreyRoads,
+} from "./road-calc";
+export type { CalculateRoadsInput } from "./road-calc";
 export type { CalculateOutdoorAreasInput } from "./outdoor-area-calc";
 
 

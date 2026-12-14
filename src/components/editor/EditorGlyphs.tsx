@@ -158,6 +158,26 @@ export function IconDrawOutdoorArea({ className = "w-4 h-4" }: { className?: str
   );
 }
 
+export function IconDrawRoad({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M6 3 L9 21 M18 3 L15 21 M12 5 L12 8 M12 11 L12 14 M12 17 L12 20"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+      <path
+        d="M4 4 L8 4 M16 4 L20 4 M5 20 L9 20 M15 20 L19 20"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        opacity="0.7"
+      />
+    </svg>
+  );
+}
+
 export function IconDrawTaskArea({ className = "w-4 h-4" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>

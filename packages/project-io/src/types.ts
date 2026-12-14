@@ -333,6 +333,32 @@ export interface OfficialOutdoorArea {
 }
 
 /**
+ * Official user-drawn straight road on a storey (centre line + carriageway width).
+ * Not a room and not a free outdoor polygon. Width/heights are metres; editor types mm.
+ * This slice stores geometry for later road luminance attachment.
+ */
+export interface OfficialRoad {
+  id: string;
+  storeyId: string;
+  /** Default "Road N / 道路 N"; user may rename. */
+  name: string;
+  /** Centre-line start in plan metres. */
+  centreStart: Vec2;
+  /** Centre-line end in plan metres. */
+  centreEnd: Vec2;
+  /** Carriageway width in metres (default 7). */
+  widthM: number;
+  /** Stored lane count (default 2). Not used for illuminance in this slice. */
+  laneCount?: number;
+  /** Horizontal calculation plane height in metres (default 0 = ground). */
+  heightM?: number;
+  /** Grid spacing in metres (default 1). */
+  gridSpacingM?: number;
+  /** Overall maintenance factor for maintained illuminance (0.5–1). Default 0.8. */
+  maintenanceFactor?: number;
+}
+
+/**
  * Official user-drawn horizontal calculation surface at a chosen height
  * (simple polygon, no holes). Distinct from task areas (workplane-only) and
  * from the automatic full-room ceiling grid. Height is metres; editor types mm.
@@ -708,6 +734,11 @@ export interface ProjectSceneV2 {
    */
   outdoorAreas?: OfficialOutdoorArea[];
   /**
+   * Official user-drawn straight roads on a storey.
+   * Omitted on older projects (treated as none). Not rooms / not outdoor free polygons.
+   */
+  roads?: OfficialRoad[];
+  /**
    * Official user-drawn horizontal calculation surfaces at a chosen height.
    * Omitted on older projects (treated as none). Distinct from task areas.
    */
@@ -742,7 +773,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawOutdoorArea" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
@@ -908,6 +939,38 @@ export interface OutdoorAreaResult {
   maintenanceFactor: number;
 }
 
+/** Horizontal road carriageway calculation result (direct only). */
+export interface RoadResult {
+  id: string;
+  storeyId: string;
+  roadId: string;
+  name: string;
+  /** Carriageway rectangle polygon in world XY. */
+  polygon: Vec2[];
+  centreStart: Vec2;
+  centreEnd: Vec2;
+  widthM: number;
+  heightM: number;
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    /** Row-major lux; samples outside the carriageway are 0 and excluded from summary. */
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+  maintenanceFactor: number;
+}
+
 /** Horizontal user-drawn calculation surface result at a chosen height. */
 export interface CalcSurfaceResult {
   id: string;
@@ -1038,6 +1101,8 @@ export interface ResultsV2 {
   taskAreasByRoomId?: Record<string, TaskAreaResult[]>;
   /** Outdoor-area calculation results keyed by storeyId. Absent on older projects. */
   outdoorAreasByStoreyId?: Record<string, OutdoorAreaResult[]>;
+  /** Road carriageway calculation results keyed by storeyId. Absent on older projects. */
+  roadsByStoreyId?: Record<string, RoadResult[]>;
   /** User-drawn calculation-surface results keyed by roomId. Absent on older projects. */
   calcSurfacesByRoomId?: Record<string, CalcSurfaceResult[]>;
   /** User-drawn vertical calculation-surface results keyed by roomId. Absent on older projects. */

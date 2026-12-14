@@ -6,6 +6,8 @@ import {
   calculateSceneRoomTaskAreas,
   calculateSceneStoreyOutdoorAreas,
   officialOutdoorAreasOf,
+  calculateSceneStoreyRoads,
+  officialRoadsOf,
   calculateSceneRoomCalcSurfaces,
   calculateSceneRoomVerticalCalcSurfaces,
   calculateSceneRoomTiltedCalcSurfaces,
@@ -126,9 +128,12 @@ export function clearResultsForRooms(
     }
     next.combinedByRoomId = nextCombined;
   }
-  // Outdoor areas are storey-scoped; room clears leave them until storey/all discard or recalc.
+  // Outdoor areas / roads are storey-scoped; room clears leave them until storey/all discard or recalc.
   if (results.outdoorAreasByStoreyId) {
     next.outdoorAreasByStoreyId = { ...results.outdoorAreasByStoreyId };
+  }
+  if (results.roadsByStoreyId) {
+    next.roadsByStoreyId = { ...results.roadsByStoreyId };
   }
   return next;
 }
@@ -152,6 +157,28 @@ export function clearAllOutdoorResults(results: ResultsV2): ResultsV2 {
   if (!results.outdoorAreasByStoreyId) return results;
   const next: ResultsV2 = { ...results };
   delete next.outdoorAreasByStoreyId;
+  return next;
+}
+
+export function clearRoadResultsForStoreys(
+  results: ResultsV2,
+  storeyIds: string[]
+): ResultsV2 {
+  if (!storeyIds.length || !results.roadsByStoreyId) return results;
+  const nextRoads = { ...results.roadsByStoreyId };
+  for (const id of storeyIds) {
+    delete nextRoads[id];
+  }
+  const next: ResultsV2 = { ...results };
+  if (Object.keys(nextRoads).length) next.roadsByStoreyId = nextRoads;
+  else delete next.roadsByStoreyId;
+  return next;
+}
+
+export function clearAllRoadResults(results: ResultsV2): ResultsV2 {
+  if (!results.roadsByStoreyId) return results;
+  const next: ResultsV2 = { ...results };
+  delete next.roadsByStoreyId;
   return next;
 }
 
@@ -227,6 +254,7 @@ export async function runClientCalcForRooms(
   const nextWalls = { ...(results.wallsByRoomId ?? {}) };
   const nextTaskAreas = { ...(results.taskAreasByRoomId ?? {}) };
   const nextOutdoorAreas = { ...(results.outdoorAreasByStoreyId ?? {}) };
+  const nextRoads = { ...(results.roadsByStoreyId ?? {}) };
   const nextCalcSurfaces = { ...(results.calcSurfacesByRoomId ?? {}) };
   const nextVerticalCalcSurfaces = { ...(results.verticalCalcSurfacesByRoomId ?? {}) };
   const nextTiltedCalcSurfaces = { ...(results.tiltedCalcSurfacesByRoomId ?? {}) };
@@ -476,12 +504,36 @@ export async function runClientCalcForRooms(
     }
   }
 
+  // Roads on touched storeys: direct carriageway illuminance; does not change indoor/outdoor results.
+  for (const storeyId of storeyIds) {
+    const roads = officialRoadsOf(scene).filter((r) => r.storeyId === storeyId);
+    if (!roads.length) {
+      delete nextRoads[storeyId];
+      continue;
+    }
+    try {
+      const roadResults = await calculateSceneStoreyRoads(
+        scene,
+        storeyId,
+        scene.instances,
+        photometry,
+        watts,
+        runSolver
+      );
+      if (roadResults.length) nextRoads[storeyId] = roadResults;
+      else delete nextRoads[storeyId];
+    } catch {
+      delete nextRoads[storeyId];
+    }
+  }
+
   return {
     version: 2,
     byRoomId: nextByRoom,
     wallsByRoomId: nextWalls,
     ...(Object.keys(nextTaskAreas).length ? { taskAreasByRoomId: nextTaskAreas } : {}),
     ...(Object.keys(nextOutdoorAreas).length ? { outdoorAreasByStoreyId: nextOutdoorAreas } : {}),
+    ...(Object.keys(nextRoads).length ? { roadsByStoreyId: nextRoads } : {}),
     ...(Object.keys(nextCalcSurfaces).length ? { calcSurfacesByRoomId: nextCalcSurfaces } : {}),
     ...(Object.keys(nextVerticalCalcSurfaces).length
       ? { verticalCalcSurfacesByRoomId: nextVerticalCalcSurfaces }

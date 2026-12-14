@@ -3,9 +3,12 @@ import type { PhotometricData } from "@luxsim/photometry";
 import {
   DAYLIGHT_NO_WINDOWS_STATUS,
   calculateSceneStoreyOutdoorAreas,
+  calculateSceneStoreyRoads,
   officialDaylightIncluded,
   officialOutdoorAreasOf,
+  officialRoadsOf,
   outdoorAreaStoreyInstances,
+  roadStoreyInstances,
   projectHasOfficialDaylightSources,
 } from "@luxsim/project-io";
 import {
@@ -23,6 +26,7 @@ import {
 } from "@/lib/post-place-calc";
 import {
   clearOutdoorResultsForStoreys,
+  clearRoadResultsForStoreys,
   type WriteInstancesCalcDeps,
 } from "@/lib/write-instances";
 import { runSolverClient } from "@/lib/run-solver";
@@ -187,6 +191,95 @@ async function runOutdoorAreasForStoreys(
   return { results: next, calculated, missingLuminaireIds: [...missing] };
 }
 
+function roadStoreyIdsForScope(
+  scene: ProjectSceneV2,
+  scope: CalcScope,
+  viewQuery?: CalcViewQuery | null
+): string[] {
+  const roads = officialRoadsOf(scene);
+  if (!roads.length) return [];
+  if (scope === "all") {
+    return [...new Set(roads.map((r) => r.storeyId))];
+  }
+  if (scope === "storey" || scope === "room" || scope === "view") {
+    return roads.some((r) => r.storeyId === scene.ui.activeStoreyId)
+      ? [scene.ui.activeStoreyId]
+      : [];
+  }
+  return [];
+}
+
+async function runRoadsForStoreys(
+  scene: ProjectSceneV2,
+  results: ResultsV2,
+  storeyIds: string[],
+  deps: WriteInstancesCalcDeps
+): Promise<{ results: ResultsV2; calculated: boolean; missingLuminaireIds: string[] }> {
+  if (!storeyIds.length) {
+    return { results, calculated: false, missingLuminaireIds: [] };
+  }
+  const runSolver = deps.runSolver ?? runSolverClient;
+  let next = clearRoadResultsForStoreys(results, storeyIds);
+  const roadMap = { ...(next.roadsByStoreyId ?? {}) };
+  const missing = new Set<string>();
+  let calculated = false;
+
+  for (const storeyId of storeyIds) {
+    const roads = officialRoadsOf(scene).filter((r) => r.storeyId === storeyId);
+    if (!roads.length) {
+      delete roadMap[storeyId];
+      continue;
+    }
+    const instances = roadStoreyInstances(scene.instances, storeyId);
+    if (!instances.length) {
+      delete roadMap[storeyId];
+      continue;
+    }
+    const watts: Record<string, number | null | undefined> = {};
+    const photo: Record<string, PhotometricData> = {};
+    for (const inst of instances) {
+      const p = await deps.ensurePhotometry(inst.luminaireId);
+      if (!p) missing.add(inst.luminaireId);
+      else {
+        photo[inst.luminaireId] = p;
+        watts[inst.luminaireId] = deps.getWatts(inst.luminaireId);
+      }
+    }
+    if (!Object.keys(photo).length) {
+      delete roadMap[storeyId];
+      continue;
+    }
+    try {
+      const roadResults = await calculateSceneStoreyRoads(
+        scene,
+        storeyId,
+        instances,
+        photo,
+        watts,
+        runSolver
+      );
+      if (roadResults.length) {
+        roadMap[storeyId] = roadResults;
+        calculated = true;
+      } else {
+        delete roadMap[storeyId];
+      }
+    } catch {
+      delete roadMap[storeyId];
+    }
+  }
+
+  next = {
+    ...next,
+    ...(Object.keys(roadMap).length ? { roadsByStoreyId: roadMap } : {}),
+  };
+  if (!Object.keys(roadMap).length && next.roadsByStoreyId) {
+    const { roadsByStoreyId: _drop, ...rest } = next;
+    next = rest as ResultsV2;
+  }
+  return { results: next, calculated, missingLuminaireIds: [...missing] };
+}
+
 
 /**
  * Official Calc room / Calc storey / Calc all / Calc current view path. Calc storey,
@@ -198,7 +291,7 @@ async function runOutdoorAreasForStoreys(
  * `scene.ui.activeStoreyId`; Calc current view only plans rooms that intersect the
  * supplied view query. Existing results outside the planned set are kept.
  
- * Outdoor areas on touched storeys are calculated with direct illuminance only.
+ * Outdoor areas and roads on touched storeys are calculated with direct illuminance only.
  */
 export async function runOfficialClientCalc(
   scene: ProjectSceneV2,
@@ -219,35 +312,52 @@ export async function runOfficialClientCalc(
 
   if (!plan.ok) {
     const outdoorStoreyIds = outdoorStoreyIdsForScope(scene, scope, options?.viewQuery);
+    const roadStoreyIds = roadStoreyIdsForScope(scene, scope, options?.viewQuery);
+    let nextResults = results;
+    const missingIds: string[] = [];
+    let calculatedOutdoor = false;
+    let calculatedRoad = false;
     if (outdoorStoreyIds.length && scope !== "room") {
-      const outdoor = await runOutdoorAreasForStoreys(scene, results, outdoorStoreyIds, deps);
-      if (outdoor.calculated) {
-        return {
-          ok: true,
-          started: true,
-          status: "Outdoor areas calculated. / 已計算室外區域。",
-          results: outdoor.results,
-          calculatedRoomIds: [],
-          skippedEmpty,
-          skippedMissing: [],
-          missingLuminaireIds: outdoor.missingLuminaireIds,
-        };
-      }
-      if (outdoor.missingLuminaireIds.length) {
-        return {
-          ok: false,
-          started: true,
-          status: formatMissingPhotometryStatus(
-            outdoor.missingLuminaireIds,
-            options?.luminaireNames
-          ),
-          results,
-          calculatedRoomIds: [],
-          skippedEmpty,
-          skippedMissing: [],
-          missingLuminaireIds: outdoor.missingLuminaireIds,
-        };
-      }
+      const outdoor = await runOutdoorAreasForStoreys(scene, nextResults, outdoorStoreyIds, deps);
+      nextResults = outdoor.results;
+      calculatedOutdoor = outdoor.calculated;
+      missingIds.push(...outdoor.missingLuminaireIds);
+    }
+    if (roadStoreyIds.length && scope !== "room") {
+      const roads = await runRoadsForStoreys(scene, nextResults, roadStoreyIds, deps);
+      nextResults = roads.results;
+      calculatedRoad = roads.calculated;
+      missingIds.push(...roads.missingLuminaireIds);
+    }
+    if (calculatedOutdoor || calculatedRoad) {
+      const status =
+        calculatedOutdoor && calculatedRoad
+          ? "Outdoor areas and roads calculated. / 已計算室外區域與道路。"
+          : calculatedRoad
+            ? "Roads calculated. / 已計算道路。"
+            : "Outdoor areas calculated. / 已計算室外區域。";
+      return {
+        ok: true,
+        started: true,
+        status,
+        results: nextResults,
+        calculatedRoomIds: [],
+        skippedEmpty,
+        skippedMissing: [],
+        missingLuminaireIds: [...new Set(missingIds)],
+      };
+    }
+    if (missingIds.length) {
+      return {
+        ok: false,
+        started: true,
+        status: formatMissingPhotometryStatus(missingIds, options?.luminaireNames),
+        results,
+        calculatedRoomIds: [],
+        skippedEmpty,
+        skippedMissing: [],
+        missingLuminaireIds: [...new Set(missingIds)],
+      };
     }
     return {
       ok: false,
@@ -310,7 +420,8 @@ export async function runOfficialClientCalc(
 
   let nextResults = calc.results;
   const outdoorStoreyIds = outdoorStoreyIdsForScope(scene, scope, options?.viewQuery);
-  // Room path already refreshes outdoor for storeys of calculated rooms; cover outdoor-only storeys too.
+  const roadStoreyIds = roadStoreyIdsForScope(scene, scope, options?.viewQuery);
+  // Room path already refreshes outdoor/roads for storeys of calculated rooms; cover outdoor/road-only storeys too.
   const roomStoreyIds = new Set(
     scene.rooms.filter((r) => readyRoomIds.includes(r.id)).map((r) => r.storeyId)
   );
@@ -318,6 +429,11 @@ export async function runOfficialClientCalc(
   if (extraOutdoor.length) {
     const outdoor = await runOutdoorAreasForStoreys(scene, nextResults, extraOutdoor, deps);
     nextResults = outdoor.results;
+  }
+  const extraRoads = roadStoreyIds.filter((id) => !roomStoreyIds.has(id));
+  if (extraRoads.length) {
+    const roads = await runRoadsForStoreys(scene, nextResults, extraRoads, deps);
+    nextResults = roads.results;
   }
 
   return {

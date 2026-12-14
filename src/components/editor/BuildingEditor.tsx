@@ -160,6 +160,16 @@ import {
   officialRenameOutdoorArea,
   officialDeleteOutdoorArea,
   OUTDOOR_AREA_REFUSE_NO_STOREY_STATUS,
+  officialRoadsOf,
+  officialRoadsForStorey,
+  officialAddRoad,
+  officialRenameRoad,
+  officialSetRoadWidth,
+  officialDeleteRoad,
+  ROAD_DEFAULT_WIDTH_M,
+  ROAD_DEFAULT_LANE_COUNT,
+  ROAD_DRAW_HINT_STATUS,
+  ROAD_REFUSE_NO_STOREY_STATUS,
   officialCalcSurfacesOf,
   officialCalcSurfacesForRoom,
   officialAddCalcSurface,
@@ -248,6 +258,7 @@ import {
   UNCALIBRATED_DRAW_ROOM_STATUS,
   legacyScaleToMetersPerPixel,
   mToMm,
+  mmToM,
   parseLengthToM,
   OFFICIAL_FALSE_COLOR_SCALE,
   normalizeFalseColorMapping,
@@ -375,6 +386,7 @@ import {
 } from "@/lib/room-props-format";
 import {
   clearAllOutdoorResults,
+  clearAllRoadResults,
   clearResultsForRooms,
   writeFixtureInstances,
   type WriteInstancesCalcDeps,
@@ -574,6 +586,7 @@ import {
   IconAddSkylight,
   IconDrawTaskArea,
   IconDrawOutdoorArea,
+  IconDrawRoad,
   IconDrawCalcSurface,
   IconDrawVerticalCalcSurface,
   IconDrawTiltedCalcSurface,
@@ -720,6 +733,8 @@ export function BuildingEditor({
   const [selectedDoorId, setSelectedDoorId] = useState<string | null>(null);
   const [selectedTaskAreaId, setSelectedTaskAreaId] = useState<string | null>(null);
   const [selectedOutdoorAreaId, setSelectedOutdoorAreaId] = useState<string | null>(null);
+  const [selectedRoadId, setSelectedRoadId] = useState<string | null>(null);
+  const [roadWidthMm, setRoadWidthMm] = useState(() => String(Math.round(mToMm(ROAD_DEFAULT_WIDTH_M))));
   const [selectedCalcSurfaceId, setSelectedCalcSurfaceId] = useState<string | null>(null);
   const [calcSurfaceHeightMm, setCalcSurfaceHeightMm] = useState("750");
   const [selectedVerticalCalcSurfaceId, setSelectedVerticalCalcSurfaceId] = useState<string | null>(null);
@@ -897,8 +912,13 @@ export function BuildingEditor({
   const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
   const selectedOutdoorArea =
     officialOutdoorAreasOf(scene).find((a) => a.id === selectedOutdoorAreaId) ?? null;
+  const selectedRoad =
+    officialRoadsOf(scene).find((r) => r.id === selectedRoadId) ?? null;
   const activeStoreyOutdoorAreas = activeStorey
     ? officialOutdoorAreasForStorey(scene, activeStorey.id)
+    : [];
+  const activeStoreyRoads = activeStorey
+    ? officialRoadsForStorey(scene, activeStorey.id)
     : [];
   const energySettings = officialEnergyOf(scene);
   const hoursSplit = officialOperatingHoursSplit(energySettings);
@@ -1637,6 +1657,13 @@ export function BuildingEditor({
         );
       }
     }
+    if (tool === "drawRoad") {
+      if (!scene.ui.activeStoreyId) {
+        setStatus(ROAD_REFUSE_NO_STOREY_STATUS);
+      } else {
+        setStatus(ROAD_DRAW_HINT_STATUS);
+      }
+    }
     if (tool === "drawCalcSurface") {
       if (!scene.ui.activeRoomId) {
         setStatus(CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
@@ -2078,6 +2105,93 @@ export function BuildingEditor({
       return result.ok ? result.scene : s;
     });
     if (selectedOutdoorAreaId === outdoorAreaId) setSelectedOutdoorAreaId(null);
+  }
+
+  function drawRoadCentreLine(start: Vec2, end: Vec2) {
+    if (readOnly) return;
+    const storeyId = scene.ui.activeStoreyId;
+    if (!storeyId) {
+      setStatus(ROAD_REFUSE_NO_STOREY_STATUS);
+      return;
+    }
+    const parsed = Number(roadWidthMm);
+    const widthM = Number.isFinite(parsed) ? mmToM(parsed) : ROAD_DEFAULT_WIDTH_M;
+    const id = nid("road");
+    const preview = officialAddRoad(scene, {
+      id,
+      storeyId,
+      centreStart: start,
+      centreEnd: end,
+      widthM,
+      laneCount: ROAD_DEFAULT_LANE_COUNT,
+    });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddRoad(s, {
+        id,
+        storeyId,
+        centreStart: start,
+        centreEnd: end,
+        widthM,
+        laneCount: ROAD_DEFAULT_LANE_COUNT,
+      });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedRoadId(id);
+    setSelectedOutdoorAreaId(null);
+    setSelectedTaskAreaId(null);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedRoad(name: string) {
+    if (readOnly || !selectedRoadId) return;
+    const preview = officialRenameRoad(scene, selectedRoadId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameRoad(s, selectedRoadId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "road-name" }
+    );
+  }
+
+  function setSelectedRoadWidthFromMm(raw: string) {
+    setRoadWidthMm(raw);
+    if (readOnly || !selectedRoadId) return;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    const widthM = mmToM(parsed);
+    const preview = officialSetRoadWidth(scene, selectedRoadId, widthM);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialSetRoadWidth(s, selectedRoadId, widthM);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "road-width" }
+    );
+  }
+
+  function deleteRoadById(roadId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteRoad(scene, roadId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteRoad(s, roadId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedRoadId === roadId) setSelectedRoadId(null);
   }
 
 function drawCalcSurfacePolygon(points: Vec2[]) {
@@ -3559,7 +3673,10 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     }
     recordUndoFromLatest();
     let next = clearResultsForRooms(resultsNow, plan.roomIds);
-    if (scope === "all") next = clearAllOutdoorResults(next);
+    if (scope === "all") {
+      next = clearAllOutdoorResults(next);
+      next = clearAllRoadResults(next);
+    }
     setResults(next);
     setStatus(formatDiscardResultsDoneStatus(scope));
   }
@@ -5236,6 +5353,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     const tool = scene.ui.tool;
     if (tool === "drawTaskArea") setCalcPropsOpen("taskAreas");
     if (tool === "drawOutdoorArea") setCalcPropsOpen("outdoorAreas");
+    if (tool === "drawRoad") setCalcPropsOpen("roads");
     else if (tool === "drawCalcSurface") setCalcPropsOpen("calcSurfaces");
     else if (tool === "drawVerticalCalcSurface") setCalcPropsOpen("vertical");
     else if (tool === "drawTiltedCalcSurface") setCalcPropsOpen("tilted");
@@ -5300,6 +5418,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   const showRightFixtureLibrary = workflow === "light";
   const showRightIsolines = workflow === "calculation";
   const showRightOutdoor = workflow === "calculation";
+  const showRightRoad = workflow === "calculation";
   const { showLeftRail, showLeftBuilding, showLeftDocumentation, showRightRail } =
     editorWorkflowRailPlacement({
       workflow,
@@ -5312,7 +5431,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
         showRightFixtureProps ||
         showRightFixtureLibrary ||
         showRightIsolines ||
-        showRightOutdoor,
+        showRightOutdoor ||
+        showRightRoad,
     });
   const showFixturesTable = workflow === "light" && !mobileReview;
   const showResultsStrip = workflow === "calculation" || mobileReview;
@@ -5766,6 +5886,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             setSelectedTaskAreaId(id);
             if (id) {
               setSelectedOutdoorAreaId(null);
+              setSelectedRoadId(null);
               setSelectedWindowId(null);
               setSelectedDoorId(null);
               setSelectedSkylightId(null);
@@ -5780,6 +5901,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onSelectOutdoorArea={(id) => {
             setSelectedOutdoorAreaId(id);
             if (id) {
+              setSelectedRoadId(null);
               setSelectedTaskAreaId(null);
               setSelectedCalcSurfaceId(null);
               setSelectedVerticalCalcSurfaceId(null);
@@ -5792,11 +5914,32 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onDeleteOutdoorArea={deleteOutdoorAreaById}
           onCancelDrawOutdoorArea={() => selectEditorTool("select")}
           onDrawOutdoorAreaPolygon={drawOutdoorAreaPolygon}
+          selectedRoadId={selectedRoadId}
+          onSelectRoad={(id) => {
+            setSelectedRoadId(id);
+            if (id) {
+              const road = officialRoadsOf(scene).find((r) => r.id === id);
+              if (road) setRoadWidthMm(String(Math.round(mToMm(road.widthM))));
+              setSelectedOutdoorAreaId(null);
+              setSelectedTaskAreaId(null);
+              setSelectedCalcSurfaceId(null);
+              setSelectedVerticalCalcSurfaceId(null);
+              setSelectedTiltedCalcSurfaceId(null);
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+            }
+          }}
+          onDeleteRoad={deleteRoadById}
+          onCancelDrawRoad={() => selectEditorTool("select")}
+          onDrawRoadCentreLine={drawRoadCentreLine}
           onSelectCalcSurface={(id) => {
             setSelectedCalcSurfaceId(id);
             setSelectedVerticalCalcSurfaceId(null);
             setSelectedTiltedCalcSurfaceId(null);
             if (id) {
+              setSelectedOutdoorAreaId(null);
+              setSelectedRoadId(null);
               setSelectedWindowId(null);
               setSelectedDoorId(null);
               setSelectedSkylightId(null);
@@ -5814,6 +5957,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             setSelectedCalcSurfaceId(null);
             setSelectedTiltedCalcSurfaceId(null);
             setSelectedTaskAreaId(null);
+            setSelectedOutdoorAreaId(null);
+            setSelectedRoadId(null);
             setSelectedWindowId(null);
             setSelectedDoorId(null);
             setSelectedSkylightId(null);
@@ -5834,6 +5979,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             setSelectedCalcSurfaceId(null);
             setSelectedVerticalCalcSurfaceId(null);
             setSelectedTaskAreaId(null);
+            setSelectedOutdoorAreaId(null);
+            setSelectedRoadId(null);
             setSelectedWindowId(null);
             setSelectedDoorId(null);
             setSelectedSkylightId(null);
@@ -7114,6 +7261,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                           className={`btn w-full !text-xs justify-start ${selected ? "btn-accent" : "btn-secondary"}`}
                           onClick={() => {
                             setSelectedOutdoorAreaId(area.id);
+                            setSelectedRoadId(null);
                             setSelectedTaskAreaId(null);
                             setSelectedCalcSurfaceId(null);
                             setSelectedVerticalCalcSurfaceId(null);
@@ -7150,6 +7298,107 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               </div>
             </details>
           )}
+
+          {showRightRoad && (
+            <details
+              className="cad-props-card space-y-2"
+              data-roads-panel=""
+              open={calcPropsOpen === "roads" || !!selectedRoadId || scene.ui.tool === "drawRoad"}
+              onToggle={(e) => {
+                if (e.target !== e.currentTarget) return;
+                const nextOpen = (e.target as HTMLDetailsElement).open;
+                setCalcPropsOpen((prev) => {
+                  if (nextOpen) return "roads";
+                  return prev === "roads" ? null : prev;
+                });
+              }}
+            >
+              <summary className="cursor-pointer text-xs font-semibold">{tx("Road / 道路")}</summary>
+              <div className="space-y-2 pt-1">
+                {!readOnly && (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-help-key="tool.drawRoad"
+                        className={`btn w-full !text-xs justify-start ${scene.ui.tool === "drawRoad" ? "btn-accent" : "btn-secondary"}`}
+                        onClick={() => selectEditorTool("drawRoad")}
+                      >
+                        <IconDrawRoad className="w-4 h-4 shrink-0 opacity-90" />
+                        {tx("Draw road / 畫道路")}
+                      </button>
+                      <HelpTip helpKey="tool.drawRoad" />
+                    </div>
+                    <label className="label">{tx("Carriageway width (mm) / 車道寬度（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      value={roadWidthMm}
+                      onChange={(e) => {
+                        setRoadWidthMm(e.target.value);
+                        if (selectedRoadId) setSelectedRoadWidthFromMm(e.target.value);
+                      }}
+                      onBlur={endCoalesce}
+                    />
+                  </>
+                )}
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Roads are not rooms. Click centre-line start and end on Top. Direct horizontal illuminance on the carriageway only. / 道路不是房間。於俯視圖點選中心線起點與終點。只計車道直接水平照度。"
+                  )}
+                </p>
+                {activeStoreyRoads.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="label mb-0">{tx("Roads / 道路")}</p>
+                    {activeStoreyRoads.map((road) => {
+                      const selected = road.id === selectedRoadId;
+                      return (
+                        <button
+                          key={road.id}
+                          type="button"
+                          className={`btn w-full !text-xs justify-start ${selected ? "btn-accent" : "btn-secondary"}`}
+                          onClick={() => {
+                            setSelectedRoadId(road.id);
+                            setRoadWidthMm(String(Math.round(mToMm(road.widthM))));
+                            setSelectedOutdoorAreaId(null);
+                            setSelectedTaskAreaId(null);
+                            setSelectedCalcSurfaceId(null);
+                            setSelectedVerticalCalcSurfaceId(null);
+                            setSelectedTiltedCalcSurfaceId(null);
+                          }}
+                        >
+                          {road.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {selectedRoad && selectedRoad.storeyId === activeStorey?.id && (
+                  <div className="space-y-1">
+                    <label className="label">{tx("Road name / 道路名稱")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      value={selectedRoad.name}
+                      onChange={(e) => renameSelectedRoad(e.target.value)}
+                      onBlur={endCoalesce}
+                    />
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteRoadById(selectedRoad.id)}
+                      >
+                        {tx("Delete road / 刪除道路")}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </details>
+          )}
+
           {(showRightConstructionRoom || showRightWindow || showRightDoor || showRightSkylight || showRightCalculationRoom || showRightFixtureProps) && (
             <p className="cad-section-title">{tx("Properties / 屬性")}</p>
           )}
@@ -10004,6 +10253,12 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             : null
         }
         selectedOutdoorAreaId={selectedOutdoorAreaId}
+        roadResults={
+          activeStorey
+            ? results.roadsByStoreyId?.[activeStorey.id] ?? null
+            : null
+        }
+        selectedRoadId={selectedRoadId}
         verticalCalcSurfaceResults={
           stripRoomForDisplay
             ? results.verticalCalcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
@@ -10063,6 +10318,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                               ? "Click corners to draw a task area. Close on the start. Esc cancels. / 點選角點畫作業區。閉合起點。Esc 取消。"
                               : scene.ui.tool === "drawOutdoorArea"
                                 ? "Click corners to draw an outdoor area. Close on the start. Esc cancels. / 點選角點畫室外區域。閉合起點。Esc 取消。"
+                                : scene.ui.tool === "drawRoad"
+                                  ? ROAD_DRAW_HINT_STATUS
                               : scene.ui.tool === "drawCalcSurface"
                                 ? "Click corners to draw a calculation surface. Close on the start. Esc cancels. / 點選角點畫計算面。閉合起點。Esc 取消。"
                                 : scene.ui.tool === "drawVerticalCalcSurface"

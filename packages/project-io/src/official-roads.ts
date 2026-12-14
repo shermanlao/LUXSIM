@@ -1,0 +1,325 @@
+/**
+ * Official user-drawn straight roads on a storey.
+ * Defined by centre-line start/end and carriageway width (metres).
+ * Not a room and not a free outdoor polygon — stored separately for later luminance.
+ * This slice: direct horizontal illuminance on the carriageway rectangle only.
+ */
+import type { OfficialRoad, ProjectSceneV2, Vec2 } from "./types";
+
+export const ROAD_MIN_LENGTH_M = 0.1;
+export const ROAD_MIN_WIDTH_M = 0.5;
+export const ROAD_MAX_WIDTH_M = 50;
+export const ROAD_DEFAULT_WIDTH_M = 7;
+export const ROAD_DEFAULT_LANE_COUNT = 2;
+export const ROAD_DEFAULT_HEIGHT_M = 0;
+export const ROAD_DEFAULT_GRID_SPACING_M = 1;
+export const ROAD_DEFAULT_MAINTENANCE_FACTOR = 0.8;
+export const ROAD_MIN_AREA_M2 = 0.01;
+
+export const ROAD_ADDED_STATUS = "Road added. / 已加入道路。";
+export const ROAD_RENAMED_STATUS = "Road renamed. / 已重新命名道路。";
+export const ROAD_DELETED_STATUS = "Road deleted. / 已刪除道路。";
+export const ROAD_WIDTH_SET_STATUS = "Road width updated. / 已更新道路寬度。";
+
+export const ROAD_REFUSE_NO_STOREY_STATUS =
+  "Select a storey before drawing a road. / 請先選取樓層再畫道路。";
+export const ROAD_REFUSE_LENGTH_STATUS =
+  "Road refused: centre line must be at least 0.1 m. / 道路被拒絕：中心線須至少 0.1 米。";
+export const ROAD_REFUSE_WIDTH_STATUS =
+  "Road refused: carriageway width must be 0.5–50 m. / 道路被拒絕：車道寬度須為 0.5–50 米。";
+export const ROAD_REFUSE_AREA_STATUS =
+  "Road refused: the carriageway would be below 0.01 m². / 道路被拒絕：車道面積會低於 0.01 m²。";
+export const ROAD_REFUSE_MISSING_STATUS =
+  "Road refused: the storey or road is missing. / 道路被拒絕：樓層或道路不存在。";
+export const ROAD_REFUSE_EMPTY_NAME_STATUS =
+  "Road refused: enter a name. / 道路被拒絕：請輸入名稱。";
+export const ROAD_DRAW_HINT_STATUS =
+  "Click the start and end of the road centre line on the Top plan. Esc cancels. / 在俯視圖點選道路中心線起點與終點。Esc 取消。";
+
+export type OfficialRoadRefuseReason =
+  | "no-storey"
+  | "length"
+  | "width"
+  | "area"
+  | "missing"
+  | "empty-name";
+
+export function officialRoadsOf(scene: ProjectSceneV2): OfficialRoad[] {
+  return Array.isArray(scene.roads) ? scene.roads : [];
+}
+
+export function officialRoadsForStorey(scene: ProjectSceneV2, storeyId: string): OfficialRoad[] {
+  return officialRoadsOf(scene).filter((r) => r.storeyId === storeyId);
+}
+
+export function officialDefaultRoadName(index1Based: number): string {
+  const n = Math.max(1, Math.floor(index1Based));
+  return `Road ${n} / 道路 ${n}`;
+}
+
+export function officialNextRoadName(scene: ProjectSceneV2, storeyId: string): string {
+  const existing = officialRoadsForStorey(scene, storeyId);
+  let n = existing.length + 1;
+  const used = new Set(existing.map((r) => r.name));
+  while (used.has(officialDefaultRoadName(n))) n += 1;
+  return officialDefaultRoadName(n);
+}
+
+export function officialRoadCentreLengthM(road: Pick<OfficialRoad, "centreStart" | "centreEnd">): number {
+  const dx = road.centreEnd.x - road.centreStart.x;
+  const dy = road.centreEnd.y - road.centreStart.y;
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * Carriageway rectangle from centre line + width (metres), as a simple polygon.
+ * Corners ordered around the boundary for Top display and calc clipping.
+ */
+export function officialRoadCarriagewayPolygon(road: Pick<OfficialRoad, "centreStart" | "centreEnd" | "widthM">): Vec2[] {
+  const dx = road.centreEnd.x - road.centreStart.x;
+  const dy = road.centreEnd.y - road.centreStart.y;
+  const len = Math.hypot(dx, dy);
+  if (!(len > 1e-9) || !(road.widthM > 0)) return [];
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+  const half = road.widthM / 2;
+  const a = road.centreStart;
+  const b = road.centreEnd;
+  return [
+    { x: a.x + nx * half, y: a.y + ny * half },
+    { x: b.x + nx * half, y: b.y + ny * half },
+    { x: b.x - nx * half, y: b.y - ny * half },
+    { x: a.x - nx * half, y: a.y - ny * half },
+  ];
+}
+
+function refuseStatus(reason: OfficialRoadRefuseReason): string {
+  switch (reason) {
+    case "no-storey":
+      return ROAD_REFUSE_NO_STOREY_STATUS;
+    case "length":
+      return ROAD_REFUSE_LENGTH_STATUS;
+    case "width":
+      return ROAD_REFUSE_WIDTH_STATUS;
+    case "area":
+      return ROAD_REFUSE_AREA_STATUS;
+    case "empty-name":
+      return ROAD_REFUSE_EMPTY_NAME_STATUS;
+    default:
+      return ROAD_REFUSE_MISSING_STATUS;
+  }
+}
+
+export function officialClampRoadWidthM(widthM: number | undefined | null): number {
+  if (widthM == null || !Number.isFinite(widthM)) return ROAD_DEFAULT_WIDTH_M;
+  return Math.min(ROAD_MAX_WIDTH_M, Math.max(ROAD_MIN_WIDTH_M, widthM));
+}
+
+export function officialClampRoadLaneCount(n: number | undefined | null): number {
+  if (n == null || !Number.isFinite(n)) return ROAD_DEFAULT_LANE_COUNT;
+  return Math.min(8, Math.max(1, Math.round(n)));
+}
+
+export function officialValidateRoad(
+  scene: ProjectSceneV2,
+  road: OfficialRoad
+): OfficialRoadRefuseReason | null {
+  if (!road.id || !road.storeyId) return "missing";
+  if (!road.name || !road.name.trim()) return "empty-name";
+  if (!scene.storeys.some((s) => s.id === road.storeyId)) return "missing";
+  if (
+    !road.centreStart ||
+    !road.centreEnd ||
+    !Number.isFinite(road.centreStart.x) ||
+    !Number.isFinite(road.centreStart.y) ||
+    !Number.isFinite(road.centreEnd.x) ||
+    !Number.isFinite(road.centreEnd.y)
+  ) {
+    return "missing";
+  }
+  const length = officialRoadCentreLengthM(road);
+  if (length < ROAD_MIN_LENGTH_M) return "length";
+  if (
+    !Number.isFinite(road.widthM) ||
+    road.widthM < ROAD_MIN_WIDTH_M ||
+    road.widthM > ROAD_MAX_WIDTH_M
+  ) {
+    return "width";
+  }
+  const area = length * road.widthM;
+  if (area < ROAD_MIN_AREA_M2) return "area";
+  return null;
+}
+
+export function officialNormalizeRoads(
+  raw: OfficialRoad[] | undefined,
+  scene: ProjectSceneV2
+): OfficialRoad[] {
+  if (!Array.isArray(raw) || !raw.length) return [];
+  const out: OfficialRoad[] = [];
+  const seen = new Set<string>();
+  for (const row of raw) {
+    if (!row || typeof row !== "object") continue;
+    if (!row.id || seen.has(row.id)) continue;
+    const centreStart =
+      row.centreStart && Number.isFinite(row.centreStart.x) && Number.isFinite(row.centreStart.y)
+        ? { x: row.centreStart.x, y: row.centreStart.y }
+        : null;
+    const centreEnd =
+      row.centreEnd && Number.isFinite(row.centreEnd.x) && Number.isFinite(row.centreEnd.y)
+        ? { x: row.centreEnd.x, y: row.centreEnd.y }
+        : null;
+    if (!centreStart || !centreEnd) continue;
+    const road: OfficialRoad = {
+      id: row.id,
+      storeyId: row.storeyId,
+      name:
+        typeof row.name === "string" && row.name.trim()
+          ? row.name.trim()
+          : officialDefaultRoadName(out.length + 1),
+      centreStart,
+      centreEnd,
+      widthM: officialClampRoadWidthM(row.widthM),
+      laneCount: officialClampRoadLaneCount(row.laneCount),
+      heightM:
+        typeof row.heightM === "number" && Number.isFinite(row.heightM) && row.heightM >= 0
+          ? row.heightM
+          : ROAD_DEFAULT_HEIGHT_M,
+      gridSpacingM:
+        typeof row.gridSpacingM === "number" &&
+        Number.isFinite(row.gridSpacingM) &&
+        row.gridSpacingM > 0
+          ? row.gridSpacingM
+          : ROAD_DEFAULT_GRID_SPACING_M,
+      maintenanceFactor:
+        typeof row.maintenanceFactor === "number" && Number.isFinite(row.maintenanceFactor)
+          ? Math.min(1, Math.max(0.5, row.maintenanceFactor))
+          : ROAD_DEFAULT_MAINTENANCE_FACTOR,
+    };
+    if (officialValidateRoad(scene, road) != null) continue;
+    seen.add(road.id);
+    out.push(road);
+  }
+  return out;
+}
+
+export type OfficialAddRoadResult =
+  | { ok: true; scene: ProjectSceneV2; road: OfficialRoad; status: string }
+  | { ok: false; scene: ProjectSceneV2; reason: OfficialRoadRefuseReason; status: string };
+
+export function officialAddRoad(
+  scene: ProjectSceneV2,
+  input: {
+    id: string;
+    storeyId: string;
+    centreStart: Vec2;
+    centreEnd: Vec2;
+    widthM?: number;
+    laneCount?: number;
+    name?: string;
+  }
+): OfficialAddRoadResult {
+  if (!scene.storeys.some((s) => s.id === input.storeyId)) {
+    return { ok: false, scene, reason: "no-storey", status: ROAD_REFUSE_NO_STOREY_STATUS };
+  }
+  const road: OfficialRoad = {
+    id: input.id,
+    storeyId: input.storeyId,
+    name: input.name?.trim() || officialNextRoadName(scene, input.storeyId),
+    centreStart: { x: input.centreStart.x, y: input.centreStart.y },
+    centreEnd: { x: input.centreEnd.x, y: input.centreEnd.y },
+    widthM: officialClampRoadWidthM(input.widthM ?? ROAD_DEFAULT_WIDTH_M),
+    laneCount: officialClampRoadLaneCount(input.laneCount ?? ROAD_DEFAULT_LANE_COUNT),
+    heightM: ROAD_DEFAULT_HEIGHT_M,
+    gridSpacingM: ROAD_DEFAULT_GRID_SPACING_M,
+    maintenanceFactor: ROAD_DEFAULT_MAINTENANCE_FACTOR,
+  };
+  // If caller passed an out-of-range width before clamp check validation on raw
+  if (
+    input.widthM != null &&
+    Number.isFinite(input.widthM) &&
+    (input.widthM < ROAD_MIN_WIDTH_M || input.widthM > ROAD_MAX_WIDTH_M)
+  ) {
+    return { ok: false, scene, reason: "width", status: ROAD_REFUSE_WIDTH_STATUS };
+  }
+  const reason = officialValidateRoad(scene, road);
+  if (reason) return { ok: false, scene, reason, status: refuseStatus(reason) };
+  return {
+    ok: true,
+    scene: {
+      ...scene,
+      roads: [...officialRoadsOf(scene), road],
+      ui: { ...scene.ui, tool: "select" },
+    },
+    road,
+    status: ROAD_ADDED_STATUS,
+  };
+}
+
+export type OfficialUpdateRoadResult =
+  | { ok: true; scene: ProjectSceneV2; road: OfficialRoad; status: string }
+  | { ok: false; scene: ProjectSceneV2; reason: OfficialRoadRefuseReason; status: string };
+
+export function officialRenameRoad(
+  scene: ProjectSceneV2,
+  roadId: string,
+  name: string
+): OfficialUpdateRoadResult {
+  const existing = officialRoadsOf(scene);
+  const idx = existing.findIndex((r) => r.id === roadId);
+  if (idx < 0) {
+    return { ok: false, scene, reason: "missing", status: ROAD_REFUSE_MISSING_STATUS };
+  }
+  const trimmed = name.trim();
+  if (!trimmed) {
+    return { ok: false, scene, reason: "empty-name", status: ROAD_REFUSE_EMPTY_NAME_STATUS };
+  }
+  const next = { ...existing[idx]!, name: trimmed };
+  const reason = officialValidateRoad(scene, next);
+  if (reason) return { ok: false, scene, reason, status: refuseStatus(reason) };
+  const roads = existing.slice();
+  roads[idx] = next;
+  return { ok: true, scene: { ...scene, roads }, road: next, status: ROAD_RENAMED_STATUS };
+}
+
+export function officialSetRoadWidth(
+  scene: ProjectSceneV2,
+  roadId: string,
+  widthM: number
+): OfficialUpdateRoadResult {
+  const existing = officialRoadsOf(scene);
+  const idx = existing.findIndex((r) => r.id === roadId);
+  if (idx < 0) {
+    return { ok: false, scene, reason: "missing", status: ROAD_REFUSE_MISSING_STATUS };
+  }
+  if (!Number.isFinite(widthM) || widthM < ROAD_MIN_WIDTH_M || widthM > ROAD_MAX_WIDTH_M) {
+    return { ok: false, scene, reason: "width", status: ROAD_REFUSE_WIDTH_STATUS };
+  }
+  const next = { ...existing[idx]!, widthM: officialClampRoadWidthM(widthM) };
+  const reason = officialValidateRoad(scene, next);
+  if (reason) return { ok: false, scene, reason, status: refuseStatus(reason) };
+  const roads = existing.slice();
+  roads[idx] = next;
+  return { ok: true, scene: { ...scene, roads }, road: next, status: ROAD_WIDTH_SET_STATUS };
+}
+
+export function officialDeleteRoad(
+  scene: ProjectSceneV2,
+  roadId: string
+): OfficialUpdateRoadResult {
+  const existing = officialRoadsOf(scene);
+  const idx = existing.findIndex((r) => r.id === roadId);
+  if (idx < 0) {
+    return { ok: false, scene, reason: "missing", status: ROAD_REFUSE_MISSING_STATUS };
+  }
+  const removed = existing[idx]!;
+  const roads = existing.filter((r) => r.id !== roadId);
+  return {
+    ok: true,
+    scene: { ...scene, roads: roads.length ? roads : undefined },
+    road: removed,
+    status: ROAD_DELETED_STATUS,
+  };
+}

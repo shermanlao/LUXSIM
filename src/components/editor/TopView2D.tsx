@@ -60,6 +60,8 @@ import {
   officialDoorPlanEnds,
   officialTaskAreasOf,
   officialOutdoorAreasOf,
+  officialRoadsOf,
+  officialRoadCarriagewayPolygon,
   buildIsoluxModel,
   officialCalcSurfacesOf,
   officialVerticalCalcSurfacesOf,
@@ -269,6 +271,11 @@ type Props = {
   onSelectOutdoorArea?: (id: string | null) => void;
   onDeleteOutdoorArea?: (outdoorAreaId: string) => void;
   onCancelDrawOutdoorArea?: () => void;
+  onDrawRoadCentreLine?: (start: Vec2, end: Vec2) => void;
+  selectedRoadId?: string | null;
+  onSelectRoad?: (id: string | null) => void;
+  onDeleteRoad?: (roadId: string) => void;
+  onCancelDrawRoad?: () => void;
   selectedCalcSurfaceId?: string | null;
   onSelectCalcSurface?: (id: string | null) => void;
   onDeleteCalcSurface?: (surfaceId: string) => void;
@@ -388,6 +395,11 @@ export function TopView2D({
   onSelectOutdoorArea,
   onDeleteOutdoorArea,
   onCancelDrawOutdoorArea,
+  onDrawRoadCentreLine,
+  selectedRoadId = null,
+  onSelectRoad,
+  onDeleteRoad,
+  onCancelDrawRoad,
   selectedCalcSurfaceId = null,
   onSelectCalcSurface,
   onDeleteCalcSurface,
@@ -448,6 +460,7 @@ export function TopView2D({
   const storeyDragClientOrigin = useRef<{ x: number; y: number } | null>(null);
   const storeyDragMoved = useRef(false);
   const calib = useRef<{ x: number; y: number } | null>(null);
+  const roadPick = useRef<{ x: number; y: number } | null>(null);
   const [resolvedSource, setResolvedSource] = useState<{
     width: number;
     height: number;
@@ -475,6 +488,7 @@ export function TopView2D({
   const drawingContour = scene.ui.tool === "drawStoreyContour";
   const drawingTaskArea = scene.ui.tool === "drawTaskArea";
   const drawingOutdoorArea = scene.ui.tool === "drawOutdoorArea";
+  const drawingRoad = scene.ui.tool === "drawRoad";
   const drawingCalcSurface = scene.ui.tool === "drawCalcSurface";
   const drawingVerticalCalcSurface = scene.ui.tool === "drawVerticalCalcSurface";
   const drawingTiltedCalcSurface = scene.ui.tool === "drawTiltedCalcSurface";
@@ -700,6 +714,11 @@ export function TopView2D({
   const storeyOutdoorAreas = useMemo(
     () => officialOutdoorAreasOf(scene).filter((a) => a.storeyId === storeyId),
     [scene.outdoorAreas, storeyId]
+  );
+
+  const storeyRoads = useMemo(
+    () => officialRoadsOf(scene).filter((r) => r.storeyId === storeyId),
+    [scene.roads, storeyId]
   );
   const storeyCalcSurfaces = useMemo(
     () => officialCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
@@ -1177,6 +1196,12 @@ export function TopView2D({
         onCancelDrawOutdoorArea?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "drawRoad") {
+        e.preventDefault();
+        roadPick.current = null;
+        onCancelDrawRoad?.();
+        return;
+      }
       if (e.key === "Escape" && scene.ui.tool === "drawCalcSurface") {
         e.preventDefault();
         onCancelDrawCalcSurface?.();
@@ -1225,6 +1250,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteOutdoorArea(selectedOutdoorAreaId);
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedRoadId &&
+        onDeleteRoad &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteRoad(selectedRoadId);
         return;
       }
       if (
@@ -1761,6 +1796,66 @@ export function TopView2D({
         });
       }
     }
+
+    // Road false colour: same official scale as rooms / outdoor.
+    const roadResults = results.roadsByStoreyId?.[storeyId] ?? [];
+    for (const rr of roadResults) {
+      const fakeRoom = {
+        id: rr.id,
+        storeyId: rr.storeyId,
+        name: rr.name,
+        polygon: rr.polygon.map((p) => ({ x: p.x, y: p.y })),
+        heightM: Math.max(3, rr.heightM + 1),
+        workplaneHeightM: rr.heightM,
+        reflectance: { floor: 0, ceiling: 0, walls: 0 },
+        calc: {
+          gridSpacing: rr.grid.spacing,
+          interreflection: false,
+          bounces: 0,
+          computeUgr: false,
+          maintenanceFactor: rr.maintenanceFactor,
+          en12464TemplateId: "",
+        },
+      };
+      const calc = {
+        grid: {
+          originX: rr.grid.originX,
+          originY: rr.grid.originY,
+          spacing: rr.grid.spacing,
+          nx: rr.grid.nx,
+          ny: rr.grid.ny,
+          z: rr.grid.z,
+          lux: rr.grid.lux,
+        },
+        summary: {
+          eave: rr.summary.eave,
+          emin: rr.summary.emin,
+          emax: rr.summary.emax,
+          uo: rr.summary.uo,
+          areaM2: rr.summary.areaM2,
+          totalWatts: 0,
+          lpd: null,
+          annualEnergyKwh: null,
+          leni: null,
+          ugr: null,
+        },
+      };
+      const model = buildIsoluxModel(fakeRoom as never, calc as never, {
+        mode: showFalseColor ? "falsecolor" : "isolines",
+        colorScale: falseColorScale,
+        includeContours: showIsolines,
+        includeValueLabels: showValueLabels,
+        targetLongSide: 800,
+      });
+      if (model) {
+        entries.push({
+          roomId: rr.id,
+          model,
+          clipPolygon: rr.polygon.map((p) => ({ x: p.x, y: p.y })),
+        });
+      }
+    }
+
     return officialPlanIsoluxPaintOrder(entries, scene.ui.activeRoomId);
     // Rebuild when any of the six applied scale numbers change, not only object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1775,6 +1870,7 @@ export function TopView2D({
     scene.ui.activeRoomId,
     storeyId,
     results?.outdoorAreasByStoreyId,
+    results?.roadsByStoreyId,
   ]);
 
   const roomFillLayers = useMemo(() => {
@@ -1966,6 +2062,14 @@ export function TopView2D({
             }
             return;
           }
+          if (scene.ui.tool === "drawRoad" && onDrawRoadCentreLine && !readOnly) {
+            if (!roadPick.current) roadPick.current = w;
+            else {
+              onDrawRoadCentreLine(roadPick.current, w);
+              roadPick.current = null;
+            }
+            return;
+          }
           if (drawing) {
             const raw = toWorld(e.clientX, e.clientY);
             const snapM = draftCloseSnapM(worldMetresPerCssPixel(toWorld, e.clientX, e.clientY));
@@ -2040,6 +2144,7 @@ export function TopView2D({
           const snapNeeded =
             drawing ||
             scene.ui.tool === "calibrate" ||
+            scene.ui.tool === "drawRoad" ||
             scene.ui.tool === "placeUgrObserver" ||
             scene.ui.tool === "addWindow" ||
             scene.ui.tool === "addDoor" ||
@@ -2567,6 +2672,55 @@ export function TopView2D({
                 onSelectSkylight?.(null);
               }}
             />
+          );
+        })}
+
+        {storeyRoads.map((road) => {
+          const selected = road.id === selectedRoadId;
+          const poly = officialRoadCarriagewayPolygon(road);
+          const pts = poly
+            .map((p) => {
+              const s = toScreen(p.x, p.y);
+              return `${s.x},${s.y}`;
+            })
+            .join(" ");
+          const a = toScreen(road.centreStart.x, road.centreStart.y);
+          const b = toScreen(road.centreEnd.x, road.centreEnd.y);
+          return (
+            <g key={`road-${road.id}`} data-road="">
+              <polygon
+                points={pts}
+                fill={selected ? "rgba(120,150,210,0.22)" : "rgba(80,110,170,0.12)"}
+                stroke={selected ? "#8eb0e8" : "#5a7ab0"}
+                strokeWidth={selected ? 2 : 1.25}
+                style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+                onMouseDown={(e) => {
+                  if (e.button !== 0 || readOnly) return;
+                  if (drawing || scene.ui.tool === "drawRoad") return;
+                  if (scene.ui.tool !== "select") return;
+                  e.stopPropagation();
+                  onSelectRoad?.(road.id);
+                  onSelectOutdoorArea?.(null);
+                  onSelectTaskArea?.(null);
+                  onSelectCalcSurface?.(null);
+                  onSelectVerticalCalcSurface?.(null);
+                  onSelect?.(null);
+                  onSelectWindow?.(null);
+                  onSelectDoor?.(null);
+                  onSelectSkylight?.(null);
+                }}
+              />
+              <line
+                x1={a.x}
+                y1={a.y}
+                x2={b.x}
+                y2={b.y}
+                stroke={selected ? "#c8d8f0" : "#8aa0c0"}
+                strokeWidth={1}
+                strokeDasharray="4 3"
+                pointerEvents="none"
+              />
+            </g>
           );
         })}
 

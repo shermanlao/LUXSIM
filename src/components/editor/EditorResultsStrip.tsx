@@ -56,7 +56,7 @@ import {
   type OfficialDaylightDependencyFactorScopeSummary,
 } from "@luxsim/project-io";
 import type { CalcResults, CombinedIlluminanceResults, DaylightResults } from "@luxsim/solver";
-import type { CalcSurfaceResult, CeilingSurfaceResult, OutdoorAreaResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
+import type { CalcSurfaceResult, CeilingSurfaceResult, OutdoorAreaResult, RoadResult, TaskAreaResult, TiltedCalcSurfaceResult, VerticalCalcSurfaceResult, WallSurfaceResult } from "@luxsim/project-io";
 import { useLocalizedText } from "@/components/AppLangProvider";
 
 /** Effective Fc for the results strip (constant illuminance control). */
@@ -131,6 +131,7 @@ type Props = {
   /** Task-area summaries for the active room (optional; workplane metrics stay). */
   taskAreaResults?: TaskAreaResult[] | null;
   outdoorAreaResults?: OutdoorAreaResult[] | null;
+  roadResults?: RoadResult[] | null;
   /** User-drawn calculation-surface summaries for the active room (optional). */
   calcSurfaceResults?: CalcSurfaceResult[] | null;
   verticalCalcSurfaceResults?: VerticalCalcSurfaceResult[] | null;
@@ -140,6 +141,7 @@ type Props = {
   /** Selected task area id — that area's figures are emphasised when present. */
   selectedTaskAreaId?: string | null;
   selectedOutdoorAreaId?: string | null;
+  selectedRoadId?: string | null;
   /** Selected calculation surface id — that surface's figures are emphasised when present. */
   selectedCalcSurfaceId?: string | null;
   selectedVerticalCalcSurfaceId?: string | null;
@@ -172,12 +174,14 @@ export function EditorResultsStrip({
   wallResults = null,
   taskAreaResults = null,
   outdoorAreaResults = null,
+  roadResults = null,
   calcSurfaceResults = null,
   verticalCalcSurfaceResults = null,
   tiltedCalcSurfaceResults = null,
   ceilingResult = null,
   selectedTaskAreaId = null,
   selectedOutdoorAreaId = null,
+  selectedRoadId = null,
   selectedCalcSurfaceId = null,
   selectedVerticalCalcSurfaceId = null,
   selectedTiltedCalcSurfaceId = null,
@@ -773,6 +777,19 @@ export function EditorResultsStrip({
             <Metric
               key={a.id}
               label={`${selected ? "★ " : ""}${tx("Outdoor area / 室外區域")} · ${a.name}`}
+              value={`${a.summary.eave.toFixed(0)} lx`}
+              sub={`Emin ${a.summary.emin.toFixed(0)} · Emax ${a.summary.emax.toFixed(0)} · Uo ${a.summary.uo.toFixed(2)} · Maint. ${(a.summary.eave * mf).toFixed(0)} lx`}
+            />
+          );
+        })}
+        {(roadResults ?? []).map((a) => {
+          const selected =
+            selectedRoadId != null && a.roadId === selectedRoadId;
+          const mf = a.maintenanceFactor ?? 0.8;
+          return (
+            <Metric
+              key={a.id}
+              label={`${selected ? "★ " : ""}${tx("Road / 道路")} · ${a.name}`}
               value={`${a.summary.eave.toFixed(0)} lx`}
               sub={`Emin ${a.summary.emin.toFixed(0)} · Emax ${a.summary.emax.toFixed(0)} · Uo ${a.summary.uo.toFixed(2)} · Maint. ${(a.summary.eave * mf).toFixed(0)} lx`}
             />
