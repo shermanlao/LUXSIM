@@ -341,12 +341,42 @@ export interface OfficialOutdoorArea {
  * Outdoor obtrusive-light observer (facade / neighbour check point).
  * Vertical illuminance; assist limit only — not certification.
  */
+/**
+ * Room lighting-control sensor for planning assist (occupancy / daylight).
+ * Design assist only — not EN 15193 / daylight-autonomy certification.
+ */
+export interface OfficialLightingSensor {
+  id: string;
+  roomId: string;
+  name: string;
+  position: Vec2;
+  /** Sensor height (m). Default 2.5. */
+  heightM: number;
+  /** occupancy | daylight */
+  kind: "occupancy" | "daylight";
+  /** Optional coverage radius (m) for Top assist circle. Default 3. */
+  coverageRadiusM?: number;
+}
+
 /** Named lighting scene with optional per-fixture dim (0–1). */
 export interface OfficialLightingScene {
   id: string;
   name: string;
   /** instanceId → dim factor. Omitted keys = 1 (full). */
   dimByInstanceId?: Record<string, number>;
+}
+
+/**
+ * Outdoor / hall sports playing area (plan polygon) for sports-lighting assist.
+ * Direct illuminance only — not a certified sports standard result.
+ */
+export interface OfficialSportsArea {
+  id: string;
+  storeyId: string;
+  name: string;
+  polygon: Vec2[];
+  /** Optional assist target Ēm (lx). Default 200. */
+  targetEmLx?: number;
 }
 
 export interface OfficialObtrusiveObserver {
@@ -773,6 +803,11 @@ export interface FixtureInstance {
    * Editor may show millimetre-style numeric input; value is degrees 0–90.
    */
   aimTiltDeg?: number;
+  /**
+   * Lighting-control role for sensor planning assist.
+   * Omitted = normal (unchanged). Design assist only.
+   */
+  controlRole?: "normal" | "daylightControlled" | "alwaysOn" | "alwaysOff";
 }
 
 /** RCP / schedule fixture code → org luminaire (exact/alias only; stored on project scene). */
@@ -855,10 +890,20 @@ export interface ProjectSceneV2 {
    */
   antiPanicAreas?: OfficialAntiPanicArea[];
   obtrusiveObservers?: OfficialObtrusiveObserver[];
+  /**
+   * Official sports playing areas on storeys.
+   * Omitted on older projects (treated as none).
+   */
+  sportsAreas?: OfficialSportsArea[];
   /** Named lighting scenes (dim factors). Omitted = none. */
   lightingScenes?: OfficialLightingScene[];
   /** Active lighting scene id, or null/omitted for full output. */
   activeLightingSceneId?: string | null;
+  /**
+   * Official lighting-control sensors inside rooms.
+   * Omitted on older projects (treated as none). Planning assist only.
+   */
+  lightingSensors?: OfficialLightingSensor[];
   /**
    * Official furniture / objects inside rooms (simple boxes).
    * Omitted on older projects (treated as none). Modelling/display only
@@ -900,7 +945,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "addFurniture" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawAntiPanicArea" | "placeObtrusiveObserver" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "addFurniture" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawAntiPanicArea" | "placeObtrusiveObserver" | "placeLightingSensor" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver" | "drawSportsArea";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */

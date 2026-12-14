@@ -603,6 +603,18 @@ On the **Calculation** tab the right rail has a **Lighting scenes** panel. Click
 
 On the **Light** tab, with a fixture selected and a scene selected/active, set **Scene dim (0–1)**. Omitted fixtures stay at 1 (full). **Calc room** / **Calc storey** / **Calc all** / **Calc current view** scale luminous intensity by each fixture’s dim in the **active** scene (direct and interreflected paths use `dimFactor`). Indoor, outdoor, road, and emergency calc paths pass the active scene’s dim map. Save and reopen keep scenes; older projects without them load unchanged. This slice is not sensor scheduling or automatic scene switching.
 
+## 感測規劃 / Sensor planning
+
+在 **Calculation** 分頁右側有 **Sensor planning / 感測規劃** 面板。選感測類型（佔用／日光）與高度（毫米），按 **Place lighting sensor**，於俯視圖**房間內**點一下放置。可重新命名或刪除。於 **Light** 分頁選取燈具後可設 **Control role**：一般、日光控制、常開、常關（本切片只作規劃標記，不改計算光強）。狀態列顯示該房感測與燈具角色輔助摘要。**設計輔助，非 EN 15193 晝光自主認證。** 專案儲存保留；舊專案無感測點時載入不變。
+
+On the **Calculation** tab the right rail has **Sensor planning**. Choose kind (occupancy / daylight) and height (mm), click **Place lighting sensor**, then click once **inside a room** on Top. Rename or delete in the panel. On the **Light** tab, a selected fixture has **Control role**: Normal, Daylight-controlled, Always on, Always off (planning mark only in this slice — does not change Calc intensity). The panel shows an assist summary for the active room. **Design assist only — not EN 15193 daylight-autonomy certification.** Save and reopen keep sensors; older projects without them load unchanged.
+
+## 運動照明 / Sports lighting
+
+在 **Calculation** 分頁右側有 **Sports lighting / 運動照明** 面板。按 **Draw sports area**，於俯視圖點選角點並閉合起點；Esc 取消。可設目標平均照度 Ēm（預設 200 lx）。**Calc storey**／**all**／**current view** 以該樓層燈具的**直接**水平照度計算場區網格（無圍護互反射），並相對目標 Ēm 顯示輔助通過／未達。**非認證運動場標準結果**（非 EN 12193／FIFA 等）。投光瞄準請用 Light 分頁 **Aim tilt from nadir**。專案儲存保留；舊專案無場區時載入不變。
+
+On the **Calculation** tab the right rail has **Sports lighting**. Click **Draw sports area**, then click corners on Top and close on the start; Esc cancels. Set target Ēm (default 200 lx). **Calc storey** / **all** / **current view** compute **direct** horizontal illuminance on the area grid from storey luminaires (no enclosure interreflection) and show an assist pass/fail vs the target. **Not a certified sports-standard result** (not EN 12193 / FIFA / etc.). For floodlight aiming use **Aim tilt from nadir** on the Light tab. Save and reopen keep sports areas; older projects without them load unchanged.
+
 ## 作業區 / Task areas
 
 在 **Calculation** 分頁選取房間後，可用 **Draw task area**（畫作業區）在俯視圖工作面上畫一或多個簡單多邊形作業區（無洞）。點選角點；輸入毫米長度鎖定下一點；Shift 正交；點回起點（或在閉合吸附內按 Enter）閉合；Esc 取消未完成點選且不退出全螢幕。多邊形須落在房間內（邊線視為在內）；自交、退化、空白或面積低於 0.01 m² 會被拒絕。預設名稱為「Task area N / 作業區 N」，可在計算屬性中選取、重新命名或刪除。作業區高度即該房官方工作面高度。其他高度的水平計算面見「計算面」；傾斜／任意平面計算面見「傾斜計算面」；自訂垂直計算面見「垂直計算面」。天花網格為房間自動計算面，見下節。

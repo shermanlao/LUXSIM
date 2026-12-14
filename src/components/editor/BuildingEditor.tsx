@@ -209,6 +209,26 @@ import {
   officialSetFixtureSceneDim,
   officialFixtureSceneDim,
   LIGHTING_SCENE_DEFAULT_DIM,
+  officialLightingSensorsOf,
+  officialLightingSensorsForRoom,
+  officialAddLightingSensor,
+  officialRenameLightingSensor,
+  officialDeleteLightingSensor,
+  officialSetLightingSensorKind,
+  officialFixtureControlRole,
+  officialSetFixtureControlRole,
+  officialRoomSensorAssistSummary,
+  LIGHTING_SENSOR_DRAW_HINT_STATUS,
+  LIGHTING_SENSOR_DEFAULT_HEIGHT_M,
+  officialSportsAreasOf,
+  officialSportsAreasForStorey,
+  officialAddSportsArea,
+  officialRenameSportsArea,
+  officialDeleteSportsArea,
+  officialSetSportsAreaTargetEm,
+  SPORTS_AREA_DRAW_HINT_STATUS,
+  SPORTS_AREA_DEFAULT_TARGET_EM,
+  calculateSceneStoreySportsAreas,
   officialFixtureEmergencyMode,
   officialClampEmergencyFluxFactor,
   officialClampAimTiltDeg,
@@ -794,6 +814,10 @@ export function BuildingEditor({
   const [selectedObtrusiveObserverId, setSelectedObtrusiveObserverId] = useState<string | null>(null);
   const [obtrusiveHeightMm, setObtrusiveHeightMm] = useState("1500");
   const [selectedLightingSceneId, setSelectedLightingSceneId] = useState<string | null>(null);
+  const [selectedLightingSensorId, setSelectedLightingSensorId] = useState<string | null>(null);
+  const [sensorKind, setSensorKind] = useState<"occupancy" | "daylight">("occupancy");
+  const [sensorHeightMm, setSensorHeightMm] = useState("2500");
+  const [selectedSportsAreaId, setSelectedSportsAreaId] = useState<string | null>(null);
   const [selectedCalcSurfaceId, setSelectedCalcSurfaceId] = useState<string | null>(null);
   const [calcSurfaceHeightMm, setCalcSurfaceHeightMm] = useState("750");
   const [selectedVerticalCalcSurfaceId, setSelectedVerticalCalcSurfaceId] = useState<string | null>(null);
@@ -1005,6 +1029,17 @@ export function BuildingEditor({
     activeLightingScene ??
     lightingScenes[0] ??
     null;
+  const lightingSensors = officialLightingSensorsOf(scene);
+  const selectedLightingSensor =
+    lightingSensors.find((s) => s.id === selectedLightingSensorId) ?? null;
+  const activeRoomSensors = scene.ui.activeRoomId
+    ? officialLightingSensorsForRoom(scene, scene.ui.activeRoomId)
+    : [];
+  const sportsAreas = officialSportsAreasOf(scene);
+  const activeStoreySportsAreas = activeStorey
+    ? officialSportsAreasForStorey(scene, activeStorey.id)
+    : [];
+  const selectedSportsArea = sportsAreas.find((a) => a.id === selectedSportsAreaId) ?? null;
   const energySettings = officialEnergyOf(scene);
   const hoursSplit = officialOperatingHoursSplit(energySettings);
   const parasiticInfo = officialParasiticEnergy(energySettings, 0);
@@ -1824,6 +1859,18 @@ export function BuildingEditor({
       } else {
         setStatus(OBTRUSIVE_DRAW_HINT_STATUS);
       }
+    }
+    if (tool === "placeLightingSensor") {
+      setStatus(LIGHTING_SENSOR_DRAW_HINT_STATUS);
+      setCalcPropsOpen("sensors");
+    }
+    if (tool === "drawSportsArea") {
+      if (!scene.ui.activeStoreyId) {
+        setStatus("Select a storey first. / 請先選取樓層。");
+      } else {
+        setStatus(SPORTS_AREA_DRAW_HINT_STATUS);
+      }
+      setCalcPropsOpen("sports");
     }
     if (tool === "drawRoad") {
       if (!scene.ui.activeStoreyId) {
@@ -2786,6 +2833,116 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       (s) =>
         officialSetFixtureSceneDim(s, selectedLightingScene.id, selected.instanceId, parsed).scene,
       { coalesce: "lighting-scene-dim" }
+    );
+  }
+
+  function placeLightingSensorAt(point: { x: number; y: number }) {
+    if (readOnly) return;
+    const room = findRoomAt(scene.rooms, scene.ui.activeStoreyId, point);
+    if (!room) {
+      setStatus(LIGHTING_SENSOR_DRAW_HINT_STATUS);
+      return;
+    }
+    const id = nid("lightsensor");
+    const heightM = (() => {
+      const mm = Number(String(sensorHeightMm).replace(",", "."));
+      return Number.isFinite(mm) ? mm / 1000 : LIGHTING_SENSOR_DEFAULT_HEIGHT_M;
+    })();
+    const preview = officialAddLightingSensor(scene, {
+      id,
+      roomId: room.id,
+      position: point,
+      heightM,
+      kind: sensorKind,
+    });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddLightingSensor(s, {
+        id,
+        roomId: room.id,
+        position: point,
+        heightM,
+        kind: sensorKind,
+      });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedLightingSensorId(id);
+    selectEditorTool("select");
+  }
+
+  function deleteLightingSensorById(sensorId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteLightingSensor(scene, sensorId);
+    setStatus(preview.status);
+    if (!preview.deleted) return;
+    patchScene((s) => officialDeleteLightingSensor(s, sensorId).scene);
+    if (selectedLightingSensorId === sensorId) setSelectedLightingSensorId(null);
+  }
+
+  function renameSelectedLightingSensor(name: string) {
+    if (readOnly || !selectedLightingSensorId) return;
+    const preview = officialRenameLightingSensor(scene, selectedLightingSensorId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => officialRenameLightingSensor(s, selectedLightingSensorId, name).scene,
+      { coalesce: "lighting-sensor-name" }
+    );
+  }
+
+  function setSelectedFixtureControlRole(
+    role: "normal" | "daylightControlled" | "alwaysOn" | "alwaysOff"
+  ) {
+    if (readOnly || !selected) return;
+    const preview = officialSetFixtureControlRole(scene, selected.instanceId, role);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene((s) => officialSetFixtureControlRole(s, selected.instanceId, role).scene);
+  }
+
+  function drawSportsAreaPolygon(points: Vec2[]) {
+    if (readOnly) return;
+    const storeyId = scene.ui.activeStoreyId;
+    if (!storeyId) {
+      setStatus(SPORTS_AREA_DRAW_HINT_STATUS);
+      return;
+    }
+    const id = nid("sports");
+    const preview = officialAddSportsArea(scene, { id, storeyId, polygon: points });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddSportsArea(s, { id, storeyId, polygon: points });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedSportsAreaId(id);
+    selectEditorTool("select");
+  }
+
+  function deleteSportsAreaById(areaId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteSportsArea(scene, areaId);
+    setStatus(preview.status);
+    if (!preview.deleted) return;
+    patchScene((s) => officialDeleteSportsArea(s, areaId).scene);
+    if (selectedSportsAreaId === areaId) setSelectedSportsAreaId(null);
+  }
+
+  function renameSelectedSportsArea(name: string) {
+    if (readOnly || !selectedSportsAreaId) return;
+    const preview = officialRenameSportsArea(scene, selectedSportsAreaId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => officialRenameSportsArea(s, selectedSportsAreaId, name).scene,
+      { coalesce: "sports-area-name" }
     );
   }
 
@@ -5988,6 +6145,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   const showRightRoad = workflow === "calculation";
   const showRightEmergency = workflow === "calculation";
   const showRightLightingScenes = workflow === "calculation";
+  const showRightSensors = workflow === "calculation";
+  const showRightSports = workflow === "calculation";
   const { showLeftRail, showLeftBuilding, showLeftDocumentation, showRightRail } =
     editorWorkflowRailPlacement({
       workflow,
@@ -6004,7 +6163,9 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
         showRightOutdoor ||
         showRightRoad ||
         showRightEmergency ||
-        showRightLightingScenes,
+        showRightLightingScenes ||
+        showRightSensors ||
+        showRightSports,
     });
   const showFixturesTable = workflow === "light" && !mobileReview;
   const showResultsStrip = workflow === "calculation" || mobileReview;
@@ -6634,6 +6795,14 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onSelectObtrusiveObserver={(id) => setSelectedObtrusiveObserverId(id)}
           onDeleteObtrusiveObserver={deleteObtrusiveObserverById}
           onCancelPlaceObtrusiveObserver={() => selectEditorTool("select")}
+          onPlaceLightingSensorAt={placeLightingSensorAt}
+          selectedLightingSensorId={selectedLightingSensorId}
+          onSelectLightingSensor={(id) => setSelectedLightingSensorId(id)}
+          lightingSensors={lightingSensors}
+          onDrawSportsAreaPolygon={drawSportsAreaPolygon}
+          selectedSportsAreaId={selectedSportsAreaId}
+          onSelectSportsArea={(id) => setSelectedSportsAreaId(id)}
+          sportsAreas={sportsAreas}
           onMoveUgrUserObserverTo={moveUgrUserObserverTo}
           onDeleteUgrUserObserver={deleteUgrUserObserverById}
           onCancelPlaceUgrUserObserver={() => selectEditorTool("select")}
@@ -8425,6 +8594,203 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                         "Select a fixture on the Light tab to set its dim for this scene. / 於 Light 分頁選取燈具，設定此情境的調光。"
                       )}
                     </p>
+                  </div>
+                )}
+              </div>
+            </details>
+          )}
+
+          {showRightSensors && (
+            <details
+              className="cad-props-card space-y-2"
+              data-lighting-sensors-panel=""
+              open={
+                calcPropsOpen === "sensors" ||
+                !!selectedLightingSensorId ||
+                scene.ui.tool === "placeLightingSensor"
+              }
+              onToggle={(e) => {
+                if (e.target !== e.currentTarget) return;
+                const nextOpen = (e.target as HTMLDetailsElement).open;
+                setCalcPropsOpen((prev) => {
+                  if (nextOpen) return "sensors";
+                  return prev === "sensors" ? null : prev;
+                });
+              }}
+            >
+              <summary className="cursor-pointer text-xs font-semibold">
+                {tx("Sensor planning / 感測規劃")}
+              </summary>
+              <div className="space-y-2 pt-1">
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Place occupancy or daylight sensors in a room. Mark fixtures as daylight-controlled, always on, or always off. Design assist only — not EN 15193 daylight-autonomy certification. / 於房間放置佔用或日光感測點；標示燈具為日光控制／常開／常關。僅設計輔助，非 EN 15193 晝光自主認證。"
+                  )}
+                </p>
+                {!readOnly && (
+                  <>
+                    <label className="label">{tx("Sensor kind / 感測類型")}</label>
+                    <OfficialMaybeSelect
+                      readOnly={readOnly}
+                      className="select"
+                      value={sensorKind}
+                      onChange={(e) =>
+                        setSensorKind(e.target.value === "daylight" ? "daylight" : "occupancy")
+                      }
+                    >
+                      <option value="occupancy">{tx("Occupancy / 佔用")}</option>
+                      <option value="daylight">{tx("Daylight / 日光")}</option>
+                    </OfficialMaybeSelect>
+                    <label className="label">{tx("Sensor height (mm) / 感測高度（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      value={sensorHeightMm}
+                      onChange={(e) => setSensorHeightMm(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className={`btn w-full !text-xs justify-start ${scene.ui.tool === "placeLightingSensor" ? "btn-accent" : "btn-secondary"}`}
+                      onClick={() => selectEditorTool("placeLightingSensor")}
+                    >
+                      {tx("Place lighting sensor / 放置照明感測點")}
+                    </button>
+                  </>
+                )}
+                {activeRoomSensors.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="label mb-0">{tx("Sensors in room / 房間內感測點")}</p>
+                    {activeRoomSensors.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`btn w-full !text-xs justify-start ${s.id === selectedLightingSensorId ? "btn-accent" : "btn-secondary"}`}
+                        onClick={() => setSelectedLightingSensorId(s.id)}
+                      >
+                        {s.name} ({s.kind === "daylight" ? tx("Daylight / 日光") : tx("Occupancy / 佔用")})
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {selectedLightingSensor && !readOnly && (
+                  <div className="space-y-2 border-t border-[var(--border)] pt-2">
+                    <label className="label">{tx("Sensor name / 感測點名稱")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      value={selectedLightingSensor.name}
+                      onChange={(e) => renameSelectedLightingSensor(e.target.value)}
+                      onBlur={endCoalesce}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary w-full !text-xs"
+                      onClick={() => deleteLightingSensorById(selectedLightingSensor.id)}
+                    >
+                      {tx("Delete lighting sensor / 刪除照明感測點")}
+                    </button>
+                  </div>
+                )}
+                {scene.ui.activeRoomId && (
+                  <p className="text-[10px] text-[var(--muted)]">
+                    {(() => {
+                      const a = officialRoomSensorAssistSummary(scene, scene.ui.activeRoomId!);
+                      return tx(
+                        `Assist: occupancy ${a.occupancy}, daylight ${a.daylight}; fixtures daylight ${a.fixturesDaylight}, always on ${a.fixturesAlwaysOn}, always off ${a.fixturesAlwaysOff}. / 輔助：佔用 ${a.occupancy}、日光 ${a.daylight}；燈具日光控制 ${a.fixturesDaylight}、常開 ${a.fixturesAlwaysOn}、常關 ${a.fixturesAlwaysOff}。`
+                      );
+                    })()}
+                  </p>
+                )}
+              </div>
+            </details>
+          )}
+
+          {showRightSports && (
+            <details
+              className="cad-props-card space-y-2"
+              data-sports-areas-panel=""
+              open={
+                calcPropsOpen === "sports" ||
+                !!selectedSportsAreaId ||
+                scene.ui.tool === "drawSportsArea"
+              }
+              onToggle={(e) => {
+                if (e.target !== e.currentTarget) return;
+                const nextOpen = (e.target as HTMLDetailsElement).open;
+                setCalcPropsOpen((prev) => {
+                  if (nextOpen) return "sports";
+                  return prev === "sports" ? null : prev;
+                });
+              }}
+            >
+              <summary className="cursor-pointer text-xs font-semibold">
+                {tx("Sports lighting / 運動照明")}
+              </summary>
+              <div className="space-y-2 pt-1">
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Draw a playing-area polygon. Calc reports direct horizontal Ēm with an assist vs target Ēm. Not a certified sports-standard result. Use Light-tab aim tilt for floodlights. / 畫比賽場區多邊形。計算報告直接水平平均照度並相對目標做輔助檢查。非認證運動場標準。投光用 Light 分頁瞄準傾角。"
+                  )}
+                </p>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className={`btn w-full !text-xs justify-start ${scene.ui.tool === "drawSportsArea" ? "btn-accent" : "btn-secondary"}`}
+                    onClick={() => selectEditorTool("drawSportsArea")}
+                  >
+                    {tx("Draw sports area / 畫運動場區")}
+                  </button>
+                )}
+                {activeStoreySportsAreas.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="label mb-0">{tx("Sports areas / 運動場區")}</p>
+                    {activeStoreySportsAreas.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        className={`btn w-full !text-xs justify-start ${a.id === selectedSportsAreaId ? "btn-accent" : "btn-secondary"}`}
+                        onClick={() => setSelectedSportsAreaId(a.id)}
+                      >
+                        {a.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {selectedSportsArea && selectedSportsArea.storeyId === activeStorey?.id && (
+                  <div className="space-y-2 border-t border-[var(--border)] pt-2">
+                    <label className="label">{tx("Sports area name / 運動場區名稱")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      value={selectedSportsArea.name}
+                      onChange={(e) => renameSelectedSportsArea(e.target.value)}
+                      onBlur={endCoalesce}
+                    />
+                    <label className="label">{tx("Target Ēm (lx) / 目標平均照度（lx）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      value={String(selectedSportsArea.targetEmLx ?? SPORTS_AREA_DEFAULT_TARGET_EM)}
+                      onChange={(e) => {
+                        const v = Number(String(e.target.value).replace(",", "."));
+                        if (!Number.isFinite(v)) return;
+                        patchScene((s) => officialSetSportsAreaTargetEm(s, selectedSportsArea.id, v).scene, {
+                          coalesce: "sports-target-em",
+                        });
+                      }}
+                      onBlur={endCoalesce}
+                    />
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteSportsAreaById(selectedSportsArea.id)}
+                      >
+                        {tx("Delete sports area / 刪除運動場區")}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -11013,6 +11379,27 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                     </p>
                   </>
                 )}
+                <label className="label mt-2">{tx("Control role / 控制角色")}</label>
+                <OfficialMaybeSelect
+                  readOnly={readOnly}
+                  className="select"
+                  value={officialFixtureControlRole(selected)}
+                  onChange={(e) =>
+                    setSelectedFixtureControlRole(
+                      e.target.value as "normal" | "daylightControlled" | "alwaysOn" | "alwaysOff"
+                    )
+                  }
+                >
+                  <option value="normal">{tx("Normal / 一般")}</option>
+                  <option value="daylightControlled">{tx("Daylight-controlled / 日光控制")}</option>
+                  <option value="alwaysOn">{tx("Always on / 常開")}</option>
+                  <option value="alwaysOff">{tx("Always off / 常關")}</option>
+                </OfficialMaybeSelect>
+                <p className="text-[10px] text-[var(--muted)] mt-1">
+                  {tx(
+                    "Sensor-planning mark only. Does not change Calc intensity in this slice. / 僅感測規劃標記。本切片不改變計算光強。"
+                  )}
+                </p>
                 <label className="label mt-2">{tx("Aim tilt from nadir (°) / 自天底瞄準傾角（°）")}</label>
                 <OfficialMaybeInput
                   readOnly={readOnly}
@@ -11457,6 +11844,10 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                                 ? "Click corners to draw an outdoor area. Close on the start. Esc cancels. / 點選角點畫室外區域。閉合起點。Esc 取消。"
                                 : scene.ui.tool === "placeObtrusiveObserver"
                                   ? OBTRUSIVE_DRAW_HINT_STATUS
+                                : scene.ui.tool === "placeLightingSensor"
+                                  ? LIGHTING_SENSOR_DRAW_HINT_STATUS
+                                : scene.ui.tool === "drawSportsArea"
+                                  ? SPORTS_AREA_DRAW_HINT_STATUS
                                 : scene.ui.tool === "drawRoad"
                                   ? ROAD_DRAW_HINT_STATUS
                                   : scene.ui.tool === "drawEscapeRoute"

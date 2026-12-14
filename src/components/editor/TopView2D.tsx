@@ -318,6 +318,14 @@ type Props = {
   onSelectUgrUserObserver?: (id: string | null) => void;
   onPlaceUgrUserObserverAt?: (point: Vec2) => void;
   onPlaceObtrusiveObserverAt?: (point: Vec2) => void;
+  onPlaceLightingSensorAt?: (point: Vec2) => void;
+  onDrawSportsAreaPolygon?: (points: Vec2[]) => void;
+  selectedLightingSensorId?: string | null;
+  onSelectLightingSensor?: (id: string | null) => void;
+  lightingSensors?: { id: string; roomId: string; position: Vec2; kind: string; coverageRadiusM?: number; name: string }[];
+  selectedSportsAreaId?: string | null;
+  onSelectSportsArea?: (id: string | null) => void;
+  sportsAreas?: { id: string; storeyId: string; polygon: Vec2[]; name: string }[];
   selectedObtrusiveObserverId?: string | null;
   onSelectObtrusiveObserver?: (id: string | null) => void;
   onDeleteObtrusiveObserver?: (id: string) => void;
@@ -464,6 +472,14 @@ export function TopView2D({
   onSelectUgrUserObserver,
   onPlaceUgrUserObserverAt,
   onPlaceObtrusiveObserverAt,
+  onPlaceLightingSensorAt,
+  onDrawSportsAreaPolygon,
+  selectedLightingSensorId = null,
+  onSelectLightingSensor,
+  lightingSensors = [],
+  selectedSportsAreaId = null,
+  onSelectSportsArea,
+  sportsAreas = [],
   selectedObtrusiveObserverId = null,
   onSelectObtrusiveObserver,
   onDeleteObtrusiveObserver,
@@ -545,6 +561,7 @@ export function TopView2D({
   const drawingRoad = scene.ui.tool === "drawRoad";
   const drawingEscapeRoute = scene.ui.tool === "drawEscapeRoute";
   const drawingAntiPanicArea = scene.ui.tool === "drawAntiPanicArea";
+  const drawingSportsArea = scene.ui.tool === "drawSportsArea";
   const drawingCalcSurface = scene.ui.tool === "drawCalcSurface";
   const drawingVerticalCalcSurface = scene.ui.tool === "drawVerticalCalcSurface";
   const drawingTiltedCalcSurface = scene.ui.tool === "drawTiltedCalcSurface";
@@ -557,7 +574,8 @@ export function TopView2D({
     drawingVerticalCalcSurface ||
     drawingTiltedCalcSurface ||
     drawingEscapeRoute ||
-    drawingAntiPanicArea;
+    drawingAntiPanicArea ||
+    drawingSportsArea;
   const activeStorey = scene.storeys.find((s) => s.id === storeyId);
   const storeyOutlines = useMemo(
     () => (activeStorey?.outline ? [activeStorey.outline] : []),
@@ -1110,6 +1128,7 @@ export function TopView2D({
     if (drawingContour && onDrawStoreyContour) onDrawStoreyContour(points);
     else if (drawingTaskArea && onDrawTaskAreaPolygon) onDrawTaskAreaPolygon(points);
     else if (drawingAntiPanicArea && onDrawAntiPanicAreaPolygon) onDrawAntiPanicAreaPolygon(points);
+    else if (drawingSportsArea && onDrawSportsAreaPolygon) onDrawSportsAreaPolygon(points);
     else if (drawingOutdoorArea && onDrawOutdoorAreaPolygon) onDrawOutdoorAreaPolygon(points);
     else if (drawingCalcSurface && onDrawCalcSurfacePolygon) onDrawCalcSurfacePolygon(points);
     else if (drawingTiltedCalcSurface && onDrawTiltedCalcSurfacePolygon) {
@@ -2260,6 +2279,10 @@ export function TopView2D({
             onPlaceObtrusiveObserverAt(w);
             return;
           }
+          if (scene.ui.tool === "placeLightingSensor" && onPlaceLightingSensorAt && !readOnly) {
+            onPlaceLightingSensorAt(w);
+            return;
+          }
           setActiveVertex(null);
           onSelect(null);
           onSelectUgrUserObserver?.(null);
@@ -2399,6 +2422,12 @@ export function TopView2D({
                   e.stopPropagation();
                   const snapped = snappedWorldAt(e.clientX, e.clientY);
                   onPlaceObtrusiveObserverAt({ x: snapped.x, y: snapped.y });
+                  return;
+                }
+                if (scene.ui.tool === "placeLightingSensor" && onPlaceLightingSensorAt && !readOnly) {
+                  e.stopPropagation();
+                  const snapped = snappedWorldAt(e.clientX, e.clientY);
+                  onPlaceLightingSensorAt({ x: snapped.x, y: snapped.y });
                   return;
                 }
                 if (drawing || scene.ui.tool === "calibrate") return;
@@ -3005,6 +3034,79 @@ export function TopView2D({
             </g>
           );
         })}
+
+        {lightingSensors
+          .filter((s) => rooms.some((r) => r.id === s.roomId))
+          .map((sensor) => {
+            const selected = sensor.id === selectedLightingSensorId;
+            const s = toScreen(sensor.position.x, sensor.position.y);
+            const coverM = sensor.coverageRadiusM ?? 3;
+            const coverPx = Math.abs(toScreen(sensor.position.x + coverM, sensor.position.y).x - s.x);
+            return (
+              <g
+                key={`lightsensor-${sensor.id}`}
+                data-lighting-sensor=""
+                style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+                onMouseDown={(e) => {
+                  if (e.button !== 0 || readOnly) return;
+                  if (drawing || scene.ui.tool === "placeLightingSensor") return;
+                  if (scene.ui.tool !== "select") return;
+                  e.stopPropagation();
+                  onSelectLightingSensor?.(sensor.id);
+                  onSelect?.(null);
+                }}
+              >
+                <circle
+                  cx={s.x}
+                  cy={s.y}
+                  r={coverPx}
+                  fill={sensor.kind === "daylight" ? "rgba(80,160,220,0.12)" : "rgba(120,200,100,0.12)"}
+                  stroke={sensor.kind === "daylight" ? "rgba(80,160,220,0.45)" : "rgba(120,200,100,0.45)"}
+                  strokeWidth={1}
+                  strokeDasharray="4 3"
+                />
+                <circle
+                  cx={s.x}
+                  cy={s.y}
+                  r={selected ? 6 : 4}
+                  fill={sensor.kind === "daylight" ? "rgba(70,150,210,0.9)" : "rgba(100,180,90,0.9)"}
+                  stroke={selected ? "#fff" : "#609050"}
+                  strokeWidth={1.5}
+                />
+              </g>
+            );
+          })}
+
+        {sportsAreas
+          .filter((a) => a.storeyId === storeyId)
+          .map((area) => {
+            const selected = area.id === selectedSportsAreaId;
+            const pts = area.polygon
+              .map((p) => {
+                const s = toScreen(p.x, p.y);
+                return `${s.x},${s.y}`;
+              })
+              .join(" ");
+            return (
+              <polygon
+                key={`sports-${area.id}`}
+                data-sports-area=""
+                points={pts}
+                fill={selected ? "rgba(200,80,160,0.18)" : "rgba(180,60,140,0.1)"}
+                stroke={selected ? "#e090c0" : "#c070a0"}
+                strokeWidth={selected ? 2 : 1.25}
+                style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+                onMouseDown={(e) => {
+                  if (e.button !== 0 || readOnly) return;
+                  if (drawing || scene.ui.tool === "drawSportsArea") return;
+                  if (scene.ui.tool !== "select") return;
+                  e.stopPropagation();
+                  onSelectSportsArea?.(area.id);
+                  onSelect?.(null);
+                }}
+              />
+            );
+          })}
 
 
         {storeyCalcSurfaces

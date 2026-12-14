@@ -25,6 +25,8 @@ import { officialNormalizeAntiPanicAreas } from "./official-anti-panic-areas";
 import { officialClampAimTiltDeg } from "./official-aim-tilt";
 import { officialNormalizeObtrusiveObservers } from "./official-obtrusive";
 import { officialNormalizeLightingScenes } from "./official-lighting-scenes";
+import { officialNormalizeLightingSensors } from "./official-lighting-sensors";
+import { officialNormalizeSportsAreas } from "./official-sports-areas";
 import { officialNormalizeEmergencyMode, officialClampEmergencyFluxFactor } from "./emergency-fixtures";
 import { officialNormalizeCalcSurfaces } from "./official-calc-surfaces";
 import { officialNormalizeVerticalCalcSurfaces } from "./official-vertical-calc-surfaces";
@@ -99,6 +101,8 @@ export function defaultSceneV2(): ProjectSceneV2 {
     antiPanicAreas: [],
     obtrusiveObservers: [],
     lightingScenes: [],
+    lightingSensors: [],
+    sportsAreas: [],
     calcSurfaces: [],
     verticalCalcSurfaces: [],
     tiltedCalcSurfaces: [],
@@ -164,6 +168,8 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     antiPanicAreas: [],
     obtrusiveObservers: [],
     lightingScenes: [],
+    lightingSensors: [],
+    sportsAreas: [],
     calcSurfaces: [],
     verticalCalcSurfaces: [],
     tiltedCalcSurfaces: [],
@@ -338,6 +344,8 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         : scene.activeLightingSceneId === null
           ? null
           : next.lightingScenes[0]?.id ?? null;
+    next.lightingSensors = officialNormalizeLightingSensors(scene.lightingSensors);
+    next.sportsAreas = officialNormalizeSportsAreas(scene.sportsAreas, next);
     next.instances = next.instances.map((inst) => {
       const mode = officialNormalizeEmergencyMode(inst.emergencyMode);
       let nextInst = inst;
