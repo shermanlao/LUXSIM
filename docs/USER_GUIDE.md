@@ -520,6 +520,17 @@ When you export the **Full PDF report**, a contents picker opens first. The defa
 The **Full PDF report** includes a **Lighting Plan** page for each storey that has rooms, with a legend, scale bar, and numbered symbols. The legend scales with the floor plate so the legend-to-plan ratio stays sensible: on a large plate it is smaller relative to the drawing than the previous fixed millimetre strip, and when the layout size changes the legend resizes with it rather than staying a fixed paper band. The legend, scale bar, and numbered symbols stay on the plan and remain readable. Official article names in the legend are shown in full and wrap within the legend width instead of being cut short.
 
 
+
+## 室外區域 / Outdoor areas
+
+在 **Calculation** 分頁可用 **Draw outdoor area**（畫室外區域）在目前樓層俯視圖畫一或多個簡單多邊形室外計算區域（無洞）。點選角點；輸入毫米長度鎖定下一點；Shift 正交；點回起點（或在閉合吸附內按 Enter）閉合；Esc 取消未完成點選且不退出全螢幕。自交、退化、空白或面積低於 0.01 m² 會被拒絕。室外區域**不是房間**：無牆、無天花，亦不會改動室內房間計算、互反射、日光或能源結果。預設名稱為「Outdoor area N / 室外區域 N」，可在右側 **Outdoor areas / 室外區域** 面板選取、重新命名或刪除。計算平面預設為地面（0 m）；網格預設間距 1 m。唯讀／嵌入／行動檢視可顯示已存幾何與結果，但不能繪製或編輯。
+
+**Calc storey**／**Calc all**／**Calc current view** 會以樓層上已放置燈具的**直接**水平照度計算各室外區域（含未歸入房間的燈具），裁切到多邊形內，得出 Ēm、Emin、Emax、Uo。維持照度沿用現有整體維護係數（預設 0.8），不另立標準表。室內工作面與其他結果不變。偽彩若開啟，室外區域網格使用與房間相同的官方色階對應。專案儲存與重開會保留室外區域；舊專案沒有室外區域時載入不變。捨棄全部結果會一併清除室外區域結果。
+
+On the **Calculation** tab, use **Draw outdoor area** to draw one or more simple-polygon outdoor calculation areas (no holes) on the active storey in Top view. Click corners; type a millimetre length to lock the next point; Shift constrains ortho; click near the start (or Enter within the close snap) to close; Esc cancels an unfinished pick without exiting fullscreen. Self-crossing, degenerate, empty, or below 0.01 m² areas are refused. An outdoor area is **not a room**: no walls or ceiling, and it does not change indoor room calculation, interreflection, daylight, or energy results. Default names are “Outdoor area N / 室外區域 N”; select, rename, or delete in the right-rail **Outdoor areas / 室外區域** panel. The calculation plane defaults to ground (0 m); default grid spacing is 1 m. View-only / embed / mobile review can show saved geometry and results but cannot draw or edit.
+
+**Calc storey** / **Calc all** / **Calc current view** calculate each outdoor area with **direct** horizontal illuminance from luminaires placed on that storey (including fixtures not assigned to a room), clipped to the polygon, reporting Ēm, Emin, Emax, and Uo. Maintained illuminance uses the existing overall maintenance factor (default 0.8); no new standard table. Indoor workplane and other results are unchanged. When false colour is on, outdoor grids use the same official scale mapping as rooms. Save and reopen keep outdoor areas; older projects without them load unchanged. Discarding all results also clears outdoor-area results.
+
 ## 作業區 / Task areas
 
 在 **Calculation** 分頁選取房間後，可用 **Draw task area**（畫作業區）在俯視圖工作面上畫一或多個簡單多邊形作業區（無洞）。點選角點；輸入毫米長度鎖定下一點；Shift 正交；點回起點（或在閉合吸附內按 Enter）閉合；Esc 取消未完成點選且不退出全螢幕。多邊形須落在房間內（邊線視為在內）；自交、退化、空白或面積低於 0.01 m² 會被拒絕。預設名稱為「Task area N / 作業區 N」，可在計算屬性中選取、重新命名或刪除。作業區高度即該房官方工作面高度。其他高度的水平計算面見「計算面」；傾斜／任意平面計算面見「傾斜計算面」；自訂垂直計算面見「垂直計算面」。天花網格為房間自動計算面，見下節。

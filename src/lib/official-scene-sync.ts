@@ -6,6 +6,8 @@ import type {
   OfficialDoor,
   OfficialSkylight,
   OfficialTaskArea,
+  OfficialOutdoorArea,
+  OutdoorAreaResult,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
   OfficialTiltedCalcSurface,
@@ -37,6 +39,7 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "doors",
   "skylights",
   "taskAreas",
+  "outdoorAreas",
   "calcSurfaces",
   "verticalCalcSurfaces",
   "tiltedCalcSurfaces",
@@ -46,6 +49,7 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "results",
   "wallResults",
   "taskAreaResults",
+  "outdoorAreaResults",
   "calcSurfaceResults",
   "verticalCalcSurfaceResults",
   "tiltedCalcSurfaceResults",
@@ -79,6 +83,7 @@ export type OfficialSyncDocument = {
   doors: OfficialDoor[];
   skylights: OfficialSkylight[];
   taskAreas: OfficialTaskArea[];
+  outdoorAreas: OfficialOutdoorArea[];
   calcSurfaces: OfficialCalcSurface[];
   verticalCalcSurfaces: OfficialVerticalCalcSurface[];
   tiltedCalcSurfaces: OfficialTiltedCalcSurface[];
@@ -167,6 +172,7 @@ export function officialSyncDocumentFrom(input: {
     doors: scene.doors ?? [],
     skylights: scene.skylights ?? [],
     taskAreas: scene.taskAreas ?? [],
+    outdoorAreas: scene.outdoorAreas ?? [],
     calcSurfaces: scene.calcSurfaces ?? [],
     verticalCalcSurfaces: scene.verticalCalcSurfaces ?? [],
     tiltedCalcSurfaces: scene.tiltedCalcSurfaces ?? [],
@@ -201,6 +207,7 @@ export function officialApplySyncDocumentToScene(
     doors: doc.doors,
     skylights: doc.skylights,
     taskAreas: doc.taskAreas,
+    outdoorAreas: doc.outdoorAreas,
     calcSurfaces: doc.calcSurfaces,
     verticalCalcSurfaces: doc.verticalCalcSurfaces,
     tiltedCalcSurfaces: doc.tiltedCalcSurfaces,
@@ -467,6 +474,18 @@ export function officialMergeSyncDocuments(args: {
     label,
     overlaps
   );
+  const outdoorAreaRows = officialMergeIdList(
+    {
+      collection: "outdoorAreaResults",
+      idOf: (row) => row.id,
+      base: recordByRoom(args.base.results.outdoorAreasByStoreyId),
+      current: recordByRoom(args.current.results.outdoorAreasByStoreyId),
+      incoming: recordByRoom(args.incoming.results.outdoorAreasByStoreyId),
+    },
+    user,
+    label,
+    overlaps
+  );
   const calcSurfaceRows = officialMergeIdList(
     {
       collection: "calcSurfaceResults",
@@ -513,6 +532,7 @@ export function officialMergeSyncDocuments(args: {
     doors: mergeList("doors", (row: OfficialDoor) => row.id, "doors"),
     skylights: mergeList("skylights", (row: OfficialSkylight) => row.id, "skylights"),
     taskAreas: mergeList("taskAreas", (row: OfficialTaskArea) => row.id, "taskAreas"),
+    outdoorAreas: mergeList("outdoorAreas", (row: OfficialOutdoorArea) => row.id, "outdoorAreas"),
     calcSurfaces: mergeList("calcSurfaces", (row: OfficialCalcSurface) => row.id, "calcSurfaces"),
     verticalCalcSurfaces: mergeList(
       "verticalCalcSurfaces",
@@ -540,6 +560,9 @@ export function officialMergeSyncDocuments(args: {
       taskAreasByRoomId: taskAreaRows.length
         ? toRecord(taskAreaRows as Array<{ id: string; value: TaskAreaResult[] }>)
         : args.current.results.taskAreasByRoomId,
+      outdoorAreasByStoreyId: outdoorAreaRows.length
+        ? toRecord(outdoorAreaRows as Array<{ id: string; value: OutdoorAreaResult[] }>)
+        : args.current.results.outdoorAreasByStoreyId,
       calcSurfacesByRoomId: calcSurfaceRows.length
         ? toRecord(calcSurfaceRows as Array<{ id: string; value: CalcSurfaceResult[] }>)
         : args.current.results.calcSurfacesByRoomId,
@@ -565,6 +588,13 @@ export function officialMergeSyncDocuments(args: {
     !args.incoming.results.taskAreasByRoomId
   ) {
     delete doc.results.taskAreasByRoomId;
+  }
+  if (
+    !outdoorAreaRows.length &&
+    !args.current.results.outdoorAreasByStoreyId &&
+    !args.incoming.results.outdoorAreasByStoreyId
+  ) {
+    delete doc.results.outdoorAreasByStoreyId;
   }
   if (
     !calcSurfaceRows.length &&
@@ -629,6 +659,8 @@ export function officialSyncValueAt(
       return doc.results.wallsByRoomId?.[id] ?? { __deleted: true };
     case "taskAreaResults":
       return doc.results.taskAreasByRoomId?.[id] ?? { __deleted: true };
+    case "outdoorAreaResults":
+      return doc.results.outdoorAreasByStoreyId?.[id] ?? { __deleted: true };
     case "calcSurfaceResults":
       return doc.results.calcSurfacesByRoomId?.[id] ?? { __deleted: true };
     case "verticalCalcSurfaceResults":
@@ -649,6 +681,8 @@ export function officialSyncValueAt(
       return doc.skylights.find((row) => row.id === id) ?? { __deleted: true };
     case "taskAreas":
       return doc.taskAreas.find((row) => row.id === id) ?? { __deleted: true };
+    case "outdoorAreas":
+      return doc.outdoorAreas.find((row) => row.id === id) ?? { __deleted: true };
     case "calcSurfaces":
       return doc.calcSurfaces.find((row) => row.id === id) ?? { __deleted: true };
     case "verticalCalcSurfaces":
@@ -774,6 +808,7 @@ export function officialPutSyncValue(
     doors: doc.doors.slice(),
     skylights: doc.skylights.slice(),
     taskAreas: doc.taskAreas.slice(),
+    outdoorAreas: doc.outdoorAreas.slice(),
     calcSurfaces: doc.calcSurfaces.slice(),
     verticalCalcSurfaces: doc.verticalCalcSurfaces.slice(),
     tiltedCalcSurfaces: doc.tiltedCalcSurfaces.slice(),
@@ -788,6 +823,9 @@ export function officialPutSyncValue(
       wallsByRoomId: doc.results.wallsByRoomId ? { ...doc.results.wallsByRoomId } : undefined,
       taskAreasByRoomId: doc.results.taskAreasByRoomId
         ? { ...doc.results.taskAreasByRoomId }
+        : undefined,
+      outdoorAreasByStoreyId: doc.results.outdoorAreasByStoreyId
+        ? { ...doc.results.outdoorAreasByStoreyId }
         : undefined,
       calcSurfacesByRoomId: doc.results.calcSurfacesByRoomId
         ? { ...doc.results.calcSurfacesByRoomId }
@@ -847,6 +885,20 @@ export function officialPutSyncValue(
         >[string];
       if (next.results.taskAreasByRoomId && Object.keys(next.results.taskAreasByRoomId).length === 0) {
         delete next.results.taskAreasByRoomId;
+      }
+      return next;
+    case "outdoorAreaResults":
+      if (!next.results.outdoorAreasByStoreyId) next.results.outdoorAreasByStoreyId = {};
+      if (deleted) delete next.results.outdoorAreasByStoreyId[id];
+      else
+        next.results.outdoorAreasByStoreyId[id] = value as NonNullable<
+          ResultsV2["outdoorAreasByStoreyId"]
+        >[string];
+      if (
+        next.results.outdoorAreasByStoreyId &&
+        Object.keys(next.results.outdoorAreasByStoreyId).length === 0
+      ) {
+        delete next.results.outdoorAreasByStoreyId;
       }
       return next;
     case "calcSurfaceResults":
@@ -912,6 +964,9 @@ export function officialPutSyncValue(
     case "taskAreas":
       next.taskAreas = replace(next.taskAreas, (row) => row.id);
       return next;
+    case "outdoorAreas":
+      next.outdoorAreas = replace(next.outdoorAreas, (row) => row.id);
+      return next;
     case "calcSurfaces":
       next.calcSurfaces = replace(next.calcSurfaces, (row) => row.id);
       return next;
@@ -961,6 +1016,8 @@ export function officialSyncCollectionLabel(collection: OfficialSyncCollection):
     doors: "Door / 門",
     skylights: "Skylight / 天窗",
     taskAreas: "Task area / 作業區",
+    outdoorAreas: "Outdoor area / 室外區域",
+    outdoorAreaResults: "Outdoor area results / 室外區域結果",
     calcSurfaces: "Calculation surface / 計算面",
     verticalCalcSurfaces: "Vertical calculation surface / 垂直計算面",
     tiltedCalcSurfaces: "Tilted calculation surface / 傾斜計算面",

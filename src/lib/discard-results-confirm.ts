@@ -1,4 +1,4 @@
-import { clearResultsForRooms } from "@/lib/write-instances";
+import { clearAllOutdoorResults, clearResultsForRooms } from "@/lib/write-instances";
 import type { ResultsV2 } from "@luxsim/project-io";
 
 export const DISCARD_RESULTS_TITLE_EN = "Discard calculation results?";
@@ -55,11 +55,19 @@ export function decideFixtureChange(results: ResultsV2, roomIds: string[]): Fixt
   return { action: "confirm", roomIdsToClear };
 }
 
+
+export function resultsHaveOutdoorAreas(results: ResultsV2): boolean {
+  return Object.keys(results.outdoorAreasByStoreyId ?? {}).length > 0;
+}
+
 export function resultsAfterDiscardConfirm(
   results: ResultsV2,
-  roomIdsToClear: string[]
+  roomIdsToClear: string[],
+  options?: { clearOutdoorAll?: boolean }
 ): ResultsV2 {
-  return clearResultsForRooms(results, roomIdsToClear);
+  let next = clearResultsForRooms(results, roomIdsToClear);
+  if (options?.clearOutdoorAll) next = clearAllOutdoorResults(next);
+  return next;
 }
 
 export const DISCARD_RESULTS_COMMAND_TITLE_EN = "Discard results?";
@@ -127,7 +135,9 @@ export function planDiscardResults(
 ): DiscardResultsPlan {
   if (scope === "all") {
     const roomIds = allRoomIdsWithResults(results);
-    if (!roomIds.length) return { ok: false, scope, reason: "no-results", roomIds: [] };
+    if (!roomIds.length && !resultsHaveOutdoorAreas(results)) {
+      return { ok: false, scope, reason: "no-results", roomIds: [] };
+    }
     return { ok: true, scope, roomIds };
   }
   if (!activeRoomId) return { ok: false, scope, reason: "no-room", roomIds: [] };

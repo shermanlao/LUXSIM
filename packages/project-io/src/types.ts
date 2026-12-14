@@ -313,6 +313,26 @@ export interface OfficialTaskArea {
 }
 
 /**
+ * Official user-drawn outdoor calculation area on a storey (simple polygon, no holes).
+ * Not a room: no walls or ceiling. Direct horizontal illuminance only.
+ * Height defaults to ground (0 m); editor types millimetres, scene stores metres.
+ */
+export interface OfficialOutdoorArea {
+  id: string;
+  storeyId: string;
+  /** Default "Outdoor area N / 室外區域 N"; user may rename. */
+  name: string;
+  /** Simple polygon in plan metres. */
+  polygon: Vec2[];
+  /** Horizontal calculation plane height in metres (default 0 = ground). */
+  heightM?: number;
+  /** Grid spacing in metres (default 1). */
+  gridSpacingM?: number;
+  /** Overall maintenance factor for maintained illuminance (0.5–1). Default 0.8. */
+  maintenanceFactor?: number;
+}
+
+/**
  * Official user-drawn horizontal calculation surface at a chosen height
  * (simple polygon, no holes). Distinct from task areas (workplane-only) and
  * from the automatic full-room ceiling grid. Height is metres; editor types mm.
@@ -683,6 +703,11 @@ export interface ProjectSceneV2 {
    */
   taskAreas?: OfficialTaskArea[];
   /**
+   * Official user-drawn outdoor calculation areas on a storey.
+   * Omitted on older projects (treated as none). Not rooms — no walls or ceiling.
+   */
+  outdoorAreas?: OfficialOutdoorArea[];
+  /**
    * Official user-drawn horizontal calculation surfaces at a chosen height.
    * Omitted on older projects (treated as none). Distinct from task areas.
    */
@@ -717,7 +742,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawOutdoorArea" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
@@ -852,6 +877,37 @@ export interface TaskAreaResult {
   };
 }
 
+/** Horizontal outdoor-area calculation result (direct only, no enclosure). */
+export interface OutdoorAreaResult {
+  id: string;
+  storeyId: string;
+  outdoorAreaId: string;
+  name: string;
+  /** Outdoor-area polygon in world XY (same as the scene object). */
+  polygon: Vec2[];
+  /** Calculation plane height in metres (default ground 0). */
+  heightM: number;
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    /** Row-major lux; samples outside the outdoor polygon are 0 and excluded from summary. */
+    lux: number[];
+  };
+  summary: {
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    areaM2: number;
+  };
+  /** Overall MF used for maintained illuminance display (existing behaviour). */
+  maintenanceFactor: number;
+}
+
 /** Horizontal user-drawn calculation surface result at a chosen height. */
 export interface CalcSurfaceResult {
   id: string;
@@ -980,6 +1036,8 @@ export interface ResultsV2 {
   wallsByRoomId?: Record<string, WallSurfaceResult[]>;
   /** Task-area calculation results keyed by roomId. Absent on older projects. */
   taskAreasByRoomId?: Record<string, TaskAreaResult[]>;
+  /** Outdoor-area calculation results keyed by storeyId. Absent on older projects. */
+  outdoorAreasByStoreyId?: Record<string, OutdoorAreaResult[]>;
   /** User-drawn calculation-surface results keyed by roomId. Absent on older projects. */
   calcSurfacesByRoomId?: Record<string, CalcSurfaceResult[]>;
   /** User-drawn vertical calculation-surface results keyed by roomId. Absent on older projects. */

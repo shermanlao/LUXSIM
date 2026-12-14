@@ -4,6 +4,8 @@ import {
   calculateRoomWalls,
   calculateRoomCeiling,
   calculateSceneRoomTaskAreas,
+  calculateSceneStoreyOutdoorAreas,
+  officialOutdoorAreasOf,
   calculateSceneRoomCalcSurfaces,
   calculateSceneRoomVerticalCalcSurfaces,
   calculateSceneRoomTiltedCalcSurfaces,
@@ -124,6 +126,32 @@ export function clearResultsForRooms(
     }
     next.combinedByRoomId = nextCombined;
   }
+  // Outdoor areas are storey-scoped; room clears leave them until storey/all discard or recalc.
+  if (results.outdoorAreasByStoreyId) {
+    next.outdoorAreasByStoreyId = { ...results.outdoorAreasByStoreyId };
+  }
+  return next;
+}
+
+export function clearOutdoorResultsForStoreys(
+  results: ResultsV2,
+  storeyIds: string[]
+): ResultsV2 {
+  if (!storeyIds.length || !results.outdoorAreasByStoreyId) return results;
+  const nextOutdoor = { ...results.outdoorAreasByStoreyId };
+  for (const id of storeyIds) {
+    delete nextOutdoor[id];
+  }
+  const next: ResultsV2 = { ...results };
+  if (Object.keys(nextOutdoor).length) next.outdoorAreasByStoreyId = nextOutdoor;
+  else delete next.outdoorAreasByStoreyId;
+  return next;
+}
+
+export function clearAllOutdoorResults(results: ResultsV2): ResultsV2 {
+  if (!results.outdoorAreasByStoreyId) return results;
+  const next: ResultsV2 = { ...results };
+  delete next.outdoorAreasByStoreyId;
   return next;
 }
 
@@ -198,6 +226,7 @@ export async function runClientCalcForRooms(
   const nextByRoom = { ...results.byRoomId };
   const nextWalls = { ...(results.wallsByRoomId ?? {}) };
   const nextTaskAreas = { ...(results.taskAreasByRoomId ?? {}) };
+  const nextOutdoorAreas = { ...(results.outdoorAreasByStoreyId ?? {}) };
   const nextCalcSurfaces = { ...(results.calcSurfacesByRoomId ?? {}) };
   const nextVerticalCalcSurfaces = { ...(results.verticalCalcSurfacesByRoomId ?? {}) };
   const nextTiltedCalcSurfaces = { ...(results.tiltedCalcSurfacesByRoomId ?? {}) };
@@ -206,15 +235,24 @@ export async function runClientCalcForRooms(
   const nextCombined = { ...(results.combinedByRoomId ?? {}) };
   const includeDaylight = officialDaylightIncluded(scene);
 
-  // Photometry for every fixture in the expanded set (neighbours may light a dark room).
+  // Photometry for every fixture in the expanded set (neighbours may light a dark room),
+  // plus storey fixtures used by outdoor areas (including roomId null).
   const photometry: Record<string, PhotometricData> = {};
   const watts: Record<string, number | null | undefined> = {};
+  async function ensurePhoto(luminaireId: string) {
+    if (photometry[luminaireId]) return;
+    const p = await deps.ensurePhotometry(luminaireId);
+    if (p) photometry[luminaireId] = p;
+    watts[luminaireId] = deps.getWatts(luminaireId);
+  }
   for (const room of targetRooms) {
     for (const i of scene.instances.filter((x) => x.roomId === room.id)) {
-      if (photometry[i.luminaireId]) continue;
-      const p = await deps.ensurePhotometry(i.luminaireId);
-      if (p) photometry[i.luminaireId] = p;
-      watts[i.luminaireId] = deps.getWatts(i.luminaireId);
+      await ensurePhoto(i.luminaireId);
+    }
+  }
+  for (const storeyId of storeyIds) {
+    for (const i of scene.instances.filter((x) => x.storeyId === storeyId)) {
+      await ensurePhoto(i.luminaireId);
     }
   }
 
@@ -414,11 +452,36 @@ export async function runClientCalcForRooms(
     }
   }
 
+
+  // Outdoor areas on touched storeys: direct-only; does not change indoor results.
+  for (const storeyId of storeyIds) {
+    const areas = officialOutdoorAreasOf(scene).filter((a) => a.storeyId === storeyId);
+    if (!areas.length) {
+      delete nextOutdoorAreas[storeyId];
+      continue;
+    }
+    try {
+      const outdoor = await calculateSceneStoreyOutdoorAreas(
+        scene,
+        storeyId,
+        scene.instances,
+        photometry,
+        watts,
+        runSolver
+      );
+      if (outdoor.length) nextOutdoorAreas[storeyId] = outdoor;
+      else delete nextOutdoorAreas[storeyId];
+    } catch {
+      delete nextOutdoorAreas[storeyId];
+    }
+  }
+
   return {
     version: 2,
     byRoomId: nextByRoom,
     wallsByRoomId: nextWalls,
     ...(Object.keys(nextTaskAreas).length ? { taskAreasByRoomId: nextTaskAreas } : {}),
+    ...(Object.keys(nextOutdoorAreas).length ? { outdoorAreasByStoreyId: nextOutdoorAreas } : {}),
     ...(Object.keys(nextCalcSurfaces).length ? { calcSurfacesByRoomId: nextCalcSurfaces } : {}),
     ...(Object.keys(nextVerticalCalcSurfaces).length
       ? { verticalCalcSurfacesByRoomId: nextVerticalCalcSurfaces }

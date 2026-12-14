@@ -1,7 +1,11 @@
 import type { ProjectSceneV2, ResultsV2 } from "@luxsim/project-io";
+import type { PhotometricData } from "@luxsim/photometry";
 import {
   DAYLIGHT_NO_WINDOWS_STATUS,
+  calculateSceneStoreyOutdoorAreas,
   officialDaylightIncluded,
+  officialOutdoorAreasOf,
+  outdoorAreaStoreyInstances,
   projectHasOfficialDaylightSources,
 } from "@luxsim/project-io";
 import {
@@ -17,7 +21,11 @@ import {
   missingPhotometryLuminaireIds,
   runPostPlaceCalcForRooms,
 } from "@/lib/post-place-calc";
-import type { WriteInstancesCalcDeps } from "@/lib/write-instances";
+import {
+  clearOutdoorResultsForStoreys,
+  type WriteInstancesCalcDeps,
+} from "@/lib/write-instances";
+import { runSolverClient } from "@/lib/run-solver";
 
 export type OfficialCalcSkip = CalcRoomSkip & {
   reason: "no-fixtures" | "missing-photometry";
@@ -81,6 +89,105 @@ export async function partitionRoomsByPhotometry(
   return { readyRoomIds, skippedMissing };
 }
 
+function outdoorStoreyIdsForScope(
+  scene: ProjectSceneV2,
+  scope: CalcScope,
+  viewQuery?: CalcViewQuery | null
+): string[] {
+  const areas = officialOutdoorAreasOf(scene);
+  if (!areas.length) return [];
+  if (scope === "all") {
+    return [...new Set(areas.map((a) => a.storeyId))];
+  }
+  if (scope === "storey" || scope === "room") {
+    // Calc room also refreshes outdoor on the active storey when rooms calc;
+    // outdoor-only fallback uses the active storey.
+    return areas.some((a) => a.storeyId === scene.ui.activeStoreyId)
+      ? [scene.ui.activeStoreyId]
+      : [];
+  }
+  if (scope === "view") {
+    // View scope: outdoor on the active storey (Top view is storey-scoped).
+    return areas.some((a) => a.storeyId === scene.ui.activeStoreyId)
+      ? [scene.ui.activeStoreyId]
+      : [];
+  }
+  return [];
+}
+
+async function runOutdoorAreasForStoreys(
+  scene: ProjectSceneV2,
+  results: ResultsV2,
+  storeyIds: string[],
+  deps: WriteInstancesCalcDeps
+): Promise<{ results: ResultsV2; calculated: boolean; missingLuminaireIds: string[] }> {
+  if (!storeyIds.length) {
+    return { results, calculated: false, missingLuminaireIds: [] };
+  }
+  const runSolver = deps.runSolver ?? runSolverClient;
+  let next = clearOutdoorResultsForStoreys(results, storeyIds);
+  const outdoorMap = { ...(next.outdoorAreasByStoreyId ?? {}) };
+  const missing = new Set<string>();
+  let calculated = false;
+
+  for (const storeyId of storeyIds) {
+    const areas = officialOutdoorAreasOf(scene).filter((a) => a.storeyId === storeyId);
+    if (!areas.length) {
+      delete outdoorMap[storeyId];
+      continue;
+    }
+    const instances = outdoorAreaStoreyInstances(scene.instances, storeyId);
+    if (!instances.length) {
+      delete outdoorMap[storeyId];
+      continue;
+    }
+    const watts: Record<string, number | null | undefined> = {};
+    const photo: Record<string, PhotometricData> = {};
+    for (const inst of instances) {
+      const p = await deps.ensurePhotometry(inst.luminaireId);
+      if (!p) missing.add(inst.luminaireId);
+      else {
+        photo[inst.luminaireId] = p;
+        watts[inst.luminaireId] = deps.getWatts(inst.luminaireId);
+      }
+    }
+    // Skip storey if every luminaire lacks photometry
+    if (!Object.keys(photo).length) {
+      delete outdoorMap[storeyId];
+      continue;
+    }
+    try {
+      const outdoor = await calculateSceneStoreyOutdoorAreas(
+        scene,
+        storeyId,
+        instances,
+        photo,
+        watts,
+        runSolver
+      );
+      if (outdoor.length) {
+        outdoorMap[storeyId] = outdoor;
+        calculated = true;
+      } else {
+        delete outdoorMap[storeyId];
+      }
+    } catch {
+      delete outdoorMap[storeyId];
+    }
+  }
+
+  next = {
+    ...next,
+    ...(Object.keys(outdoorMap).length ? { outdoorAreasByStoreyId: outdoorMap } : {}),
+  };
+  if (!Object.keys(outdoorMap).length && next.outdoorAreasByStoreyId) {
+    const { outdoorAreasByStoreyId: _drop, ...rest } = next;
+    next = rest as ResultsV2;
+  }
+  return { results: next, calculated, missingLuminaireIds: [...missing] };
+}
+
+
 /**
  * Official Calc room / Calc storey / Calc all / Calc current view path. Calc storey,
  * Calc all, and Calc current view skip rooms that lack photometry the same way they
@@ -90,6 +197,8 @@ export async function partitionRoomsByPhotometry(
  * (fixtures) is never mutated. Calc storey only plans rooms on
  * `scene.ui.activeStoreyId`; Calc current view only plans rooms that intersect the
  * supplied view query. Existing results outside the planned set are kept.
+ 
+ * Outdoor areas on touched storeys are calculated with direct illuminance only.
  */
 export async function runOfficialClientCalc(
   scene: ProjectSceneV2,
@@ -109,6 +218,37 @@ export async function runOfficialClientCalc(
   }));
 
   if (!plan.ok) {
+    const outdoorStoreyIds = outdoorStoreyIdsForScope(scene, scope, options?.viewQuery);
+    if (outdoorStoreyIds.length && scope !== "room") {
+      const outdoor = await runOutdoorAreasForStoreys(scene, results, outdoorStoreyIds, deps);
+      if (outdoor.calculated) {
+        return {
+          ok: true,
+          started: true,
+          status: "Outdoor areas calculated. / 已計算室外區域。",
+          results: outdoor.results,
+          calculatedRoomIds: [],
+          skippedEmpty,
+          skippedMissing: [],
+          missingLuminaireIds: outdoor.missingLuminaireIds,
+        };
+      }
+      if (outdoor.missingLuminaireIds.length) {
+        return {
+          ok: false,
+          started: true,
+          status: formatMissingPhotometryStatus(
+            outdoor.missingLuminaireIds,
+            options?.luminaireNames
+          ),
+          results,
+          calculatedRoomIds: [],
+          skippedEmpty,
+          skippedMissing: [],
+          missingLuminaireIds: outdoor.missingLuminaireIds,
+        };
+      }
+    }
     return {
       ok: false,
       started: false,
@@ -168,6 +308,18 @@ export async function runOfficialClientCalc(
       ? DAYLIGHT_NO_WINDOWS_STATUS
       : null;
 
+  let nextResults = calc.results;
+  const outdoorStoreyIds = outdoorStoreyIdsForScope(scene, scope, options?.viewQuery);
+  // Room path already refreshes outdoor for storeys of calculated rooms; cover outdoor-only storeys too.
+  const roomStoreyIds = new Set(
+    scene.rooms.filter((r) => readyRoomIds.includes(r.id)).map((r) => r.storeyId)
+  );
+  const extraOutdoor = outdoorStoreyIds.filter((id) => !roomStoreyIds.has(id));
+  if (extraOutdoor.length) {
+    const outdoor = await runOutdoorAreasForStoreys(scene, nextResults, extraOutdoor, deps);
+    nextResults = outdoor.results;
+  }
+
   return {
     ok: true,
     started: true,
@@ -177,7 +329,7 @@ export async function runOfficialClientCalc(
       skippedMissing,
       daylightNote
     ),
-    results: calc.results,
+    results: nextResults,
     calculatedRoomIds: readyRoomIds,
     skippedEmpty,
     skippedMissing,

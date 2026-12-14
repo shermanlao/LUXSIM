@@ -59,6 +59,8 @@ import {
   officialDoorsOnStorey,
   officialDoorPlanEnds,
   officialTaskAreasOf,
+  officialOutdoorAreasOf,
+  buildIsoluxModel,
   officialCalcSurfacesOf,
   officialVerticalCalcSurfacesOf,
   officialTiltedCalcSurfacesOf,
@@ -176,6 +178,7 @@ type Props = {
   /** Reports draft corner count so the parent can show the radius field only mid-draw. */
   onDrawingDraftCornerCountChange?: (count: number) => void;
   onDrawTaskAreaPolygon?: (points: Vec2[]) => void;
+  onDrawOutdoorAreaPolygon?: (points: Vec2[]) => void;
   onDrawCalcSurfacePolygon?: (points: Vec2[]) => void;
   onDrawVerticalCalcSurfacePolyline?: (points: Vec2[]) => void;
   onDrawTiltedCalcSurfacePolygon?: (points: Vec2[]) => void;
@@ -262,6 +265,10 @@ type Props = {
   onSelectTaskArea?: (id: string | null) => void;
   onDeleteTaskArea?: (taskAreaId: string) => void;
   onCancelDrawTaskArea?: () => void;
+  selectedOutdoorAreaId?: string | null;
+  onSelectOutdoorArea?: (id: string | null) => void;
+  onDeleteOutdoorArea?: (outdoorAreaId: string) => void;
+  onCancelDrawOutdoorArea?: () => void;
   selectedCalcSurfaceId?: string | null;
   onSelectCalcSurface?: (id: string | null) => void;
   onDeleteCalcSurface?: (surfaceId: string) => void;
@@ -308,6 +315,7 @@ export function TopView2D({
   wallCurveBulgeSide = 1,
   onDrawingDraftCornerCountChange,
   onDrawTaskAreaPolygon,
+  onDrawOutdoorAreaPolygon,
   onDrawCalcSurfacePolygon,
   onDrawVerticalCalcSurfacePolyline,
   onDrawTiltedCalcSurfacePolygon,
@@ -376,6 +384,10 @@ export function TopView2D({
   onSelectTaskArea,
   onDeleteTaskArea,
   onCancelDrawTaskArea,
+  selectedOutdoorAreaId = null,
+  onSelectOutdoorArea,
+  onDeleteOutdoorArea,
+  onCancelDrawOutdoorArea,
   selectedCalcSurfaceId = null,
   onSelectCalcSurface,
   onDeleteCalcSurface,
@@ -462,6 +474,7 @@ export function TopView2D({
   const polarTrackingIncrementDeg = officialPolarTrackingIncrementDeg(scene.ui);
   const drawingContour = scene.ui.tool === "drawStoreyContour";
   const drawingTaskArea = scene.ui.tool === "drawTaskArea";
+  const drawingOutdoorArea = scene.ui.tool === "drawOutdoorArea";
   const drawingCalcSurface = scene.ui.tool === "drawCalcSurface";
   const drawingVerticalCalcSurface = scene.ui.tool === "drawVerticalCalcSurface";
   const drawingTiltedCalcSurface = scene.ui.tool === "drawTiltedCalcSurface";
@@ -469,6 +482,7 @@ export function TopView2D({
     ((scene.ui.tool === "drawRoom" || drawingContour) &&
       officialDrawRoomAllowed(underlay)) ||
     drawingTaskArea ||
+    drawingOutdoorArea ||
     drawingCalcSurface ||
     drawingVerticalCalcSurface ||
     drawingTiltedCalcSurface;
@@ -682,6 +696,10 @@ export function TopView2D({
   const storeyTaskAreas = useMemo(
     () => officialTaskAreasOf(scene).filter((t) => t.storeyId === storeyId),
     [scene.taskAreas, storeyId]
+  );
+  const storeyOutdoorAreas = useMemo(
+    () => officialOutdoorAreasOf(scene).filter((a) => a.storeyId === storeyId),
+    [scene.outdoorAreas, storeyId]
   );
   const storeyCalcSurfaces = useMemo(
     () => officialCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
@@ -1000,6 +1018,7 @@ export function TopView2D({
   function finishDraft(points: Vec2[]) {
     if (drawingContour && onDrawStoreyContour) onDrawStoreyContour(points);
     else if (drawingTaskArea && onDrawTaskAreaPolygon) onDrawTaskAreaPolygon(points);
+    else if (drawingOutdoorArea && onDrawOutdoorAreaPolygon) onDrawOutdoorAreaPolygon(points);
     else if (drawingCalcSurface && onDrawCalcSurfacePolygon) onDrawCalcSurfacePolygon(points);
     else if (drawingTiltedCalcSurface && onDrawTiltedCalcSurfacePolygon) {
       onDrawTiltedCalcSurfacePolygon(points);
@@ -1153,6 +1172,11 @@ export function TopView2D({
         onCancelDrawTaskArea?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "drawOutdoorArea") {
+        e.preventDefault();
+        onCancelDrawOutdoorArea?.();
+        return;
+      }
       if (e.key === "Escape" && scene.ui.tool === "drawCalcSurface") {
         e.preventDefault();
         onCancelDrawCalcSurface?.();
@@ -1191,6 +1215,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteTaskArea(selectedTaskAreaId);
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedOutdoorAreaId &&
+        onDeleteOutdoorArea &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteOutdoorArea(selectedOutdoorAreaId);
         return;
       }
       if (
@@ -1669,6 +1703,64 @@ export function TopView2D({
       model,
       clipPolygon: room.polygon.map((p) => ({ x: p.x, y: p.y })),
     }));
+    // Outdoor false colour: same official scale mapping as rooms.
+    const outdoorResults = results.outdoorAreasByStoreyId?.[storeyId] ?? [];
+    for (const oa of outdoorResults) {
+      const fakeRoom = {
+        id: oa.id,
+        storeyId: oa.storeyId,
+        name: oa.name,
+        polygon: oa.polygon.map((p) => ({ x: p.x, y: p.y })),
+        heightM: Math.max(3, oa.heightM + 1),
+        workplaneHeightM: oa.heightM,
+        reflectance: { floor: 0, ceiling: 0, walls: 0 },
+        calc: {
+          gridSpacing: oa.grid.spacing,
+          interreflection: false,
+          bounces: 0,
+          computeUgr: false,
+          maintenanceFactor: oa.maintenanceFactor,
+          en12464TemplateId: "",
+        },
+      };
+      const calc = {
+        grid: {
+          originX: oa.grid.originX,
+          originY: oa.grid.originY,
+          spacing: oa.grid.spacing,
+          nx: oa.grid.nx,
+          ny: oa.grid.ny,
+          z: oa.grid.z,
+          lux: oa.grid.lux,
+        },
+        summary: {
+          eave: oa.summary.eave,
+          emin: oa.summary.emin,
+          emax: oa.summary.emax,
+          uo: oa.summary.uo,
+          areaM2: oa.summary.areaM2,
+          totalWatts: 0,
+          lpd: null,
+          annualEnergyKwh: null,
+          leni: null,
+          ugr: null,
+        },
+      };
+      const model = buildIsoluxModel(fakeRoom as never, calc as never, {
+        mode: showFalseColor ? "falsecolor" : "isolines",
+        colorScale: falseColorScale,
+        includeContours: showIsolines,
+        includeValueLabels: showValueLabels,
+        targetLongSide: 800,
+      });
+      if (model) {
+        entries.push({
+          roomId: oa.id,
+          model,
+          clipPolygon: oa.polygon.map((p) => ({ x: p.x, y: p.y })),
+        });
+      }
+    }
     return officialPlanIsoluxPaintOrder(entries, scene.ui.activeRoomId);
     // Rebuild when any of the six applied scale numbers change, not only object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1681,6 +1773,8 @@ export function TopView2D({
     scene.instances,
     isoluxScaleKey,
     scene.ui.activeRoomId,
+    storeyId,
+    results?.outdoorAreasByStoreyId,
   ]);
 
   const roomFillLayers = useMemo(() => {
@@ -2423,13 +2517,50 @@ export function TopView2D({
               style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
               onMouseDown={(e) => {
                 if (e.button !== 0 || readOnly) return;
-                if (drawing || scene.ui.tool === "drawTaskArea") return;
+                if (drawing || scene.ui.tool === "drawTaskArea" || scene.ui.tool === "drawOutdoorArea") return;
                 if (scene.ui.tool !== "select") return;
                 e.stopPropagation();
                 onSelectTaskArea?.(task.id);
+                onSelectOutdoorArea?.(null);
                 onSelectCalcSurface?.(null);
                 onSelectVerticalCalcSurface?.(null);
                 onSelectRoom?.(task.roomId);
+                onSelect?.(null);
+                onSelectWindow?.(null);
+                onSelectDoor?.(null);
+                onSelectSkylight?.(null);
+              }}
+            />
+          );
+        })}
+
+        {storeyOutdoorAreas.map((area) => {
+          const selected = area.id === selectedOutdoorAreaId;
+          const pts = area.polygon
+            .map((p) => {
+              const s = toScreen(p.x, p.y);
+              return `${s.x},${s.y}`;
+            })
+            .join(" ");
+          return (
+            <polygon
+              key={`outdoor-${area.id}`}
+              data-outdoor-area=""
+              points={pts}
+              fill={selected ? "rgba(90,180,120,0.22)" : "rgba(60,140,90,0.14)"}
+              stroke={selected ? "#7dcc96" : "#4a9a68"}
+              strokeWidth={selected ? 2 : 1.25}
+              strokeDasharray="7 3"
+              style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || readOnly) return;
+                if (drawing || scene.ui.tool === "drawOutdoorArea") return;
+                if (scene.ui.tool !== "select") return;
+                e.stopPropagation();
+                onSelectOutdoorArea?.(area.id);
+                onSelectTaskArea?.(null);
+                onSelectCalcSurface?.(null);
+                onSelectVerticalCalcSurface?.(null);
                 onSelect?.(null);
                 onSelectWindow?.(null);
                 onSelectDoor?.(null);

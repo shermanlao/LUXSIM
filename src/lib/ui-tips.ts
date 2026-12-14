@@ -99,6 +99,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "以與畫房相同的方式，點選角點、輸入曲線半徑並在其下選「向左凸」或「向右凸」畫弧牆，繪製目前樓層的樓板外輪廓：輸入毫米長度鎖定下一點，Shift 限制為 90°，點近第一點（或在閉合吸附範圍內按 Enter）閉合，Esc 取消，Backspace 先清除已輸入長度再刪除上一角點。閉合有效輪廓時，會以一個步驟建立或取代樓層輪廓；它不是房間，不會出現在房間列表、燈具表或計算中。無效輪廓（少於 3 個不重複角點、自交，或面積小於 0.01 m²）會被拒絕。沒有輪廓仍可直接畫房。復原與重做包含輪廓編輯。",
   },
   {
+    helpKey: "tool.drawOutdoorArea",
+    title: "Draw outdoor area",
+    titleZh: "畫室外區域",
+    body: "On the Calculation tab, click corners on the Top plan to draw an outdoor calculation area on the active storey. Type a length in mm to lock the next point; Shift constrains to 90°. Click near the first point (or Enter within the close snap) to close. Esc cancels an unfinished pick without exiting fullscreen. The area is not a room: no walls or ceiling. Self-crossing, empty, or below 0.01 m² areas are refused. Rename or delete a selected outdoor area in the Outdoor areas panel. Calc storey / Calc all calculate each outdoor area with direct horizontal illuminance only (no enclosure interreflection), clipped to the polygon. Results appear on the Calculation results strip. View-only and embed can see outdoor areas and results but cannot draw or edit them.",
+    bodyZh: "在 Calculation 分頁，於俯視圖點選角點，在目前樓層畫室外計算區域。輸入毫米長度可鎖定下一點；Shift 限制為 90°。點近第一點（或在閉合吸附範圍內按 Enter）閉合。Esc 取消未完成點選，不會退出全螢幕。室外區域不是房間：無牆無天花。自交、空白或低於 0.01 m² 會被拒絕。可在「室外區域」面板重新命名或刪除已選區域。Calc storey／Calc all 只以直接水平照度計算各室外區域（無圍護互反射），並裁切到多邊形內。結果顯示在計算結果列。唯讀／嵌入可看見室外區域與結果，但不能繪製或編輯。",
+  },
+  {
     helpKey: "tool.drawTaskArea",
     title: "Draw task area",
     titleZh: "畫作業區",

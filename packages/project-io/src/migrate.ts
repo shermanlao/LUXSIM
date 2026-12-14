@@ -17,6 +17,7 @@ import { officialNormalizeWindows } from "./official-windows";
 import { officialNormalizeDoors } from "./official-doors";
 import { officialNormalizeSkylights } from "./official-skylights";
 import { officialNormalizeTaskAreas } from "./official-task-areas";
+import { officialNormalizeOutdoorAreas } from "./official-outdoor-areas";
 import { officialNormalizeCalcSurfaces } from "./official-calc-surfaces";
 import { officialNormalizeVerticalCalcSurfaces } from "./official-vertical-calc-surfaces";
 import { officialNormalizeTiltedCalcSurfaces } from "./official-tilted-calc-surfaces";
@@ -84,6 +85,7 @@ export function defaultSceneV2(): ProjectSceneV2 {
     doors: [],
     skylights: [],
     taskAreas: [],
+    outdoorAreas: [],
     calcSurfaces: [],
     verticalCalcSurfaces: [],
     tiltedCalcSurfaces: [],
@@ -143,6 +145,7 @@ export function migrateSceneV1toV2(scene: SceneJson): ProjectSceneV2 {
     doors: [],
     skylights: [],
     taskAreas: [],
+    outdoorAreas: [],
     calcSurfaces: [],
     verticalCalcSurfaces: [],
     tiltedCalcSurfaces: [],
@@ -303,6 +306,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     next.doors = officialNormalizeDoors(scene.doors, next);
     next.skylights = officialNormalizeSkylights(scene.skylights, next);
     next.taskAreas = officialNormalizeTaskAreas(scene.taskAreas, next);
+    next.outdoorAreas = officialNormalizeOutdoorAreas(scene.outdoorAreas, next);
     next.calcSurfaces = officialNormalizeCalcSurfaces(scene.calcSurfaces, next);
     next.verticalCalcSurfaces = officialNormalizeVerticalCalcSurfaces(scene.verticalCalcSurfaces, next);
     next.tiltedCalcSurfaces = officialNormalizeTiltedCalcSurfaces(scene.tiltedCalcSurfaces, next);
@@ -330,6 +334,7 @@ export function normalizeResults(
       byRoomId: r.byRoomId,
       ...(r.wallsByRoomId ? { wallsByRoomId: r.wallsByRoomId } : {}),
       ...(r.taskAreasByRoomId ? { taskAreasByRoomId: r.taskAreasByRoomId } : {}),
+      ...(r.outdoorAreasByStoreyId ? { outdoorAreasByStoreyId: r.outdoorAreasByStoreyId } : {}),
       ...(r.calcSurfacesByRoomId ? { calcSurfacesByRoomId: r.calcSurfacesByRoomId } : {}),
       ...(r.verticalCalcSurfacesByRoomId ? { verticalCalcSurfacesByRoomId: r.verticalCalcSurfacesByRoomId } : {}),
       ...(r.tiltedCalcSurfacesByRoomId ? { tiltedCalcSurfacesByRoomId: r.tiltedCalcSurfacesByRoomId } : {}),

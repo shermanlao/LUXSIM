@@ -27,6 +27,7 @@ export type {
   OfficialDoor,
   OfficialSkylight,
   OfficialTaskArea,
+  OfficialOutdoorArea,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
   OfficialTiltedCalcSurface,
@@ -36,6 +37,7 @@ export type {
   WallSurfaceResult,
   WallSurfaceGrid,
   TaskAreaResult,
+  OutdoorAreaResult,
   CalcSurfaceResult,
   VerticalCalcSurfaceResult,
   TiltedCalcSurfaceResult,
@@ -1329,6 +1331,48 @@ export {
   calculateSceneRoomTaskAreas,
 } from "./task-area-calc";
 export type { CalculateTaskAreasInput } from "./task-area-calc";
+
+
+export {
+  OUTDOOR_AREA_MIN_AREA_M2,
+  OUTDOOR_AREA_DEFAULT_HEIGHT_M,
+  OUTDOOR_AREA_DEFAULT_GRID_SPACING_M,
+  OUTDOOR_AREA_DEFAULT_MAINTENANCE_FACTOR,
+  OUTDOOR_AREA_ADDED_STATUS,
+  OUTDOOR_AREA_RENAMED_STATUS,
+  OUTDOOR_AREA_DELETED_STATUS,
+  OUTDOOR_AREA_REFUSE_NO_STOREY_STATUS,
+  OUTDOOR_AREA_REFUSE_VERTICES_STATUS,
+  OUTDOOR_AREA_REFUSE_CROSS_STATUS,
+  OUTDOOR_AREA_REFUSE_AREA_STATUS,
+  OUTDOOR_AREA_REFUSE_MISSING_STATUS,
+  OUTDOOR_AREA_REFUSE_EMPTY_NAME_STATUS,
+  officialOutdoorAreasOf,
+  officialOutdoorAreasForStorey,
+  officialDefaultOutdoorAreaName,
+  officialNextOutdoorAreaName,
+  officialValidateOutdoorArea,
+  officialNormalizeOutdoorAreas,
+  officialAddOutdoorArea,
+  officialRenameOutdoorArea,
+  officialDeleteOutdoorArea,
+} from "./official-outdoor-areas";
+export type {
+  OfficialOutdoorAreaRefuseReason,
+  OfficialAddOutdoorAreaResult,
+  OfficialUpdateOutdoorAreaResult,
+} from "./official-outdoor-areas";
+
+export {
+  outdoorAreaAsCalcRoom,
+  clipResultsToOutdoorPolygon,
+  outdoorAreaResultFromCalc,
+  outdoorAreaStoreyInstances,
+  calculateStoreyOutdoorAreas,
+  calculateSceneStoreyOutdoorAreas,
+} from "./outdoor-area-calc";
+export type { CalculateOutdoorAreasInput } from "./outdoor-area-calc";
+
 
 export {
   CEILING_SURFACE_OFFSET_M,

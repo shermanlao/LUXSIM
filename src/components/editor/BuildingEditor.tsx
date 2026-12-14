@@ -154,6 +154,12 @@ import {
   officialRenameTaskArea,
   officialDeleteTaskArea,
   TASK_AREA_REFUSE_NO_ROOM_STATUS,
+  officialOutdoorAreasOf,
+  officialOutdoorAreasForStorey,
+  officialAddOutdoorArea,
+  officialRenameOutdoorArea,
+  officialDeleteOutdoorArea,
+  OUTDOOR_AREA_REFUSE_NO_STOREY_STATUS,
   officialCalcSurfacesOf,
   officialCalcSurfacesForRoom,
   officialAddCalcSurface,
@@ -368,6 +374,7 @@ import {
   shouldShowBoundingMin,
 } from "@/lib/room-props-format";
 import {
+  clearAllOutdoorResults,
   clearResultsForRooms,
   writeFixtureInstances,
   type WriteInstancesCalcDeps,
@@ -566,6 +573,7 @@ import {
   IconAddWindow,
   IconAddSkylight,
   IconDrawTaskArea,
+  IconDrawOutdoorArea,
   IconDrawCalcSurface,
   IconDrawVerticalCalcSurface,
   IconDrawTiltedCalcSurface,
@@ -711,6 +719,7 @@ export function BuildingEditor({
   const [selectedSkylightId, setSelectedSkylightId] = useState<string | null>(null);
   const [selectedDoorId, setSelectedDoorId] = useState<string | null>(null);
   const [selectedTaskAreaId, setSelectedTaskAreaId] = useState<string | null>(null);
+  const [selectedOutdoorAreaId, setSelectedOutdoorAreaId] = useState<string | null>(null);
   const [selectedCalcSurfaceId, setSelectedCalcSurfaceId] = useState<string | null>(null);
   const [calcSurfaceHeightMm, setCalcSurfaceHeightMm] = useState("750");
   const [selectedVerticalCalcSurfaceId, setSelectedVerticalCalcSurfaceId] = useState<string | null>(null);
@@ -875,6 +884,7 @@ export function BuildingEditor({
   const activeRoomTaskAreas = activeRoom
     ? officialTaskAreasForRoom(scene, activeRoom.id)
     : [];
+
   const activeRoomCalcSurfaces = activeRoom
     ? officialCalcSurfacesForRoom(scene, activeRoom.id)
     : [];
@@ -885,6 +895,11 @@ export function BuildingEditor({
     ? officialTiltedCalcSurfacesForRoom(scene, activeRoom.id)
     : [];
   const activeStorey = scene.storeys.find((st) => st.id === scene.ui.activeStoreyId) ?? null;
+  const selectedOutdoorArea =
+    officialOutdoorAreasOf(scene).find((a) => a.id === selectedOutdoorAreaId) ?? null;
+  const activeStoreyOutdoorAreas = activeStorey
+    ? officialOutdoorAreasForStorey(scene, activeStorey.id)
+    : [];
   const energySettings = officialEnergyOf(scene);
   const hoursSplit = officialOperatingHoursSplit(energySettings);
   const parasiticInfo = officialParasiticEnergy(energySettings, 0);
@@ -1613,6 +1628,15 @@ export function BuildingEditor({
         );
       }
     }
+    if (tool === "drawOutdoorArea") {
+      if (!scene.ui.activeStoreyId) {
+        setStatus(OUTDOOR_AREA_REFUSE_NO_STOREY_STATUS);
+      } else {
+        setStatus(
+          "Click corners on the Top plan to draw an outdoor area. Close on the start. Esc cancels. / 在俯視圖點選角點畫室外區域。閉合起點。Esc 取消。"
+        );
+      }
+    }
     if (tool === "drawCalcSurface") {
       if (!scene.ui.activeRoomId) {
         setStatus(CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
@@ -2005,7 +2029,58 @@ export function BuildingEditor({
     if (selectedTaskAreaId === taskAreaId) setSelectedTaskAreaId(null);
   }
 
-  function drawCalcSurfacePolygon(points: Vec2[]) {
+  
+  function drawOutdoorAreaPolygon(points: Vec2[]) {
+    if (readOnly) return;
+    const storeyId = scene.ui.activeStoreyId;
+    if (!storeyId) {
+      setStatus(OUTDOOR_AREA_REFUSE_NO_STOREY_STATUS);
+      return;
+    }
+    const id = nid("outdoor");
+    const preview = officialAddOutdoorArea(scene, { id, storeyId, polygon: points });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddOutdoorArea(s, { id, storeyId, polygon: points });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedOutdoorAreaId(id);
+    setSelectedTaskAreaId(null);
+    setSelectedWindowId(null);
+    setSelectedDoorId(null);
+    setSelectedSkylightId(null);
+  }
+
+  function renameSelectedOutdoorArea(name: string) {
+    if (readOnly || !selectedOutdoorAreaId) return;
+    const preview = officialRenameOutdoorArea(scene, selectedOutdoorAreaId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameOutdoorArea(s, selectedOutdoorAreaId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "outdoor-area-name" }
+    );
+  }
+
+  function deleteOutdoorAreaById(outdoorAreaId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteOutdoorArea(scene, outdoorAreaId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteOutdoorArea(s, outdoorAreaId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedOutdoorAreaId === outdoorAreaId) setSelectedOutdoorAreaId(null);
+  }
+
+function drawCalcSurfacePolygon(points: Vec2[]) {
     if (readOnly) return;
     const roomId = scene.ui.activeRoomId;
     if (!roomId) {
@@ -3483,7 +3558,9 @@ export function BuildingEditor({
       return;
     }
     recordUndoFromLatest();
-    setResults(clearResultsForRooms(resultsNow, plan.roomIds));
+    let next = clearResultsForRooms(resultsNow, plan.roomIds);
+    if (scope === "all") next = clearAllOutdoorResults(next);
+    setResults(next);
     setStatus(formatDiscardResultsDoneStatus(scope));
   }
 
@@ -5158,6 +5235,7 @@ export function BuildingEditor({
   useEffect(() => {
     const tool = scene.ui.tool;
     if (tool === "drawTaskArea") setCalcPropsOpen("taskAreas");
+    if (tool === "drawOutdoorArea") setCalcPropsOpen("outdoorAreas");
     else if (tool === "drawCalcSurface") setCalcPropsOpen("calcSurfaces");
     else if (tool === "drawVerticalCalcSurface") setCalcPropsOpen("vertical");
     else if (tool === "drawTiltedCalcSurface") setCalcPropsOpen("tilted");
@@ -5221,6 +5299,7 @@ export function BuildingEditor({
   const showRightFixtureProps = workflow === "light" && !!selected;
   const showRightFixtureLibrary = workflow === "light";
   const showRightIsolines = workflow === "calculation";
+  const showRightOutdoor = workflow === "calculation";
   const { showLeftRail, showLeftBuilding, showLeftDocumentation, showRightRail } =
     editorWorkflowRailPlacement({
       workflow,
@@ -5232,7 +5311,8 @@ export function BuildingEditor({
         showRightCalculationRoom ||
         showRightFixtureProps ||
         showRightFixtureLibrary ||
-        showRightIsolines,
+        showRightIsolines ||
+        showRightOutdoor,
     });
   const showFixturesTable = workflow === "light" && !mobileReview;
   const showResultsStrip = workflow === "calculation" || mobileReview;
@@ -5685,6 +5765,7 @@ export function BuildingEditor({
           onSelectTaskArea={(id) => {
             setSelectedTaskAreaId(id);
             if (id) {
+              setSelectedOutdoorAreaId(null);
               setSelectedWindowId(null);
               setSelectedDoorId(null);
               setSelectedSkylightId(null);
@@ -5695,6 +5776,22 @@ export function BuildingEditor({
           }}
           onDeleteTaskArea={deleteTaskAreaById}
           onCancelDrawTaskArea={() => selectEditorTool("select")}
+          selectedOutdoorAreaId={selectedOutdoorAreaId}
+          onSelectOutdoorArea={(id) => {
+            setSelectedOutdoorAreaId(id);
+            if (id) {
+              setSelectedTaskAreaId(null);
+              setSelectedCalcSurfaceId(null);
+              setSelectedVerticalCalcSurfaceId(null);
+              setSelectedTiltedCalcSurfaceId(null);
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+            }
+          }}
+          onDeleteOutdoorArea={deleteOutdoorAreaById}
+          onCancelDrawOutdoorArea={() => selectEditorTool("select")}
+          onDrawOutdoorAreaPolygon={drawOutdoorAreaPolygon}
           onSelectCalcSurface={(id) => {
             setSelectedCalcSurfaceId(id);
             setSelectedVerticalCalcSurfaceId(null);
@@ -6967,6 +7064,90 @@ export function BuildingEditor({
                 onCommit={commitIsolineSettings}
                 onInvalid={setStatus}
               />
+            </details>
+          )}
+
+          {showRightOutdoor && (
+            <details
+              className="cad-props-card space-y-2"
+              data-outdoor-areas-panel=""
+              open={calcPropsOpen === "outdoorAreas" || !!selectedOutdoorAreaId}
+              onToggle={(e) => {
+                if (e.target !== e.currentTarget) return;
+                const nextOpen = (e.target as HTMLDetailsElement).open;
+                setCalcPropsOpen((prev) => {
+                  if (nextOpen) return "outdoorAreas";
+                  return prev === "outdoorAreas" ? null : prev;
+                });
+              }}
+            >
+              <summary className="cursor-pointer text-xs font-semibold">{tx("Outdoor areas / 室外區域")}</summary>
+              <div className="space-y-2 pt-1">
+                {!readOnly && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-help-key="tool.drawOutdoorArea"
+                      className={`btn w-full !text-xs justify-start ${scene.ui.tool === "drawOutdoorArea" ? "btn-accent" : "btn-secondary"}`}
+                      onClick={() => selectEditorTool("drawOutdoorArea")}
+                    >
+                      <IconDrawOutdoorArea className="w-4 h-4 shrink-0 opacity-90" />
+                      {tx("Draw outdoor area / 畫室外區域")}
+                    </button>
+                    <HelpTip helpKey="tool.drawOutdoorArea" />
+                  </div>
+                )}
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Outdoor areas are not rooms. Direct horizontal illuminance only (no walls or ceiling). / 室外區域不是房間。只計直接水平照度（無牆無天花）。"
+                  )}
+                </p>
+                {activeStoreyOutdoorAreas.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="label mb-0">{tx("Outdoor areas / 室外區域")}</p>
+                    {activeStoreyOutdoorAreas.map((area) => {
+                      const selected = area.id === selectedOutdoorAreaId;
+                      return (
+                        <button
+                          key={area.id}
+                          type="button"
+                          className={`btn w-full !text-xs justify-start ${selected ? "btn-accent" : "btn-secondary"}`}
+                          onClick={() => {
+                            setSelectedOutdoorAreaId(area.id);
+                            setSelectedTaskAreaId(null);
+                            setSelectedCalcSurfaceId(null);
+                            setSelectedVerticalCalcSurfaceId(null);
+                            setSelectedTiltedCalcSurfaceId(null);
+                          }}
+                        >
+                          {area.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {selectedOutdoorArea && selectedOutdoorArea.storeyId === activeStorey?.id && (
+                  <div className="space-y-1">
+                    <label className="label">{tx("Outdoor area name / 室外區域名稱")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      value={selectedOutdoorArea.name}
+                      onChange={(e) => renameSelectedOutdoorArea(e.target.value)}
+                      onBlur={endCoalesce}
+                    />
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteOutdoorAreaById(selectedOutdoorArea.id)}
+                      >
+                        {tx("Delete outdoor area / 刪除室外區域")}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </details>
           )}
           {(showRightConstructionRoom || showRightWindow || showRightDoor || showRightSkylight || showRightCalculationRoom || showRightFixtureProps) && (
@@ -9817,6 +9998,12 @@ export function BuildingEditor({
             ? results.taskAreasByRoomId?.[stripRoomForDisplay.id] ?? null
             : null
         }
+        outdoorAreaResults={
+          activeStorey
+            ? results.outdoorAreasByStoreyId?.[activeStorey.id] ?? null
+            : null
+        }
+        selectedOutdoorAreaId={selectedOutdoorAreaId}
         verticalCalcSurfaceResults={
           stripRoomForDisplay
             ? results.verticalCalcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
@@ -9874,6 +10061,8 @@ export function BuildingEditor({
                             ? "Set real distance, then click two points on the plan. / 設定實際距離後，在圖則上點兩點。"
                             : scene.ui.tool === "drawTaskArea"
                               ? "Click corners to draw a task area. Close on the start. Esc cancels. / 點選角點畫作業區。閉合起點。Esc 取消。"
+                              : scene.ui.tool === "drawOutdoorArea"
+                                ? "Click corners to draw an outdoor area. Close on the start. Esc cancels. / 點選角點畫室外區域。閉合起點。Esc 取消。"
                               : scene.ui.tool === "drawCalcSurface"
                                 ? "Click corners to draw a calculation surface. Close on the start. Esc cancels. / 點選角點畫計算面。閉合起點。Esc 取消。"
                                 : scene.ui.tool === "drawVerticalCalcSurface"
