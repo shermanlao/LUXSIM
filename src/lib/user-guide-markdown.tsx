@@ -117,8 +117,30 @@ export function parseUserGuideMarkdown(markdown: string): Block[] {
 export function detectGuideBlockLang(text: string): GuideLang | "both" {
   const trimmed = text.trim();
   if (!trimmed || IMAGE_LINE.test(trimmed)) return "both";
-  const cjk = (trimmed.match(/[\u3400-\u9FFF]/g) ?? []).length;
-  return cjk >= 2 ? "zh" : "en";
+
+  // Strip bilingual UI glosses before counting CJK so English paragraphs that
+  // mention a Chinese label (e.g. Display / 顯示, Task area N / 作業區 N, or a
+  // parenthetical Chinese control name) stay classified as English.
+  const forCount = trimmed
+    // Paired status / dialog strings: *English…* / *中文…*
+    .replace(/\*[^*]*\*\s*[\/／]\s*\*[^*]*[\u3400-\u9FFF][^*]*\*/g, "")
+    // Bilingual control labels after a slash: "English / 中文" or "English／中文"
+    .replace(/\s*[\/／]\s*[\u3400-\u9FFF][^\/／\*\|\]\n]{0,48}/g, "")
+    // Short Chinese parenthetical glosses: （偽色） or (缺席係數 FA)
+    .replace(/[（(][^）)]*[\u3400-\u9FFF][^）)]*[）)]/g, "")
+    // Explicit Chinese-UI cross-reference in English prose
+    .replace(/\(?\s*Chinese UI:\s*\*?[\u3400-\u9FFF][^*)]*\*?\s*\)?/gi, "")
+    // Default bilingual stored names quoted in English: "Table 1 / 桌子 1"
+    .replace(/[“"'][^“"']*[\u3400-\u9FFF][^“"']*[”"']/g, "");
+
+  const cjk = (forCount.match(/[\u3400-\u9FFF]/g) ?? []).length;
+  if (cjk < 2) return "en";
+
+  // Remaining CJK after gloss stripping: Latin-dominated English prose that
+  // still quotes a language name (e.g. 繁體中文) stays English.
+  const latin = (forCount.match(/[A-Za-z]/g) ?? []).length;
+  if (latin >= Math.max(40, cjk * 4)) return "en";
+  return "zh";
 }
 
 export function localizeGuideHeading(text: string, lang: GuideLang): string {
