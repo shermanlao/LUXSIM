@@ -9433,12 +9433,17 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                           split.daytimeOperatingHours,
                           split.nighttimeOperatingHours
                         );
+                        const splitBodyZh = `tD ${formatOfficialOperatingHours(
+                          split.daytimeOperatingHours
+                        )} 小時／年 · tN ${formatOfficialOperatingHours(
+                          split.nighttimeOperatingHours
+                        )} 小時／年`;
                         // Build each language separately so the nested source label cannot break the bilingual split.
                         if (roomHours != null) {
                           const h = formatOfficialOperatingHours(roomHours);
                           return lang === "zh"
                             ? `本房間使用房間年運行時數 ${h} 小時／年${
-                                split.inUse ? ` · ${splitBody}/a（${splitSourceFor("zh")}）` : ""
+                                split.inUse ? ` · ${splitBodyZh}（${splitSourceFor("zh")}）` : ""
                               }（專案年運行時數 ${projectHours} 小時／年）。清空此欄即使用專案時數。`
                             : `This room uses room annual operating hours ${h} h/a${
                                 split.inUse ? ` · ${splitBody}/a (${splitSourceFor("en")})` : ""

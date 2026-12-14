@@ -272,11 +272,11 @@ export function officialRenameRoad(
   if (idx < 0) {
     return { ok: false, scene, reason: "missing", status: ROAD_REFUSE_MISSING_STATUS };
   }
-  const trimmed = name.trim();
-  if (!trimmed) {
+  // Keep spaces while typing. Reject only a blank name.
+  if (!name.trim()) {
     return { ok: false, scene, reason: "empty-name", status: ROAD_REFUSE_EMPTY_NAME_STATUS };
   }
-  const next = { ...existing[idx]!, name: trimmed };
+  const next = { ...existing[idx]!, name };
   const reason = officialValidateRoad(scene, next);
   if (reason) return { ok: false, scene, reason, status: refuseStatus(reason) };
   const roads = existing.slice();

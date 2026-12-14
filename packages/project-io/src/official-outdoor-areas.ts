@@ -244,8 +244,8 @@ export function officialRenameOutdoorArea(
       status: OUTDOOR_AREA_REFUSE_MISSING_STATUS,
     };
   }
-  const trimmed = name.trim();
-  if (!trimmed) {
+  // Keep spaces while typing. Reject only a blank name.
+  if (!name.trim()) {
     return {
       ok: false,
       scene,
@@ -253,7 +253,7 @@ export function officialRenameOutdoorArea(
       status: OUTDOOR_AREA_REFUSE_EMPTY_NAME_STATUS,
     };
   }
-  const next = { ...existing[idx]!, name: trimmed };
+  const next = { ...existing[idx]!, name };
   const reason = officialValidateOutdoorArea(scene, next);
   if (reason) {
     return { ok: false, scene, reason, status: refuseStatus(reason) };

@@ -249,11 +249,11 @@ export function officialRenameEscapeRoute(
   if (idx < 0) {
     return { ok: false, scene, reason: "missing", status: ESCAPE_ROUTE_REFUSE_MISSING_STATUS };
   }
-  const trimmed = name.trim();
-  if (!trimmed) {
+  // Keep spaces while typing. Reject only a blank name.
+  if (!name.trim()) {
     return { ok: false, scene, reason: "empty-name", status: ESCAPE_ROUTE_REFUSE_EMPTY_NAME_STATUS };
   }
-  const next = { ...existing[idx]!, name: trimmed };
+  const next = { ...existing[idx]!, name };
   const reason = officialValidateEscapeRoute(scene, next);
   if (reason) return { ok: false, scene, reason, status: refuseStatus(reason) };
   const escapeRoutes = existing.slice();
