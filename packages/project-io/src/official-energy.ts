@@ -666,7 +666,7 @@ export function officialRoomHoursSplitReportText(
   const pD = formatOfficialOperatingHours(proj.daytimeOperatingHours);
   const pN = formatOfficialOperatingHours(proj.nighttimeOperatingHours);
   return zh
-    ? `tD ${tD} h/a · tN ${tN} h/a（房間分配；tD＋tN＝${annual} h/a；專案分配 tD ${pD}／tN ${pN} 不適用於本房間）`
+    ? `tD ${tD} 小時／年 · tN ${tN} 小時／年（房間分配；tD＋tN＝${annual} 小時／年；專案分配 tD ${pD}／tN ${pN} 不適用於本房間）`
     : `tD ${tD} h/a · tN ${tN} h/a (room split; tD + tN = ${annual} h/a; project split tD ${pD} / tN ${pN} does not apply to this room)`;
 }
 

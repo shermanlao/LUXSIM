@@ -106,7 +106,6 @@ import {
   officialEffectiveConstantIlluminanceFactorForRooms,
   parseOfficialConstantIlluminanceControl,
   formatOfficialOperatingHours,
-  formatOfficialHoursSplit,
   officialResolveDaylightDependencyForRoom,
   officialEffectiveDaylightDependencyFactorForRooms,
   officialDaylightSupplyClassDisplayForRoom,
@@ -9429,10 +9428,11 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                             l,
                             ownSplit ? "room split / 房間分配" : "project daytime share / 專案日間比例"
                           );
-                        const splitBody = formatOfficialHoursSplit(
-                          split.daytimeOperatingHours,
+                        const splitBody = `tD ${formatOfficialOperatingHours(
+                          split.daytimeOperatingHours
+                        )} h/a · tN ${formatOfficialOperatingHours(
                           split.nighttimeOperatingHours
-                        );
+                        )} h/a`;
                         const splitBodyZh = `tD ${formatOfficialOperatingHours(
                           split.daytimeOperatingHours
                         )} 小時／年 · tN ${formatOfficialOperatingHours(
@@ -9446,7 +9446,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                                 split.inUse ? ` · ${splitBodyZh}（${splitSourceFor("zh")}）` : ""
                               }（專案年運行時數 ${projectHours} 小時／年）。清空此欄即使用專案時數。`
                             : `This room uses room annual operating hours ${h} h/a${
-                                split.inUse ? ` · ${splitBody}/a (${splitSourceFor("en")})` : ""
+                                split.inUse ? ` · ${splitBody} (${splitSourceFor("en")})` : ""
                               } (project annual operating hours ${projectHours} h/a). Clear the field to use the project hours.`;
                         }
                         return lang === "zh"
