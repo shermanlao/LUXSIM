@@ -1366,6 +1366,8 @@ export interface ResultsV2 {
   /** Anti-panic area emergency results keyed by storeyId. Absent on older projects. */
   antiPanicAreasByStoreyId?: Record<string, AntiPanicAreaResult[]>;
   obtrusiveObserversByStoreyId?: Record<string, ObtrusiveObserverResult[]>;
+  /** Sports playing-area design-assist results keyed by storeyId. Absent on older projects. */
+  sportsAreasByStoreyId?: Record<string, import("./official-sports-areas").SportsAreaResult[]>;
   /** User-drawn calculation-surface results keyed by roomId. Absent on older projects. */
   calcSurfacesByRoomId?: Record<string, CalcSurfaceResult[]>;
   /** User-drawn vertical calculation-surface results keyed by roomId. Absent on older projects. */

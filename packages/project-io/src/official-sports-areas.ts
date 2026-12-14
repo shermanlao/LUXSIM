@@ -181,16 +181,31 @@ export function sportsAreaAsCalcRoom(area: OfficialSportsArea, heightM = 8): Roo
   };
 }
 
-export type SportsAreaCalcResult = {
-  areaId: string;
-  eave: number;
-  emin: number;
-  emax: number;
-  uo: number;
+/** Stored sports-area result (direct horizontal illuminance, design assist). */
+export type SportsAreaResult = {
+  id: string;
+  storeyId: string;
+  sportsAreaId: string;
+  name: string;
+  polygon: Vec2[];
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    z: number;
+    lux: number[];
+  };
+  summary: { eave: number; emin: number; emax: number; uo: number };
   targetEmLx: number;
   assistPass: boolean;
+  /** Honest label: design assist, not a certified sports standard. */
   label: string;
 };
+
+export const SPORTS_AREA_ASSIST_LABEL =
+  "Sports lighting design assist (direct E only) — not a certified sports-standard result. / 運動照明設計輔助（僅直接照度）— 非認證運動場標準結果。";
 
 export async function calculateStoreySportsAreas(input: {
   storeyId: string;
@@ -200,10 +215,10 @@ export async function calculateStoreySportsAreas(input: {
   wattsById?: Record<string, number | null | undefined>;
   dimByInstanceId?: Record<string, number> | null;
   runSolver: (opts: ReturnType<typeof roomToCalcOptions>) => CalcResults | Promise<CalcResults>;
-}): Promise<Record<string, SportsAreaCalcResult>> {
+}): Promise<SportsAreaResult[]> {
   const { storeyId, sportsAreas, instances, photometry, wattsById, dimByInstanceId, runSolver } =
     input;
-  const out: Record<string, SportsAreaCalcResult> = {};
+  const out: SportsAreaResult[] = [];
   const areas = sportsAreas.filter((a) => a.storeyId === storeyId);
   const storeyInst = instances.filter((i) => i.storeyId === storeyId);
   for (const area of areas) {
@@ -218,24 +233,36 @@ export async function calculateStoreySportsAreas(input: {
       null,
       dimByInstanceId
     );
+    opts.interreflection = false;
+    opts.bounces = 0;
+    opts.computeUgr = false;
     let calc = await runSolver(opts);
     calc = clipResultsToPolygon(room, calc, opts.luminaires);
     const target = area.targetEmLx ?? SPORTS_AREA_DEFAULT_TARGET_EM;
     const eave = calc.summary?.eave ?? 0;
     const emin = calc.summary?.emin ?? 0;
     const emax = calc.summary?.emax ?? 0;
-    const uo = emax > 0 ? emin / emax : 0;
-    out[area.id] = {
-      areaId: area.id,
-      eave,
-      emin,
-      emax,
-      uo,
+    const uo = calc.summary?.uo ?? (eave > 0 ? emin / eave : 0);
+    out.push({
+      id: `sports-${area.id}`,
+      storeyId: area.storeyId,
+      sportsAreaId: area.id,
+      name: area.name,
+      polygon: area.polygon.map((p) => ({ x: p.x, y: p.y })),
+      grid: {
+        originX: calc.grid.originX,
+        originY: calc.grid.originY,
+        spacing: calc.grid.spacing,
+        nx: calc.grid.nx,
+        ny: calc.grid.ny,
+        z: calc.grid.z,
+        lux: calc.grid.lux.slice(),
+      },
+      summary: { eave, emin, emax, uo },
       targetEmLx: target,
       assistPass: eave >= target,
-      label:
-        "Sports lighting assist (direct E only) — not a certified sports-standard result. / 運動照明輔助（僅直接照度）— 非認證運動場標準結果。",
-    };
+      label: SPORTS_AREA_ASSIST_LABEL,
+    });
   }
   return out;
 }
@@ -246,7 +273,7 @@ export async function calculateSceneStoreySportsAreas(
   photometry: Record<string, PhotometricData>,
   wattsById: Record<string, number | null | undefined>,
   runSolver: (opts: ReturnType<typeof roomToCalcOptions>) => CalcResults | Promise<CalcResults>
-): Promise<Record<string, SportsAreaCalcResult>> {
+): Promise<SportsAreaResult[]> {
   return calculateStoreySportsAreas({
     storeyId,
     sportsAreas: officialSportsAreasOf(scene),

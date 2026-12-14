@@ -1833,5 +1833,7 @@ export {
   officialSetSportsAreaTargetEm,
   sportsAreaAsCalcRoom,
   calculateStoreySportsAreas,
+  SPORTS_AREA_ASSIST_LABEL,
+  type SportsAreaResult,
   calculateSceneStoreySportsAreas,
 } from "./official-sports-areas";

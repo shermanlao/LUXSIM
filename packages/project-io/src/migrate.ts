@@ -406,6 +406,7 @@ export function normalizeResults(
       ...(r.escapeRoutesByStoreyId ? { escapeRoutesByStoreyId: r.escapeRoutesByStoreyId } : {}),
       ...(r.antiPanicAreasByStoreyId ? { antiPanicAreasByStoreyId: r.antiPanicAreasByStoreyId } : {}),
       ...(r.obtrusiveObserversByStoreyId ? { obtrusiveObserversByStoreyId: r.obtrusiveObserversByStoreyId } : {}),
+      ...(r.sportsAreasByStoreyId ? { sportsAreasByStoreyId: r.sportsAreasByStoreyId } : {}),
       ...(r.calcSurfacesByRoomId ? { calcSurfacesByRoomId: r.calcSurfacesByRoomId } : {}),
       ...(r.verticalCalcSurfacesByRoomId ? { verticalCalcSurfacesByRoomId: r.verticalCalcSurfacesByRoomId } : {}),
       ...(r.tiltedCalcSurfacesByRoomId ? { tiltedCalcSurfacesByRoomId: r.tiltedCalcSurfacesByRoomId } : {}),

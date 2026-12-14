@@ -13,6 +13,8 @@ import {
   officialEscapeRoutesOf,
   officialAntiPanicAreasOf,
   officialObtrusiveObserversOf,
+  calculateSceneStoreySportsAreas,
+  officialSportsAreasOf,
   outdoorAreaStoreyInstances,
   roadStoreyInstances,
   emergencyStoreyInstances,
@@ -38,6 +40,7 @@ import {
   clearEscapeRouteResultsForStoreys,
   clearAntiPanicAreaResultsForStoreys,
   clearObtrusiveObserverResultsForStoreys,
+  clearSportsResultsForStoreys,
   type WriteInstancesCalcDeps,
 } from "@/lib/write-instances";
 import { runSolverClient } from "@/lib/run-solver";
@@ -566,6 +569,70 @@ async function runObtrusiveObserversForStoreys(
 }
 
 
+function sportsStoreyIdsForScope(
+  scene: ProjectSceneV2,
+  scope: CalcScope
+): string[] {
+  const areas = officialSportsAreasOf(scene);
+  if (!areas.length) return [];
+  if (scope === "all") return [...new Set(areas.map((a) => a.storeyId))];
+  return areas.some((a) => a.storeyId === scene.ui.activeStoreyId)
+    ? [scene.ui.activeStoreyId]
+    : [];
+}
+
+async function runSportsAreasForStoreys(
+  scene: ProjectSceneV2,
+  results: ResultsV2,
+  storeyIds: string[],
+  deps: WriteInstancesCalcDeps
+): Promise<{ results: ResultsV2; calculated: boolean; missingLuminaireIds: string[] }> {
+  if (!storeyIds.length) return { results, calculated: false, missingLuminaireIds: [] };
+  const runSolver = deps.runSolver ?? runSolverClient;
+  let next = clearSportsResultsForStoreys(results, storeyIds);
+  const map = { ...(next.sportsAreasByStoreyId ?? {}) };
+  const missing = new Set<string>();
+  let calculated = false;
+  for (const storeyId of storeyIds) {
+    const areas = officialSportsAreasOf(scene).filter((a) => a.storeyId === storeyId);
+    if (!areas.length) {
+      delete map[storeyId];
+      continue;
+    }
+    const instances = scene.instances.filter((i) => i.storeyId === storeyId);
+    const watts: Record<string, number | null | undefined> = {};
+    const photo: Record<string, PhotometricData> = {};
+    for (const inst of instances) {
+      const p = await deps.ensurePhotometry(inst.luminaireId);
+      if (!p) missing.add(inst.luminaireId);
+      else {
+        photo[inst.luminaireId] = p;
+        watts[inst.luminaireId] = deps.getWatts(inst.luminaireId);
+      }
+    }
+    try {
+      const sports = await calculateSceneStoreySportsAreas(scene, storeyId, photo, watts, runSolver);
+      if (sports.length) {
+        map[storeyId] = sports;
+        calculated = true;
+      } else {
+        delete map[storeyId];
+      }
+    } catch {
+      delete map[storeyId];
+    }
+  }
+  next = {
+    ...next,
+    ...(Object.keys(map).length ? { sportsAreasByStoreyId: map } : {}),
+  };
+  if (!Object.keys(map).length && next.sportsAreasByStoreyId) {
+    const { sportsAreasByStoreyId: _drop, ...rest } = next;
+    next = rest as ResultsV2;
+  }
+  return { results: next, calculated, missingLuminaireIds: [...missing] };
+}
+
 /**
  * Official Calc room / Calc storey / Calc all / Calc current view path. Calc storey,
  * Calc all, and Calc current view skip rooms that lack photometry the same way they
@@ -601,10 +668,12 @@ export async function runOfficialClientCalc(
     const roadStoreyIds = roadStoreyIdsForScope(scene, scope, options?.viewQuery);
     const escapeStoreyIds = escapeRouteStoreyIdsForScope(scene, scope, options?.viewQuery);
     const antiPanicStoreyIds = antiPanicStoreyIdsForScope(scene, scope, options?.viewQuery);
+    const sportsStoreyIds = sportsStoreyIdsForScope(scene, scope);
     let nextResults = results;
     const missingIds: string[] = [];
     let calculatedOutdoor = false;
     let calculatedObtrusive = false;
+    let calculatedSports = false;
     let calculatedRoad = false;
     let calculatedEscape = false;
     let calculatedAntiPanic = false;
@@ -641,7 +710,25 @@ export async function runOfficialClientCalc(
       if (anti.noEmergencyFixtures) noEmergencyFixtures = true;
       missingIds.push(...anti.missingLuminaireIds);
     }
-    if (calculatedOutdoor || calculatedRoad || calculatedEscape || calculatedAntiPanic || calculatedObtrusive) {
+    if (sportsStoreyIds.length && scope !== "room") {
+      const sports = await runSportsAreasForStoreys(scene, nextResults, sportsStoreyIds, deps);
+      nextResults = sports.results;
+      calculatedSports = sports.calculated;
+      missingIds.push(...sports.missingLuminaireIds);
+    }
+    if (calculatedSports && !(calculatedOutdoor || calculatedRoad || calculatedEscape || calculatedAntiPanic || calculatedObtrusive)) {
+      return {
+        ok: true,
+        started: true,
+        status: "Sports areas calculated (design assist, not a certified sports standard). / 已計算運動場區（設計輔助，非認證運動場標準）。",
+        results: nextResults,
+        calculatedRoomIds: [],
+        skippedEmpty,
+        skippedMissing: [],
+        missingLuminaireIds: [...new Set(missingIds)],
+      };
+    }
+    if (calculatedOutdoor || calculatedRoad || calculatedEscape || calculatedAntiPanic || calculatedObtrusive || calculatedSports) {
       let status =
         calculatedOutdoor && calculatedRoad
           ? "Outdoor areas and roads calculated. / 已計算室外區域與道路。"
@@ -806,6 +893,14 @@ export async function runOfficialClientCalc(
   } else if (obtrusiveStoreyIdsDone.length) {
     const checkObs = await runObtrusiveObserversForStoreys(scene, nextResults, obtrusiveStoreyIdsDone, deps);
     nextResults = checkObs.results;
+  }
+
+  {
+    const sportsIds = sportsStoreyIdsForScope(scene, scope);
+    if (sportsIds.length) {
+      const sports = await runSportsAreasForStoreys(scene, nextResults, sportsIds, deps);
+      nextResults = sports.results;
+    }
   }
 
   return {

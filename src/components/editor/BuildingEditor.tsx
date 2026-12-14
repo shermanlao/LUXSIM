@@ -455,6 +455,7 @@ import {
   clearAllEscapeRouteResults,
   clearAllAntiPanicAreaResults,
   clearAllObtrusiveObserverResults,
+  clearAllSportsResults,
   clearResultsForRooms,
   writeFixtureInstances,
   type WriteInstancesCalcDeps,
@@ -4394,6 +4395,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       next = clearAllEscapeRouteResults(next);
       next = clearAllAntiPanicAreaResults(next);
       next = clearAllObtrusiveObserverResults(next);
+      next = clearAllSportsResults(next);
     }
     setResults(next);
     setStatus(formatDiscardResultsDoneStatus(scope));
@@ -11783,6 +11785,12 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             : null
         }
         selectedObtrusiveObserverId={selectedObtrusiveObserverId}
+        sportsAreaResults={
+          activeStorey
+            ? results.sportsAreasByStoreyId?.[activeStorey.id] ?? null
+            : null
+        }
+        selectedSportsAreaId={selectedSportsAreaId}
         verticalCalcSurfaceResults={
           stripRoomForDisplay
             ? results.verticalCalcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null

@@ -14,6 +14,8 @@ import {
   officialEscapeRoutesOf,
   officialAntiPanicAreasOf,
   officialObtrusiveObserversOf,
+  calculateSceneStoreySportsAreas,
+  officialSportsAreasOf,
   EMERGENCY_NO_FIXTURES_STATUS,
   calculateSceneRoomCalcSurfaces,
   calculateSceneRoomVerticalCalcSurfaces,
@@ -153,6 +155,9 @@ export function clearResultsForRooms(
   if (results.obtrusiveObserversByStoreyId) {
     next.obtrusiveObserversByStoreyId = { ...results.obtrusiveObserversByStoreyId };
   }
+  if (results.sportsAreasByStoreyId) {
+    next.sportsAreasByStoreyId = { ...results.sportsAreasByStoreyId };
+  }
   return next;
 }
 
@@ -175,6 +180,23 @@ export function clearAllOutdoorResults(results: ResultsV2): ResultsV2 {
   if (!results.outdoorAreasByStoreyId) return results;
   const next: ResultsV2 = { ...results };
   delete next.outdoorAreasByStoreyId;
+  return next;
+}
+
+export function clearSportsResultsForStoreys(results: ResultsV2, storeyIds: string[]): ResultsV2 {
+  if (!storeyIds.length || !results.sportsAreasByStoreyId) return results;
+  const nextSports = { ...results.sportsAreasByStoreyId };
+  for (const id of storeyIds) delete nextSports[id];
+  const next: ResultsV2 = { ...results };
+  if (Object.keys(nextSports).length) next.sportsAreasByStoreyId = nextSports;
+  else delete next.sportsAreasByStoreyId;
+  return next;
+}
+
+export function clearAllSportsResults(results: ResultsV2): ResultsV2 {
+  if (!results.sportsAreasByStoreyId) return results;
+  const next: ResultsV2 = { ...results };
+  delete next.sportsAreasByStoreyId;
   return next;
 }
 
@@ -339,6 +361,7 @@ export async function runClientCalcForRooms(
   const nextEscapeRoutes = { ...(results.escapeRoutesByStoreyId ?? {}) };
   const nextAntiPanicAreas = { ...(results.antiPanicAreasByStoreyId ?? {}) };
   const nextObtrusiveObservers = { ...(results.obtrusiveObserversByStoreyId ?? {}) };
+  const nextSportsAreas = { ...(results.sportsAreasByStoreyId ?? {}) };
   const nextCalcSurfaces = { ...(results.calcSurfacesByRoomId ?? {}) };
   const nextVerticalCalcSurfaces = { ...(results.verticalCalcSurfacesByRoomId ?? {}) };
   const nextTiltedCalcSurfaces = { ...(results.tiltedCalcSurfacesByRoomId ?? {}) };
@@ -677,6 +700,28 @@ export async function runClientCalcForRooms(
     }
   }
 
+  // Sports areas on touched storeys: direct horizontal illuminance, design assist only.
+  for (const storeyId of storeyIds) {
+    const areas = officialSportsAreasOf(scene).filter((a) => a.storeyId === storeyId);
+    if (!areas.length) {
+      delete nextSportsAreas[storeyId];
+      continue;
+    }
+    try {
+      const sports = await calculateSceneStoreySportsAreas(
+        scene,
+        storeyId,
+        photometry,
+        watts,
+        runSolver
+      );
+      if (sports.length) nextSportsAreas[storeyId] = sports;
+      else delete nextSportsAreas[storeyId];
+    } catch {
+      delete nextSportsAreas[storeyId];
+    }
+  }
+
   return {
     version: 2,
     byRoomId: nextByRoom,
@@ -687,6 +732,7 @@ export async function runClientCalcForRooms(
     ...(Object.keys(nextEscapeRoutes).length ? { escapeRoutesByStoreyId: nextEscapeRoutes } : {}),
     ...(Object.keys(nextAntiPanicAreas).length ? { antiPanicAreasByStoreyId: nextAntiPanicAreas } : {}),
     ...(Object.keys(nextObtrusiveObservers).length ? { obtrusiveObserversByStoreyId: nextObtrusiveObservers } : {}),
+    ...(Object.keys(nextSportsAreas).length ? { sportsAreasByStoreyId: nextSportsAreas } : {}),
     ...(Object.keys(nextCalcSurfaces).length ? { calcSurfacesByRoomId: nextCalcSurfaces } : {}),
     ...(Object.keys(nextVerticalCalcSurfaces).length
       ? { verticalCalcSurfacesByRoomId: nextVerticalCalcSurfaces }

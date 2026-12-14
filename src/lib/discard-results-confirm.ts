@@ -57,7 +57,10 @@ export function decideFixtureChange(results: ResultsV2, roomIds: string[]): Fixt
 
 
 export function resultsHaveOutdoorAreas(results: ResultsV2): boolean {
-  return Object.keys(results.outdoorAreasByStoreyId ?? {}).length > 0;
+  return (
+    Object.keys(results.outdoorAreasByStoreyId ?? {}).length > 0 ||
+    Object.keys(results.sportsAreasByStoreyId ?? {}).length > 0
+  );
 }
 
 export function resultsHaveRoads(results: ResultsV2): boolean {
