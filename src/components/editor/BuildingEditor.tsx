@@ -283,6 +283,7 @@ import {
   OFFICIAL_FALSE_COLOR_SCALE,
   normalizeFalseColorMapping,
   rectPolygon,
+  exportIfcText,
   roomAreaM2,
   roomBounds,
   underlayWorldSize,
@@ -588,7 +589,7 @@ import { OfficialSkylightPanel } from "@/components/editor/OfficialSkylightPanel
 import { OfficialFurniturePanel } from "@/components/editor/OfficialFurniturePanel";
 import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
 import { OFFICIAL_WAIT_COPY, officialWaitAfterPaint, officialWaitBeforeWork, officialWaitYield } from "@/lib/official-wait-dialog";
-import { officialPickSaveDestination, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
+import { officialPickSaveDestination, officialSaveBlob, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
 import { runOfficialFullPdfExport } from "@/lib/official-full-pdf-export";
 import { OfficialFullPdfExportDialog } from "@/components/editor/OfficialFullPdfExportDialog";
 import type { OfficialFullPdfSelection } from "@luxsim/project-io";
@@ -1279,6 +1280,31 @@ export function BuildingEditor({
       if (messages.length) setStatus(messages.join(" "));
     });
   }
+
+  async function exportOfficialIfc() {
+    const ifcName = `${name.replace(/[^\w\-]+/g, "_") || "luxsim-project"}.ifc`;
+    const picked = await officialPickSaveDestination({
+      suggestedName: ifcName,
+      types: [OFFICIAL_SAVE_TYPES.ifc],
+    });
+    if (picked.kind === "cancelled") return;
+    await officialWait.run(OFFICIAL_WAIT_COPY.savingProjectFile, async () => {
+      const exported = exportIfcText(sceneWithView(scene), name);
+      const blob = new Blob([exported.text], { type: "application/x-step" });
+      const result = await officialSaveBlob(blob, {
+        suggestedName: ifcName,
+        types: [OFFICIAL_SAVE_TYPES.ifc],
+        destination: picked.destination,
+      });
+      if (result === "cancelled") return;
+      setStatus(
+        exported.roomCount === 1
+          ? "Exported IFC (1 space) / 已匯出 IFC（1 個空間）"
+          : `Exported IFC (${exported.roomCount} spaces) / 已匯出 IFC（${exported.roomCount} 個空間）`
+      );
+    });
+  }
+
 
   async function collectSourcesForOfficialExport(ids: string[]) {
     const libraryCache: Record<
@@ -4152,8 +4178,6 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
         setStatus(data.error || "Import failed / 匯入失敗");
         return;
       }
-      if (data.warnings?.length) setStatus(data.warnings.join(" "));
-
       if (data.ifcScene) {
         // Merge IFC storeys/rooms, keep fixture library
         recordUndoFromLatest();
@@ -4164,9 +4188,13 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           version: 2 as const,
         }));
         setAssets((a) => [data.asset, ...a]);
-        setStatus("IFC imported — storeys/spaces loaded / 已匯入 IFC — 已載入樓層／空間");
+        const warn = Array.isArray(data.warnings) ? data.warnings.filter(Boolean) : [];
+        const base =
+          "IFC imported — storeys/spaces loaded / 已匯入 IFC — 已載入樓層／空間";
+        setStatus(warn.length ? base + " · " + warn.join(" ") : base);
         return;
       }
+      if (data.warnings?.length) setStatus(data.warnings.join(" "));
 
       const asset = data.asset as AssetRow;
       const rasterAsset = data.rasterAsset as AssetRow | null | undefined;
@@ -6754,6 +6782,17 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             >
               {tx("Full PDF report / 完整 PDF 報告")}
             </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialIfc()}
+            >
+              {tx("Export IFC / 匯出 IFC")}
+            </button>
+            <p className="text-[10px] text-[var(--muted)]">
+              {tx("Storeys and room footprints as IFC2X3 spaces for another BIM tool. Not Revit-certified. / 樓層與房間輪廓匯出為 IFC2X3 空間，供其他 BIM 工具開啟。非 Revit 認證。")}
+            </p>
             {!readOnly && (
             <>
             <button

@@ -1,22 +1,34 @@
-import type { ProjectSceneV2, RoomV2, Storey } from "./types";
+import type { ProjectSceneV2, RoomV2, Storey, Vec2 } from "./types";
 import { defaultSceneV2 } from "./migrate";
 import { rectPolygon } from "./geometry";
+import { officialNewRoom } from "./new-room-defaults";
+import { officialValidateSimplePolygon } from "./official-storey-outline";
 
 export interface IfcImportResult {
   scene: ProjectSceneV2;
   warnings: string[];
+  /** Spaces whose official room polygon came from readable IFC footprint geometry. */
+  footprintRooms: number;
+  /** Spaces that fell back to the default 5×4 m box. */
+  fallbackRooms: number;
 }
 
 /**
  * Lightweight IFC STEP text import:
  * - IfcBuildingStorey → storeys (Name, then LongName; never the GlobalId token)
- * - IfcSpace → rooms (same label rule; default 5×4 m box at origin / tagged coords)
+ * - IfcSpace → rooms (same label rule)
+ * - When space (or storey) geometry can be read as a plan footprint
+ *   (IfcExtrudedAreaSolid / closed profile / polyline / indexed polycurve +
+ *   placements), create an official simple-polygon room from that footprint.
+ * - Missing or unreadable geometry keeps the previous default 5×4 m box and
+ *   adds an import warning — shapes are never invented.
  * - IfcRelAggregates / IfcRelContainedInSpatialStructure assign spaces to storeys
- * Full mesh visualization is out of scope for this parser; underlay kind "ifc" marks source.
+ * Full mesh visualization remains out of scope; underlay kind "ifc" marks source.
  */
 export function importIfcText(text: string, projectName = "IFC Import"): IfcImportResult {
   const warnings: string[] = [];
   const entities = parseIfcEntities(text);
+  const byId = new Map(entities.map((entity) => [entity.id, entity]));
   const storeys: Storey[] = [];
   const storeyEntityIds = new Set<string>();
 
@@ -24,17 +36,25 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
     if (entity.type !== "IFCBUILDINGSTOREY") continue;
     const name = ifcDisplayName(entity.args) || `Storey ${storeys.length + 1}`;
     const elev = extractStoreyElevation(entity.args);
-    storeys.push({
+    const storey: Storey = {
       id: `ifc_storey_${entity.id}`,
       name,
       elevationM: elev,
       heightM: 3.0,
-    });
+    };
+    const storeyFootprint = footprintForProduct(entity, byId);
+    if (storeyFootprint) {
+      const valid = officialValidateSimplePolygon(storeyFootprint);
+      if (valid.ok) storey.outline = valid.ring;
+    }
+    storeys.push(storey);
     storeyEntityIds.add(entity.id);
   }
 
   if (!storeys.length) {
-    warnings.push("No IfcBuildingStorey found — created default GF");
+    warnings.push(
+      "No IfcBuildingStorey found — created default GF / 找不到 IfcBuildingStorey — 已建立預設 GF"
+    );
     storeys.push(...defaultSceneV2().storeys);
   }
 
@@ -42,6 +62,9 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
   const rooms: RoomV2[] = [];
   const spaceEntities = entities.filter((entity) => entity.type === "IFCSPACE");
   let unassigned = 0;
+  let footprintRooms = 0;
+  let fallbackRooms = 0;
+  const fallbackNames: string[] = [];
 
   spaceEntities.forEach((entity, spaceIndex) => {
     const name = ifcDisplayName(entity.args) || `Space ${spaceIndex + 1}`;
@@ -53,32 +76,58 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
     const assigned = storey ?? storeys[0]!;
     const ox = (spaceIndex % 4) * 6;
     const oy = Math.floor(spaceIndex / 4) * 6;
-    const room: RoomV2 = {
+    let polygon = rectPolygon(ox, oy, 5, 4);
+    let usedFootprint = false;
+    const footprint = footprintForProduct(entity, byId);
+    if (footprint) {
+      const valid = officialValidateSimplePolygon(footprint);
+      if (valid.ok) {
+        polygon = valid.ring;
+        usedFootprint = true;
+      } else {
+        fallbackNames.push(name);
+      }
+    } else {
+      fallbackNames.push(name);
+    }
+    if (usedFootprint) footprintRooms += 1;
+    else fallbackRooms += 1;
+
+    const room = officialNewRoom({
       id: `ifc_space_${entity.id}`,
       storeyId: assigned.id,
       name,
-      polygon: rectPolygon(ox, oy, 5, 4),
+      polygon,
       heightM: assigned.heightM,
-      workplaneHeightM: 0.75,
-      reflectance: { floor: 0.2, ceiling: 0.7, walls: 0.5 },
-      calc: {
-        gridSpacing: 0.5,
-        interreflection: true,
-        bounces: 2,
-        computeUgr: true,
-      },
-    };
+    });
     rooms.push(room);
   });
 
   if (!rooms.length) {
-    warnings.push("No IfcSpace found — draw rooms manually on imported storeys");
+    warnings.push(
+      "No IfcSpace found — draw rooms manually on imported storeys / 找不到 IfcSpace — 請在已匯入樓層上手動畫房"
+    );
   } else if (unassigned > 0) {
     const fallback = storeys[0]!.name;
     warnings.push(
       unassigned === 1
-        ? `No spatial containment for 1 space — placed on ${fallback}`
-        : `No spatial containment for ${unassigned} spaces — placed on ${fallback}`
+        ? `No spatial containment for 1 space — placed on ${fallback} / 1 個空間沒有空間從屬 — 已放在 ${fallback}`
+        : `No spatial containment for ${unassigned} spaces — placed on ${fallback} / ${unassigned} 個空間沒有空間從屬 — 已放在 ${fallback}`
+    );
+  }
+
+  if (fallbackRooms > 0 && rooms.length > 0) {
+    const listed =
+      fallbackNames.length <= 3
+        ? fallbackNames.map((n) => `"${n}"`).join(", ")
+        : `${fallbackNames
+            .slice(0, 3)
+            .map((n) => `"${n}"`)
+            .join(", ")} +${fallbackNames.length - 3} more`;
+    warnings.push(
+      fallbackRooms === 1
+        ? `1 space used the default 5×4 m box (geometry missing or unreadable: ${listed}) / 1 個空間使用預設 5×4 m 盒子（缺少或無法讀取幾何：${listed}）`
+        : `${fallbackRooms} spaces used default 5×4 m boxes (geometry missing or unreadable: ${listed}) / ${fallbackRooms} 個空間使用預設 5×4 m 盒子（缺少或無法讀取幾何：${listed}）`
     );
   }
 
@@ -100,7 +149,7 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
     },
   };
 
-  return { scene, warnings };
+  return { scene, warnings, footprintRooms, fallbackRooms };
 }
 
 interface IfcEntity {
@@ -108,6 +157,18 @@ interface IfcEntity {
   type: string;
   args: string[];
 }
+
+type Aff2 = {
+  // column-major 2D affine: [a c tx; b d ty]
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  tx: number;
+  ty: number;
+};
+
+const IDENTITY: Aff2 = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
 
 function parseIfcEntities(text: string): IfcEntity[] {
   const entities: IfcEntity[] = [];
@@ -203,6 +264,10 @@ function parseIfcRefs(token: string | undefined): string[] {
   return [...token.matchAll(/#(\d+)/g)].map((match) => match[1]!);
 }
 
+function parseIfcRef(token: string | undefined): string | undefined {
+  return parseIfcRefs(token)[0];
+}
+
 /**
  * Map each related element to its relating spatial parent.
  * IfcRelAggregates: RelatingObject, RelatedObjects
@@ -251,4 +316,322 @@ function resolveStoreyEntityId(
     current = parentOf.get(current);
   }
   return undefined;
+}
+
+function mulAff(left: Aff2, right: Aff2): Aff2 {
+  return {
+    a: left.a * right.a + left.c * right.b,
+    b: left.b * right.a + left.d * right.b,
+    c: left.a * right.c + left.c * right.d,
+    d: left.b * right.c + left.d * right.d,
+    tx: left.a * right.tx + left.c * right.ty + left.tx,
+    ty: left.b * right.tx + left.d * right.ty + left.ty,
+  };
+}
+
+function applyAff(t: Aff2, p: Vec2): Vec2 {
+  return { x: t.a * p.x + t.c * p.y + t.tx, y: t.b * p.x + t.d * p.y + t.ty };
+}
+
+function mapPoints(t: Aff2, pts: Vec2[]): Vec2[] {
+  return pts.map((p) => applyAff(t, p));
+}
+
+function parseNumberList(token: string | undefined): number[] {
+  if (!token) return [];
+  return [...token.matchAll(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[Ee][-+]?\d+)?/g)].map((m) =>
+    Number(m[0])
+  );
+}
+
+function cartesianPoint(entity: IfcEntity | undefined): Vec2 | null {
+  if (!entity || entity.type !== "IFCCARTESIANPOINT") return null;
+  const nums = parseNumberList(entity.args[0]);
+  if (nums.length < 2 || !Number.isFinite(nums[0]) || !Number.isFinite(nums[1])) return null;
+  return { x: nums[0]!, y: nums[1]! };
+}
+
+function directionXY(entity: IfcEntity | undefined): Vec2 | null {
+  if (!entity || entity.type !== "IFCDIRECTION") return null;
+  const nums = parseNumberList(entity.args[0]);
+  if (nums.length < 2 || !Number.isFinite(nums[0]) || !Number.isFinite(nums[1])) return null;
+  const len = Math.hypot(nums[0]!, nums[1]!);
+  if (len < 1e-12) return null;
+  return { x: nums[0]! / len, y: nums[1]! / len };
+}
+
+function axis2Placement2D(entity: IfcEntity | undefined, byId: Map<string, IfcEntity>): Aff2 | null {
+  if (!entity || entity.type !== "IFCAXIS2PLACEMENT2D") return null;
+  const origin = cartesianPoint(byId.get(parseIfcRef(entity.args[0]) ?? ""));
+  if (!origin) return null;
+  const ref = directionXY(byId.get(parseIfcRef(entity.args[1]) ?? "")) ?? { x: 1, y: 0 };
+  return { a: ref.x, b: ref.y, c: -ref.y, d: ref.x, tx: origin.x, ty: origin.y };
+}
+
+function axis2Placement3D(entity: IfcEntity | undefined, byId: Map<string, IfcEntity>): Aff2 | null {
+  if (!entity || entity.type !== "IFCAXIS2PLACEMENT3D") return null;
+  const origin = cartesianPoint(byId.get(parseIfcRef(entity.args[0]) ?? ""));
+  if (!origin) return null;
+  // Prefer RefDirection for plan X; Axis is the Z axis and is ignored for 2D footprint.
+  const ref = directionXY(byId.get(parseIfcRef(entity.args[2]) ?? "")) ?? { x: 1, y: 0 };
+  return { a: ref.x, b: ref.y, c: -ref.y, d: ref.x, tx: origin.x, ty: origin.y };
+}
+
+function placementTransform(
+  entity: IfcEntity | undefined,
+  byId: Map<string, IfcEntity>,
+  seen = new Set<string>()
+): Aff2 {
+  if (!entity) return IDENTITY;
+  if (seen.has(entity.id)) return IDENTITY;
+  seen.add(entity.id);
+  if (entity.type === "IFCLOCALPLACEMENT") {
+    const relativeId = parseIfcRef(entity.args[1]);
+    const relativeEnt = relativeId ? byId.get(relativeId) : undefined;
+    let local: Aff2 = IDENTITY;
+    if (relativeEnt?.type === "IFCAXIS2PLACEMENT3D") {
+      local = axis2Placement3D(relativeEnt, byId) ?? IDENTITY;
+    } else if (relativeEnt?.type === "IFCAXIS2PLACEMENT2D") {
+      local = axis2Placement2D(relativeEnt, byId) ?? IDENTITY;
+    }
+    const parentId = parseIfcRef(entity.args[0]);
+    if (!parentId) return local;
+    const parent = placementTransform(byId.get(parentId), byId, seen);
+    return mulAff(parent, local);
+  }
+  if (entity.type === "IFCAXIS2PLACEMENT3D") return axis2Placement3D(entity, byId) ?? IDENTITY;
+  if (entity.type === "IFCAXIS2PLACEMENT2D") return axis2Placement2D(entity, byId) ?? IDENTITY;
+  return IDENTITY;
+}
+
+function polylinePoints(entity: IfcEntity | undefined, byId: Map<string, IfcEntity>): Vec2[] | null {
+  if (!entity || entity.type !== "IFCPOLYLINE") return null;
+  const pts: Vec2[] = [];
+  for (const id of parseIfcRefs(entity.args[0])) {
+    const p = cartesianPoint(byId.get(id));
+    if (!p) return null;
+    pts.push(p);
+  }
+  return pts.length >= 3 ? pts : null;
+}
+
+function cartesianPointList2D(entity: IfcEntity | undefined): Vec2[] | null {
+  if (!entity || entity.type !== "IFCCARTESIANPOINTLIST2D") return null;
+  const raw = (entity.args[0] ?? "").trim();
+  if (!raw.startsWith("(") || !raw.endsWith(")")) return null;
+  const inner = raw.slice(1, -1);
+  const tuples = splitIfcArgs(inner);
+  const pts: Vec2[] = [];
+  for (const tuple of tuples) {
+    const nums = parseNumberList(tuple);
+    if (nums.length < 2 || !Number.isFinite(nums[0]) || !Number.isFinite(nums[1])) return null;
+    pts.push({ x: nums[0]!, y: nums[1]! });
+  }
+  return pts.length >= 3 ? pts : null;
+}
+
+function indexedPolyCurvePoints(
+  entity: IfcEntity | undefined,
+  byId: Map<string, IfcEntity>
+): Vec2[] | null {
+  if (!entity || entity.type !== "IFCINDEXEDPOLYCURVE") return null;
+  const list = cartesianPointList2D(byId.get(parseIfcRef(entity.args[0]) ?? ""));
+  if (!list) return null;
+  // Optional segments: IfcLineIndex / IfcArcIndex. When absent, use the full list.
+  const segToken = (entity.args[1] ?? "").trim();
+  if (!segToken || segToken === "$") return list;
+  const indices: number[] = [];
+  for (const m of segToken.matchAll(/IfcLineIndex\s*\(([^)]*)\)/gi)) {
+    for (const n of parseNumberList(m[1])) {
+      if (Number.isFinite(n)) indices.push(Math.trunc(n));
+    }
+  }
+  if (!indices.length) return list;
+  const pts: Vec2[] = [];
+  for (const idx of indices) {
+    const p = list[idx - 1];
+    if (!p) return null;
+    if (!pts.length || pts[pts.length - 1]!.x !== p.x || pts[pts.length - 1]!.y !== p.y) {
+      pts.push(p);
+    }
+  }
+  return pts.length >= 3 ? pts : null;
+}
+
+function compositeCurvePoints(
+  entity: IfcEntity | undefined,
+  byId: Map<string, IfcEntity>
+): Vec2[] | null {
+  if (!entity || entity.type !== "IFCCOMPOSITECURVE") return null;
+  const pts: Vec2[] = [];
+  for (const segId of parseIfcRefs(entity.args[0])) {
+    const seg = byId.get(segId);
+    if (!seg || seg.type !== "IFCCOMPOSITECURVESEGMENT") continue;
+    const parent = byId.get(parseIfcRef(seg.args[2]) ?? "");
+    const curvePts =
+      polylinePoints(parent, byId) ||
+      indexedPolyCurvePoints(parent, byId) ||
+      (parent?.type === "IFCTRIMMEDCURVE"
+        ? polylinePoints(byId.get(parseIfcRef(parent.args[0]) ?? ""), byId)
+        : null);
+    if (!curvePts) continue;
+    for (const p of curvePts) {
+      if (!pts.length || pts[pts.length - 1]!.x !== p.x || pts[pts.length - 1]!.y !== p.y) {
+        pts.push(p);
+      }
+    }
+  }
+  return pts.length >= 3 ? pts : null;
+}
+
+function closedCurvePoints(entity: IfcEntity | undefined, byId: Map<string, IfcEntity>): Vec2[] | null {
+  if (!entity) return null;
+  return (
+    polylinePoints(entity, byId) ||
+    indexedPolyCurvePoints(entity, byId) ||
+    compositeCurvePoints(entity, byId)
+  );
+}
+
+function rectangleProfilePoints(
+  entity: IfcEntity | undefined,
+  byId: Map<string, IfcEntity>
+): Vec2[] | null {
+  if (!entity || entity.type !== "IFCRECTANGLEPROFILEDEF") return null;
+  const xDim = Number(entity.args[3]);
+  const yDim = Number(entity.args[4]);
+  if (!Number.isFinite(xDim) || !Number.isFinite(yDim) || xDim <= 0 || yDim <= 0) return null;
+  const hx = xDim / 2;
+  const hy = yDim / 2;
+  const local: Vec2[] = [
+    { x: -hx, y: -hy },
+    { x: hx, y: -hy },
+    { x: hx, y: hy },
+    { x: -hx, y: hy },
+  ];
+  const posId = parseIfcRef(entity.args[2]);
+  const pos = posId ? byId.get(posId) : undefined;
+  const t =
+    pos?.type === "IFCAXIS2PLACEMENT2D"
+      ? axis2Placement2D(pos, byId)
+      : pos?.type === "IFCAXIS2PLACEMENT3D"
+        ? axis2Placement3D(pos, byId)
+        : IDENTITY;
+  return mapPoints(t ?? IDENTITY, local);
+}
+
+function profilePoints(entity: IfcEntity | undefined, byId: Map<string, IfcEntity>): Vec2[] | null {
+  if (!entity) return null;
+  if (
+    entity.type === "IFCARBITRARYCLOSEDPROFILEDEF" ||
+    entity.type === "IFCARBITRARYPROFILEDEFWITHVOIDS"
+  ) {
+    return closedCurvePoints(byId.get(parseIfcRef(entity.args[2]) ?? ""), byId);
+  }
+  if (entity.type === "IFCRECTANGLEPROFILEDEF") {
+    return rectangleProfilePoints(entity, byId);
+  }
+  return null;
+}
+
+function extrudedAreaSolidPoints(
+  entity: IfcEntity | undefined,
+  byId: Map<string, IfcEntity>
+): Vec2[] | null {
+  if (!entity || entity.type !== "IFCEXTRUDEDAREASOLID") return null;
+  const profile = profilePoints(byId.get(parseIfcRef(entity.args[0]) ?? ""), byId);
+  if (!profile) return null;
+  const pos = byId.get(parseIfcRef(entity.args[1]) ?? "");
+  const t =
+    pos?.type === "IFCAXIS2PLACEMENT3D"
+      ? axis2Placement3D(pos, byId)
+      : pos?.type === "IFCAXIS2PLACEMENT2D"
+        ? axis2Placement2D(pos, byId)
+        : IDENTITY;
+  return mapPoints(t ?? IDENTITY, profile);
+}
+
+function mappedItemPoints(entity: IfcEntity | undefined, byId: Map<string, IfcEntity>): Vec2[] | null {
+  if (!entity || entity.type !== "IFCMAPPEDITEM") return null;
+  const mapSource = byId.get(parseIfcRef(entity.args[0]) ?? "");
+  if (!mapSource || mapSource.type !== "IFCREPRESENTATIONMAP") return null;
+  const mappedRep = byId.get(parseIfcRef(mapSource.args[1]) ?? "");
+  const originPlacement = byId.get(parseIfcRef(mapSource.args[0]) ?? "");
+  const mapT =
+    originPlacement?.type === "IFCAXIS2PLACEMENT3D"
+      ? axis2Placement3D(originPlacement, byId)
+      : originPlacement?.type === "IFCAXIS2PLACEMENT2D"
+        ? axis2Placement2D(originPlacement, byId)
+        : IDENTITY;
+  const target = byId.get(parseIfcRef(entity.args[1]) ?? "");
+  let cartT = IDENTITY;
+  if (target?.type === "IFCCARTESIANTRANSFORMATIONOPERATOR2D" || target?.type === "IFCCARTESIANTRANSFORMATIONOPERATOR2DNONUNIFORM") {
+    const origin = cartesianPoint(byId.get(parseIfcRef(target.args[3]) ?? "")) ?? { x: 0, y: 0 };
+    const axis1 = directionXY(byId.get(parseIfcRef(target.args[0]) ?? "")) ?? { x: 1, y: 0 };
+    const scale = Number(target.args[2]);
+    const s = Number.isFinite(scale) && scale !== 0 ? scale : 1;
+    cartT = {
+      a: axis1.x * s,
+      b: axis1.y * s,
+      c: -axis1.y * s,
+      d: axis1.x * s,
+      tx: origin.x,
+      ty: origin.y,
+    };
+  } else if (
+    target?.type === "IFCCARTESIANTRANSFORMATIONOPERATOR3D" ||
+    target?.type === "IFCCARTESIANTRANSFORMATIONOPERATOR3DNONUNIFORM"
+  ) {
+    const origin = cartesianPoint(byId.get(parseIfcRef(target.args[4]) ?? "")) ?? { x: 0, y: 0 };
+    const axis1 = directionXY(byId.get(parseIfcRef(target.args[0]) ?? "")) ?? { x: 1, y: 0 };
+    const scale = Number(target.args[3]);
+    const s = Number.isFinite(scale) && scale !== 0 ? scale : 1;
+    cartT = {
+      a: axis1.x * s,
+      b: axis1.y * s,
+      c: -axis1.y * s,
+      d: axis1.x * s,
+      tx: origin.x,
+      ty: origin.y,
+    };
+  }
+  const local = representationItemPoints(mappedRep, byId);
+  if (!local) return null;
+  return mapPoints(mulAff(cartT, mapT ?? IDENTITY), local);
+}
+
+function representationItemPoints(
+  entity: IfcEntity | undefined,
+  byId: Map<string, IfcEntity>
+): Vec2[] | null {
+  if (!entity) return null;
+  if (entity.type === "IFCSHAPEREPRESENTATION" || entity.type === "IFCTOPOLOGYREPRESENTATION") {
+    for (const itemId of parseIfcRefs(entity.args[3])) {
+      const pts = representationItemPoints(byId.get(itemId), byId);
+      if (pts) return pts;
+    }
+    return null;
+  }
+  if (entity.type === "IFCPRODUCTDEFINITIONSHAPE" || entity.type === "IFCMATERIALDEFINITIONREPRESENTATION") {
+    for (const repId of parseIfcRefs(entity.args[2] ?? entity.args[1])) {
+      const pts = representationItemPoints(byId.get(repId), byId);
+      if (pts) return pts;
+    }
+    return null;
+  }
+  return (
+    extrudedAreaSolidPoints(entity, byId) ||
+    profilePoints(entity, byId) ||
+    closedCurvePoints(entity, byId) ||
+    mappedItemPoints(entity, byId)
+  );
+}
+
+function footprintForProduct(entity: IfcEntity, byId: Map<string, IfcEntity>): Vec2[] | null {
+  // IfcProduct: ObjectPlacement is usually args[5], Representation args[6]
+  const placement = placementTransform(byId.get(parseIfcRef(entity.args[5]) ?? ""), byId);
+  const representation = byId.get(parseIfcRef(entity.args[6]) ?? "");
+  const local = representationItemPoints(representation, byId);
+  if (!local) return null;
+  return mapPoints(placement, local);
 }

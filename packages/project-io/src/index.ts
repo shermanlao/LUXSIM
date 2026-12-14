@@ -760,6 +760,8 @@ export type {
 } from "./official-layout-plan";
 export { importIfcText } from "./ifc-import";
 export type { IfcImportResult } from "./ifc-import";
+export { exportIfcText } from "./ifc-export";
+export type { IfcExportResult } from "./ifc-export";
 export { buildFullReportPdf, buildFullReportPdfAsync, officialProductSheetColumns, officialTableCellLines, officialTableRowHeight, REPORT_TABLE_LINE_H, REPORT_TABLE_ROW_MIN_H } from "./report";
 export { reportPdfPlainText, reportPdfPageText } from "./report-text-log";
 export { TYPE, REPORT_FONT, REPORT_FONT_CJK, loadReportFontsSync, registerReportFonts, reportFontFamily } from "./report-style";

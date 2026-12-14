@@ -20,6 +20,7 @@ export const OFFICIAL_SAVE_TYPES = {
   lxm: { description: "LUXSIM project", accept: { "application/json": [".lxm"] } },
   zip: { description: "ZIP archive", accept: { "application/zip": [".zip"] } },
   ldt: { description: "EULUMDAT", accept: { "text/plain": [".ldt"] } },
+  ifc: { description: "IFC building", accept: { "application/x-step": [".ifc"] } },
 } as const satisfies Record<string, OfficialSaveType>;
 
 export type OfficialSaveHandle = {
