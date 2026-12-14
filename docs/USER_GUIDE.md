@@ -522,6 +522,10 @@ On the **Top** view, when any room on the current storey has calculation results
 
 
 
+在 **Documentation** 分頁的 **Documentation & export** 中，**Save 3D view image**／**儲存 3D 視圖影像** 會把目前畫面上的 **3D** 視圖存成 PNG。請先切到 **3D** 視圖再儲存；若目前不是 3D，狀態列會提示先開啟 3D。這是螢幕上 3D 視圖的快照（含目前相機、偽色／灰階等已顯示內容），**不是**光線追蹤，也不是寫實渲染。
+
+In the **Documentation** tab under **Documentation & export**, **Save 3D view image** saves the current on-screen **3D** view as a PNG. Open the **3D** view first; if 3D is not showing, the status line asks you to open it. The file is a snapshot of the displayed 3D view (current camera and any false colour / greyscale already shown). It is **not** ray tracing and **not** a photorealistic render.
+
 在 **Documentation** 分頁的 **Documentation & export** 中，**Export IFC**／**匯出 IFC** 會把目前專案的樓層、房間輪廓、家具方塊與燈具標記匯出為 IFC2X3（`.ifc`）文字檔：空間與家具以拉伸實體表示，燈具為 IfcFlowTerminal 小方塊標記，方便其他 BIM 工具開啟。這不是 Revit 認證匯出，亦不是 Revit 插件。匯入 IFC 時，若檔案含有可讀輪廓的 IfcFurnishingElement，會建成官方家具方塊（長度單位換算與房間相同）。唯讀檢視亦可匯出（與 Full PDF 相同，屬下載、不改專案）。
 
 In the **Documentation** tab under **Documentation & export**, **Export IFC** downloads the current project storeys, room footprints, furniture boxes, and lighting-fixture markers as IFC2X3 (`.ifc`) STEP text: spaces and furniture as extruded solids, fixtures as small IfcFlowTerminal markers, so another BIM tool can open them. This is not a Revit-certified export and not a Revit plugin. When you import an IFC that contains IfcFurnishingElement objects with readable footprints, they become official furniture boxes (same length-unit conversion as rooms). View-only can export too (same as Full PDF: a download that does not change the project).

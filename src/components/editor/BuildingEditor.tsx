@@ -1413,6 +1413,30 @@ export function BuildingEditor({
     });
   }
 
+  async function exportOfficial3dViewImage() {
+    if (!mountScene3d || !scene3dActive) {
+      setStatus("Open the 3D view first, then save the 3D view image. / 請先開啟 3D 視圖，再儲存 3D 視圖影像。");
+      return;
+    }
+    const canvas = document.querySelector<HTMLCanvasElement>("[data-luxsim-3d-view] canvas");
+    if (!canvas || canvas.width < 2 || canvas.height < 2) {
+      setStatus("3D view is not ready to save. / 3D 視圖尚未準備好儲存。");
+      return;
+    }
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) {
+      setStatus("Could not save the 3D view image. / 無法儲存 3D 視圖影像。");
+      return;
+    }
+    const pngName = `${name.replace(/[^\w\-]+/g, "_") || "luxsim-project"}-3d-view.png`;
+    const result = await officialSaveBlob(blob, {
+      suggestedName: pngName,
+      types: [{ description: "PNG image", accept: { "image/png": [".png"] } }],
+    });
+    if (result === "cancelled") return;
+    setStatus("Saved 3D view image (PNG of the current 3D view; not ray tracing). / 已儲存 3D 視圖影像（目前 3D 視圖的 PNG；非光線追蹤）。");
+  }
+
   async function exportOfficialIfc() {
     const ifcName = `${name.replace(/[^\w\-]+/g, "_") || "luxsim-project"}.ifc`;
     const picked = await officialPickSaveDestination({
@@ -6922,6 +6946,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       {/* Keep the WebGL scene after the first 3D visit so later switches do not remount it. */}
       {mountScene3d && (
         <div
+          data-luxsim-3d-view=""
           className="absolute inset-0"
           style={{
             visibility: scene3dActive ? "visible" : "hidden",
@@ -7258,6 +7283,18 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             >
               {tx("Full PDF report / 完整 PDF 報告")}
             </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              data-export-3d-view-image=""
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficial3dViewImage()}
+            >
+              {tx("Save 3D view image / 儲存 3D 視圖影像")}
+            </button>
+            <p className="text-[10px] text-[var(--muted)]">
+              {tx("Saves the current 3D view as a PNG. This is a snapshot of the on-screen 3D view, not ray tracing. / 將目前 3D 視圖存成 PNG。這是畫面上 3D 視圖的快照，不是光線追蹤。")}
+            </p>
             <button
               type="button"
               className="btn btn-secondary w-full"
