@@ -522,9 +522,9 @@ On the **Top** view, when any room on the current storey has calculation results
 
 
 
-在 **Documentation** 分頁的 **Documentation & export** 中，**Export IFC**／**匯出 IFC** 會把目前專案的樓層與房間輪廓匯出為 IFC2X3（`.ifc`）文字檔，空間以拉伸實體表示，方便其他 BIM 工具開啟。這不是 Revit 認證匯出，也不包含燈具或家具。唯讀檢視亦可匯出（與 Full PDF 相同，屬下載、不改專案）。
+在 **Documentation** 分頁的 **Documentation & export** 中，**Export IFC**／**匯出 IFC** 會把目前專案的樓層、房間輪廓、家具方塊與燈具標記匯出為 IFC2X3（`.ifc`）文字檔：空間與家具以拉伸實體表示，燈具為 IfcFlowTerminal 小方塊標記，方便其他 BIM 工具開啟。這不是 Revit 認證匯出，亦不是 Revit 插件。匯入 IFC 時，若檔案含有可讀輪廓的 IfcFurnishingElement，會建成官方家具方塊（長度單位換算與房間相同）。唯讀檢視亦可匯出（與 Full PDF 相同，屬下載、不改專案）。
 
-In the **Documentation** tab under **Documentation & export**, **Export IFC** downloads the current project storeys and room footprints as IFC2X3 (`.ifc`) STEP text, with spaces as extruded solids, so another BIM tool can open them. This is not Revit-certified and does not include fixtures or furniture. View-only can export too (same as Full PDF: a download that does not change the project).
+In the **Documentation** tab under **Documentation & export**, **Export IFC** downloads the current project storeys, room footprints, furniture boxes, and lighting-fixture markers as IFC2X3 (`.ifc`) STEP text: spaces and furniture as extruded solids, fixtures as small IfcFlowTerminal markers, so another BIM tool can open them. This is not a Revit-certified export and not a Revit plugin. When you import an IFC that contains IfcFurnishingElement objects with readable footprints, they become official furniture boxes (same length-unit conversion as rooms). View-only can export too (same as Full PDF: a download that does not change the project).
 
 在 **Documentation** 分頁的 **Documentation & export** 中，**Export CAD (DXF)**／**匯出 CAD（DXF）** 會把目前專案的建築平面匯出為 ASCII DXF（單位為公尺）：房間輪廓與名稱、燈具、傢俬（若有）、室外區域、道路與逃生路線（若有）分別放在具名圖層（例如 LUXSIM_ROOMS、LUXSIM_FIXTURES、LUXSIM_FURNITURE、LUXSIM_OUTDOOR、LUXSIM_ROADS、LUXSIM_ESCAPE）。這與核對包內的 `geometry.dxf` 分開，不會取代或移除核對包。目前專案庫沒有可用的 DWG 寫入器，因此不會提供 DWG 匯出，也不會把 DXF 改名成 `.dwg`。唯讀檢視亦可匯出（與 Full PDF、Export IFC 相同，屬下載、不改專案）。
 

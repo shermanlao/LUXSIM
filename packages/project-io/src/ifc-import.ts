@@ -1,8 +1,12 @@
-import type { ProjectSceneV2, RoomV2, Storey, Vec2 } from "./types";
+import type { OfficialFurniture, ProjectSceneV2, RoomV2, Storey, Vec2 } from "./types";
 import { defaultSceneV2 } from "./migrate";
-import { rectPolygon } from "./geometry";
+import { pointInPolygon, rectPolygon } from "./geometry";
 import { officialNewRoom } from "./new-room-defaults";
 import { officialValidateSimplePolygon } from "./official-storey-outline";
+import {
+  OFFICIAL_DEFAULT_FURNITURE_REFLECTANCE,
+  officialNormalizeFurnitureRotationDeg,
+} from "./official-furniture";
 
 export interface IfcImportResult {
   scene: ProjectSceneV2;
@@ -11,6 +15,8 @@ export interface IfcImportResult {
   footprintRooms: number;
   /** Spaces that fell back to the default 5×4 m box. */
   fallbackRooms: number;
+  /** IfcFurnishingElement objects imported as official furniture boxes. */
+  furnitureCount: number;
 }
 
 /**
@@ -23,6 +29,10 @@ export interface IfcImportResult {
  * - Missing or unreadable geometry keeps the previous default 5×4 m box and
  *   adds an import warning — shapes are never invented.
  * - IfcRelAggregates / IfcRelContainedInSpatialStructure assign spaces to storeys
+ * - IfcFurnishingElement with readable extruded footprints become official furniture
+ *   boxes (length unit conversion applied). Lighting terminals are not re-imported
+ *   as editable fixtures in this slice (export still writes them for BIM round-trip
+ *   of geometry markers).
  * Full mesh visualization remains out of scope; underlay kind "ifc" marks source.
  */
 export function importIfcText(text: string, projectName = "IFC Import"): IfcImportResult {
@@ -132,6 +142,68 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
     );
   }
 
+  // Furniture from IfcFurnishingElement
+  const furniture: OfficialFurniture[] = [];
+  const containedStoreyOf = buildContainedStoreyMap(entities, storeyEntityIds);
+  for (const entity of entities) {
+    if (entity.type !== "IFCFURNISHINGELEMENT") continue;
+    const name = ifcDisplayName(entity.args) || `Furniture ${furniture.length + 1}`;
+    const footprint = scaleFootprint(footprintForProduct(entity, byId), lengthScale);
+    if (!footprint || footprint.length < 3) {
+      warnings.push(
+        `Furniture "${name}" skipped — footprint unreadable / 家具「${name}」略過 — 無法讀取平面輪廓`
+      );
+      continue;
+    }
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const p of footprint) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    }
+    const widthM = Math.max(0.05, maxX - minX);
+    const depthM = Math.max(0.05, maxY - minY);
+    const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+    const heightM = Math.max(
+      0.05,
+      extrudedHeightForProduct(entity, byId) * lengthScale || 1
+    );
+    const storeyEntityId =
+      containedStoreyOf.get(entity.id) ??
+      resolveStoreyEntityId(entity.id, parentOf, storeyEntityIds);
+    const storey = storeyEntityId
+      ? storeys.find((item) => item.id === `ifc_storey_${storeyEntityId}`)
+      : storeys[0];
+    if (!storey) continue;
+    const room =
+      rooms.find(
+        (r) => r.storeyId === storey.id && pointInPolygon(center, r.polygon)
+      ) ?? rooms.find((r) => r.storeyId === storey.id);
+    if (!room) {
+      warnings.push(
+        `Furniture "${name}" skipped — no room on storey ${storey.name} / 家具「${name}」略過 — 樓層 ${storey.name} 沒有房間`
+      );
+      continue;
+    }
+    furniture.push({
+      id: `ifc_furn_${entity.id}`,
+      storeyId: storey.id,
+      roomId: room.id,
+      name,
+      kind: "box",
+      center,
+      widthM,
+      depthM,
+      heightM,
+      rotationDeg: officialNormalizeFurnitureRotationDeg(0),
+      reflectance: OFFICIAL_DEFAULT_FURNITURE_REFLECTANCE,
+    });
+  }
+
   void projectName;
 
   const scene: ProjectSceneV2 = {
@@ -141,6 +213,7 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
     underlays: [],
     fixtureLibraryIds: [],
     instances: [],
+    ...(furniture.length ? { furniture } : {}),
     ui: {
       activeStoreyId: storeys[0]!.id,
       activeRoomId: rooms[0]?.id ?? null,
@@ -150,7 +223,7 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
     },
   };
 
-  return { scene, warnings, footprintRooms, fallbackRooms };
+  return { scene, warnings, footprintRooms, fallbackRooms, furnitureCount: furniture.length };
 }
 
 interface IfcEntity {
@@ -667,6 +740,46 @@ function representationItemPoints(
     closedCurvePoints(entity, byId) ||
     mappedItemPoints(entity, byId)
   );
+}
+
+/** Map product entity id → storey entity id via IfcRelContainedInSpatialStructure. */
+function buildContainedStoreyMap(
+  entities: IfcEntity[],
+  storeyEntityIds: Set<string>
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const entity of entities) {
+    if (entity.type !== "IFCRELCONTAINEDINSPATIALSTRUCTURE") continue;
+    const relating = parseIfcRef(entity.args[5]);
+    const related = parseIfcRefs(entity.args[4]);
+    if (!relating || !storeyEntityIds.has(relating)) continue;
+    for (const prodId of related) out.set(prodId, relating);
+  }
+  return out;
+}
+
+/** Extrusion depth of the first IfcExtrudedAreaSolid under a product, or 0. */
+function extrudedHeightForProduct(entity: IfcEntity, byId: Map<string, IfcEntity>): number {
+  const representation = byId.get(parseIfcRef(entity.args[6]) ?? "");
+  const solid = findExtrudedSolid(representation, byId, new Set());
+  if (!solid) return 0;
+  const depth = Number(String(solid.args[3] ?? "").replace(/[^0-9eE+\-.]/g, ""));
+  return Number.isFinite(depth) && depth > 0 ? depth : 0;
+}
+
+function findExtrudedSolid(
+  entity: IfcEntity | undefined,
+  byId: Map<string, IfcEntity>,
+  seen: Set<string>
+): IfcEntity | null {
+  if (!entity || seen.has(entity.id)) return null;
+  seen.add(entity.id);
+  if (entity.type === "IFCEXTRUDEDAREASOLID") return entity;
+  for (const id of parseIfcRefs(entity.args.join(","))) {
+    const found = findExtrudedSolid(byId.get(id), byId, seen);
+    if (found) return found;
+  }
+  return null;
 }
 
 function footprintForProduct(entity: IfcEntity, byId: Map<string, IfcEntity>): Vec2[] | null {

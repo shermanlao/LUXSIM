@@ -4,12 +4,15 @@ export type IfcExportResult = {
   text: string;
   storeyCount: number;
   roomCount: number;
+  furnitureCount: number;
+  fixtureCount: number;
 };
 
 /**
- * Export the official building (storeys + room footprints) as IFC2X3 STEP text.
- * Spaces use extruded area solids from each room polygon. Not Revit-certified;
- * intended so another BIM tool can open the spaces. Furniture/fixtures are omitted.
+ * Export the official building as IFC2X3 STEP text:
+ * storeys, room footprints (IfcSpace), furniture boxes (IfcFurnishingElement),
+ * and lighting fixtures (IfcFlowTerminal markers). Not Revit-certified.
+ * Length unit is metres.
  */
 export function exportIfcText(scene: ProjectSceneV2, projectName = "LUXSIM Project"): IfcExportResult {
   const safeName = sanitizeIfcString(projectName || "LUXSIM Project");
@@ -137,6 +140,139 @@ export function exportIfcText(scene: ProjectSceneV2, projectName = "LUXSIM Proje
     roomCount += 1;
   }
 
+
+  // Furniture boxes → IfcFurnishingElement (extruded rectangle on the storey)
+  const furnitureByStorey = new Map<string, number[]>();
+  for (const storey of scene.storeys) furnitureByStorey.set(storey.id, []);
+  let furnitureCount = 0;
+  for (const item of scene.furniture ?? []) {
+    const storeyIndex = scene.storeys.findIndex((s) => s.id === item.storeyId);
+    if (storeyIndex < 0) continue;
+    const storeyPlacementId = storeyPlacementIds[storeyIndex]!;
+    const w = Number.isFinite(item.widthM) && item.widthM > 0 ? item.widthM : 1;
+    const d = Number.isFinite(item.depthM) && item.depthM > 0 ? item.depthM : 1;
+    const h = Number.isFinite(item.heightM) && item.heightM > 0 ? item.heightM : 1;
+    const rot = ((Number.isFinite(item.rotationDeg) ? item.rotationDeg : 0) % 360 + 360) % 360;
+    const rad = (rot * Math.PI) / 180;
+    // Clockwise plan rotation: local +X maps to (cos, -sin)
+    const refX = Math.cos(rad);
+    const refY = -Math.sin(rad);
+    const hw = w / 2;
+    const hd = d / 2;
+    const localCorners: Vec2[] = [
+      { x: -hw, y: -hd },
+      { x: hw, y: -hd },
+      { x: hw, y: hd },
+      { x: -hw, y: hd },
+    ];
+    const pointIds: number[] = [];
+    for (const p of localCorners) {
+      const pid = id();
+      pointIds.push(pid);
+      lines.push(`#${pid}=IFCCARTESIANPOINT((${fmt(p.x)},${fmt(p.y)}));`);
+    }
+    const first = pointIds[0]!;
+    const polyId = id();
+    lines.push(`#${polyId}=IFCPOLYLINE((${pointIds.map((n) => `#${n}`).join(",")},#${first}));`);
+    const profileId = id();
+    lines.push(`#${profileId}=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#${polyId});`);
+    const solidOriginId = id();
+    const solidAxisId = id();
+    const solidRefId = id();
+    const solidPlaceId = id();
+    lines.push(`#${solidOriginId}=IFCCARTESIANPOINT((0.,0.,0.));`);
+    lines.push(`#${solidAxisId}=IFCDIRECTION((0.,0.,1.));`);
+    lines.push(`#${solidRefId}=IFCDIRECTION((1.,0.,0.));`);
+    lines.push(`#${solidPlaceId}=IFCAXIS2PLACEMENT3D(#${solidOriginId},#${solidAxisId},#${solidRefId});`);
+    const extrudeDirId = id();
+    lines.push(`#${extrudeDirId}=IFCDIRECTION((0.,0.,1.));`);
+    const solidId = id();
+    lines.push(`#${solidId}=IFCEXTRUDEDAREASOLID(#${profileId},#${solidPlaceId},#${extrudeDirId},${fmt(h)});`);
+    const shapeRepId = id();
+    lines.push(`#${shapeRepId}=IFCSHAPEREPRESENTATION(#${contextId},'Body','SweptSolid',(#${solidId}));`);
+    const prodShapeId = id();
+    lines.push(`#${prodShapeId}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${shapeRepId}));`);
+    const originId = id();
+    const axisId = id();
+    const refId = id();
+    const axisPlacementId = id();
+    lines.push(`#${originId}=IFCCARTESIANPOINT((${fmt(item.center.x)},${fmt(item.center.y)},0.));`);
+    lines.push(`#${axisId}=IFCDIRECTION((0.,0.,1.));`);
+    lines.push(`#${refId}=IFCDIRECTION((${fmt(refX)},${fmt(refY)},0.));`);
+    lines.push(`#${axisPlacementId}=IFCAXIS2PLACEMENT3D(#${originId},#${axisId},#${refId});`);
+    const localPlacementId = id();
+    lines.push(`#${localPlacementId}=IFCLOCALPLACEMENT(#${storeyPlacementId},#${axisPlacementId});`);
+    const furnId = id();
+    const furnName = sanitizeIfcString(item.name || "Furniture");
+    lines.push(`#${furnId}=IFCFURNISHINGELEMENT('${guid()}',#${ownerHistoryId},'${furnName}',$,$,#${localPlacementId},#${prodShapeId},$);`);
+    furnitureByStorey.get(item.storeyId)!.push(furnId);
+    furnitureCount += 1;
+  }
+
+  // Lighting fixtures → IfcFlowTerminal markers (small extruded square at the mount point)
+  const fixturesByStorey = new Map<string, number[]>();
+  for (const storey of scene.storeys) fixturesByStorey.set(storey.id, []);
+  let fixtureCount = 0;
+  const FIX_HALF = 0.1;
+  for (const inst of scene.instances ?? []) {
+    const storeyIndex = scene.storeys.findIndex((s) => s.id === inst.storeyId);
+    if (storeyIndex < 0) continue;
+    const storeyPlacementId = storeyPlacementIds[storeyIndex]!;
+    const z = Number.isFinite(inst.position.z) ? inst.position.z : 0;
+    const rot = ((Number.isFinite(inst.rotationDeg) ? inst.rotationDeg : 0) % 360 + 360) % 360;
+    const rad = (rot * Math.PI) / 180;
+    const refX = Math.cos(rad);
+    const refY = -Math.sin(rad);
+    const localCorners: Vec2[] = [
+      { x: -FIX_HALF, y: -FIX_HALF },
+      { x: FIX_HALF, y: -FIX_HALF },
+      { x: FIX_HALF, y: FIX_HALF },
+      { x: -FIX_HALF, y: FIX_HALF },
+    ];
+    const pointIds: number[] = [];
+    for (const p of localCorners) {
+      const pid = id();
+      pointIds.push(pid);
+      lines.push(`#${pid}=IFCCARTESIANPOINT((${fmt(p.x)},${fmt(p.y)}));`);
+    }
+    const first = pointIds[0]!;
+    const polyId = id();
+    lines.push(`#${polyId}=IFCPOLYLINE((${pointIds.map((n) => `#${n}`).join(",")},#${first}));`);
+    const profileId = id();
+    lines.push(`#${profileId}=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#${polyId});`);
+    const solidOriginId = id();
+    const solidAxisId = id();
+    const solidRefId = id();
+    const solidPlaceId = id();
+    lines.push(`#${solidOriginId}=IFCCARTESIANPOINT((0.,0.,0.));`);
+    lines.push(`#${solidAxisId}=IFCDIRECTION((0.,0.,1.));`);
+    lines.push(`#${solidRefId}=IFCDIRECTION((1.,0.,0.));`);
+    lines.push(`#${solidPlaceId}=IFCAXIS2PLACEMENT3D(#${solidOriginId},#${solidAxisId},#${solidRefId});`);
+    const extrudeDirId = id();
+    lines.push(`#${extrudeDirId}=IFCDIRECTION((0.,0.,1.));`);
+    const solidId = id();
+    lines.push(`#${solidId}=IFCEXTRUDEDAREASOLID(#${profileId},#${solidPlaceId},#${extrudeDirId},0.05);`);
+    const shapeRepId = id();
+    lines.push(`#${shapeRepId}=IFCSHAPEREPRESENTATION(#${contextId},'Body','SweptSolid',(#${solidId}));`);
+    const prodShapeId = id();
+    lines.push(`#${prodShapeId}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${shapeRepId}));`);
+    const originId = id();
+    const axisId = id();
+    const refId = id();
+    const axisPlacementId = id();
+    lines.push(`#${originId}=IFCCARTESIANPOINT((${fmt(inst.position.x)},${fmt(inst.position.y)},${fmt(z)}));`);
+    lines.push(`#${axisId}=IFCDIRECTION((0.,0.,1.));`);
+    lines.push(`#${refId}=IFCDIRECTION((${fmt(refX)},${fmt(refY)},0.));`);
+    lines.push(`#${axisPlacementId}=IFCAXIS2PLACEMENT3D(#${originId},#${axisId},#${refId});`);
+    const localPlacementId = id();
+    lines.push(`#${localPlacementId}=IFCLOCALPLACEMENT(#${storeyPlacementId},#${axisPlacementId});`);
+    const fixId = id();
+    const fixName = sanitizeIfcString(inst.name || "Luminaire");
+    lines.push(`#${fixId}=IFCFLOWTERMINAL('${guid()}',#${ownerHistoryId},'${fixName}',$,$,#${localPlacementId},#${prodShapeId},$);`);
+    fixturesByStorey.get(inst.storeyId)!.push(fixId);
+    fixtureCount += 1;
+  }
+
   // Spatial aggregation: project → site → building → storeys → spaces
   const relProjectId = id();
   lines.push(`#${relProjectId}=IFCRELAGGREGATES('${guid()}',#${ownerHistoryId},$,$,#${projectId},(#${siteId}));`);
@@ -153,6 +289,16 @@ export function exportIfcText(scene: ProjectSceneV2, projectName = "LUXSIM Proje
     const relId = id();
     lines.push(`#${relId}=IFCRELAGGREGATES('${guid()}',#${ownerHistoryId},$,$,#${storeyEntId},(${spaceIds.map((n) => `#${n}`).join(",")}));`);
   });
+  scene.storeys.forEach((storey, index) => {
+    const storeyEntId = storeyIds[index]!;
+    const contained = [
+      ...(furnitureByStorey.get(storey.id) ?? []),
+      ...(fixturesByStorey.get(storey.id) ?? []),
+    ];
+    if (!contained.length) return;
+    const relId = id();
+    lines.push(`#${relId}=IFCRELCONTAINEDINSPATIALSTRUCTURE('${guid()}',#${ownerHistoryId},$,$,(${contained.map((n) => `#${n}`).join(",")}),#${storeyEntId});`);
+  });
 
   lines.push("ENDSEC;");
   lines.push("END-ISO-10303-21;");
@@ -160,6 +306,8 @@ export function exportIfcText(scene: ProjectSceneV2, projectName = "LUXSIM Proje
     text: lines.join("\n") + "\n",
     storeyCount: scene.storeys.length,
     roomCount,
+    furnitureCount,
+    fixtureCount,
   };
 }
 

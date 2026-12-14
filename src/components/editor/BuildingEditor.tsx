@@ -1326,11 +1326,12 @@ export function BuildingEditor({
         destination: picked.destination,
       });
       if (result === "cancelled") return;
-      setStatus(
-        exported.roomCount === 1
-          ? "Exported IFC (1 space) / 已匯出 IFC（1 個空間）"
-          : `Exported IFC (${exported.roomCount} spaces) / 已匯出 IFC（${exported.roomCount} 個空間）`
-      );
+      const parts: string[] = [];
+      if (exported.roomCount) parts.push(`${exported.roomCount} spaces / ${exported.roomCount} 空間`);
+      if (exported.furnitureCount) parts.push(`${exported.furnitureCount} furniture / ${exported.furnitureCount} 傢俬`);
+      if (exported.fixtureCount) parts.push(`${exported.fixtureCount} fixtures / ${exported.fixtureCount} 燈具`);
+      const detail = parts.length ? parts.join(", ") : "empty / 空白";
+      setStatus(`Exported IFC (${detail}) / 已匯出 IFC（${detail}）`);
     });
   }
 
@@ -6820,7 +6821,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               {tx("Export IFC / 匯出 IFC")}
             </button>
             <p className="text-[10px] text-[var(--muted)]">
-              {tx("Storeys and room footprints as IFC2X3 spaces for another BIM tool. Not Revit-certified. / 樓層與房間輪廓匯出為 IFC2X3 空間，供其他 BIM 工具開啟。非 Revit 認證。")}
+              {tx("Storeys, rooms, furniture, and fixture markers as IFC2X3 for another BIM tool. Not Revit-certified. / 樓層、房間、傢俬與燈具標記匯出為 IFC2X3，供其他 BIM 工具開啟。非 Revit 認證。")}
             </p>
             <button
               type="button"
