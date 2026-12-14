@@ -29,20 +29,21 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
   const warnings: string[] = [];
   const entities = parseIfcEntities(text);
   const byId = new Map(entities.map((entity) => [entity.id, entity]));
+  const lengthScale = ifcLengthUnitToMetres(entities, byId);
   const storeys: Storey[] = [];
   const storeyEntityIds = new Set<string>();
 
   for (const entity of entities) {
     if (entity.type !== "IFCBUILDINGSTOREY") continue;
     const name = ifcDisplayName(entity.args) || `Storey ${storeys.length + 1}`;
-    const elev = extractStoreyElevation(entity.args);
+    const elev = extractStoreyElevation(entity.args) * lengthScale;
     const storey: Storey = {
       id: `ifc_storey_${entity.id}`,
       name,
       elevationM: elev,
       heightM: 3.0,
     };
-    const storeyFootprint = footprintForProduct(entity, byId);
+    const storeyFootprint = scaleFootprint(footprintForProduct(entity, byId), lengthScale);
     if (storeyFootprint) {
       const valid = officialValidateSimplePolygon(storeyFootprint);
       if (valid.ok) storey.outline = valid.ring;
@@ -78,7 +79,7 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
     const oy = Math.floor(spaceIndex / 4) * 6;
     let polygon = rectPolygon(ox, oy, 5, 4);
     let usedFootprint = false;
-    const footprint = footprintForProduct(entity, byId);
+    const footprint = scaleFootprint(footprintForProduct(entity, byId), lengthScale);
     if (footprint) {
       const valid = officialValidateSimplePolygon(footprint);
       if (valid.ok) {
@@ -169,6 +170,47 @@ type Aff2 = {
 };
 
 const IDENTITY: Aff2 = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+
+
+function scaleFootprint(points: Vec2[] | null, scale: number): Vec2[] | null {
+  if (!points) return null;
+  if (scale === 1) return points;
+  return points.map((p) => ({ x: p.x * scale, y: p.y * scale }));
+}
+
+/** Metres per file length unit. Millimetre IFC files are common from BIM tools. */
+function ifcLengthUnitToMetres(entities: IfcEntity[], byId: Map<string, IfcEntity>): number {
+  const prefixes: Record<string, number> = {
+    EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3,
+    HECTO: 1e2, DECA: 1e1, DECI: 1e-1, CENTI: 1e-2, MILLI: 1e-3,
+    MICRO: 1e-6, NANO: 1e-9,
+  };
+  const assignment = entities.find((e) => e.type === "IFCUNITASSIGNMENT");
+  const unitIds = assignment ? parseIfcRefs(assignment.args[0]) : entities.filter((e) => e.type === "IFCSIUNIT" || e.type === "IFCCONVERSIONBASEDUNIT").map((e) => e.id);
+  for (const id of unitIds) {
+    const unit = byId.get(id);
+    if (!unit) continue;
+    const unitType = (unit.args[1] ?? "").replace(/\./g, "").toUpperCase();
+    if (unit.type === "IFCSIUNIT" && unitType === "LENGTHUNIT") {
+      const prefix = (unit.args[2] ?? "").replace(/\./g, "").replace(/\$/g, "").toUpperCase();
+      return prefixes[prefix] ?? 1;
+    }
+    if (unit.type === "IFCCONVERSIONBASEDUNIT" && unitType === "LENGTHUNIT") {
+      const factor = byId.get(parseIfcRef(unit.args[3]) ?? "");
+      if (!factor || factor.type !== "IFCMEASUREWITHUNIT") continue;
+      const value = Number(String(factor.args[0] ?? "").replace(/[^0-9eE+\-.]/g, ""));
+      if (!Number.isFinite(value) || value === 0) continue;
+      const base = byId.get(parseIfcRef(factor.args[1]) ?? "");
+      let baseScale = 1;
+      if (base?.type === "IFCSIUNIT") {
+        const prefix = (base.args[2] ?? "").replace(/\./g, "").replace(/\$/g, "").toUpperCase();
+        baseScale = prefixes[prefix] ?? 1;
+      }
+      return value * baseScale;
+    }
+  }
+  return 1;
+}
 
 function parseIfcEntities(text: string): IfcEntity[] {
   const entities: IfcEntity[] = [];
