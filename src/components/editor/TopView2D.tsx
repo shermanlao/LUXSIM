@@ -2383,6 +2383,24 @@ export function TopView2D({
                   onAddSkylightAt({ x: snapped.x, y: snapped.y });
                   return;
                 }
+                if (scene.ui.tool === "addFurniture" && onAddFurnitureAt && !readOnly) {
+                  e.stopPropagation();
+                  const snapped = snappedWorldAt(e.clientX, e.clientY);
+                  onAddFurnitureAt({ x: snapped.x, y: snapped.y });
+                  return;
+                }
+                if (scene.ui.tool === "placeUgrObserver" && onPlaceUgrUserObserverAt && !readOnly) {
+                  e.stopPropagation();
+                  const snapped = snappedWorldAt(e.clientX, e.clientY);
+                  onPlaceUgrUserObserverAt({ x: snapped.x, y: snapped.y });
+                  return;
+                }
+                if (scene.ui.tool === "placeObtrusiveObserver" && onPlaceObtrusiveObserverAt && !readOnly) {
+                  e.stopPropagation();
+                  const snapped = snappedWorldAt(e.clientX, e.clientY);
+                  onPlaceObtrusiveObserverAt({ x: snapped.x, y: snapped.y });
+                  return;
+                }
                 if (drawing || scene.ui.tool === "calibrate") return;
                 if (linePickActive && onLinePickChange) {
                   e.stopPropagation();
