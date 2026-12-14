@@ -178,6 +178,21 @@ export function IconDrawRoad({ className = "w-4 h-4" }: { className?: string }) 
   );
 }
 
+export function IconDrawEscapeRoute({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M4 18 L8 10 L12 14 L16 6 L20 12"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="20" cy="12" r="1.5" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function IconDrawTaskArea({ className = "w-4 h-4" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>

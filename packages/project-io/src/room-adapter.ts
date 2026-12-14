@@ -2,6 +2,7 @@ import type { CalcOptions, CalcResults, LuminaireInstance, RoomSpec } from "../.
 import { computeUgr } from "../../solver/src/ugr";
 import type { PhotometricData } from "../../photometry/src/types";
 import type { FixtureInstance, OfficialEnergySettings, RoomV2 } from "./types";
+import { officialFixtureContributesToNormal } from "./emergency-fixtures";
 import { pointInPolygon, roomAreaM2, roomBounds } from "./geometry";
 import {
   DEFAULT_ANNUAL_OPERATING_HOURS,
@@ -52,6 +53,7 @@ export function roomToCalcOptions(
 
   for (const inst of instances) {
     if (inst.roomId !== room.id) continue;
+    if (!officialFixtureContributesToNormal(inst)) continue;
     const photo = photometryById[inst.luminaireId];
     if (!photo || !Array.isArray(photo.intensities)) continue;
     // Local coords relative to room AABB origin

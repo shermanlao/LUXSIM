@@ -170,6 +170,18 @@ import {
   ROAD_DEFAULT_LANE_COUNT,
   ROAD_DRAW_HINT_STATUS,
   ROAD_REFUSE_NO_STOREY_STATUS,
+  officialEscapeRoutesOf,
+  officialEscapeRoutesForStorey,
+  officialEscapeRoutesForRoom,
+  officialAddEscapeRoute,
+  officialRenameEscapeRoute,
+  officialSetEscapeRouteWidth,
+  officialDeleteEscapeRoute,
+  ESCAPE_ROUTE_DEFAULT_WIDTH_M,
+  ESCAPE_ROUTE_DRAW_HINT_STATUS,
+  ESCAPE_ROUTE_REFUSE_NO_ROOM_STATUS,
+  officialFixtureEmergencyMode,
+  officialClampEmergencyFluxFactor,
   officialCalcSurfacesOf,
   officialCalcSurfacesForRoom,
   officialAddCalcSurface,
@@ -387,6 +399,7 @@ import {
 import {
   clearAllOutdoorResults,
   clearAllRoadResults,
+  clearAllEscapeRouteResults,
   clearResultsForRooms,
   writeFixtureInstances,
   type WriteInstancesCalcDeps,
@@ -587,6 +600,7 @@ import {
   IconDrawTaskArea,
   IconDrawOutdoorArea,
   IconDrawRoad,
+  IconDrawEscapeRoute,
   IconDrawCalcSurface,
   IconDrawVerticalCalcSurface,
   IconDrawTiltedCalcSurface,
@@ -735,6 +749,8 @@ export function BuildingEditor({
   const [selectedOutdoorAreaId, setSelectedOutdoorAreaId] = useState<string | null>(null);
   const [selectedRoadId, setSelectedRoadId] = useState<string | null>(null);
   const [roadWidthMm, setRoadWidthMm] = useState(() => String(Math.round(mToMm(ROAD_DEFAULT_WIDTH_M))));
+  const [selectedEscapeRouteId, setSelectedEscapeRouteId] = useState<string | null>(null);
+  const [escapeRouteWidthMm, setEscapeRouteWidthMm] = useState(() => String(Math.round(mToMm(ESCAPE_ROUTE_DEFAULT_WIDTH_M))));
   const [selectedCalcSurfaceId, setSelectedCalcSurfaceId] = useState<string | null>(null);
   const [calcSurfaceHeightMm, setCalcSurfaceHeightMm] = useState("750");
   const [selectedVerticalCalcSurfaceId, setSelectedVerticalCalcSurfaceId] = useState<string | null>(null);
@@ -919,6 +935,11 @@ export function BuildingEditor({
     : [];
   const activeStoreyRoads = activeStorey
     ? officialRoadsForStorey(scene, activeStorey.id)
+    : [];
+  const selectedEscapeRoute =
+    officialEscapeRoutesOf(scene).find((r) => r.id === selectedEscapeRouteId) ?? null;
+  const activeStoreyEscapeRoutes = activeStorey
+    ? officialEscapeRoutesForStorey(scene, activeStorey.id)
     : [];
   const energySettings = officialEnergyOf(scene);
   const hoursSplit = officialOperatingHoursSplit(energySettings);
@@ -1664,6 +1685,13 @@ export function BuildingEditor({
         setStatus(ROAD_DRAW_HINT_STATUS);
       }
     }
+    if (tool === "drawEscapeRoute") {
+      if (!scene.ui.activeRoomId) {
+        setStatus(ESCAPE_ROUTE_REFUSE_NO_ROOM_STATUS);
+      } else {
+        setStatus(ESCAPE_ROUTE_DRAW_HINT_STATUS);
+      }
+    }
     if (tool === "drawCalcSurface") {
       if (!scene.ui.activeRoomId) {
         setStatus(CALC_SURFACE_REFUSE_NO_ROOM_STATUS);
@@ -2192,6 +2220,114 @@ export function BuildingEditor({
       return result.ok ? result.scene : s;
     });
     if (selectedRoadId === roadId) setSelectedRoadId(null);
+  }
+
+
+  function drawEscapeRoutePolyline(points: Vec2[]) {
+    if (readOnly) return;
+    const roomId = scene.ui.activeRoomId;
+    if (!roomId) {
+      setStatus(ESCAPE_ROUTE_REFUSE_NO_ROOM_STATUS);
+      return;
+    }
+    const parsed = Number(escapeRouteWidthMm);
+    const widthM = Number.isFinite(parsed) ? mmToM(parsed) : ESCAPE_ROUTE_DEFAULT_WIDTH_M;
+    const id = nid("escape");
+    const preview = officialAddEscapeRoute(scene, { id, roomId, centreLine: points, widthM });
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialAddEscapeRoute(s, { id, roomId, centreLine: points, widthM });
+      return result.ok ? result.scene : s;
+    });
+    setSelectedEscapeRouteId(id);
+    setSelectedRoadId(null);
+    setSelectedOutdoorAreaId(null);
+    setSelectedTaskAreaId(null);
+  }
+
+  function renameSelectedEscapeRoute(name: string) {
+    if (readOnly || !selectedEscapeRouteId) return;
+    const preview = officialRenameEscapeRoute(scene, selectedEscapeRouteId, name);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialRenameEscapeRoute(s, selectedEscapeRouteId, name);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "escape-route-name" }
+    );
+  }
+
+  function setSelectedEscapeRouteWidthFromMm(raw: string) {
+    setEscapeRouteWidthMm(raw);
+    if (readOnly || !selectedEscapeRouteId) return;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    const widthM = mmToM(parsed);
+    const preview = officialSetEscapeRouteWidth(scene, selectedEscapeRouteId, widthM);
+    if (!preview.ok) {
+      setStatus(preview.status);
+      return;
+    }
+    patchScene(
+      (s) => {
+        const result = officialSetEscapeRouteWidth(s, selectedEscapeRouteId, widthM);
+        return result.ok ? result.scene : s;
+      },
+      { coalesce: "escape-route-width" }
+    );
+  }
+
+  function deleteEscapeRouteById(routeId: string) {
+    if (readOnly) return;
+    const preview = officialDeleteEscapeRoute(scene, routeId);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialDeleteEscapeRoute(s, routeId);
+      return result.ok ? result.scene : s;
+    });
+    if (selectedEscapeRouteId === routeId) setSelectedEscapeRouteId(null);
+  }
+
+  function setSelectedFixtureEmergencyMode(mode: "normal" | "emergency" | "both") {
+    if (readOnly || !selectedId) return;
+    patchScene((s) => ({
+      ...s,
+      instances: s.instances.map((i) => {
+        if (i.instanceId !== selectedId) return i;
+        if (mode === "normal") {
+          const { emergencyMode: _drop, ...rest } = i;
+          return rest;
+        }
+        return { ...i, emergencyMode: mode };
+      }),
+    }));
+  }
+
+  function setSelectedFixtureEmergencyFluxFactor(raw: string) {
+    if (readOnly || !selectedId) return;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    const factor = officialClampEmergencyFluxFactor(parsed);
+    patchScene(
+      (s) => ({
+        ...s,
+        instances: s.instances.map((i) => {
+          if (i.instanceId !== selectedId) return i;
+          if (Math.abs(factor - 1) < 1e-12) {
+            const { emergencyFluxFactor: _drop, ...rest } = i;
+            return rest;
+          }
+          return { ...i, emergencyFluxFactor: factor };
+        }),
+      }),
+      { coalesce: "emergency-flux" }
+    );
   }
 
 function drawCalcSurfacePolygon(points: Vec2[]) {
@@ -3676,6 +3812,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (scope === "all") {
       next = clearAllOutdoorResults(next);
       next = clearAllRoadResults(next);
+      next = clearAllEscapeRouteResults(next);
     }
     setResults(next);
     setStatus(formatDiscardResultsDoneStatus(scope));
@@ -5354,6 +5491,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (tool === "drawTaskArea") setCalcPropsOpen("taskAreas");
     if (tool === "drawOutdoorArea") setCalcPropsOpen("outdoorAreas");
     if (tool === "drawRoad") setCalcPropsOpen("roads");
+    if (tool === "drawEscapeRoute") setCalcPropsOpen("emergency");
     else if (tool === "drawCalcSurface") setCalcPropsOpen("calcSurfaces");
     else if (tool === "drawVerticalCalcSurface") setCalcPropsOpen("vertical");
     else if (tool === "drawTiltedCalcSurface") setCalcPropsOpen("tilted");
@@ -5419,6 +5557,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   const showRightIsolines = workflow === "calculation";
   const showRightOutdoor = workflow === "calculation";
   const showRightRoad = workflow === "calculation";
+  const showRightEmergency = workflow === "calculation";
   const { showLeftRail, showLeftBuilding, showLeftDocumentation, showRightRail } =
     editorWorkflowRailPlacement({
       workflow,
@@ -5432,7 +5571,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
         showRightFixtureLibrary ||
         showRightIsolines ||
         showRightOutdoor ||
-        showRightRoad,
+        showRightRoad ||
+        showRightEmergency,
     });
   const showFixturesTable = workflow === "light" && !mobileReview;
   const showResultsStrip = workflow === "calculation" || mobileReview;
@@ -5933,6 +6073,23 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onDeleteRoad={deleteRoadById}
           onCancelDrawRoad={() => selectEditorTool("select")}
           onDrawRoadCentreLine={drawRoadCentreLine}
+          selectedEscapeRouteId={selectedEscapeRouteId}
+          onSelectEscapeRoute={(id) => {
+            setSelectedEscapeRouteId(id);
+            if (id) {
+              const route = officialEscapeRoutesOf(scene).find((r) => r.id === id);
+              if (route) setEscapeRouteWidthMm(String(Math.round(mToMm(route.widthM))));
+              setSelectedRoadId(null);
+              setSelectedOutdoorAreaId(null);
+              setSelectedTaskAreaId(null);
+              setSelectedCalcSurfaceId(null);
+              setSelectedVerticalCalcSurfaceId(null);
+              setSelectedTiltedCalcSurfaceId(null);
+            }
+          }}
+          onDeleteEscapeRoute={deleteEscapeRouteById}
+          onCancelDrawEscapeRoute={() => selectEditorTool("select")}
+          onDrawEscapeRoutePolyline={drawEscapeRoutePolyline}
           onSelectCalcSurface={(id) => {
             setSelectedCalcSurfaceId(id);
             setSelectedVerticalCalcSurfaceId(null);
@@ -7398,6 +7555,109 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               </div>
             </details>
           )}
+
+          {showRightEmergency && (
+            <details
+              className="cad-props-card space-y-2"
+              data-emergency-panel=""
+              open={
+                calcPropsOpen === "emergency" ||
+                !!selectedEscapeRouteId ||
+                scene.ui.tool === "drawEscapeRoute"
+              }
+              onToggle={(e) => {
+                if (e.target !== e.currentTarget) return;
+                const nextOpen = (e.target as HTMLDetailsElement).open;
+                setCalcPropsOpen((prev) => {
+                  if (nextOpen) return "emergency";
+                  return prev === "emergency" ? null : prev;
+                });
+              }}
+            >
+              <summary className="cursor-pointer text-xs font-semibold">{tx("Emergency / 緊急照明")}</summary>
+              <div className="space-y-2 pt-1">
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Mark fixtures (Light tab) as Emergency only or Both. Escape routes use direct illuminance only. Assist 1 lx check when width ≤ 2 m — not certification. / 在 Light 分頁將燈具標為「只作緊急」或「正常與緊急」。逃生路線只計直接照度。寬度 ≤ 2 m 時有 1 lx 輔助檢查（非認證）。"
+                  )}
+                </p>
+                {!readOnly && (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        data-help-key="tool.drawEscapeRoute"
+                        className={`btn w-full !text-xs justify-start ${scene.ui.tool === "drawEscapeRoute" ? "btn-accent" : "btn-secondary"}`}
+                        onClick={() => selectEditorTool("drawEscapeRoute")}
+                      >
+                        <IconDrawEscapeRoute className="w-4 h-4 shrink-0 opacity-90" />
+                        {tx("Draw escape route / 畫逃生路線")}
+                      </button>
+                      <HelpTip helpKey="tool.drawEscapeRoute" />
+                    </div>
+                    <label className="label">{tx("Route width (mm) / 路線寬度（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      value={escapeRouteWidthMm}
+                      onChange={(e) => {
+                        setEscapeRouteWidthMm(e.target.value);
+                        if (selectedEscapeRouteId) setSelectedEscapeRouteWidthFromMm(e.target.value);
+                      }}
+                      onBlur={endCoalesce}
+                    />
+                  </>
+                )}
+                {activeStoreyEscapeRoutes.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="label mb-0">{tx("Escape routes / 逃生路線")}</p>
+                    {activeStoreyEscapeRoutes.map((route) => {
+                      const selected = route.id === selectedEscapeRouteId;
+                      return (
+                        <button
+                          key={route.id}
+                          type="button"
+                          className={`btn w-full !text-xs justify-start ${selected ? "btn-accent" : "btn-secondary"}`}
+                          onClick={() => {
+                            setSelectedEscapeRouteId(route.id);
+                            setEscapeRouteWidthMm(String(Math.round(mToMm(route.widthM))));
+                            setSelectedRoadId(null);
+                            setSelectedOutdoorAreaId(null);
+                            setSelectedTaskAreaId(null);
+                          }}
+                        >
+                          {route.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {selectedEscapeRoute && selectedEscapeRoute.storeyId === activeStorey?.id && (
+                  <div className="space-y-1">
+                    <label className="label">{tx("Escape route name / 逃生路線名稱")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      value={selectedEscapeRoute.name}
+                      onChange={(e) => renameSelectedEscapeRoute(e.target.value)}
+                      onBlur={endCoalesce}
+                    />
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteEscapeRouteById(selectedEscapeRoute.id)}
+                      >
+                        {tx("Delete escape route / 刪除逃生路線")}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </details>
+          )}
+
 
           {(showRightConstructionRoom || showRightWindow || showRightDoor || showRightSkylight || showRightCalculationRoom || showRightFixtureProps) && (
             <p className="cad-section-title">{tx("Properties / 屬性")}</p>
@@ -9941,6 +10201,40 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   )}
                 </p>
               </div>
+              <div data-fixture-emergency="">
+                <label className="label">{tx("Emergency use / 緊急照明用途")}</label>
+                <OfficialMaybeSelect
+                  readOnly={readOnly}
+                  className="select"
+                  value={officialFixtureEmergencyMode(selected)}
+                  onChange={(e) =>
+                    setSelectedFixtureEmergencyMode(
+                      e.target.value as "normal" | "emergency" | "both"
+                    )
+                  }
+                >
+                  <option value="normal">{tx("Normal only / 只作正常")}</option>
+                  <option value="emergency">{tx("Emergency only / 只作緊急")}</option>
+                  <option value="both">{tx("Both / 正常與緊急")}</option>
+                </OfficialMaybeSelect>
+                <label className="label mt-2">{tx("Emergency flux factor / 緊急光通量係數")}</label>
+                <OfficialMaybeInput
+                  readOnly={readOnly}
+                  className="input"
+                  type="number"
+                  step={0.05}
+                  min={0.01}
+                  max={10}
+                  value={selected.emergencyFluxFactor ?? 1}
+                  onChange={(e) => setSelectedFixtureEmergencyFluxFactor(e.target.value)}
+                  onBlur={endCoalesce}
+                />
+                <p className="text-[10px] text-[var(--muted)] mt-1">
+                  {tx(
+                    "Default 1. Applied only to emergency calculation. Emergency-only fixtures are excluded from normal indoor, outdoor, and road results. / 預設 1。只用於緊急計算。「只作緊急」的燈具不參與正常室內、室外與道路結果。"
+                  )}
+                </p>
+              </div>
               <FixtureLightConePreview
                 photo={photoCache[selected.luminaireId]}
                 fixtureZ={selected.position.z}
@@ -10259,6 +10553,12 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             : null
         }
         selectedRoadId={selectedRoadId}
+        escapeRouteResults={
+          activeStorey
+            ? results.escapeRoutesByStoreyId?.[activeStorey.id] ?? null
+            : null
+        }
+        selectedEscapeRouteId={selectedEscapeRouteId}
         verticalCalcSurfaceResults={
           stripRoomForDisplay
             ? results.verticalCalcSurfacesByRoomId?.[stripRoomForDisplay.id] ?? null
@@ -10320,6 +10620,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                                 ? "Click corners to draw an outdoor area. Close on the start. Esc cancels. / 點選角點畫室外區域。閉合起點。Esc 取消。"
                                 : scene.ui.tool === "drawRoad"
                                   ? ROAD_DRAW_HINT_STATUS
+                                  : scene.ui.tool === "drawEscapeRoute"
+                                    ? ESCAPE_ROUTE_DRAW_HINT_STATUS
                               : scene.ui.tool === "drawCalcSurface"
                                 ? "Click corners to draw a calculation surface. Close on the start. Esc cancels. / 點選角點畫計算面。閉合起點。Esc 取消。"
                                 : scene.ui.tool === "drawVerticalCalcSurface"

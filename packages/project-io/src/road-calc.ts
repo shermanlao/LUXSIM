@@ -22,6 +22,7 @@ import type {
   RoadResult,
   RoomV2,
 } from "./types";
+import { officialFixtureContributesToNormal } from "./emergency-fixtures";
 
 export interface CalculateRoadsInput {
   storeyId: string;
@@ -143,7 +144,9 @@ export function roadStoreyInstances(
   instances: FixtureInstance[],
   storeyId: string
 ): FixtureInstance[] {
-  return instances.filter((i) => i.storeyId === storeyId);
+  return instances.filter(
+    (i) => i.storeyId === storeyId && officialFixtureContributesToNormal(i)
+  );
 }
 
 export async function calculateStoreyRoads(

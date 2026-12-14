@@ -4,11 +4,15 @@ import {
   DAYLIGHT_NO_WINDOWS_STATUS,
   calculateSceneStoreyOutdoorAreas,
   calculateSceneStoreyRoads,
+  calculateSceneStoreyEscapeRoutes,
   officialDaylightIncluded,
   officialOutdoorAreasOf,
   officialRoadsOf,
+  officialEscapeRoutesOf,
   outdoorAreaStoreyInstances,
   roadStoreyInstances,
+  emergencyStoreyInstances,
+  EMERGENCY_NO_FIXTURES_STATUS,
   projectHasOfficialDaylightSources,
 } from "@luxsim/project-io";
 import {
@@ -27,6 +31,7 @@ import {
 import {
   clearOutdoorResultsForStoreys,
   clearRoadResultsForStoreys,
+  clearEscapeRouteResultsForStoreys,
   type WriteInstancesCalcDeps,
 } from "@/lib/write-instances";
 import { runSolverClient } from "@/lib/run-solver";
@@ -281,6 +286,102 @@ async function runRoadsForStoreys(
 }
 
 
+
+function escapeRouteStoreyIdsForScope(
+  scene: ProjectSceneV2,
+  scope: CalcScope,
+  viewQuery?: CalcViewQuery | null
+): string[] {
+  const routes = officialEscapeRoutesOf(scene);
+  if (!routes.length) return [];
+  if (scope === "all") {
+    return [...new Set(routes.map((r) => r.storeyId))];
+  }
+  if (scope === "storey" || scope === "room" || scope === "view") {
+    return routes.some((r) => r.storeyId === scene.ui.activeStoreyId)
+      ? [scene.ui.activeStoreyId]
+      : [];
+  }
+  return [];
+}
+
+async function runEscapeRoutesForStoreys(
+  scene: ProjectSceneV2,
+  results: ResultsV2,
+  storeyIds: string[],
+  deps: WriteInstancesCalcDeps
+): Promise<{
+  results: ResultsV2;
+  calculated: boolean;
+  missingLuminaireIds: string[];
+  noEmergencyFixtures: boolean;
+}> {
+  if (!storeyIds.length) {
+    return { results, calculated: false, missingLuminaireIds: [], noEmergencyFixtures: false };
+  }
+  let next = clearEscapeRouteResultsForStoreys(results, storeyIds);
+  const escMap = { ...(next.escapeRoutesByStoreyId ?? {}) };
+  const missing = new Set<string>();
+  let calculated = false;
+  let noEmergencyFixtures = false;
+
+  for (const storeyId of storeyIds) {
+    const routes = officialEscapeRoutesOf(scene).filter((r) => r.storeyId === storeyId);
+    if (!routes.length) {
+      delete escMap[storeyId];
+      continue;
+    }
+    const emergency = emergencyStoreyInstances(scene.instances, storeyId);
+    const watts: Record<string, number | null | undefined> = {};
+    const photo: Record<string, PhotometricData> = {};
+    for (const inst of emergency) {
+      const p = await deps.ensurePhotometry(inst.luminaireId);
+      if (!p) missing.add(inst.luminaireId);
+      else {
+        photo[inst.luminaireId] = p;
+        watts[inst.luminaireId] = deps.getWatts(inst.luminaireId);
+      }
+    }
+    if (!emergency.length || !Object.keys(photo).length) {
+      noEmergencyFixtures = true;
+    }
+    try {
+      const esc = await calculateSceneStoreyEscapeRoutes(
+        scene,
+        storeyId,
+        scene.instances,
+        photo,
+        watts
+      );
+      if (esc.noEmergencyFixtures) noEmergencyFixtures = true;
+      if (esc.results.length) {
+        escMap[storeyId] = esc.results;
+        calculated = true;
+      } else {
+        delete escMap[storeyId];
+      }
+    } catch {
+      delete escMap[storeyId];
+    }
+  }
+
+  next = {
+    ...next,
+    ...(Object.keys(escMap).length ? { escapeRoutesByStoreyId: escMap } : {}),
+  };
+  if (!Object.keys(escMap).length && next.escapeRoutesByStoreyId) {
+    const { escapeRoutesByStoreyId: _drop, ...rest } = next;
+    next = rest as ResultsV2;
+  }
+  return {
+    results: next,
+    calculated,
+    missingLuminaireIds: [...missing],
+    noEmergencyFixtures,
+  };
+}
+
+
 /**
  * Official Calc room / Calc storey / Calc all / Calc current view path. Calc storey,
  * Calc all, and Calc current view skip rooms that lack photometry the same way they
@@ -313,10 +414,13 @@ export async function runOfficialClientCalc(
   if (!plan.ok) {
     const outdoorStoreyIds = outdoorStoreyIdsForScope(scene, scope, options?.viewQuery);
     const roadStoreyIds = roadStoreyIdsForScope(scene, scope, options?.viewQuery);
+    const escapeStoreyIds = escapeRouteStoreyIdsForScope(scene, scope, options?.viewQuery);
     let nextResults = results;
     const missingIds: string[] = [];
     let calculatedOutdoor = false;
     let calculatedRoad = false;
+    let calculatedEscape = false;
+    let noEmergencyFixtures = false;
     if (outdoorStoreyIds.length && scope !== "room") {
       const outdoor = await runOutdoorAreasForStoreys(scene, nextResults, outdoorStoreyIds, deps);
       nextResults = outdoor.results;
@@ -329,13 +433,33 @@ export async function runOfficialClientCalc(
       calculatedRoad = roads.calculated;
       missingIds.push(...roads.missingLuminaireIds);
     }
-    if (calculatedOutdoor || calculatedRoad) {
-      const status =
+    if (escapeStoreyIds.length && scope !== "room") {
+      const esc = await runEscapeRoutesForStoreys(scene, nextResults, escapeStoreyIds, deps);
+      nextResults = esc.results;
+      calculatedEscape = esc.calculated;
+      noEmergencyFixtures = esc.noEmergencyFixtures;
+      missingIds.push(...esc.missingLuminaireIds);
+    }
+    if (calculatedOutdoor || calculatedRoad || calculatedEscape) {
+      let status =
         calculatedOutdoor && calculatedRoad
           ? "Outdoor areas and roads calculated. / 已計算室外區域與道路。"
           : calculatedRoad
             ? "Roads calculated. / 已計算道路。"
-            : "Outdoor areas calculated. / 已計算室外區域。";
+            : calculatedOutdoor
+              ? "Outdoor areas calculated. / 已計算室外區域。"
+              : "Escape routes calculated. / 已計算逃生路線。";
+      if (calculatedEscape && (calculatedOutdoor || calculatedRoad)) {
+        status = status.replace(" calculated.", " and escape routes calculated.").replace("已計算", "已計算，並已計算逃生路線／");
+        // keep bilingual simple:
+        status =
+          "Outdoor/road and escape routes calculated. / 已計算室外／道路與逃生路線。";
+      } else if (calculatedEscape && !calculatedOutdoor && !calculatedRoad) {
+        status = "Escape routes calculated. / 已計算逃生路線。";
+      }
+      if (noEmergencyFixtures) {
+        status = EMERGENCY_NO_FIXTURES_STATUS;
+      }
       return {
         ok: true,
         started: true,
@@ -435,11 +559,29 @@ export async function runOfficialClientCalc(
     const roads = await runRoadsForStoreys(scene, nextResults, extraRoads, deps);
     nextResults = roads.results;
   }
+  const escapeStoreyIds = escapeRouteStoreyIdsForScope(scene, scope, options?.viewQuery);
+  const extraEscape = escapeStoreyIds.filter((id) => !roomStoreyIds.has(id));
+  // Room path already refreshes escape routes for storeys of calculated rooms via write-instances;
+  // cover escape-only storeys too. Always refresh escape on room storeys already done in write-instances.
+  let escapeNote: string | null = null;
+  if (extraEscape.length) {
+    const esc = await runEscapeRoutesForStoreys(scene, nextResults, extraEscape, deps);
+    nextResults = esc.results;
+    if (esc.noEmergencyFixtures) escapeNote = EMERGENCY_NO_FIXTURES_STATUS;
+  } else if (escapeStoreyIds.length) {
+    // Re-run escape on room storeys in case write-instances path did not (room-only empty)?
+    // write-instances already handles storeys of calculated rooms; check no-emergency for status.
+    const check = await runEscapeRoutesForStoreys(scene, nextResults, escapeStoreyIds, deps);
+    nextResults = check.results;
+    if (check.noEmergencyFixtures) escapeNote = EMERGENCY_NO_FIXTURES_STATUS;
+  }
 
   return {
     ok: true,
     started: true,
-    status: formatCalcCompleteStatus(
+    status: escapeNote
+      ? escapeNote
+      : formatCalcCompleteStatus(
       plan.skippedEmpty,
       options?.bilingual ?? true,
       skippedMissing,

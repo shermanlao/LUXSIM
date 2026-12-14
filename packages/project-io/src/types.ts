@@ -364,6 +364,22 @@ export interface OfficialRoad {
  * from the automatic full-room ceiling grid. Height is metres; editor types mm.
  * Illuminance normal is upward (+Z), into the useful lit volume.
  */
+/**
+ * Official escape route: centre-line polyline inside a room + route width (metres).
+ * Calculation object (not a room). Editor types width in millimetres.
+ */
+export interface OfficialEscapeRoute {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  /** Default "Escape route N / 逃生路線 N"; user may rename. */
+  name: string;
+  /** Centre-line polyline in plan metres (at least two points, inside the room). */
+  centreLine: Vec2[];
+  /** Route width in metres (default 2). */
+  widthM: number;
+}
+
 export interface OfficialCalcSurface {
   id: string;
   storeyId: string;
@@ -667,6 +683,14 @@ export interface FixtureInstance {
   rcpProposalId?: string;
   /** Present when placed via Place from plan codes on this storey. */
   planCodeId?: string;
+  /**
+   * Emergency lighting use. Omitted / "normal" = normal lighting only (default; older projects unchanged).
+   * "emergency" = emergency calculation only (excluded from normal indoor/outdoor/road).
+   * "both" = included in normal and emergency calculations.
+   */
+  emergencyMode?: "normal" | "emergency" | "both";
+  /** Multiplier applied only to emergency calculation luminous intensity (default 1). */
+  emergencyFluxFactor?: number;
 }
 
 /** RCP / schedule fixture code → org luminaire (exact/alias only; stored on project scene). */
@@ -739,6 +763,11 @@ export interface ProjectSceneV2 {
    */
   roads?: OfficialRoad[];
   /**
+   * Official escape routes (centre line + width) inside rooms.
+   * Omitted on older projects (treated as none). Not rooms.
+   */
+  escapeRoutes?: OfficialEscapeRoute[];
+  /**
    * Official user-drawn horizontal calculation surfaces at a chosen height.
    * Omitted on older projects (treated as none). Distinct from task areas.
    */
@@ -773,7 +802,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
@@ -972,6 +1001,34 @@ export interface RoadResult {
 }
 
 /** Horizontal user-drawn calculation surface result at a chosen height. */
+/** Emergency escape-route centre-line illuminance result (direct only). */
+export interface EscapeRouteResult {
+  id: string;
+  storeyId: string;
+  roomId: string;
+  escapeRouteId: string;
+  name: string;
+  centreLine: Vec2[];
+  widthM: number;
+  /** Sampled points along the centre line with lux. */
+  samples: Array<{ x: number; y: number; lux: number }>;
+  summary: {
+    emin: number;
+    emax: number;
+    /** Emin / Emax along the centre line. */
+    eminOverEmax: number;
+    lengthM: number;
+  };
+  /** Assist check vs 1 lx centre-line minimum when width ≤ 2 m (not certification). */
+  assistCheck: {
+    applied: boolean;
+    minLx: number;
+    /** null when assist check not applied (width > 2 m). */
+    pass: boolean | null;
+  };
+}
+
+
 export interface CalcSurfaceResult {
   id: string;
   roomId: string;
@@ -1103,6 +1160,8 @@ export interface ResultsV2 {
   outdoorAreasByStoreyId?: Record<string, OutdoorAreaResult[]>;
   /** Road carriageway calculation results keyed by storeyId. Absent on older projects. */
   roadsByStoreyId?: Record<string, RoadResult[]>;
+  /** Escape-route emergency results keyed by storeyId. Absent on older projects. */
+  escapeRoutesByStoreyId?: Record<string, EscapeRouteResult[]>;
   /** User-drawn calculation-surface results keyed by roomId. Absent on older projects. */
   calcSurfacesByRoomId?: Record<string, CalcSurfaceResult[]>;
   /** User-drawn vertical calculation-surface results keyed by roomId. Absent on older projects. */

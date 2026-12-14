@@ -8,6 +8,9 @@ import {
   officialOutdoorAreasOf,
   calculateSceneStoreyRoads,
   officialRoadsOf,
+  calculateSceneStoreyEscapeRoutes,
+  officialEscapeRoutesOf,
+  EMERGENCY_NO_FIXTURES_STATUS,
   calculateSceneRoomCalcSurfaces,
   calculateSceneRoomVerticalCalcSurfaces,
   calculateSceneRoomTiltedCalcSurfaces,
@@ -128,12 +131,15 @@ export function clearResultsForRooms(
     }
     next.combinedByRoomId = nextCombined;
   }
-  // Outdoor areas / roads are storey-scoped; room clears leave them until storey/all discard or recalc.
+  // Outdoor areas / roads / escape routes are storey-scoped; room clears leave them until storey/all discard or recalc.
   if (results.outdoorAreasByStoreyId) {
     next.outdoorAreasByStoreyId = { ...results.outdoorAreasByStoreyId };
   }
   if (results.roadsByStoreyId) {
     next.roadsByStoreyId = { ...results.roadsByStoreyId };
+  }
+  if (results.escapeRoutesByStoreyId) {
+    next.escapeRoutesByStoreyId = { ...results.escapeRoutesByStoreyId };
   }
   return next;
 }
@@ -181,6 +187,29 @@ export function clearAllRoadResults(results: ResultsV2): ResultsV2 {
   delete next.roadsByStoreyId;
   return next;
 }
+
+export function clearEscapeRouteResultsForStoreys(
+  results: ResultsV2,
+  storeyIds: string[]
+): ResultsV2 {
+  if (!storeyIds.length || !results.escapeRoutesByStoreyId) return results;
+  const nextEsc = { ...results.escapeRoutesByStoreyId };
+  for (const id of storeyIds) {
+    delete nextEsc[id];
+  }
+  const next: ResultsV2 = { ...results };
+  if (Object.keys(nextEsc).length) next.escapeRoutesByStoreyId = nextEsc;
+  else delete next.escapeRoutesByStoreyId;
+  return next;
+}
+
+export function clearAllEscapeRouteResults(results: ResultsV2): ResultsV2 {
+  if (!results.escapeRoutesByStoreyId) return results;
+  const next: ResultsV2 = { ...results };
+  delete next.escapeRoutesByStoreyId;
+  return next;
+}
+
 
 export function mergeInstanceDrafts(
   scene: ProjectSceneV2,
@@ -255,6 +284,7 @@ export async function runClientCalcForRooms(
   const nextTaskAreas = { ...(results.taskAreasByRoomId ?? {}) };
   const nextOutdoorAreas = { ...(results.outdoorAreasByStoreyId ?? {}) };
   const nextRoads = { ...(results.roadsByStoreyId ?? {}) };
+  const nextEscapeRoutes = { ...(results.escapeRoutesByStoreyId ?? {}) };
   const nextCalcSurfaces = { ...(results.calcSurfacesByRoomId ?? {}) };
   const nextVerticalCalcSurfaces = { ...(results.verticalCalcSurfacesByRoomId ?? {}) };
   const nextTiltedCalcSurfaces = { ...(results.tiltedCalcSurfacesByRoomId ?? {}) };
@@ -527,6 +557,28 @@ export async function runClientCalcForRooms(
     }
   }
 
+  // Escape routes on touched storeys: emergency direct centre-line illuminance.
+  for (const storeyId of storeyIds) {
+    const routes = officialEscapeRoutesOf(scene).filter((r) => r.storeyId === storeyId);
+    if (!routes.length) {
+      delete nextEscapeRoutes[storeyId];
+      continue;
+    }
+    try {
+      const esc = await calculateSceneStoreyEscapeRoutes(
+        scene,
+        storeyId,
+        scene.instances,
+        photometry,
+        watts
+      );
+      if (esc.results.length) nextEscapeRoutes[storeyId] = esc.results;
+      else delete nextEscapeRoutes[storeyId];
+    } catch {
+      delete nextEscapeRoutes[storeyId];
+    }
+  }
+
   return {
     version: 2,
     byRoomId: nextByRoom,
@@ -534,6 +586,7 @@ export async function runClientCalcForRooms(
     ...(Object.keys(nextTaskAreas).length ? { taskAreasByRoomId: nextTaskAreas } : {}),
     ...(Object.keys(nextOutdoorAreas).length ? { outdoorAreasByStoreyId: nextOutdoorAreas } : {}),
     ...(Object.keys(nextRoads).length ? { roadsByStoreyId: nextRoads } : {}),
+    ...(Object.keys(nextEscapeRoutes).length ? { escapeRoutesByStoreyId: nextEscapeRoutes } : {}),
     ...(Object.keys(nextCalcSurfaces).length ? { calcSurfacesByRoomId: nextCalcSurfaces } : {}),
     ...(Object.keys(nextVerticalCalcSurfaces).length
       ? { verticalCalcSurfacesByRoomId: nextVerticalCalcSurfaces }

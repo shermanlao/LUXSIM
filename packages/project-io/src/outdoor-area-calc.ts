@@ -23,6 +23,7 @@ import type {
   ProjectSceneV2,
   RoomV2,
 } from "./types";
+import { officialFixtureContributesToNormal } from "./emergency-fixtures";
 
 export interface CalculateOutdoorAreasInput {
   storeyId: string;
@@ -162,7 +163,9 @@ export function outdoorAreaStoreyInstances(
   instances: FixtureInstance[],
   storeyId: string
 ): FixtureInstance[] {
-  return instances.filter((i) => i.storeyId === storeyId);
+  return instances.filter(
+    (i) => i.storeyId === storeyId && officialFixtureContributesToNormal(i)
+  );
 }
 
 export async function calculateStoreyOutdoorAreas(

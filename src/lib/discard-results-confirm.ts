@@ -1,4 +1,4 @@
-import { clearAllOutdoorResults, clearAllRoadResults, clearResultsForRooms } from "@/lib/write-instances";
+import { clearAllOutdoorResults, clearAllRoadResults, clearAllEscapeRouteResults, clearResultsForRooms } from "@/lib/write-instances";
 import type { ResultsV2 } from "@luxsim/project-io";
 
 export const DISCARD_RESULTS_TITLE_EN = "Discard calculation results?";
@@ -64,14 +64,19 @@ export function resultsHaveRoads(results: ResultsV2): boolean {
   return Object.keys(results.roadsByStoreyId ?? {}).length > 0;
 }
 
+export function resultsHaveEscapeRoutes(results: ResultsV2): boolean {
+  return Object.keys(results.escapeRoutesByStoreyId ?? {}).length > 0;
+}
+
 export function resultsAfterDiscardConfirm(
   results: ResultsV2,
   roomIdsToClear: string[],
-  options?: { clearOutdoorAll?: boolean; clearRoadsAll?: boolean }
+  options?: { clearOutdoorAll?: boolean; clearRoadsAll?: boolean; clearEscapeRoutesAll?: boolean }
 ): ResultsV2 {
   let next = clearResultsForRooms(results, roomIdsToClear);
   if (options?.clearOutdoorAll) next = clearAllOutdoorResults(next);
   if (options?.clearRoadsAll) next = clearAllRoadResults(next);
+  if (options?.clearEscapeRoutesAll) next = clearAllEscapeRouteResults(next);
   return next;
 }
 
@@ -140,7 +145,7 @@ export function planDiscardResults(
 ): DiscardResultsPlan {
   if (scope === "all") {
     const roomIds = allRoomIdsWithResults(results);
-    if (!roomIds.length && !resultsHaveOutdoorAreas(results) && !resultsHaveRoads(results)) {
+    if (!roomIds.length && !resultsHaveOutdoorAreas(results) && !resultsHaveRoads(results) && !resultsHaveEscapeRoutes(results)) {
       return { ok: false, scope, reason: "no-results", roomIds: [] };
     }
     return { ok: true, scope, roomIds };

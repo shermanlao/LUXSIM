@@ -29,6 +29,7 @@ export type {
   OfficialTaskArea,
   OfficialOutdoorArea,
   OfficialRoad,
+  OfficialEscapeRoute,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
   OfficialTiltedCalcSurface,
@@ -40,6 +41,7 @@ export type {
   TaskAreaResult,
   OutdoorAreaResult,
   RoadResult,
+  EscapeRouteResult,
   CalcSurfaceResult,
   VerticalCalcSurfaceResult,
   TiltedCalcSurfaceResult,
@@ -1425,6 +1427,71 @@ export {
   calculateSceneStoreyRoads,
 } from "./road-calc";
 export type { CalculateRoadsInput } from "./road-calc";
+
+export {
+  ESCAPE_ROUTE_MIN_POINTS,
+  ESCAPE_ROUTE_MIN_SEGMENT_M,
+  ESCAPE_ROUTE_MIN_WIDTH_M,
+  ESCAPE_ROUTE_MAX_WIDTH_M,
+  ESCAPE_ROUTE_DEFAULT_WIDTH_M,
+  ESCAPE_ROUTE_ASSIST_MAX_WIDTH_M,
+  ESCAPE_ROUTE_ASSIST_MIN_LX,
+  ESCAPE_ROUTE_ADDED_STATUS,
+  ESCAPE_ROUTE_RENAMED_STATUS,
+  ESCAPE_ROUTE_DELETED_STATUS,
+  ESCAPE_ROUTE_WIDTH_SET_STATUS,
+  ESCAPE_ROUTE_DRAW_HINT_STATUS,
+  ESCAPE_ROUTE_REFUSE_NO_ROOM_STATUS,
+  ESCAPE_ROUTE_REFUSE_POINTS_STATUS,
+  ESCAPE_ROUTE_REFUSE_LENGTH_STATUS,
+  ESCAPE_ROUTE_REFUSE_WIDTH_STATUS,
+  ESCAPE_ROUTE_REFUSE_OUTSIDE_STATUS,
+  ESCAPE_ROUTE_REFUSE_CROSS_STATUS,
+  ESCAPE_ROUTE_REFUSE_MISSING_STATUS,
+  ESCAPE_ROUTE_REFUSE_EMPTY_NAME_STATUS,
+  officialEscapeRoutesOf,
+  officialEscapeRoutesForStorey,
+  officialEscapeRoutesForRoom,
+  officialDefaultEscapeRouteName,
+  officialNextEscapeRouteName,
+  officialClampEscapeRouteWidthM,
+  officialEscapeRouteLengthM,
+  officialValidateEscapeRoute,
+  officialNormalizeEscapeRoutes,
+  officialAddEscapeRoute,
+  officialRenameEscapeRoute,
+  officialSetEscapeRouteWidth,
+  officialDeleteEscapeRoute,
+  officialEscapeRouteOutlinePolygon,
+} from "./official-escape-routes";
+export type {
+  OfficialEscapeRouteRefuseReason,
+  OfficialAddEscapeRouteResult,
+  OfficialUpdateEscapeRouteResult,
+} from "./official-escape-routes";
+
+export {
+  EMERGENCY_NO_FIXTURES_STATUS,
+  officialFixtureEmergencyMode,
+  officialFixtureContributesToNormal,
+  officialFixtureContributesToEmergency,
+  officialClampEmergencyFluxFactor,
+  officialFixtureEmergencyFluxFactor,
+  officialScalePhotometryForEmergency,
+  officialNormalizeEmergencyMode,
+} from "./emergency-fixtures";
+export type { OfficialEmergencyMode } from "./emergency-fixtures";
+
+export {
+  sampleEscapeRouteCentreLine,
+  emergencyStoreyInstances,
+  calculateEscapeRouteDirect,
+  calculateStoreyEscapeRoutes,
+  calculateSceneStoreyEscapeRoutes,
+} from "./escape-route-calc";
+export type { CalculateEscapeRoutesInput } from "./escape-route-calc";
+
+
 export type { CalculateOutdoorAreasInput } from "./outdoor-area-calc";
 
 

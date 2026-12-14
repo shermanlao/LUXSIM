@@ -62,6 +62,8 @@ import {
   officialOutdoorAreasOf,
   officialRoadsOf,
   officialRoadCarriagewayPolygon,
+  officialEscapeRoutesOf,
+  officialEscapeRouteOutlinePolygon,
   buildIsoluxModel,
   officialCalcSurfacesOf,
   officialVerticalCalcSurfacesOf,
@@ -276,6 +278,11 @@ type Props = {
   onSelectRoad?: (id: string | null) => void;
   onDeleteRoad?: (roadId: string) => void;
   onCancelDrawRoad?: () => void;
+  onDrawEscapeRoutePolyline?: (points: Vec2[]) => void;
+  selectedEscapeRouteId?: string | null;
+  onSelectEscapeRoute?: (id: string | null) => void;
+  onDeleteEscapeRoute?: (routeId: string) => void;
+  onCancelDrawEscapeRoute?: () => void;
   selectedCalcSurfaceId?: string | null;
   onSelectCalcSurface?: (id: string | null) => void;
   onDeleteCalcSurface?: (surfaceId: string) => void;
@@ -400,6 +407,11 @@ export function TopView2D({
   onSelectRoad,
   onDeleteRoad,
   onCancelDrawRoad,
+  onDrawEscapeRoutePolyline,
+  selectedEscapeRouteId = null,
+  onSelectEscapeRoute,
+  onDeleteEscapeRoute,
+  onCancelDrawEscapeRoute,
   selectedCalcSurfaceId = null,
   onSelectCalcSurface,
   onDeleteCalcSurface,
@@ -489,6 +501,7 @@ export function TopView2D({
   const drawingTaskArea = scene.ui.tool === "drawTaskArea";
   const drawingOutdoorArea = scene.ui.tool === "drawOutdoorArea";
   const drawingRoad = scene.ui.tool === "drawRoad";
+  const drawingEscapeRoute = scene.ui.tool === "drawEscapeRoute";
   const drawingCalcSurface = scene.ui.tool === "drawCalcSurface";
   const drawingVerticalCalcSurface = scene.ui.tool === "drawVerticalCalcSurface";
   const drawingTiltedCalcSurface = scene.ui.tool === "drawTiltedCalcSurface";
@@ -499,7 +512,8 @@ export function TopView2D({
     drawingOutdoorArea ||
     drawingCalcSurface ||
     drawingVerticalCalcSurface ||
-    drawingTiltedCalcSurface;
+    drawingTiltedCalcSurface ||
+    drawingEscapeRoute;
   const activeStorey = scene.storeys.find((s) => s.id === storeyId);
   const storeyOutlines = useMemo(
     () => (activeStorey?.outline ? [activeStorey.outline] : []),
@@ -720,6 +734,11 @@ export function TopView2D({
     () => officialRoadsOf(scene).filter((r) => r.storeyId === storeyId),
     [scene.roads, storeyId]
   );
+
+  const storeyEscapeRoutes = useMemo(
+    () => officialEscapeRoutesOf(scene).filter((r) => r.storeyId === storeyId),
+    [scene.escapeRoutes, storeyId]
+  );
   const storeyCalcSurfaces = useMemo(
     () => officialCalcSurfacesOf(scene).filter((s) => s.storeyId === storeyId),
     [scene.calcSurfaces, storeyId]
@@ -829,7 +848,7 @@ export function TopView2D({
     if (!candidate) return false;
     const closeNow =
       drawing &&
-      !drawingVerticalCalcSurface &&
+      !drawingVerticalCalcSurface && !drawingEscapeRoute &&
       pointerPrefersDraftClose(
         lp.world,
         draft[0],
@@ -875,7 +894,7 @@ export function TopView2D({
     if (!polarTrackingEnabled || !drawing || !lastPoint || !lp) return false;
     if (shiftKey || ortho) return false;
     if (
-      !drawingVerticalCalcSurface &&
+      !drawingVerticalCalcSurface && !drawingEscapeRoute &&
       pointerPrefersDraftClose(lp.world, draft[0], draft.length, draftCloseSnapM(worldMetresPerCssPixel(toWorld, lp.clientX, lp.clientY)))
     ) {
       return false;
@@ -946,7 +965,7 @@ export function TopView2D({
     pointerSnap = snappedWorldAt(lastPointer.clientX, lastPointer.clientY);
   }
   const draftSnapOwner = officialDraftSnapOwner({
-    prefersClose: drawing && !drawingVerticalCalcSurface && prefersClose,
+    prefersClose: drawing && !drawingVerticalCalcSurface && !drawingEscapeRoute && prefersClose,
     objectSnapKind: pointerSnap?.hit?.kind ?? null,
     perpendicularLocked: perpendicularCandidate != null,
     ortho,
@@ -969,7 +988,7 @@ export function TopView2D({
 
   const willClose = Boolean(
     drawing &&
-      !drawingVerticalCalcSurface &&
+      !drawingVerticalCalcSurface && !drawingEscapeRoute &&
       prefersClose &&
       draft[0] &&
       last &&
@@ -1043,6 +1062,8 @@ export function TopView2D({
       onDrawTiltedCalcSurfacePolygon(points);
     } else if (drawingVerticalCalcSurface && onDrawVerticalCalcSurfacePolyline) {
       onDrawVerticalCalcSurfacePolyline(points);
+    } else if (drawingEscapeRoute && onDrawEscapeRoutePolyline) {
+      onDrawEscapeRoutePolyline(points);
     } else onDrawRoomPolygon(points);
     clearDraftState();
   }
@@ -1074,7 +1095,7 @@ export function TopView2D({
     const start = draft[0];
     const pointer = rawPointer ?? raw;
     if (
-      !drawingVerticalCalcSurface &&
+      !drawingVerticalCalcSurface && !drawingEscapeRoute &&
       start &&
       pointerPrefersDraftClose(pointer, start, draft.length, closeSnapM)
     ) {
@@ -1123,7 +1144,7 @@ export function TopView2D({
       }
       if (e.key === "Enter") {
         e.preventDefault();
-        if (drawingVerticalCalcSurface && draft.length >= 2) {
+        if ((drawingVerticalCalcSurface || drawingEscapeRoute) && draft.length >= 2) {
           finishDraft(draft);
           return;
         }
@@ -1154,7 +1175,7 @@ export function TopView2D({
       window.removeEventListener("keyup", onUp);
     };
     // commitPoint uses latest draft/preview via closure; lengthBuf + draft keep it current
-  }, [active, drawing, drawingContour, drawingVerticalCalcSurface, lengthBuf, last, preview, draft, willClose]);
+  }, [active, drawing, drawingContour, drawingVerticalCalcSurface, drawingEscapeRoute, lengthBuf, last, preview, draft, willClose]);
 
   useEffect(() => {
     setActiveVertex((current) => {
@@ -1200,6 +1221,11 @@ export function TopView2D({
         e.preventDefault();
         roadPick.current = null;
         onCancelDrawRoad?.();
+        return;
+      }
+      if (e.key === "Escape" && scene.ui.tool === "drawEscapeRoute") {
+        e.preventDefault();
+        onCancelDrawEscapeRoute?.();
         return;
       }
       if (e.key === "Escape" && scene.ui.tool === "drawCalcSurface") {
@@ -1260,6 +1286,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteRoad(selectedRoadId);
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedEscapeRouteId &&
+        onDeleteEscapeRoute &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteEscapeRoute(selectedEscapeRouteId);
         return;
       }
       if (
@@ -1997,7 +2033,7 @@ export function TopView2D({
         lastPointerRef.current = null;
       }}
       onDoubleClick={(e) => {
-        if (drawingVerticalCalcSurface && draft.length >= 2) {
+        if ((drawingVerticalCalcSurface || drawingEscapeRoute) && draft.length >= 2) {
           e.preventDefault();
           finishDraft(draft);
           return;
@@ -2074,7 +2110,7 @@ export function TopView2D({
             const raw = toWorld(e.clientX, e.clientY);
             const snapM = draftCloseSnapM(worldMetresPerCssPixel(toWorld, e.clientX, e.clientY));
             if (
-              !drawingVerticalCalcSurface &&
+              !drawingVerticalCalcSurface && !drawingEscapeRoute &&
               pointerPrefersDraftClose(raw, draft[0], draft.length, snapM)
             ) {
               finishClosedDraft(draft, draftSegMeta);
@@ -2718,6 +2754,55 @@ export function TopView2D({
                 stroke={selected ? "#c8d8f0" : "#8aa0c0"}
                 strokeWidth={1}
                 strokeDasharray="4 3"
+                pointerEvents="none"
+              />
+            </g>
+          );
+        })}
+
+        {storeyEscapeRoutes.map((route) => {
+          const selected = route.id === selectedEscapeRouteId;
+          const poly = officialEscapeRouteOutlinePolygon(route);
+          const pts = poly
+            .map((p) => {
+              const s = toScreen(p.x, p.y);
+              return `${s.x},${s.y}`;
+            })
+            .join(" ");
+          const linePts = route.centreLine
+            .map((p) => {
+              const s = toScreen(p.x, p.y);
+              return `${s.x},${s.y}`;
+            })
+            .join(" ");
+          return (
+            <g key={`escape-${route.id}`} data-escape-route="">
+              {pts ? (
+                <polygon
+                  points={pts}
+                  fill={selected ? "rgba(220,160,80,0.2)" : "rgba(180,120,50,0.1)"}
+                  stroke={selected ? "#e0a050" : "#b07830"}
+                  strokeWidth={selected ? 2 : 1.25}
+                  strokeDasharray="5 3"
+                  style={{ cursor: scene.ui.tool === "select" ? "pointer" : "inherit" }}
+                  onMouseDown={(e) => {
+                    if (e.button !== 0 || readOnly) return;
+                    if (drawing || scene.ui.tool === "drawEscapeRoute") return;
+                    if (scene.ui.tool !== "select") return;
+                    e.stopPropagation();
+                    onSelectEscapeRoute?.(route.id);
+                    onSelectRoad?.(null);
+                    onSelectOutdoorArea?.(null);
+                    onSelectTaskArea?.(null);
+                    onSelect?.(null);
+                  }}
+                />
+              ) : null}
+              <polyline
+                points={linePts}
+                fill="none"
+                stroke={selected ? "#f0c070" : "#c09040"}
+                strokeWidth={2}
                 pointerEvents="none"
               />
             </g>

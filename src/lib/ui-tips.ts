@@ -113,6 +113,13 @@ export const UI_TIPS: UiTipSeed[] = [
     bodyZh: "在 Calculation 分頁開啟「道路」，按「畫道路」。於俯視圖點選中心線起點與終點。以毫米設定車道寬度（預設 7000 = 7 米）。Esc 取消未完成點選。道路不是房間；本段只計算車道上的直接水平照度。",
   },
   {
+    helpKey: "tool.drawEscapeRoute",
+    title: "Draw escape route",
+    titleZh: "畫逃生路線",
+    body: "On the Calculation tab, open Emergency. Select a room, then Draw escape route. Click centre-line points on Top inside the room; Enter finishes; Esc cancels. Set route width in millimetres (default 2000). Mark fixtures as Emergency only or Both before calculating.",
+    bodyZh: "在 Calculation 分頁開啟「緊急照明」。先選房間，再按「畫逃生路線」。於俯視圖房間內點選中心線點；Enter 完成；Esc 取消。以毫米設定路線寬度（預設 2000）。計算前請將燈具標為「只作緊急」或「正常與緊急」。",
+  },
+  {
     helpKey: "tool.drawTaskArea",
     title: "Draw task area",
     titleZh: "畫作業區",
