@@ -122,7 +122,8 @@ export {
   GOLDEN_ROOM,
   GOLDEN_ROOM_ID,
 } from "./ab-golden-room";
-export { buildVerificationDxf } from "./dxf-export";
+export { buildVerificationDxf, buildCadPlanDxf } from "./dxf-export";
+export type { CadPlanDxfResult } from "./dxf-export";
 export {
   defaultSceneV2,
   migrateSceneV1toV2,

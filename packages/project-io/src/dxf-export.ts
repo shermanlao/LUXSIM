@@ -1,4 +1,84 @@
-import type { FixtureInstance, RoomV2, Storey, Vec2 } from "./types";
+import type {
+  FixtureInstance,
+  ProjectSceneV2,
+  RoomV2,
+  Storey,
+  Vec2,
+} from "./types";
+import { officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf } from "./official-escape-routes";
+import { officialFurnitureOf, officialFurniturePlanCorners } from "./official-furniture";
+import { officialOutdoorAreasOf } from "./official-outdoor-areas";
+import { officialRoadCarriagewayPolygon, officialRoadsOf } from "./official-roads";
+
+type PushFn = (...parts: (string | number)[]) => void;
+
+function makePush(lines: string[]): PushFn {
+  return (...parts: (string | number)[]) => {
+    for (let i = 0; i < parts.length; i += 2) {
+      lines.push(String(parts[i]), String(parts[i + 1]));
+    }
+  };
+}
+
+function polyline(push: PushFn, layer: string, pts: Vec2[], closed: boolean) {
+  push(0, "LWPOLYLINE", 8, layer, 90, pts.length, 70, closed ? 1 : 0);
+  for (const p of pts) {
+    push(10, p.x, 20, p.y);
+  }
+}
+
+function line(push: PushFn, layer: string, a: Vec2, b: Vec2) {
+  push(0, "LINE", 8, layer, 10, a.x, 20, a.y, 30, 0, 11, b.x, 21, b.y, 31, 0);
+}
+
+function textAt(
+  push: PushFn,
+  layer: string,
+  x: number,
+  y: number,
+  height: number,
+  value: string,
+  z = 0
+) {
+  const safe = sanitizeDxfText(value);
+  if (!safe) return;
+  push(0, "TEXT", 8, layer, 10, x, 20, y, 30, z, 40, height, 1, safe);
+}
+
+/** DXF TEXT group 1: strip control characters and keep a short label. */
+function sanitizeDxfText(raw: string): string {
+  return raw
+    .replace(/[\r\n\t]/g, " ")
+    .replace(/[^\x20-\x7E\u00A0-\uFFFF]/g, "")
+    .trim()
+    .slice(0, 128);
+}
+
+function writeLayerTable(
+  push: PushFn,
+  layers: readonly (readonly [string, number])[]
+) {
+  push(0, "TABLE", 2, "LAYER", 70, layers.length);
+  for (const [name, color] of layers) {
+    push(0, "LAYER", 2, name, 70, 0, 62, color, 6, "CONTINUOUS");
+  }
+  push(0, "ENDTAB");
+}
+
+function storeyLabel(storeys: Storey[], storeyId: string): string {
+  return storeys.find((s) => s.id === storeyId)?.name ?? storeyId;
+}
+
+function polygonLabelPoint(pts: Vec2[]): Vec2 {
+  let sx = 0;
+  let sy = 0;
+  for (const p of pts) {
+    sx += p.x;
+    sy += p.y;
+  }
+  const n = pts.length || 1;
+  return { x: sx / n, y: sy / n };
+}
 
 /** Minimal ASCII DXF for walls, fixtures, and calc grid points (metres). */
 export function buildVerificationDxf(opts: {
@@ -9,27 +89,17 @@ export function buildVerificationDxf(opts: {
   measurePoints: { x: number; y: number; z: number; lux: number; roomId: string }[];
 }): string {
   const lines: string[] = [];
-  const push = (...parts: (string | number)[]) => {
-    for (let i = 0; i < parts.length; i += 2) {
-      lines.push(String(parts[i]), String(parts[i + 1]));
-    }
-  };
+  const push = makePush(lines);
 
   push(0, "SECTION", 2, "HEADER", 0, "ENDSEC");
   push(0, "SECTION", 2, "TABLES");
-  push(0, "TABLE", 2, "LAYER", 70, 3);
-  for (const [name, color] of [
+  writeLayerTable(push, [
     ["LUXSIM_WALLS", 8],
     ["LUXSIM_FIXTURES", 1],
     ["LUXSIM_GRID", 3],
-  ] as const) {
-    push(0, "LAYER", 2, name, 70, 0, 62, color, 6, "CONTINUOUS");
-  }
-  push(0, "ENDTAB", 0, "ENDSEC");
+  ]);
+  push(0, "ENDSEC");
   push(0, "SECTION", 2, "ENTITIES");
-
-  const storeyName = (id: string) =>
-    opts.storeys.find((s) => s.id === id)?.name ?? id;
 
   for (const room of opts.rooms) {
     if (room.polygon.length >= 2) {
@@ -48,7 +118,7 @@ export function buildVerificationDxf(opts: {
         40,
         0.25,
         1,
-        `${room.name} (${storeyName(room.storeyId)})`
+        `${room.name} (${storeyLabel(opts.storeys, room.storeyId)})`
       );
     }
   }
@@ -87,38 +157,135 @@ export function buildVerificationDxf(opts: {
   }
 
   for (const pt of opts.measurePoints) {
-    push(
-      0,
-      "POINT",
-      8,
-      "LUXSIM_GRID",
-      10,
-      pt.x,
-      20,
-      pt.y,
-      30,
-      pt.z
-    );
+    push(0, "POINT", 8, "LUXSIM_GRID", 10, pt.x, 20, pt.y, 30, pt.z);
   }
 
   push(0, "ENDSEC", 0, "EOF");
   return lines.join("\n");
 }
 
-type PushFn = (...parts: (string | number)[]) => void;
+export type CadPlanDxfResult = {
+  text: string;
+  roomCount: number;
+  fixtureCount: number;
+  furnitureCount: number;
+  outdoorCount: number;
+  roadCount: number;
+  escapeCount: number;
+};
 
-function polyline(push: PushFn, layer: string, pts: Vec2[], closed: boolean) {
-  push(
-    0,
-    "LWPOLYLINE",
-    8,
-    layer,
-    90,
-    pts.length,
-    70,
-    closed ? 1 : 0
-  );
-  for (const p of pts) {
-    push(10, p.x, 20, p.y);
+/**
+ * Building / storey plan as ASCII DXF (metres). Rooms, room names, fixtures,
+ * furniture footprints, outdoor areas, roads, and escape routes go on named
+ * layers. This is separate from the verification-pack geometry.dxf.
+ * DWG write is not available from the project libraries.
+ */
+export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
+  const lines: string[] = [];
+  const push = makePush(lines);
+  const storeys = scene.storeys;
+  const rooms = scene.rooms;
+  const instances = scene.instances;
+  const furniture = officialFurnitureOf(scene);
+  const outdoorAreas = officialOutdoorAreasOf(scene);
+  const roads = officialRoadsOf(scene);
+  const escapeRoutes = officialEscapeRoutesOf(scene);
+
+  push(0, "SECTION", 2, "HEADER");
+  // Drawing units: metres (INSUNITS = 6).
+  push(9, "$INSUNITS", 70, 6);
+  push(0, "ENDSEC");
+  push(0, "SECTION", 2, "TABLES");
+  writeLayerTable(push, [
+    ["LUXSIM_ROOMS", 8],
+    ["LUXSIM_FIXTURES", 1],
+    ["LUXSIM_FURNITURE", 4],
+    ["LUXSIM_OUTDOOR", 3],
+    ["LUXSIM_ROADS", 5],
+    ["LUXSIM_ESCAPE", 6],
+  ]);
+  push(0, "ENDSEC");
+  push(0, "SECTION", 2, "ENTITIES");
+
+  for (const room of rooms) {
+    if (room.polygon.length < 3) continue;
+    polyline(push, "LUXSIM_ROOMS", room.polygon, true);
+    const label = polygonLabelPoint(room.polygon);
+    const caption = `${room.name} (${storeyLabel(storeys, room.storeyId)})`;
+    textAt(push, "LUXSIM_ROOMS", label.x, label.y, 0.25, caption);
   }
+
+  for (const inst of instances) {
+    push(
+      0,
+      "CIRCLE",
+      8,
+      "LUXSIM_FIXTURES",
+      10,
+      inst.position.x,
+      20,
+      inst.position.y,
+      30,
+      inst.position.z,
+      40,
+      0.15
+    );
+    textAt(
+      push,
+      "LUXSIM_FIXTURES",
+      inst.position.x + 0.2,
+      inst.position.y,
+      0.12,
+      inst.name,
+      inst.position.z
+    );
+  }
+
+  for (const item of furniture) {
+    const corners = officialFurniturePlanCorners(item);
+    if (corners.length < 3) continue;
+    polyline(push, "LUXSIM_FURNITURE", corners, true);
+    textAt(push, "LUXSIM_FURNITURE", item.center.x, item.center.y, 0.12, item.name);
+  }
+
+  for (const area of outdoorAreas) {
+    if (area.polygon.length < 3) continue;
+    polyline(push, "LUXSIM_OUTDOOR", area.polygon, true);
+    const label = polygonLabelPoint(area.polygon);
+    textAt(push, "LUXSIM_OUTDOOR", label.x, label.y, 0.2, area.name);
+  }
+
+  for (const road of roads) {
+    line(push, "LUXSIM_ROADS", road.centreStart, road.centreEnd);
+    const poly = officialRoadCarriagewayPolygon(road);
+    if (poly.length >= 3) polyline(push, "LUXSIM_ROADS", poly, true);
+    const mid = {
+      x: (road.centreStart.x + road.centreEnd.x) / 2,
+      y: (road.centreStart.y + road.centreEnd.y) / 2,
+    };
+    textAt(push, "LUXSIM_ROADS", mid.x, mid.y, 0.2, road.name);
+  }
+
+  for (const route of escapeRoutes) {
+    if (route.centreLine.length >= 2) {
+      for (let i = 0; i < route.centreLine.length - 1; i += 1) {
+        line(push, "LUXSIM_ESCAPE", route.centreLine[i]!, route.centreLine[i + 1]!);
+      }
+    }
+    const outline = officialEscapeRouteOutlinePolygon(route);
+    if (outline.length >= 3) polyline(push, "LUXSIM_ESCAPE", outline, true);
+    const label = route.centreLine[0] ?? { x: 0, y: 0 };
+    textAt(push, "LUXSIM_ESCAPE", label.x, label.y, 0.15, route.name);
+  }
+
+  push(0, "ENDSEC", 0, "EOF");
+  return {
+    text: lines.join("\n"),
+    roomCount: rooms.filter((r) => r.polygon.length >= 3).length,
+    fixtureCount: instances.length,
+    furnitureCount: furniture.length,
+    outdoorCount: outdoorAreas.length,
+    roadCount: roads.length,
+    escapeCount: escapeRoutes.length,
+  };
 }

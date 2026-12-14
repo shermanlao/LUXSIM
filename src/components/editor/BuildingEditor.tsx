@@ -284,6 +284,7 @@ import {
   normalizeFalseColorMapping,
   rectPolygon,
   exportIfcText,
+  buildCadPlanDxf,
   roomAreaM2,
   roomBounds,
   underlayWorldSize,
@@ -1278,6 +1279,35 @@ export function BuildingEditor({
         messages.push(missingExportAssetStatus(packedAssets.missingAssetIds, assetNames));
       }
       if (messages.length) setStatus(messages.join(" "));
+    });
+  }
+
+
+  async function exportOfficialCadDxf() {
+    const dxfName = `${name.replace(/[^\w\-]+/g, "_") || "luxsim-project"}-plan.dxf`;
+    const picked = await officialPickSaveDestination({
+      suggestedName: dxfName,
+      types: [OFFICIAL_SAVE_TYPES.dxf],
+    });
+    if (picked.kind === "cancelled") return;
+    await officialWait.run(OFFICIAL_WAIT_COPY.savingProjectFile, async () => {
+      const exported = buildCadPlanDxf(sceneWithView(scene));
+      const blob = new Blob([exported.text], { type: "image/vnd.dxf" });
+      const result = await officialSaveBlob(blob, {
+        suggestedName: dxfName,
+        types: [OFFICIAL_SAVE_TYPES.dxf],
+        destination: picked.destination,
+      });
+      if (result === "cancelled") return;
+      const parts: string[] = [];
+      if (exported.roomCount) parts.push(`${exported.roomCount} rooms / ${exported.roomCount} 房間`);
+      if (exported.fixtureCount) parts.push(`${exported.fixtureCount} fixtures / ${exported.fixtureCount} 燈具`);
+      if (exported.furnitureCount) parts.push(`${exported.furnitureCount} furniture / ${exported.furnitureCount} 傢俬`);
+      if (exported.outdoorCount) parts.push(`${exported.outdoorCount} outdoor / ${exported.outdoorCount} 室外`);
+      if (exported.roadCount) parts.push(`${exported.roadCount} roads / ${exported.roadCount} 道路`);
+      if (exported.escapeCount) parts.push(`${exported.escapeCount} escape / ${exported.escapeCount} 逃生`);
+      const detail = parts.length ? parts.join(", ") : "empty plan / 空白平面";
+      setStatus(`Exported CAD DXF (${detail}) / 已匯出 CAD DXF（${detail}）`);
     });
   }
 
@@ -6793,6 +6823,18 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             <p className="text-[10px] text-[var(--muted)]">
               {tx("Storeys and room footprints as IFC2X3 spaces for another BIM tool. Not Revit-certified. / 樓層與房間輪廓匯出為 IFC2X3 空間，供其他 BIM 工具開啟。非 Revit 認證。")}
             </p>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialCadDxf()}
+            >
+              {tx("Export CAD (DXF) / 匯出 CAD（DXF）")}
+            </button>
+            <p className="text-[10px] text-[var(--muted)]">
+              {tx("Building plan as DXF in metres: rooms, fixtures, furniture, outdoor areas, roads, and escape routes. DWG export is not available. / 以公尺匯出建築平面 DXF：房間、燈具、傢俬、室外區域、道路與逃生路線。暫不支援 DWG 匯出。")}
+            </p>
+
             {!readOnly && (
             <>
             <button
