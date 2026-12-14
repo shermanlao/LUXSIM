@@ -165,8 +165,8 @@ export const UI_TIPS: UiTipSeed[] = [
     helpKey: "tool.addFurniture",
     title: "Add furniture",
     titleZh: "加家具",
-    body: "Click inside a room in Top view to place a simple furniture box (table, chair, cabinet, or generic box). Choose the kind and size in millimetres before placing, or edit width, depth, height, rotation, name, and reflectance ρ afterwards in Properties. Drag the object in plan to move it. Delete or Backspace removes the selected object. Furniture is modelling and display only in this first slice — it does not change lighting calculation results. Older projects without furniture load unchanged.",
-    bodyZh: "在俯視圖的房間內點一下，即可放置簡單家具方塊（桌子、椅子、櫃或通用方塊）。放置前可先選種類並以毫米設定尺寸，也可在屬性中修改寬度、進深、高度、旋轉、名稱與反射率 ρ。在平面上拖曳可移動物件。Delete 或 Backspace 會刪除已選物件。此第一段家具僅供建模與顯示——不會改動照明計算結果。沒有家具的舊專案載入後維持不變。",
+    body: "Click inside a room in Top view to place a simple furniture box (table, chair, cabinet, or generic box). Choose the kind and size in millimetres before placing, or edit width, depth, height, rotation, name, and reflectance ρ afterwards in Properties. Drag the object in plan to move it. Delete or Backspace removes the selected object. During Calculate the box blocks direct light; with Interreflection on, the top face also uses its reflectance ρ. Older projects without furniture load unchanged.",
+    bodyZh: "在俯視圖的房間內點一下，即可放置簡單家具方塊（桌子、椅子、櫃或通用方塊）。放置前可先選種類並以毫米設定尺寸，也可在屬性中修改寬度、進深、高度、旋轉、名稱與反射率 ρ。在平面上拖曳可移動物件。Delete 或 Backspace 會刪除已選物件。計算時方塊會擋直接光；開啟互反射時頂面會用其反射率 ρ。沒有家具的舊專案載入後維持不變。 計算時方塊會擋直接光；開啟互反射時頂面會用其反射率 ρ。",
   },
   {
     helpKey: "tool.addDoor",

@@ -12,6 +12,19 @@ export interface RoomSpec {
   workplaneHeight: number; // m
 }
 
+/**
+ * Opaque box occluder (metres) for direct-light blocking. Bottom z=0; top heightM.
+ * rotationDeg: same clockwise sense as fixtures / furniture.
+ */
+export type DirectOccluder = {
+  centerX: number;
+  centerY: number;
+  widthM: number;
+  depthM: number;
+  heightM: number;
+  rotationDeg?: number;
+};
+
 export interface LuminaireInstance {
   id: string;
   name: string;
@@ -41,6 +54,23 @@ export interface CalcOptions {
    * rectangle [0, width] × [0, depth].
    */
   polygon?: Array<{ x: number; y: number }>;
+  /**
+   * Optional opaque box occluders in the same AABB-local frame as luminaires
+   * (furniture). Direct light is blocked when the luminaire→point segment hits
+   * a box. Empty / omitted keeps rooms without furniture unchanged.
+   */
+  occluders?: DirectOccluder[];
+  /**
+   * Optional extra enclosure patches (furniture top faces) for electric
+   * interreflection, same local frame. Ignored when interreflection is off.
+   */
+  furnitureRadiosityPatches?: Array<{
+    centroid: { x: number; y: number; z: number };
+    area: number;
+    rho: number;
+    halfU: number;
+    halfV: number;
+  }>;
   /**
    * Optional transmitting door apertures in the same AABB-local frame.
    * Used by electric interreflection for room-to-room exchange; ignored when

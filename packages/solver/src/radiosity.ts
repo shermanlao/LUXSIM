@@ -16,7 +16,7 @@
  * Design-assist only.
  */
 import { totalDirectIlluminance } from "./direct";
-import type { LuminaireInstance, RoomSpec } from "./types";
+import type { DirectOccluder, LuminaireInstance, RoomSpec } from "./types";
 import type { Vec3 } from "./geometry";
 
 /** Finer target patch size (was 1 m before the finer-mesh slice). */
@@ -387,6 +387,44 @@ function buildWallPatches(
  * Build floor, ceiling, and wall patches. ~0.5 m target, hard-capped at
  * RADIOSITY_MAX_PATCHES by coarsening the target size.
  */
+
+/**
+ * Extra enclosure patches for furniture top faces (diffuse ρ). Design-assist:
+ * one horizontal patch per object at its top height; does not cut a hole in the
+ * floor mesh under the footprint.
+ */
+export function furnitureTopPatchesFromSpecs(
+  specs: Array<{
+    centroid: { x: number; y: number; z: number };
+    area: number;
+    rho: number;
+    halfU: number;
+    halfV: number;
+  }> | null | undefined
+): RadiosityPatch[] {
+  if (!specs?.length) return [];
+  const out: RadiosityPatch[] = [];
+  for (const s of specs) {
+    if (!(s.area > 0) || !(s.rho > 0)) continue;
+    const hu = Math.max(s.halfU, 1e-3);
+    const hv = Math.max(s.halfV, 1e-3);
+    out.push({
+      kind: "floor",
+      centroid: { ...s.centroid },
+      normal: { x: 0, y: 0, z: 1 },
+      area: s.area,
+      rho: Math.min(1, Math.max(0, s.rho)),
+      halfU: hu * DIRECT_SAMPLE_FRACTION,
+      halfV: hv * DIRECT_SAMPLE_FRACTION,
+      uDir: { x: 1, y: 0, z: 0 },
+      vDir: { x: 0, y: 1, z: 0 },
+      rectHalfU: hu,
+      rectHalfV: hv,
+    });
+  }
+  return out;
+}
+
 export function buildEnclosurePatches(
   room: RoomSpec,
   polygon: PlanPoint[]
@@ -794,7 +832,8 @@ export function buildFormFactorMatrix(
 
 function sampleDirectOnPatch(
   patch: RadiosityPatch,
-  luminaires: LuminaireInstance[]
+  luminaires: LuminaireInstance[],
+  occluders?: DirectOccluder[] | null
 ): number {
   const offsets: Array<[number, number]> = [
     [0, 0],
@@ -812,7 +851,7 @@ function sampleDirectOnPatch(
       y: patch.centroid.y + su * patch.halfU * patch.uDir.y + sv * patch.halfV * patch.vDir.y,
       z: patch.centroid.z + su * patch.halfU * patch.uDir.z + sv * patch.halfV * patch.vDir.z,
     };
-    sum += totalDirectIlluminance(p, patch.normal, luminaires);
+    sum += totalDirectIlluminance(p, patch.normal, luminaires, occluders);
     count += 1;
   }
   return count > 0 ? sum / count : 0;
@@ -1021,20 +1060,35 @@ export function solveEnclosureRadiosity(input: {
   polygon?: PlanPoint[] | null;
   /** Optional door apertures transferring light into this enclosure. */
   apertures?: RadiosityApertureSource[] | null;
+  /** Optional furniture box occluders (same local frame). */
+  occluders?: DirectOccluder[] | null;
+  /** Optional furniture top patches (same local frame). */
+  furnitureRadiosityPatches?: Array<{
+    centroid: { x: number; y: number; z: number };
+    area: number;
+    rho: number;
+    halfU: number;
+    halfV: number;
+  }> | null;
 }): EnclosureRadiosity | null {
   const { room, luminaires, bounces } = input;
+  const furniturePatches = furnitureTopPatchesFromSpecs(input.furnitureRadiosityPatches);
   const allRhoZero =
     clamp01(room.reflectance.floor) <= 0 &&
     clamp01(room.reflectance.ceiling) <= 0 &&
-    clamp01(room.reflectance.walls) <= 0;
+    clamp01(room.reflectance.walls) <= 0 &&
+    furniturePatches.every((p) => p.rho <= 0);
   // Apertures can still light a zero-ρ room (direct through the door only).
   if (allRhoZero && !(input.apertures && input.apertures.length)) return null;
 
   const polygon = resolveRoomPolygon(room, input.polygon);
-  const patches = buildEnclosurePatches(room, polygon);
+  let patches = buildEnclosurePatches(room, polygon).concat(furniturePatches);
+  if (patches.length > RADIOSITY_MAX_PATCHES) {
+    patches = patches.slice(0, RADIOSITY_MAX_PATCHES);
+  }
   if (!patches.length) return null;
 
-  const eDirect = patches.map((p) => sampleDirectOnPatch(p, luminaires));
+  const eDirect = patches.map((p) => sampleDirectOnPatch(p, luminaires, input.occluders));
   addApertureIrradianceToPatches(patches, eDirect, input.apertures, polygon);
   const solved = solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
   if (input.apertures?.length) {
@@ -1143,6 +1197,14 @@ export function interreflectedSurfaceField(input: {
   bounces: number;
   polygon?: PlanPoint[] | null;
   apertures?: RadiosityApertureSource[] | null;
+  occluders?: DirectOccluder[] | null;
+  furnitureRadiosityPatches?: Array<{
+    centroid: { x: number; y: number; z: number };
+    area: number;
+    rho: number;
+    halfU: number;
+    halfV: number;
+  }> | null;
 }): number[] {
   const out = new Array(input.receivers.length).fill(0);
   if (!input.receivers.length) return out;
@@ -1186,6 +1248,14 @@ export interface WorkplaneRadiosityInput {
   polygon?: PlanPoint[] | null;
   /** Optional door apertures transferring light into this enclosure. */
   apertures?: RadiosityApertureSource[] | null;
+  occluders?: DirectOccluder[] | null;
+  furnitureRadiosityPatches?: Array<{
+    centroid: { x: number; y: number; z: number };
+    area: number;
+    rho: number;
+    halfU: number;
+    halfV: number;
+  }> | null;
 }
 
 /**

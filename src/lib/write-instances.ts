@@ -373,7 +373,8 @@ export async function runClientCalcForRooms(
         inst,
         photometry,
         watts,
-        officialEnergyOf(scene)
+        officialEnergyOf(scene),
+        scene.furniture ?? []
       );
       const bundle = bundlesByRoom.get(room.id);
       if (bundle?.apertures.length) {

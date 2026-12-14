@@ -1,9 +1,11 @@
 /**
  * Official furniture / objects in a room (simple boxes).
- * Modelling and display only in this first slice — not used by the lighting solver.
+ * Simple box objects. Direct light is blocked by the box; when interreflection is
+ * on, the top face also participates with its material reflectance ρ.
  * Lengths are metres in the scene; the editor types millimetres.
  */
 import { pointInPolygon } from "./geometry";
+import type { DirectOccluder } from "../../solver/src/types";
 import type { OfficialFurniture, OfficialFurnitureKind, ProjectSceneV2, RoomV2, Vec2 } from "./types";
 
 export const OFFICIAL_FURNITURE_KINDS = ["box", "table", "chair", "cabinet"] as const;
@@ -481,4 +483,53 @@ export function officialPruneFurniture(scene: ProjectSceneV2): ProjectSceneV2 {
     return scene;
   }
   return { ...scene, furniture: kept };
+}
+
+
+export type OfficialFurnitureRadiosityPatchSpec = {
+  centroid: { x: number; y: number; z: number };
+  area: number;
+  rho: number;
+  halfU: number;
+  halfV: number;
+};
+
+/**
+ * Convert room furniture into solver occluders / top-face patches in the room
+ * AABB-local frame (world minus roomBounds min). Empty when the room has none.
+ */
+export function officialFurnitureSolverContribution(
+  furniture: OfficialFurniture[],
+  roomId: string,
+  originX: number,
+  originY: number
+): { occluders: DirectOccluder[]; furnitureRadiosityPatches: OfficialFurnitureRadiosityPatchSpec[] } {
+  const occluders: DirectOccluder[] = [];
+  const furnitureRadiosityPatches: OfficialFurnitureRadiosityPatchSpec[] = [];
+  for (const item of furniture) {
+    if (item.roomId !== roomId) continue;
+    if (!(item.widthM > 0) || !(item.depthM > 0) || !(item.heightM > 0)) continue;
+    const localX = item.center.x - originX;
+    const localY = item.center.y - originY;
+    occluders.push({
+      centerX: localX,
+      centerY: localY,
+      widthM: item.widthM,
+      depthM: item.depthM,
+      heightM: item.heightM,
+      rotationDeg: officialNormalizeFurnitureRotationDeg(item.rotationDeg),
+    });
+    const area = item.widthM * item.depthM;
+    const rho = clampFurnitureReflectance(item.reflectance);
+    if (area > 0 && rho > 0) {
+      furnitureRadiosityPatches.push({
+        centroid: { x: localX, y: localY, z: item.heightM },
+        area,
+        rho,
+        halfU: item.widthM / 2,
+        halfV: item.depthM / 2,
+      });
+    }
+  }
+  return { occluders, furnitureRadiosityPatches };
 }

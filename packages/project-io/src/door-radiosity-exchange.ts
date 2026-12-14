@@ -25,6 +25,7 @@ import { officialDoorsOnStorey, officialDoorPlanEnds } from "./official-doors";
 import { officialWindowHostPolygon } from "./official-windows";
 import { pointInOrOnPolygon } from "../../solver/src/radiosity";
 import { roomSpecFromV2 } from "./room-adapter";
+import { officialFurnitureOf, officialFurnitureSolverContribution } from "./official-furniture";
 
 const PROBE_M = 0.05;
 const BOUNDARY_EPS_M = 0.08;
@@ -239,7 +240,8 @@ export function measureDoorExitanceFromEnclosure(
   luminairesLocal: LuminaireInstance[],
   apertureLocalFacingIn: Omit<RadiosityApertureSource, "exitance"> & {
     exitance?: number;
-  }
+  },
+  occluders?: import("../../solver/src/types").DirectOccluder[] | null
 ): number {
   const normal = apertureLocalFacingIn.normal;
   const point = apertureLocalFacingIn.centroid;
@@ -255,7 +257,7 @@ export function measureDoorExitanceFromEnclosure(
     );
   }
   if (luminairesLocal.length) {
-    e += totalDirectIlluminance(point, normal, luminairesLocal);
+    e += totalDirectIlluminance(point, normal, luminairesLocal, occluders);
   }
   return Number.isFinite(e) && e > 0 ? e : 0;
 }
@@ -306,6 +308,8 @@ export function solveDoorCoupledRadiosityByRoom(
     bounces: number;
     enclosure: EnclosureRadiosity | null;
     apertures: RadiosityApertureSource[];
+    occluders: ReturnType<typeof officialFurnitureSolverContribution>["occluders"];
+    furnitureRadiosityPatches: ReturnType<typeof officialFurnitureSolverContribution>["furnitureRadiosityPatches"];
   };
 
   const states = new Map<string, RoomState>();
@@ -316,6 +320,12 @@ export function solveDoorCoupledRadiosityByRoom(
     }
     const b = roomBounds(room);
     const worldLums = luminairesByRoomId[room.id] ?? [];
+    const furnitureContribution = officialFurnitureSolverContribution(
+      officialFurnitureOf(scene),
+      room.id,
+      b.minX,
+      b.minY
+    );
     const state: RoomState = {
       room,
       spec: roomSpecFromV2(room),
@@ -326,6 +336,8 @@ export function solveDoorCoupledRadiosityByRoom(
       bounces: clampBounces(room.calc.bounces ?? 2),
       enclosure: null,
       apertures: [],
+      occluders: furnitureContribution.occluders,
+      furnitureRadiosityPatches: furnitureContribution.furnitureRadiosityPatches,
     };
     states.set(room.id, state);
   }
@@ -341,6 +353,8 @@ export function solveDoorCoupledRadiosityByRoom(
       luminaires: state.luminaires,
       bounces: state.bounces,
       polygon: state.polygon,
+      occluders: state.occluders,
+      furnitureRadiosityPatches: state.furnitureRadiosityPatches,
     });
   }
 
@@ -378,7 +392,8 @@ export function solveDoorCoupledRadiosityByRoom(
           exitFromA = measureDoorExitanceFromEnclosure(
             stateA.enclosure,
             stateA.luminaires,
-            probeA
+            probeA,
+            stateA.occluders
           );
         }
         let exitFromB = 0;
@@ -393,7 +408,8 @@ export function solveDoorCoupledRadiosityByRoom(
           exitFromB = measureDoorExitanceFromEnclosure(
             stateB.enclosure,
             stateB.luminaires,
-            probeB
+            probeB,
+            stateB.occluders
           );
         }
 
@@ -432,6 +448,8 @@ export function solveDoorCoupledRadiosityByRoom(
           bounces: state.bounces,
           polygon: state.polygon,
           apertures: ap,
+          occluders: state.occluders,
+          furnitureRadiosityPatches: state.furnitureRadiosityPatches,
         });
       }
     }

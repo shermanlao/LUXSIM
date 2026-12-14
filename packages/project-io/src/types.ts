@@ -383,9 +383,9 @@ export interface OfficialEscapeRoute {
 
 /**
  * Official furniture / object in a room (axis-aligned box footprint, plan rotation).
- * Modelling and display only in the first slice — not used by the lighting solver.
- * Width/depth/height are metres; the editor types millimetres. Reflectance ρ is
- * separate from the room floor / ceiling / wall reflectances.
+ * Blocks direct light as an opaque box; when interreflection is on, the top face
+ * participates with reflectance ρ. Width/depth/height are metres; the editor types
+ * millimetres. Reflectance ρ is separate from the room floor / ceiling / wall ρ.
  */
 export type OfficialFurnitureKind = "box" | "table" | "chair" | "cabinet";
 

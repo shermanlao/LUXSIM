@@ -350,11 +350,11 @@ Official indoor daylight: on **Calculation**, tick **Include daylight in Calcula
 
 在 **Construction** 分頁左側 **Tools / 工具** 選 **Add furniture / 加家具**（在加天窗與校正比例之間；不會收進「更多房間工具」，也不會隱藏 **Create rooms from DXF**、**Create from plan** 或自動佈燈等自動化）。先選種類（桌子、椅子、櫃或通用方塊）與毫米尺寸，再於俯視圖房間內點一下放置。物件是簡單方塊：名稱、寬度、進深、高度、平面位置、旋轉，以及與房間地板／天花／牆反射率分開的材質反射率 ρ（預設依種類約 0.4–0.5）。預設名稱例如「Table 1 / 桌子 1」。
 
-可在俯視圖選取、拖曳移動；右側屬性可改名稱、種類、尺寸、中心、旋轉與 ρ；Delete／Backspace 刪除。3D 會顯示為有高度的方塊。此第一段僅供建模與顯示——**不會改動照明計算、互反射或報告結果**。舊專案沒有家具時載入維持不變。唯讀／嵌入不能放置或編輯。
+可在俯視圖選取、拖曳移動；右側屬性可改名稱、種類、尺寸、中心、旋轉與 ρ；Delete／Backspace 刪除。3D 會顯示為有高度的方塊。計算時，家具方塊會**阻擋直接光**（燈具到計算點的線段穿過方塊則該燈不計）；開啟房間**互反射**時，家具頂面會以其材質反射率 ρ 參與圍護互反射（設計輔助，不是完整家具網格或認證計算）。沒有家具的房間結果與先前相同。舊專案沒有家具時載入維持不變。唯讀／嵌入不能放置或編輯。
 
 On the **Construction** tab, in the left **Tools** list, choose **Add furniture** (between Add skylight and Calibrate scale; it is not hidden under More room tools, and it does not hide **Create rooms from DXF**, **Create from plan**, or automatic lighting arrangement). Pick a kind (table, chair, cabinet, or generic box) and millimetre sizes, then click inside a room on the Top plan to place it. Each object is a simple box with name, width, depth, height, plan position, rotation, and a material reflectance ρ separate from the room floor / ceiling / wall reflectances (defaults about 0.4–0.5 by kind). Default names look like “Table 1” (the stored name may stay bilingual; this English guide describes the English side only).
 
-Select and drag to move on Top; rename, change kind, size, centre, rotation, and ρ in the right Properties panel; Delete / Backspace removes the selection. 3D shows the boxes at their height. This first slice is modelling and display only — **it does not change lighting calculation, interreflection, or report results**. Older projects without furniture load unchanged. View-only / embed cannot place or edit.
+Select and drag to move on Top; rename, change kind, size, centre, rotation, and ρ in the right Properties panel; Delete / Backspace removes the selection. 3D shows the boxes at their height. During Calculate, each furniture box **blocks direct light** (a luminaire contributes nothing when the segment to the sample point hits the box). When the room’s **Interreflection** is on, the furniture top face also participates with its material reflectance ρ in the enclosure radiosity (design assist — not a full furniture mesh or a certified calculation). Rooms with no furniture keep the same results as before. Older projects without furniture load unchanged. View-only / embed cannot place or edit.
 
 ## 門 / Doors
 

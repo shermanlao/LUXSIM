@@ -33,7 +33,7 @@ export function calculate(options: CalcOptions): CalcResults {
   for (let j = 0; j < ny; j += 1) {
     for (let i = 0; i < nx; i += 1) {
       const p = { x: xs[i]!, y: ys[j]!, z };
-      const e = totalDirectIlluminance(p, normal, luminaires);
+      const e = totalDirectIlluminance(p, normal, luminaires, options.occluders);
       const idx = j * nx + i;
       points[idx] = p;
       direct[idx] = e;
@@ -52,6 +52,8 @@ export function calculate(options: CalcOptions): CalcResults {
       bounces: options.bounces ?? 2,
       polygon: options.polygon,
       apertures: options.radiosityApertures,
+      occluders: options.occluders,
+      furnitureRadiosityPatches: options.furnitureRadiosityPatches,
     });
     lux = direct.map((e, idx) => e + (indirect[idx] ?? 0));
   } else {

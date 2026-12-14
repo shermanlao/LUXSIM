@@ -1,7 +1,8 @@
 import type { CalcOptions, CalcResults, LuminaireInstance, RoomSpec } from "../../solver/src/types";
 import { computeUgr } from "../../solver/src/ugr";
 import type { PhotometricData } from "../../photometry/src/types";
-import type { FixtureInstance, OfficialEnergySettings, RoomV2 } from "./types";
+import type { FixtureInstance, OfficialEnergySettings, OfficialFurniture, RoomV2 } from "./types";
+import { officialFurnitureSolverContribution } from "./official-furniture";
 import { officialFixtureContributesToNormal } from "./emergency-fixtures";
 import { pointInPolygon, roomAreaM2, roomBounds } from "./geometry";
 import {
@@ -45,7 +46,12 @@ export function roomToCalcOptions(
    * Official energy settings, or a bare annual-hours number for older callers.
    * Fo / Fc / Fd default to 1.0 when omitted so parent energy numbers stay unchanged.
    */
-  energy?: number | Partial<OfficialEnergySettings>
+  energy?: number | Partial<OfficialEnergySettings>,
+  /**
+   * Optional furniture in this project; only objects for `room.id` are used.
+   * Empty / omitted keeps rooms without furniture identical to the prior solver.
+   */
+  furniture?: OfficialFurniture[] | null
 ): CalcOptions {
   const b = roomBounds(room);
   const luminaires: LuminaireInstance[] = [];
@@ -78,6 +84,13 @@ export function roomToCalcOptions(
     y: p.y - b.minY,
   }));
 
+  const furnitureContribution = officialFurnitureSolverContribution(
+    Array.isArray(furniture) ? furniture : [],
+    room.id,
+    b.minX,
+    b.minY
+  );
+
   return {
     room: roomSpecFromV2(room),
     luminaires,
@@ -94,6 +107,12 @@ export function roomToCalcOptions(
       room
     ),
     daylightDependencyFactor: energySettings.daylightDependencyFactor,
+    ...(furnitureContribution.occluders.length
+      ? { occluders: furnitureContribution.occluders }
+      : {}),
+    ...(furnitureContribution.furnitureRadiosityPatches.length
+      ? { furnitureRadiosityPatches: furnitureContribution.furnitureRadiosityPatches }
+      : {}),
   };
 }
 
