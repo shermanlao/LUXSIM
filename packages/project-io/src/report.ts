@@ -1942,6 +1942,60 @@ class ReportPdfBuilder {
       y = this.drawOfficialTable(y, rdCols, roadRows, this.chrome("calculationObjects"));
     }
 
+    // Lighting sensors: planning marks only; no sensor calculation.
+    const sensorRows: string[][] = [];
+    for (const sensor of scene.lightingSensors ?? []) {
+      const room = scene.rooms.find((r) => r.id === sensor.roomId);
+      if (!room) continue;
+      const storey = scene.storeys.find((st) => st.id === room.storeyId);
+      sensorRows.push([
+        storey?.name ?? "",
+        room.name,
+        sensor.name,
+        sensor.kind === "daylight"
+          ? reportText(lang, "Daylight", "日光感測")
+          : reportText(lang, "Occupancy", "在場感測"),
+        sensor.heightM.toFixed(2),
+        (sensor.coverageRadiusM ?? 3).toFixed(2),
+        sensor.position.x.toFixed(2) + " / " + sensor.position.y.toFixed(2),
+      ]);
+    }
+    if (sensorRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(
+        reportText(lang, "Lighting sensors (planning marks)", "照明感測點（規劃標記）"),
+        MARGIN,
+        y
+      );
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        reportText(
+          lang,
+          "Sensors are planning marks only. They do not change calculated illuminance, and there is no sensor calculation. Not EN 15193.",
+          "感測點只是規劃標記，不改動計算照度，亦沒有感測計算。非 EN 15193。"
+        ),
+        this.chrome("calculationObjects")
+      );
+      y += 4;
+      const seW = this.contentWidth();
+      const seCols: OfficialPdfTableCol[] = [
+        { label: reportText(lang, "Storey", "樓層"), w: 22 },
+        { label: reportText(lang, "Room", "房間"), w: 30 },
+        { label: this.chrome("name"), w: 34 },
+        { label: reportText(lang, "Kind", "種類"), w: 22 },
+        { label: reportText(lang, "Height m", "高度 m"), w: 16, align: "right" },
+        { label: reportText(lang, "Coverage radius m", "覆蓋半徑 m"), w: 22, align: "right" },
+        { label: "X / Y m", w: 24, align: "right" },
+      ];
+      seCols[2]!.w += seW - seCols.reduce((s, c) => s + c.w, 0);
+      y = this.drawOfficialTable(y, seCols, sensorRows, this.chrome("calculationObjects"));
+    }
+
     this.finishPage(this.chrome("calculationObjects"));
   }
 
