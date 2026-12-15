@@ -15,6 +15,12 @@ import type {
   EscapeRouteResult,
   OfficialAntiPanicArea,
   AntiPanicAreaResult,
+  OfficialSportsArea,
+  OfficialLightingSensor,
+  OfficialLightingScene,
+  OfficialObtrusiveObserver,
+  ObtrusiveObserverResult,
+  SportsAreaResult,
   OfficialCalcSurface,
   OfficialVerticalCalcSurface,
   OfficialTiltedCalcSurface,
@@ -51,6 +57,10 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "roads",
   "escapeRoutes",
   "antiPanicAreas",
+  "sportsAreas",
+  "lightingSensors",
+  "lightingScenes",
+  "obtrusiveObservers",
   "calcSurfaces",
   "verticalCalcSurfaces",
   "tiltedCalcSurfaces",
@@ -64,6 +74,8 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "roadResults",
   "escapeRouteResults",
   "antiPanicAreaResults",
+  "sportsAreaResults",
+  "obtrusiveObserverResults",
   "calcSurfaceResults",
   "verticalCalcSurfaceResults",
   "tiltedCalcSurfaceResults",
@@ -82,6 +94,8 @@ export type OfficialSyncUiPersist = {
   isolineLevelsMode?: ProjectSceneV2["ui"]["isolineLevelsMode"];
   isolineLevels?: ProjectSceneV2["ui"]["isolineLevels"];
   isolinePresets?: ProjectSceneV2["ui"]["isolinePresets"];
+  /** Active named lighting scene (scene-level field, synced as a project setting). */
+  activeLightingSceneId?: string | null;
   falseColorScale?: ProjectSceneV2["ui"]["falseColorScale"];
   falseColorScaleTemplateId?: ProjectSceneV2["ui"]["falseColorScaleTemplateId"];
 };
@@ -102,6 +116,11 @@ export type OfficialSyncDocument = {
   roads: OfficialRoad[];
   escapeRoutes: OfficialEscapeRoute[];
   antiPanicAreas: OfficialAntiPanicArea[];
+  /** Optional: documents from older editors may omit these newer collections. */
+  sportsAreas?: OfficialSportsArea[];
+  lightingSensors?: OfficialLightingSensor[];
+  lightingScenes?: OfficialLightingScene[];
+  obtrusiveObservers?: OfficialObtrusiveObserver[];
   calcSurfaces: OfficialCalcSurface[];
   verticalCalcSurfaces: OfficialVerticalCalcSurface[];
   tiltedCalcSurfaces: OfficialTiltedCalcSurface[];
@@ -145,7 +164,8 @@ function canonicalize(value: unknown): unknown {
 }
 
 export function officialSyncHash(value: unknown): string {
-  const text = officialSyncCanonical(value);
+  // A missing optional setting (undefined) hashes as null instead of throwing.
+  const text = officialSyncCanonical(value) ?? "null";
   let hash = 2166136261;
   for (let i = 0; i < text.length; i += 1) {
     hash ^= text.charCodeAt(i);
@@ -171,6 +191,9 @@ export function officialUiPersistOf(scene: ProjectSceneV2): OfficialSyncUiPersis
   if (ui.falseColorScaleTemplateId !== undefined) {
     persist.falseColorScaleTemplateId = ui.falseColorScaleTemplateId;
   }
+  if (scene.activeLightingSceneId !== undefined) {
+    persist.activeLightingSceneId = scene.activeLightingSceneId;
+  }
   return persist;
 }
 
@@ -195,6 +218,10 @@ export function officialSyncDocumentFrom(input: {
     roads: scene.roads ?? [],
     escapeRoutes: scene.escapeRoutes ?? [],
     antiPanicAreas: scene.antiPanicAreas ?? [],
+    sportsAreas: scene.sportsAreas ?? [],
+    lightingSensors: scene.lightingSensors ?? [],
+    lightingScenes: scene.lightingScenes ?? [],
+    obtrusiveObservers: scene.obtrusiveObservers ?? [],
     calcSurfaces: scene.calcSurfaces ?? [],
     verticalCalcSurfaces: scene.verticalCalcSurfaces ?? [],
     tiltedCalcSurfaces: scene.tiltedCalcSurfaces ?? [],
@@ -234,6 +261,11 @@ export function officialApplySyncDocumentToScene(
     roads: doc.roads,
     escapeRoutes: doc.escapeRoutes,
     antiPanicAreas: doc.antiPanicAreas,
+    // Older sync documents omit these; keep this editor's own data in that case.
+    sportsAreas: doc.sportsAreas ?? local.sportsAreas,
+    lightingSensors: doc.lightingSensors ?? local.lightingSensors,
+    lightingScenes: doc.lightingScenes ?? local.lightingScenes,
+    obtrusiveObservers: doc.obtrusiveObservers ?? local.obtrusiveObservers,
     calcSurfaces: doc.calcSurfaces,
     verticalCalcSurfaces: doc.verticalCalcSurfaces,
     tiltedCalcSurfaces: doc.tiltedCalcSurfaces,
@@ -246,8 +278,41 @@ export function officialApplySyncDocumentToScene(
     rcpProposals: doc.rcpProposals,
     ui: {
       ...local.ui,
-      ...doc.uiPersist,
+      ...officialUiPersistWithoutSceneFields(doc.uiPersist),
     },
+    ...(doc.uiPersist.activeLightingSceneId !== undefined
+      ? { activeLightingSceneId: doc.uiPersist.activeLightingSceneId }
+      : {}),
+  };
+}
+
+/** uiPersist without keys that belong to the scene root, not scene.ui. */
+function officialUiPersistWithoutSceneFields(
+  persist: OfficialSyncUiPersist
+): Omit<OfficialSyncUiPersist, "activeLightingSceneId"> {
+  const { activeLightingSceneId: _active, ...rest } = persist;
+  return rest;
+}
+
+/** Fill newer collections that an older editor's sync document does not carry. */
+function officialSyncDocWithNewerCollections(
+  doc: OfficialSyncDocument,
+  fallback: OfficialSyncDocument
+): OfficialSyncDocument {
+  if (
+    doc.sportsAreas &&
+    doc.lightingSensors &&
+    doc.lightingScenes &&
+    doc.obtrusiveObservers
+  ) {
+    return doc;
+  }
+  return {
+    ...doc,
+    sportsAreas: doc.sportsAreas ?? fallback.sportsAreas ?? [],
+    lightingSensors: doc.lightingSensors ?? fallback.lightingSensors ?? [],
+    lightingScenes: doc.lightingScenes ?? fallback.lightingScenes ?? [],
+    obtrusiveObservers: doc.obtrusiveObservers ?? fallback.obtrusiveObservers ?? [],
   };
 }
 
@@ -395,6 +460,17 @@ export function officialMergeSyncDocuments(args: {
   incomingUserId: string;
   incomingLabel: string;
 }): { doc: OfficialSyncDocument; overlaps: OfficialSyncOverlap[] } {
+  // Documents from older editors omit the newer collections; treat them as unchanged.
+  {
+    const fill = (doc: OfficialSyncDocument): OfficialSyncDocument => ({
+      ...doc,
+      sportsAreas: doc.sportsAreas ?? args.current.sportsAreas ?? [],
+      lightingSensors: doc.lightingSensors ?? args.current.lightingSensors ?? [],
+      lightingScenes: doc.lightingScenes ?? args.current.lightingScenes ?? [],
+      obtrusiveObservers: doc.obtrusiveObservers ?? args.current.obtrusiveObservers ?? [],
+    });
+    args = { ...args, base: fill(args.base), current: fill(args.current), incoming: fill(args.incoming) };
+  }
   const overlaps: OfficialSyncOverlap[] = [];
   const user = args.incomingUserId;
   const label = args.incomingLabel;
@@ -548,6 +624,30 @@ export function officialMergeSyncDocuments(args: {
     label,
     overlaps
   );
+  const sportsAreaRows = officialMergeIdList(
+    {
+      collection: "sportsAreaResults",
+      idOf: (row) => row.id,
+      base: recordByRoom(args.base.results.sportsAreasByStoreyId),
+      current: recordByRoom(args.current.results.sportsAreasByStoreyId),
+      incoming: recordByRoom(args.incoming.results.sportsAreasByStoreyId),
+    },
+    user,
+    label,
+    overlaps
+  );
+  const obtrusiveObserverRows = officialMergeIdList(
+    {
+      collection: "obtrusiveObserverResults",
+      idOf: (row) => row.id,
+      base: recordByRoom(args.base.results.obtrusiveObserversByStoreyId),
+      current: recordByRoom(args.current.results.obtrusiveObserversByStoreyId),
+      incoming: recordByRoom(args.incoming.results.obtrusiveObserversByStoreyId),
+    },
+    user,
+    label,
+    overlaps
+  );
   const calcSurfaceRows = officialMergeIdList(
     {
       collection: "calcSurfaceResults",
@@ -599,6 +699,10 @@ export function officialMergeSyncDocuments(args: {
     roads: mergeList("roads", (row: OfficialRoad) => row.id, "roads"),
     escapeRoutes: mergeList("escapeRoutes", (row: OfficialEscapeRoute) => row.id, "escapeRoutes"),
     antiPanicAreas: mergeList("antiPanicAreas", (row: OfficialAntiPanicArea) => row.id, "antiPanicAreas"),
+    sportsAreas: mergeList("sportsAreas", (row: OfficialSportsArea) => row.id, "sportsAreas"),
+    lightingSensors: mergeList("lightingSensors", (row: OfficialLightingSensor) => row.id, "lightingSensors"),
+    lightingScenes: mergeList("lightingScenes", (row: OfficialLightingScene) => row.id, "lightingScenes"),
+    obtrusiveObservers: mergeList("obtrusiveObservers", (row: OfficialObtrusiveObserver) => row.id, "obtrusiveObservers"),
     calcSurfaces: mergeList("calcSurfaces", (row: OfficialCalcSurface) => row.id, "calcSurfaces"),
     verticalCalcSurfaces: mergeList(
       "verticalCalcSurfaces",
@@ -638,6 +742,14 @@ export function officialMergeSyncDocuments(args: {
       antiPanicAreasByStoreyId: antiPanicAreaRows.length
         ? toRecord(antiPanicAreaRows as Array<{ id: string; value: AntiPanicAreaResult[] }>)
         : args.current.results.antiPanicAreasByStoreyId,
+      sportsAreasByStoreyId: sportsAreaRows.length
+        ? toRecord(sportsAreaRows as Array<{ id: string; value: SportsAreaResult[] }>)
+        : args.current.results.sportsAreasByStoreyId,
+      obtrusiveObserversByStoreyId: obtrusiveObserverRows.length
+        ? toRecord(
+            obtrusiveObserverRows as Array<{ id: string; value: ObtrusiveObserverResult[] }>
+          )
+        : args.current.results.obtrusiveObserversByStoreyId,
       calcSurfacesByRoomId: calcSurfaceRows.length
         ? toRecord(calcSurfaceRows as Array<{ id: string; value: CalcSurfaceResult[] }>)
         : args.current.results.calcSurfacesByRoomId,
@@ -690,6 +802,20 @@ export function officialMergeSyncDocuments(args: {
     !args.incoming.results.antiPanicAreasByStoreyId
   ) {
     delete doc.results.antiPanicAreasByStoreyId;
+  }
+  if (
+    !sportsAreaRows.length &&
+    !args.current.results.sportsAreasByStoreyId &&
+    !args.incoming.results.sportsAreasByStoreyId
+  ) {
+    delete doc.results.sportsAreasByStoreyId;
+  }
+  if (
+    !obtrusiveObserverRows.length &&
+    !args.current.results.obtrusiveObserversByStoreyId &&
+    !args.incoming.results.obtrusiveObserversByStoreyId
+  ) {
+    delete doc.results.obtrusiveObserversByStoreyId;
   }
   if (
     !calcSurfaceRows.length &&
@@ -762,6 +888,10 @@ export function officialSyncValueAt(
       return doc.results.escapeRoutesByStoreyId?.[id] ?? { __deleted: true };
     case "antiPanicAreaResults":
       return doc.results.antiPanicAreasByStoreyId?.[id] ?? { __deleted: true };
+    case "sportsAreaResults":
+      return doc.results.sportsAreasByStoreyId?.[id] ?? { __deleted: true };
+    case "obtrusiveObserverResults":
+      return doc.results.obtrusiveObserversByStoreyId?.[id] ?? { __deleted: true };
     case "calcSurfaceResults":
       return doc.results.calcSurfacesByRoomId?.[id] ?? { __deleted: true };
     case "verticalCalcSurfaceResults":
@@ -792,6 +922,14 @@ export function officialSyncValueAt(
       return doc.escapeRoutes.find((row) => row.id === id) ?? { __deleted: true };
     case "antiPanicAreas":
       return doc.antiPanicAreas.find((row) => row.id === id) ?? { __deleted: true };
+    case "sportsAreas":
+      return (doc.sportsAreas ?? []).find((row) => row.id === id) ?? { __deleted: true };
+    case "lightingSensors":
+      return (doc.lightingSensors ?? []).find((row) => row.id === id) ?? { __deleted: true };
+    case "lightingScenes":
+      return (doc.lightingScenes ?? []).find((row) => row.id === id) ?? { __deleted: true };
+    case "obtrusiveObservers":
+      return (doc.obtrusiveObservers ?? []).find((row) => row.id === id) ?? { __deleted: true };
     case "calcSurfaces":
       return doc.calcSurfaces.find((row) => row.id === id) ?? { __deleted: true };
     case "verticalCalcSurfaces":
@@ -823,9 +961,9 @@ export function officialClientApplySyncDocument(args: {
   remoteLabel: string;
 }): { doc: OfficialSyncDocument; overlaps: OfficialSyncOverlap[]; changed: boolean } {
   const merged = officialMergeSyncDocuments({
-    base: args.base,
-    current: args.local,
-    incoming: args.remote,
+    base: officialSyncDocWithNewerCollections(args.base, args.local),
+    current: officialSyncDocWithNewerCollections(args.local, args.local),
+    incoming: officialSyncDocWithNewerCollections(args.remote, args.local),
     incomingUserId: args.remoteUserId,
     incomingLabel: args.remoteLabel,
   });
@@ -922,6 +1060,10 @@ export function officialPutSyncValue(
     roads: doc.roads.slice(),
     escapeRoutes: doc.escapeRoutes.slice(),
     antiPanicAreas: doc.antiPanicAreas.slice(),
+    sportsAreas: doc.sportsAreas ? doc.sportsAreas.slice() : undefined,
+    lightingSensors: doc.lightingSensors ? doc.lightingSensors.slice() : undefined,
+    lightingScenes: doc.lightingScenes ? doc.lightingScenes.slice() : undefined,
+    obtrusiveObservers: doc.obtrusiveObservers ? doc.obtrusiveObservers.slice() : undefined,
     calcSurfaces: doc.calcSurfaces.slice(),
     verticalCalcSurfaces: doc.verticalCalcSurfaces.slice(),
     tiltedCalcSurfaces: doc.tiltedCalcSurfaces.slice(),
@@ -948,6 +1090,12 @@ export function officialPutSyncValue(
         : undefined,
       antiPanicAreasByStoreyId: doc.results.antiPanicAreasByStoreyId
         ? { ...doc.results.antiPanicAreasByStoreyId }
+        : undefined,
+      sportsAreasByStoreyId: doc.results.sportsAreasByStoreyId
+        ? { ...doc.results.sportsAreasByStoreyId }
+        : undefined,
+      obtrusiveObserversByStoreyId: doc.results.obtrusiveObserversByStoreyId
+        ? { ...doc.results.obtrusiveObserversByStoreyId }
         : undefined,
       calcSurfacesByRoomId: doc.results.calcSurfacesByRoomId
         ? { ...doc.results.calcSurfacesByRoomId }
@@ -1060,6 +1208,34 @@ case "antiPanicAreaResults":
         delete next.results.antiPanicAreasByStoreyId;
       }
       return next;
+    case "sportsAreaResults":
+      if (!next.results.sportsAreasByStoreyId) next.results.sportsAreasByStoreyId = {};
+      if (deleted) delete next.results.sportsAreasByStoreyId[id];
+      else
+        next.results.sportsAreasByStoreyId[id] = value as NonNullable<
+          ResultsV2["sportsAreasByStoreyId"]
+        >[string];
+      if (
+        next.results.sportsAreasByStoreyId &&
+        Object.keys(next.results.sportsAreasByStoreyId).length === 0
+      ) {
+        delete next.results.sportsAreasByStoreyId;
+      }
+      return next;
+    case "obtrusiveObserverResults":
+      if (!next.results.obtrusiveObserversByStoreyId) next.results.obtrusiveObserversByStoreyId = {};
+      if (deleted) delete next.results.obtrusiveObserversByStoreyId[id];
+      else
+        next.results.obtrusiveObserversByStoreyId[id] = value as NonNullable<
+          ResultsV2["obtrusiveObserversByStoreyId"]
+        >[string];
+      if (
+        next.results.obtrusiveObserversByStoreyId &&
+        Object.keys(next.results.obtrusiveObserversByStoreyId).length === 0
+      ) {
+        delete next.results.obtrusiveObserversByStoreyId;
+      }
+      return next;
     case "calcSurfaceResults":
       if (!next.results.calcSurfacesByRoomId) next.results.calcSurfacesByRoomId = {};
       if (deleted) delete next.results.calcSurfacesByRoomId[id];
@@ -1134,8 +1310,21 @@ case "antiPanicAreaResults":
       return next;
     case "escapeRoutes":
       next.escapeRoutes = replace(next.escapeRoutes, (row) => row.id);
+      return next;
     case "antiPanicAreas":
       next.antiPanicAreas = replace(next.antiPanicAreas, (row) => row.id);
+      return next;
+    case "sportsAreas":
+      next.sportsAreas = replace(next.sportsAreas ?? [], (row) => row.id);
+      return next;
+    case "lightingSensors":
+      next.lightingSensors = replace(next.lightingSensors ?? [], (row) => row.id);
+      return next;
+    case "lightingScenes":
+      next.lightingScenes = replace(next.lightingScenes ?? [], (row) => row.id);
+      return next;
+    case "obtrusiveObservers":
+      next.obtrusiveObservers = replace(next.obtrusiveObservers ?? [], (row) => row.id);
       return next;
     case "calcSurfaces":
       next.calcSurfaces = replace(next.calcSurfaces, (row) => row.id);
@@ -1194,6 +1383,12 @@ export function officialSyncCollectionLabel(collection: OfficialSyncCollection):
     escapeRoutes: "Escape route / 逃生路線",
     antiPanicAreas: "Anti-panic area / 防恐慌區域",
     antiPanicAreaResults: "Anti-panic area results / 防恐慌區域結果",
+    sportsAreas: "Sports area / 運動場區",
+    sportsAreaResults: "Sports area results / 運動場區結果",
+    lightingSensors: "Lighting sensor / 照明感測點",
+    lightingScenes: "Lighting scene / 照明情境",
+    obtrusiveObservers: "Obtrusive-light observer / 干擾光觀察點",
+    obtrusiveObserverResults: "Obtrusive-light observer results / 干擾光觀察點結果",
     escapeRouteResults: "Escape route results / 逃生路線結果",
     calcSurfaces: "Calculation surface / 計算面",
     verticalCalcSurfaces: "Vertical calculation surface / 垂直計算面",
