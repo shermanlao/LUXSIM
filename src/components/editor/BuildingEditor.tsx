@@ -1438,7 +1438,15 @@ export function BuildingEditor({
       try {
         response = await fetch("/api/export/cad-dwg", {
           method: "POST",
-          headers: { "Content-Type": "text/plain; charset=utf-8" },
+          headers: (() => {
+            const h: Record<string, string> = { "Content-Type": "text/plain; charset=utf-8" };
+            // View-only share / embed links identify the project with the share token.
+            const shareToken = shareBasePath?.startsWith("/api/share/")
+              ? decodeURIComponent(shareBasePath.slice("/api/share/".length))
+              : "";
+            if (shareToken) h["x-luxsim-share-token"] = shareToken;
+            return h;
+          })(),
           body: exported.text,
         });
       } catch {
