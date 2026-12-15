@@ -177,7 +177,7 @@ export function calculateRoomVerticalCalcSurfaces(
   const radiosity =
     input.calcRadiosity !== undefined
       ? input.calcRadiosity
-      : buildRoomCalcSurfaceRadiosity(room, luminaires);
+      : buildRoomCalcSurfaceRadiosity(room, luminaires, { occluders: input.occluders });
 
   const out: VerticalCalcSurfaceResult[] = [];
   for (const surface of surfaces) {

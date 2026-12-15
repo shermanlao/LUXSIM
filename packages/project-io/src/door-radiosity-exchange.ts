@@ -254,7 +254,8 @@ export function measureDoorExitanceFromEnclosure(
       enclosure.B,
       enclosure.polygon,
       normal,
-      null
+      null,
+      enclosure.occluders
     );
   }
   if (luminairesLocal.length) {

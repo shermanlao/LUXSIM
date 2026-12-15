@@ -113,7 +113,7 @@ export function calculateRoomCeiling(input: CalculateCeilingInput): CeilingSurfa
   const radiosity =
     input.calcRadiosity !== undefined
       ? input.calcRadiosity
-      : buildRoomCalcSurfaceRadiosity(room, luminaires);
+      : buildRoomCalcSurfaceRadiosity(room, luminaires, { occluders: input.occluders });
 
   const lux = new Array(nx * ny).fill(0);
   let sumE = 0;

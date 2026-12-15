@@ -273,6 +273,8 @@ export function buildRoomCalcSurfaceRadiosity(
   options?: {
     apertures?: EnclosureRadiosity["apertures"];
     enclosure?: EnclosureRadiosity | null;
+    /** Furniture box occluders in world metres; shifted into the AABB-local radiosity frame. */
+    occluders?: import("../../solver/src/types").DirectOccluder[] | null;
   }
 ): RoomCalcSurfaceRadiosity | null {
   if (!room.calc.interreflection) return null;
@@ -301,6 +303,9 @@ export function buildRoomCalcSurfaceRadiosity(
     bounces: room.calc.bounces ?? 2,
     polygon: localPolygon,
     apertures: options?.apertures,
+    occluders: options?.occluders?.length
+      ? options.occluders.map((o) => ({ ...o, centerX: o.centerX - b.minX, centerY: o.centerY - b.minY }))
+      : undefined,
   });
   if (!enclosure) return null;
   return { enclosure, originX: b.minX, originY: b.minY };
@@ -320,7 +325,8 @@ export function gatherRoomCalcSurfaceIndirect(
     enclosure.B,
     enclosure.polygon,
     normal,
-    enclosure.apertures
+    enclosure.apertures,
+    enclosure.occluders
   );
 }
 
@@ -366,7 +372,7 @@ export function calculateRoomWalls(input: CalculateWallsInput): WallSurfaceResul
   const radiosity =
     input.calcRadiosity !== undefined
       ? input.calcRadiosity
-      : buildRoomCalcSurfaceRadiosity(room, luminaires);
+      : buildRoomCalcSurfaceRadiosity(room, luminaires, { occluders: input.occluders });
 
   const out: WallSurfaceResult[] = [];
   let index = 0;

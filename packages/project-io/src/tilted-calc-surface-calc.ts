@@ -98,7 +98,7 @@ export function calculateRoomTiltedCalcSurfaces(
   const radiosity =
     input.calcRadiosity !== undefined
       ? input.calcRadiosity
-      : buildRoomCalcSurfaceRadiosity(room, luminaires);
+      : buildRoomCalcSurfaceRadiosity(room, luminaires, { occluders: input.occluders });
 
   const out: TiltedCalcSurfaceResult[] = [];
   for (const surface of surfaces) {

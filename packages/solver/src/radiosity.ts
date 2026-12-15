@@ -15,7 +15,7 @@
  * gather path), for electric interreflection and for daylight IRC.
  * Design-assist only.
  */
-import { totalDirectIlluminance } from "./direct";
+import { isDirectOccluded, totalDirectIlluminance } from "./direct";
 import type { DirectOccluder, LuminaireInstance, RoomSpec } from "./types";
 import type { Vec3 } from "./geometry";
 
@@ -715,11 +715,38 @@ function patchRect(p: RadiosityPatch): FFRect {
  * centroid approximation was poor (nearby and shared-edge pairs).
  * `visible(a, b)` is the plan-projection visibility test.
  */
+/** Small lift along a surface normal so a segment does not start inside its own furniture face. */
+const FURNITURE_VIS_EPS_M = 1e-3;
+
+function liftedAlongNormal(p: Vec3, n: Vec3): Vec3 {
+  return {
+    x: p.x + n.x * FURNITURE_VIS_EPS_M,
+    y: p.y + n.y * FURNITURE_VIS_EPS_M,
+    z: p.z + n.z * FURNITURE_VIS_EPS_M,
+  };
+}
+
+/**
+ * True when a furniture box lies between two surface samples (3D segment test).
+ * Samples are lifted along their normals first. No occluders: never blocked.
+ */
+function furnitureBlocksSegment(
+  a: Vec3,
+  aNormal: Vec3,
+  b: Vec3,
+  bNormal: Vec3,
+  occluders: DirectOccluder[] | null | undefined
+): boolean {
+  if (!occluders?.length) return false;
+  return isDirectOccluded(liftedAlongNormal(a, aNormal), liftedAlongNormal(b, bNormal), occluders);
+}
+
 function rectToRectFormFactor(
   src: FFRect,
   dst: FFRect,
   dstCorners: FlatPoly,
-  visible: (a: PlanPoint, b: PlanPoint) => boolean
+  visible: (a: PlanPoint, b: PlanPoint) => boolean,
+  occluders?: DirectOccluder[] | null
 ): number {
   let acc = 0;
   const stack: Array<{ r: FFRect; w: number; depth: number }> = [
@@ -763,6 +790,7 @@ function rectToRectFormFactor(
       continue;
     }
     if (!visible({ x: r.c.x, y: r.c.y }, { x: dst.c.x, y: dst.c.y })) continue;
+    if (furnitureBlocksSegment(r.c, r.n, dst.c, dst.n, occluders)) continue;
     acc += w * formFactorDiffAreaToRect(r.c, r.n, dstCorners, dst.c, dst.n);
   }
   return acc;
@@ -797,20 +825,35 @@ export function oneWayPatchFormFactor(
 
 export function buildFormFactorMatrix(
   patches: RadiosityPatch[],
-  polygon: PlanPoint[]
+  polygon: PlanPoint[],
+  occluders?: DirectOccluder[] | null
 ): number[][] {
   const n = patches.length;
   const F: number[][] = Array.from({ length: n }, () => new Array(n).fill(0));
   const corners = patches.map((p) => patchCorners(p));
   const rects = patches.map((p) => patchRect(p));
   const visible = visibilityFor(polygon);
+  const furniture = occluders?.length ? occluders : null;
+  // With furniture, keep the row normalisation of the same enclosure without
+  // furniture, so light a furniture box blocks is not redistributed to the
+  // surfaces the patch can still see. Without furniture this is the plain solve.
+  const unblockedRowSum = furniture ? new Array<number>(n).fill(0) : null;
   for (let i = 0; i < n; i += 1) {
     for (let j = i + 1; j < n; j += 1) {
       const pi = patches[i]!;
       const pj = patches[j]!;
       // Coplanar / back-facing pairs exchange nothing.
-      const fij = rectToRectFormFactor(rects[i]!, rects[j]!, corners[j]!, visible);
-      const fji = rectToRectFormFactor(rects[j]!, rects[i]!, corners[i]!, visible);
+      if (unblockedRowSum) {
+        const uij = rectToRectFormFactor(rects[i]!, rects[j]!, corners[j]!, visible);
+        const uji = rectToRectFormFactor(rects[j]!, rects[i]!, corners[i]!, visible);
+        if (uij > 0 || uji > 0) {
+          const ex = 0.5 * (Math.max(pi.area, 1e-12) * uij + Math.max(pj.area, 1e-12) * uji);
+          unblockedRowSum[i]! += ex / Math.max(pi.area, 1e-12);
+          unblockedRowSum[j]! += ex / Math.max(pj.area, 1e-12);
+        }
+      }
+      const fij = rectToRectFormFactor(rects[i]!, rects[j]!, corners[j]!, visible, furniture);
+      const fji = rectToRectFormFactor(rects[j]!, rects[i]!, corners[i]!, visible, furniture);
       if (!(fij > 0) && !(fji > 0)) continue;
       const Ai = Math.max(pi.area, 1e-12);
       const Aj = Math.max(pj.area, 1e-12);
@@ -822,8 +865,9 @@ export function buildFormFactorMatrix(
   for (let i = 0; i < n; i += 1) {
     let rowSum = 0;
     for (let j = 0; j < n; j += 1) rowSum += F[i]![j]!;
-    if (rowSum > 1e-12) {
-      const s = 1 / rowSum;
+    const normSum = unblockedRowSum ? unblockedRowSum[i]! : rowSum;
+    if (rowSum > 1e-12 && normSum > 1e-12) {
+      const s = 1 / normSum;
       for (let j = 0; j < n; j += 1) F[i]![j]! *= s;
     }
   }
@@ -1003,7 +1047,8 @@ export function gatherIndirectAtPoint(
   B: number[],
   polygon: PlanPoint[],
   receiverNormal: Vec3 = UPWARD_NORMAL,
-  apertures?: RadiosityApertureSource[] | null
+  apertures?: RadiosityApertureSource[] | null,
+  occluders?: DirectOccluder[] | null
 ): number {
   const normal: Vec3 = receiverNormal;
   const visible = visibilityFor(polygon);
@@ -1018,6 +1063,9 @@ export function gatherIndirectAtPoint(
         { x: patch.centroid.x, y: patch.centroid.y }
       )
     ) {
+      continue;
+    }
+    if (furnitureBlocksSegment(point, normal, patch.centroid, patch.normal, occluders)) {
       continue;
     }
     const F = formFactorDiffAreaToRect(
@@ -1045,6 +1093,8 @@ export interface EnclosureRadiosity {
    * frame. Included when gathering; electric room-to-room only.
    */
   apertures?: RadiosityApertureSource[];
+  /** Furniture box occluders used for this solve (indirect paths do not pass through them). */
+  occluders?: DirectOccluder[];
 }
 
 /**
@@ -1090,7 +1140,7 @@ export function solveEnclosureRadiosity(input: {
 
   const eDirect = patches.map((p) => sampleDirectOnPatch(p, luminaires, input.occluders));
   addApertureIrradianceToPatches(patches, eDirect, input.apertures, polygon);
-  const solved = solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
+  const solved = solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces, input.occluders);
   if (input.apertures?.length) {
     solved.apertures = input.apertures.map((a) => ({ ...a, centroid: { ...a.centroid }, normal: { ...a.normal } }));
   }
@@ -1101,11 +1151,12 @@ function solveEnclosureFromPatchDirect(
   polygon: PlanPoint[],
   patches: RadiosityPatch[],
   eDirect: number[],
-  bounces: number
+  bounces: number,
+  occluders?: DirectOccluder[] | null
 ): EnclosureRadiosity {
-  const F = buildFormFactorMatrix(patches, polygon);
+  const F = buildFormFactorMatrix(patches, polygon, occluders);
   const B = solvePatchRadiosity(patches, F, eDirect, bounces);
-  return { polygon, patches, B };
+  return { polygon, patches, B, occluders: occluders?.length ? occluders : undefined };
 }
 
 /** Same multi-sample offsets as the electric patch direct (centroid + 4 in-plane). */
@@ -1232,7 +1283,8 @@ export function interreflectedSurfaceField(input: {
       solved.B,
       solved.polygon,
       r.normal,
-      solved.apertures
+      solved.apertures,
+      solved.occluders
     );
   }
   return out;
@@ -1293,7 +1345,8 @@ export function interreflectedWorkplaneField(
       solved.B,
       solved.polygon,
       UPWARD_NORMAL,
-      solved.apertures
+      solved.apertures,
+      solved.occluders
     );
   }
   return out;
