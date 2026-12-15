@@ -22,6 +22,7 @@ export const OFFICIAL_SAVE_TYPES = {
   ldt: { description: "EULUMDAT", accept: { "text/plain": [".ldt"] } },
   ifc: { description: "IFC building", accept: { "application/x-step": [".ifc"] } },
   dxf: { description: "DXF drawing", accept: { "image/vnd.dxf": [".dxf"], "application/dxf": [".dxf"] } },
+  dwg: { description: "DWG drawing", accept: { "application/acad": [".dwg"], "image/vnd.dwg": [".dwg"] } },
 } as const satisfies Record<string, OfficialSaveType>;
 
 export type OfficialSaveHandle = {

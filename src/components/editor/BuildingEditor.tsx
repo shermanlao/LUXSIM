@@ -1425,6 +1425,75 @@ export function BuildingEditor({
     });
   }
 
+  async function exportOfficialCadDwg() {
+    const dxfName = (name.replace(/[^\w\-]+/g, "_") || "luxsim-project") + "-plan";
+    const picked = await officialPickSaveDestination({
+      suggestedName: dxfName + ".dwg",
+      types: [OFFICIAL_SAVE_TYPES.dwg],
+    });
+    if (picked.kind === "cancelled") return;
+    await officialWait.run(OFFICIAL_WAIT_COPY.savingProjectFile, async () => {
+      const exported = buildCadPlanDxf(sceneWithView(scene));
+      let response: Response;
+      try {
+        response = await fetch("/api/export/cad-dwg", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+          body: exported.text,
+        });
+      } catch {
+        setStatus(
+          "DWG export failed: the server could not be reached. / DWG 匯出失敗：無法連接伺服器。"
+        );
+        return;
+      }
+      if (!response.ok) {
+        let message = "DWG export failed. / DWG 匯出失敗。";
+        try {
+          const data = (await response.json()) as { error?: string };
+          if (data?.error) message = data.error;
+        } catch {
+          // keep default message
+        }
+        setStatus(message);
+        return;
+      }
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const sig = String.fromCharCode(...bytes.subarray(0, 6));
+      if (bytes.length < 6 || !/^AC10\d\d$/.test(sig)) {
+        setStatus(
+          "DWG export failed: the server did not return a DWG file. / DWG 匯出失敗：伺服器沒有傳回 DWG 檔案。"
+        );
+        return;
+      }
+      const blob = new Blob([bytes], { type: "application/acad" });
+      const result = await officialSaveBlob(blob, {
+        suggestedName: dxfName + ".dwg",
+        types: [OFFICIAL_SAVE_TYPES.dwg],
+        destination: picked.destination,
+      });
+      if (result === "cancelled") return;
+      const counts: string[] = [];
+      const countsZh: string[] = [];
+      const add = (n: number, en: string, zh: string) => {
+        if (n) {
+          counts.push(n + " " + en);
+          countsZh.push(n + " " + zh);
+        }
+      };
+      add(exported.roomCount, "rooms", "房間");
+      add(exported.fixtureCount, "fixtures", "燈具");
+      add(exported.furnitureCount, "furniture", "傢俬");
+      add(exported.outdoorCount, "outdoor", "室外");
+      add(exported.roadCount, "roads", "道路");
+      add(exported.escapeCount, "escape", "逃生");
+      setStatus(
+        "Exported CAD DWG " + sig + " (" + (counts.length ? counts.join(", ") : "empty plan") +
+          ") / 已匯出 CAD DWG " + sig + "（" + (countsZh.length ? countsZh.join("、") : "空白平面") + "）"
+      );
+    });
+  }
+
   async function exportOfficial3dViewImage() {
     if (!mountScene3d || !scene3dActive) {
       setStatus("Open the 3D view first, then save the 3D view image. / 請先開啟 3D 視圖，再儲存 3D 視圖影像。");
@@ -7446,7 +7515,19 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               {tx("Export CAD (DXF) / 匯出 CAD（DXF）")}
             </button>
             <p className="text-[10px] text-[var(--muted)]">
-              {tx("Building plan as DXF in metres: rooms, fixtures, furniture, outdoor areas, roads, and escape routes. DWG export is not available. / 以公尺匯出建築平面 DXF：房間、燈具、傢俬、室外區域、道路與逃生路線。暫不支援 DWG 匯出。")}
+              {tx("Building plan as DXF in metres: rooms, fixtures, furniture, outdoor areas, roads, and escape routes. / 以公尺匯出建築平面 DXF：房間、燈具、傢俬、室外區域、道路與逃生路線。")}
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialCadDwg()}
+              data-export-cad-dwg=""
+            >
+              {tx("Export CAD (DWG) / 匯出 CAD（DWG）")}
+            </button>
+            <p className="text-[10px] text-[var(--muted)]">
+              {tx("Same building plan as the DXF export, written as a real AutoCAD 2000 DWG (AC1015) on the server with LibreDWG. If the server has no DWG converter, the export stops with a message and no file is downloaded. / 與 DXF 匯出相同的建築平面，由伺服器以 LibreDWG 寫成真正的 AutoCAD 2000 DWG（AC1015）。如伺服器沒有 DWG 轉換程式，匯出會停止並顯示訊息，不會下載任何檔案。")}
             </p>
 
             {!readOnly && (
