@@ -469,6 +469,68 @@ export function BuildingScene3D({
             );
           })}
 
+        {showIlluminanceField &&
+          (display3d === "falsecolor" || display3d === "greyscale") &&
+          results &&
+          (results.sportsAreasByStoreyId?.[storeyId ?? ""] ?? []).map((sr) => {
+            if (!sr.grid || !Array.isArray(sr.grid.lux) || !(sr.grid.nx > 0) || !(sr.grid.ny > 0)) {
+              return null;
+            }
+            // Sports-area grid as a horizontal false-colour plane: same shared scale as rooms.
+            const fakeRoom = {
+              id: sr.id,
+              storeyId: sr.storeyId,
+              name: sr.name,
+              polygon: sr.polygon.map((p) => ({ x: p.x, y: p.y })),
+              heightM: 8,
+              workplaneHeightM: 0,
+              reflectance: { floor: 0, ceiling: 0, walls: 0 },
+              calc: {
+                gridSpacing: sr.grid.spacing,
+                interreflection: false,
+                bounces: 0,
+                computeUgr: false,
+                maintenanceFactor: 0.8,
+                en12464TemplateId: "",
+              },
+            } as unknown as Parameters<typeof FalseColorPlane>[0]["room"];
+            const calc = {
+              grid: {
+                originX: sr.grid.originX,
+                originY: sr.grid.originY,
+                spacing: sr.grid.spacing,
+                nx: sr.grid.nx,
+                ny: sr.grid.ny,
+                z: sr.grid.z,
+                lux: sr.grid.lux,
+              },
+              summary: {
+                eave: sr.summary.eave,
+                emin: sr.summary.emin,
+                emax: sr.summary.emax,
+                uo: sr.summary.uo,
+                areaM2: 0,
+                totalWatts: 0,
+                lpd: null,
+                annualEnergyKwh: null,
+                leni: null,
+                ugr: null,
+              },
+            } as unknown as Parameters<typeof FalseColorPlane>[0]["results"];
+            return (
+              <group key={`fc-sports-${sr.id}`}>
+                <FalseColorPlane
+                  room={fakeRoom}
+                  results={calc}
+                  elevationM={elev}
+                  scale={falseColorScale}
+                  palette={display3d === "greyscale" ? "greyscale" : "falsecolor"}
+                  showWorkplane={showWorkplane}
+                />
+              </group>
+            );
+          })}
+
         {tiltedSurfaces.length > 0 && (
           <TiltedCalcSurfaces3D
             surfaces={tiltedSurfaces}
