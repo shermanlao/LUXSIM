@@ -1887,6 +1887,61 @@ class ReportPdfBuilder {
       y = this.drawOfficialTable(y, spCols, sportsRows, this.chrome("calculationObjects"));
     }
 
+    // Roads: stored Calc results (direct horizontal illuminance) and simplified Lavg estimate.
+    const roadRows: string[][] = [];
+    for (const storey of scene.storeys) {
+      for (const a of results.roadsByStoreyId?.[storey.id] ?? []) {
+        const mf = a.maintenanceFactor ?? 0.8;
+        const L = a.luminanceEstimate;
+        roadRows.push([
+          storey.name,
+          a.name,
+          a.widthM.toFixed(2),
+          formatLux(a.summary.eave),
+          formatLux(a.summary.emin),
+          formatLux(a.summary.emax),
+          a.summary.uo.toFixed(2),
+          formatLux(a.summary.eave * mf),
+          L ? L.q0.toFixed(3) : "—",
+          L ? L.lavg.toFixed(2) : "—",
+        ]);
+      }
+    }
+    if (roadRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(reportText(lang, "Roads (design assist)", "道路（設計輔助）"), MARGIN, y);
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        reportText(
+          lang,
+          "Road figures are direct horizontal illuminance on the carriageway only. Maint. Ēm = Ēm × maintenance factor. Lavg (est.) ≈ q0 × Ēm is a simplified estimate — not EN 13201 certified; no observer luminance, wet road, or IPEA / IPEI.",
+          "道路數值只計車道直接水平照度。維持 Ēm＝Ēm × 維護係數。Lavg（估算）≈ q0 × Ēm，只是簡化估算，非 EN 13201 認證，不含觀測者亮度、濕路或 IPEA／IPEI。"
+        ),
+        this.chrome("calculationObjects")
+      );
+      y += 4;
+      const rdW = this.contentWidth();
+      const rdCols: OfficialPdfTableCol[] = [
+        { label: reportText(lang, "Storey", "樓層"), w: 22 },
+        { label: this.chrome("name"), w: 30 },
+        { label: reportText(lang, "Width m", "寬度 m"), w: 15, align: "right" },
+        { label: "Ēm", w: 16, align: "right" },
+        { label: "Emin", w: 16, align: "right" },
+        { label: "Emax", w: 16, align: "right" },
+        { label: "Uo", w: 11, align: "right" },
+        { label: reportText(lang, "Maint. Ēm", "維持 Ēm"), w: 17, align: "right" },
+        { label: "q0", w: 11, align: "right" },
+        { label: reportText(lang, "Lavg est.", "Lavg（估算）"), w: 16, align: "right" },
+      ];
+      rdCols[1]!.w += rdW - rdCols.reduce((s, c) => s + c.w, 0);
+      y = this.drawOfficialTable(y, rdCols, roadRows, this.chrome("calculationObjects"));
+    }
+
     this.finishPage(this.chrome("calculationObjects"));
   }
 
