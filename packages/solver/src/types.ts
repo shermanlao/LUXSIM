@@ -259,6 +259,14 @@ export interface DaylightCalcOptions {
     area: number;
     exitance: number;
   }>;
+  /**
+   * Optional furniture box occluders in the same AABB-local frame as the
+   * polygon. When present, furniture blocks indirect daylight (IRC) between
+   * room surfaces, from a surface or door aperture to a workplane point, and
+   * from a door aperture to a surface. Omitted / empty keeps daylight exactly
+   * as before. Direct daylight and ERC are not changed by this field.
+   */
+  ircOccluders?: DirectOccluder[];
 }
 
 export interface DaylightResults {

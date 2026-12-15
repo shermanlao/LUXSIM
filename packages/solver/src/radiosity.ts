@@ -991,7 +991,8 @@ export function illuminanceFromApertures(
   point: Vec3,
   receiverNormal: Vec3,
   apertures: RadiosityApertureSource[],
-  polygon: PlanPoint[]
+  polygon: PlanPoint[],
+  occluders?: DirectOccluder[] | null
 ): number {
   if (!apertures.length) return 0;
   const visible = visibilityFor(polygon);
@@ -1006,6 +1007,7 @@ export function illuminanceFromApertures(
     ) {
       continue;
     }
+    if (furnitureBlocksSegment(point, receiverNormal, ap.centroid, ap.normal, occluders)) continue;
     e += pointToApertureFactor(point, receiverNormal, ap) * ap.exitance;
   }
   return Number.isFinite(e) && e > 0 ? e : 0;
@@ -1015,7 +1017,8 @@ function addApertureIrradianceToPatches(
   patches: RadiosityPatch[],
   eDirect: number[],
   apertures: RadiosityApertureSource[] | null | undefined,
-  polygon: PlanPoint[]
+  polygon: PlanPoint[],
+  occluders?: DirectOccluder[] | null
 ): void {
   if (!apertures?.length) return;
   const visible = visibilityFor(polygon);
@@ -1026,7 +1029,7 @@ function addApertureIrradianceToPatches(
       if (!(ap.exitance > 0) || !(ap.area > 0)) continue;
       const { corners } = apertureRect(ap);
       // Patch-average incidence: adaptive subdivision of the receiving patch.
-      const F = rectToRectFormFactor(patchRect(p), apertureRect(ap).rect, corners, visible);
+      const F = rectToRectFormFactor(patchRect(p), apertureRect(ap).rect, corners, visible, occluders);
       add += F * ap.exitance;
     }
     eDirect[i] = (eDirect[i] ?? 0) + add;
@@ -1078,7 +1081,7 @@ export function gatherIndirectAtPoint(
     e += F * B[j]!;
   }
   if (apertures?.length) {
-    e += illuminanceFromApertures(point, normal, apertures, polygon);
+    e += illuminanceFromApertures(point, normal, apertures, polygon, occluders);
   }
   return Number.isFinite(e) && e > 0 ? e : 0;
 }
@@ -1139,7 +1142,7 @@ export function solveEnclosureRadiosity(input: {
   if (!patches.length) return null;
 
   const eDirect = patches.map((p) => sampleDirectOnPatch(p, luminaires, input.occluders));
-  addApertureIrradianceToPatches(patches, eDirect, input.apertures, polygon);
+  addApertureIrradianceToPatches(patches, eDirect, input.apertures, polygon, input.occluders);
   const solved = solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces, input.occluders);
   if (input.apertures?.length) {
     solved.apertures = input.apertures.map((a) => ({ ...a, centroid: { ...a.centroid }, normal: { ...a.normal } }));
@@ -1196,6 +1199,14 @@ export function solveEnclosureRadiosityFromDirect(input: {
    * the single-room solve exactly.
    */
   apertures?: RadiosityApertureSource[] | null;
+  /**
+   * Furniture box occluders (AABB-local, same frame as the polygon). When
+   * present, furniture blocks indirect daylight between patches, from a patch
+   * or door aperture to a receiver, and from a door aperture to a patch — the
+   * same segment test as electric interreflection. Furniture tops are not added
+   * as daylight patches. Omitted / empty keeps the solve exactly as before.
+   */
+  occluders?: DirectOccluder[] | null;
 }): EnclosureRadiosity | null {
   const { room, bounces } = input;
   const allRhoZero =
@@ -1219,10 +1230,10 @@ export function solveEnclosureRadiosityFromDirect(input: {
     return pts.length ? sum / pts.length : 0;
   });
   if (!input.apertures?.length) {
-    return solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
+    return solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces, input.occluders);
   }
-  addApertureIrradianceToPatches(patches, eDirect, input.apertures, polygon);
-  const solved = solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces);
+  addApertureIrradianceToPatches(patches, eDirect, input.apertures, polygon, input.occluders);
+  const solved = solveEnclosureFromPatchDirect(polygon, patches, eDirect, bounces, input.occluders);
   solved.apertures = input.apertures.map((a) => ({
     ...a,
     centroid: { ...a.centroid },

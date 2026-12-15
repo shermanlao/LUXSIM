@@ -30,6 +30,7 @@ import { daylightIrcDriver, type DaylightIrcDriver } from "../../solver/src/dayl
 import type { DaylightCalcOptions, RoomSpec } from "../../solver/src/types";
 import type { ProjectSceneV2, RoomV2, Vec2 } from "./types";
 import { roomBounds } from "./geometry";
+import { officialFurnitureSolverContribution } from "./official-furniture";
 import {
   apertureInRoomLocal,
   findOfficialDoorRoomCouplings,
@@ -78,7 +79,15 @@ export function measureDoorDaylightExitance(
   const point = apertureLocalFacingIn.centroid;
   let e = 0;
   if (enclosure) {
-    e += gatherIndirectAtPoint(point, enclosure.patches, enclosure.B, enclosure.polygon, normal, null);
+    e += gatherIndirectAtPoint(
+      point,
+      enclosure.patches,
+      enclosure.B,
+      enclosure.polygon,
+      normal,
+      null,
+      enclosure.occluders
+    );
   }
   const direct = driver.directAt(point, normal);
   if (Number.isFinite(direct) && direct > 0) e += direct;
@@ -90,7 +99,8 @@ function solveRoomDaylightEnclosure(
   room: RoomSpec,
   polygon: Vec2[],
   driver: DaylightIrcDriver,
-  apertures: RadiosityApertureSource[]
+  apertures: RadiosityApertureSource[],
+  occluders?: ReturnType<typeof officialFurnitureSolverContribution>["occluders"]
 ): EnclosureRadiosity | null {
   const ercPatch = driver.ercBoostLux > 0 ? driver.ercBoostLux : 0;
   return solveEnclosureRadiosityFromDirect({
@@ -99,6 +109,7 @@ function solveRoomDaylightEnclosure(
     polygon,
     patchDirect: (point, normal) => driver.directAt(point, normal) + ercPatch,
     apertures,
+    occluders,
   });
 }
 
@@ -163,6 +174,7 @@ export function solveDaylightDoorCoupledIrcByRoom(
     driver: DaylightIrcDriver;
     enclosure: EnclosureRadiosity | null;
     apertures: RadiosityApertureSource[];
+    occluders: ReturnType<typeof officialFurnitureSolverContribution>["occluders"];
   };
   const states = new Map<string, RoomState>();
   for (const id of activeIds) {
@@ -180,10 +192,12 @@ export function solveDaylightDoorCoupledIrcByRoom(
       driver,
       enclosure: null,
       apertures: [],
+      occluders: officialFurnitureSolverContribution(scene.furniture ?? [], room.id, b.minX, b.minY)
+        .occluders,
     };
     // Initial single-room daylight solve (no apertures). The electric
     // Interreflection flag is intentionally not consulted.
-    state.enclosure = solveRoomDaylightEnclosure(state.spec, state.polygon, driver, []);
+    state.enclosure = solveRoomDaylightEnclosure(state.spec, state.polygon, driver, [], state.occluders);
     states.set(id, state);
   }
 
@@ -229,7 +243,13 @@ export function solveDaylightDoorCoupledIrcByRoom(
     for (const [id, state] of states) {
       const ap = nextApertures.get(id) ?? [];
       state.apertures = ap;
-      state.enclosure = solveRoomDaylightEnclosure(state.spec, state.polygon, state.driver, ap);
+      state.enclosure = solveRoomDaylightEnclosure(
+        state.spec,
+        state.polygon,
+        state.driver,
+        ap,
+        state.occluders
+      );
     }
   }
 

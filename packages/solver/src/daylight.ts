@@ -27,6 +27,7 @@ import {
   windowShadingBlocksOutgoing,
 } from "./daylight-shading";
 import type {
+  DirectOccluder,
   DaylightCalcOptions,
   DaylightResults,
   DaylightSkylightSpec,
@@ -382,6 +383,8 @@ interface DaylightIrcSource {
    * Interreflection flag.
    */
   apertures?: RadiosityApertureSource[] | null;
+  /** Furniture box occluders (AABB-local) that block indirect daylight. */
+  occluders?: DirectOccluder[] | null;
 }
 
 function gridPoints(g: ReturnType<typeof buildGrid>): Array<{ x: number; y: number; z: number }> {
@@ -507,6 +510,7 @@ export function applyDaylightIrc(
     polygon: source.polygon,
     patchDirect: (point, normal) => source.directAt(point, normal) + ercPatch,
     apertures: source.apertures,
+    occluders: source.occluders,
   });
   const apertures = source.apertures?.length ? source.apertures : null;
   if (!solved && !apertures) {
@@ -522,7 +526,13 @@ export function applyDaylightIrc(
       insideA += 1;
       const p = source.points[i];
       if (!p) continue;
-      const irc = illuminanceFromApertures(p, { x: 0, y: 0, z: 1 }, apertures, polygon);
+      const irc = illuminanceFromApertures(
+        p,
+        { x: 0, y: 0, z: 1 },
+        apertures,
+        polygon,
+        source.occluders
+      );
       if (!(irc > 0)) continue;
       lux[i] = luxDirect[i]! + irc;
       sumA += irc;
@@ -542,7 +552,8 @@ export function applyDaylightIrc(
       solved!.B,
       solved!.polygon,
       undefined,
-      solved!.apertures ?? apertures
+      solved!.apertures ?? apertures,
+      solved!.occluders ?? source.occluders
     );
     if (!(irc > 0)) continue;
     lux[i] = luxDirect[i]! + irc;
@@ -697,6 +708,7 @@ function calculateOvercast(options: DaylightCalcOptions): DaylightResults {
       polygon: options.polygon,
       points: gridPoints(g),
       apertures: options.ircDoorApertures,
+      occluders: options.ircOccluders,
       // Same conversion as the workplane: (E / Lz) / (E_h / Lz) · E_ext.
       directAt: (p, normal) => {
         let sum = 0;
@@ -881,6 +893,7 @@ function calculateClearFamily(options: DaylightCalcOptions): DaylightResults {
         polygon: options.polygon,
         points: gridPoints(g),
         apertures: options.ircDoorApertures,
+      occluders: options.ircOccluders,
         directAt: (p, normal) => {
           let eSky = 0;
           if (Lz > 0 && sunElev > 0) {

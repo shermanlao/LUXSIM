@@ -20,6 +20,7 @@ import type {
   OfficialSkyType,
 } from "../../solver/src/types";
 import { pointInPolygon, roomBounds } from "./geometry";
+import { officialFurnitureSolverContribution } from "./official-furniture";
 import { clampOfficialShadeDepthM } from "./official-shade-depth";
 import {
   officialSkylightPlanRect,
@@ -306,6 +307,15 @@ export function officialRoomDaylightOptions(
     // Daylight IRC enclosure radiosity follows this polygon (L-shaped rooms etc.).
     polygon: room.polygon.map((p) => ({ x: p.x - b.minX, y: p.y - b.minY })),
   };
+  // Furniture boxes of this room block indirect daylight (IRC), same AABB-local
+  // frame and same boxes as the electric calculation. No furniture: field omitted.
+  const furnitureOccluders = officialFurnitureSolverContribution(
+    Array.isArray(scene.furniture) ? scene.furniture : [],
+    room.id,
+    b.minX,
+    b.minY
+  ).occluders;
+  if (furnitureOccluders.length) options.ircOccluders = furnitureOccluders;
   return { options, hasSources: specs.length > 0 || skySpecs.length > 0 };
 }
 
