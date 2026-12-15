@@ -179,6 +179,102 @@ export function officialSetLightingSensorKind(
   };
 }
 
+export const LIGHTING_SENSOR_COVERAGE_SET_STATUS =
+  "Lighting sensor coverage radius updated. / 已更新感測點覆蓋半徑。";
+
+/** Set the plan coverage radius (metres, clamped 0.5–30). Planning mark only. */
+export function officialSetLightingSensorCoverageRadius(
+  scene: ProjectSceneV2,
+  id: string,
+  coverageRadiusM: number
+): { ok: boolean; scene: ProjectSceneV2; status: string } {
+  const list = officialLightingSensorsOf(scene);
+  const idx = list.findIndex((s) => s.id === id);
+  if (idx < 0) return { ok: false, scene, status: "Lighting sensor not found. / 找不到照明感測點。" };
+  if (!Number.isFinite(coverageRadiusM)) {
+    return { ok: false, scene, status: "Enter a coverage radius. / 請輸入覆蓋半徑。" };
+  }
+  const next = list.slice();
+  next[idx] = { ...next[idx]!, coverageRadiusM: officialClampCoverageRadiusM(coverageRadiusM) };
+  return { ok: true, scene: { ...scene, lightingSensors: next }, status: LIGHTING_SENSOR_COVERAGE_SET_STATUS };
+}
+
+export type OfficialSensorCoverageAssist = {
+  radiusM: number;
+  /** Fixtures of the sensor's room whose plan position is inside the coverage circle. */
+  fixturesInCoverage: number;
+  roomFixtures: number;
+  /** Share of the room floor area inside the coverage circle (plan sampling, 0–1). */
+  roomAreaShare: number;
+  /** Daylight-controlled fixtures of the room inside the coverage circle. */
+  daylightControlledInCoverage: number;
+};
+
+function pointInRoomPolygon(pt: Vec2, poly: Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (a.y > pt.y !== b.y > pt.y && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/**
+ * Planning assist from geometry only: which room fixtures lie inside the plan
+ * coverage circle, and how much of the room floor the circle covers.
+ * Not a sensor detection or control calculation, and not EN 15193.
+ */
+export function officialSensorCoverageAssist(
+  scene: ProjectSceneV2,
+  sensorId: string
+): OfficialSensorCoverageAssist | null {
+  const sensor = officialLightingSensorsOf(scene).find((s) => s.id === sensorId);
+  if (!sensor) return null;
+  const room = scene.rooms.find((r) => r.id === sensor.roomId);
+  if (!room || room.polygon.length < 3) return null;
+  const radiusM = officialClampCoverageRadiusM(
+    sensor.coverageRadiusM ?? LIGHTING_SENSOR_DEFAULT_COVERAGE_M
+  );
+  const r2 = radiusM * radiusM;
+  const fixtures = scene.instances.filter((i) => i.roomId === room.id);
+  const inside = fixtures.filter((f) => {
+    const dx = f.position.x - sensor.position.x;
+    const dy = f.position.y - sensor.position.y;
+    return dx * dx + dy * dy <= r2 + 1e-9;
+  });
+  const xs = room.polygon.map((p) => p.x);
+  const ys = room.polygon.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const n = 60;
+  const sx = (maxX - minX) / n;
+  const sy = (maxY - minY) / n;
+  let inRoom = 0;
+  let inBoth = 0;
+  for (let j = 0; j < n; j += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const pt = { x: minX + (i + 0.5) * sx, y: minY + (j + 0.5) * sy };
+      if (!pointInRoomPolygon(pt, room.polygon)) continue;
+      inRoom += 1;
+      const dx = pt.x - sensor.position.x;
+      const dy = pt.y - sensor.position.y;
+      if (dx * dx + dy * dy <= r2) inBoth += 1;
+    }
+  }
+  return {
+    radiusM,
+    fixturesInCoverage: inside.length,
+    roomFixtures: fixtures.length,
+    roomAreaShare: inRoom > 0 ? inBoth / inRoom : 0,
+    daylightControlledInCoverage: inside.filter((f) => f.controlRole === "daylightControlled").length,
+  };
+}
+
 export function officialFixtureControlRole(
   inst: FixtureInstance
 ): "normal" | "daylightControlled" | "alwaysOn" | "alwaysOff" {

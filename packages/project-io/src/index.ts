@@ -1803,6 +1803,8 @@ export {
   LIGHTING_SENSOR_REFUSE_NO_ROOM_STATUS,
   officialLightingSensorsOf,
   officialLightingSensorsForRoom,
+  officialSetLightingSensorCoverageRadius,
+  officialSensorCoverageAssist,
   officialDefaultLightingSensorName,
   officialNextLightingSensorName,
   officialNormalizeLightingSensors,

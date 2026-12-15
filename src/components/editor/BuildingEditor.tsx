@@ -222,6 +222,9 @@ import {
   officialFixtureControlRole,
   officialSetFixtureControlRole,
   officialRoomSensorAssistSummary,
+  officialSetLightingSensorCoverageRadius,
+  officialSensorCoverageAssist,
+  LIGHTING_SENSOR_DEFAULT_COVERAGE_M,
   LIGHTING_SENSOR_DRAW_HINT_STATUS,
   LIGHTING_SENSOR_DEFAULT_HEIGHT_M,
   officialSportsAreasOf,
@@ -8920,6 +8923,48 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       onChange={(e) => renameSelectedLightingSensor(e.target.value)}
                       onBlur={endCoalesce}
                     />
+                    <label className="label">{tx("Coverage radius (mm) / 覆蓋半徑（毫米）")}</label>
+                    <OfficialDraftNumberInput
+                      key={`sensor-coverage-${selectedLightingSensor.id}`}
+                      readOnly={readOnly}
+                      className="input"
+                      min={500}
+                      max={30000}
+                      value={Math.round(
+                        (selectedLightingSensor.coverageRadiusM ?? LIGHTING_SENSOR_DEFAULT_COVERAGE_M) * 1000
+                      )}
+                      onCommit={(v) => {
+                        const res = officialSetLightingSensorCoverageRadius(
+                          scene,
+                          selectedLightingSensor.id,
+                          v / 1000
+                        );
+                        if (!res.ok) {
+                          setStatus(res.status);
+                          return;
+                        }
+                        patchScene(
+                          (sc) =>
+                            officialSetLightingSensorCoverageRadius(sc, selectedLightingSensor.id, v / 1000)
+                              .scene,
+                          { coalesce: "lighting-sensor-coverage" }
+                        );
+                        setStatus(res.status);
+                      }}
+                      onBlur={endCoalesce}
+                    />
+                    {(() => {
+                      const c = officialSensorCoverageAssist(scene, selectedLightingSensor.id);
+                      if (!c) return null;
+                      const pct = Math.round(c.roomAreaShare * 100);
+                      return (
+                        <p className="text-[10px] text-[var(--muted)]" data-sensor-coverage-assist="">
+                          {tx(
+                            `Coverage assist (plan geometry, radius ${c.radiusM.toFixed(2)} m): ${c.fixturesInCoverage} of ${c.roomFixtures} room fixtures inside the circle; about ${pct}% of the room floor covered; daylight-controlled fixtures inside ${c.daylightControlledInCoverage}. Not a sensor detection or control calculation. / 覆蓋輔助（平面幾何，半徑 ${c.radiusM.toFixed(2)} 米）：房間 ${c.roomFixtures} 盞燈具中有 ${c.fixturesInCoverage} 盞在圓內；約覆蓋房間地面 ${pct}%；圓內日光控制燈具 ${c.daylightControlledInCoverage} 盞。非感測偵測或控制計算。`
+                          )}
+                        </p>
+                      );
+                    })()}
                     <button
                       type="button"
                       className="btn btn-secondary w-full !text-xs"
