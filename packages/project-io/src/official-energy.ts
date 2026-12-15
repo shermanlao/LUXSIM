@@ -4312,7 +4312,7 @@ export function officialParasiticEnergyReportLines(
   if (zh) {
     return [
       `控制待機功率 Pci：${pci} W/m² · 應急照明充電功率 Pem：${pem} W/m²`,
-      `寄生時數 tp：8760 − ${annual} = ${tp} h/a（照明不運行的時間）`,
+      `寄生時數 tp：8760 − ${annual} = ${tp} 小時／年（照明不運行的時間）`,
     ];
   }
   return [
@@ -4361,7 +4361,7 @@ export function officialRoomParasiticPowerReportLines(
   if (zh) {
     return [
       `控制待機功率 Pci：${pci} W/m²${pciNote} · 應急照明充電功率 Pem：${pem} W/m²${pemNote}`,
-      `寄生時數 tp：8760 − ${annual} = ${tp} h/a（照明不運行的時間）`,
+      `寄生時數 tp：8760 − ${annual} = ${tp} 小時／年（照明不運行的時間）`,
       `房間寄生能耗：（Pci ＋ Pem）× 樓面面積 × tp ÷ 1000 ＝ ${par.toFixed(1)} kWh/a`,
     ];
   }
