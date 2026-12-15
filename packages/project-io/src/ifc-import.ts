@@ -155,19 +155,13 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
       );
       continue;
     }
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const p of footprint) {
-      minX = Math.min(minX, p.x);
-      minY = Math.min(minY, p.y);
-      maxX = Math.max(maxX, p.x);
-      maxY = Math.max(maxY, p.y);
-    }
-    const widthM = Math.max(0.05, maxX - minX);
-    const depthM = Math.max(0.05, maxY - minY);
-    const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+    // Oriented box: use the furniture placement's local +X so rotated boxes keep
+    // their size and plan rotation on round-trip (axis-aligned bounds lost both).
+    const placement = placementTransform(byId.get(parseIfcRef(entity.args[5]) ?? ""), byId);
+    const box = orientedFurnitureBox(footprint, placement);
+    const widthM = Math.max(0.05, box.widthM);
+    const depthM = Math.max(0.05, box.depthM);
+    const center = box.center;
     const heightM = Math.max(
       0.05,
       extrudedHeightForProduct(entity, byId) * lengthScale || 1
@@ -199,7 +193,7 @@ export function importIfcText(text: string, projectName = "IFC Import"): IfcImpo
       widthM,
       depthM,
       heightM,
-      rotationDeg: officialNormalizeFurnitureRotationDeg(0),
+      rotationDeg: officialNormalizeFurnitureRotationDeg(box.rotationDeg),
       reflectance: OFFICIAL_DEFAULT_FURNITURE_REFLECTANCE,
     });
   }
@@ -780,6 +774,52 @@ function findExtrudedSolid(
     if (found) return found;
   }
   return null;
+}
+
+/**
+ * Furniture box from a world footprint and its placement. Local +X of the
+ * placement is the box width axis; LUXSIM plan rotation is clockwise, so
+ * rotation = atan2(-b, a) of the placement's local +X (a, b).
+ */
+function orientedFurnitureBox(
+  footprint: Vec2[],
+  placement: Aff2
+): { center: Vec2; widthM: number; depthM: number; rotationDeg: number } {
+  let ax = placement.a;
+  let ay = placement.b;
+  const len = Math.hypot(ax, ay);
+  if (!(len > 1e-12)) {
+    ax = 1;
+    ay = 0;
+  } else {
+    ax /= len;
+    ay /= len;
+  }
+  // local +Y = local +X rotated 90° clockwise in plan (x right, y up)
+  const bx = -ay;
+  const by = ax;
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minV = Infinity;
+  let maxV = -Infinity;
+  for (const p of footprint) {
+    const u = p.x * ax + p.y * ay;
+    const v = p.x * bx + p.y * by;
+    minU = Math.min(minU, u);
+    maxU = Math.max(maxU, u);
+    minV = Math.min(minV, v);
+    maxV = Math.max(maxV, v);
+  }
+  const cu = (minU + maxU) / 2;
+  const cv = (minV + maxV) / 2;
+  let deg = (Math.atan2(-ay, ax) * 180) / Math.PI;
+  if (Math.abs(deg) < 1e-9) deg = 0;
+  return {
+    center: { x: cu * ax + cv * bx, y: cu * ay + cv * by },
+    widthM: maxU - minU,
+    depthM: maxV - minV,
+    rotationDeg: deg,
+  };
 }
 
 function footprintForProduct(entity: IfcEntity, byId: Map<string, IfcEntity>): Vec2[] | null {
