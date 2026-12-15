@@ -2009,6 +2009,66 @@ export function TopView2D({
       }
     }
 
+    // Sports-area false colour: stored direct horizontal grid, same official scale as rooms / outdoor / roads.
+    const sportsResults = results.sportsAreasByStoreyId?.[storeyId] ?? [];
+    for (const sr of sportsResults) {
+      if (!sr.grid || !Array.isArray(sr.grid.lux) || !(sr.grid.nx > 0) || !(sr.grid.ny > 0)) continue;
+      const fakeRoom = {
+        id: sr.id,
+        storeyId: sr.storeyId,
+        name: sr.name,
+        polygon: sr.polygon.map((p) => ({ x: p.x, y: p.y })),
+        heightM: 8,
+        workplaneHeightM: sr.grid.z,
+        reflectance: { floor: 0, ceiling: 0, walls: 0 },
+        calc: {
+          gridSpacing: sr.grid.spacing,
+          interreflection: false,
+          bounces: 0,
+          computeUgr: false,
+          maintenanceFactor: 0.8,
+          en12464TemplateId: "",
+        },
+      };
+      const calc = {
+        grid: {
+          originX: sr.grid.originX,
+          originY: sr.grid.originY,
+          spacing: sr.grid.spacing,
+          nx: sr.grid.nx,
+          ny: sr.grid.ny,
+          z: sr.grid.z,
+          lux: sr.grid.lux,
+        },
+        summary: {
+          eave: sr.summary.eave,
+          emin: sr.summary.emin,
+          emax: sr.summary.emax,
+          uo: sr.summary.uo,
+          areaM2: 0,
+          totalWatts: 0,
+          lpd: null,
+          annualEnergyKwh: null,
+          leni: null,
+          ugr: null,
+        },
+      };
+      const model = buildIsoluxModel(fakeRoom as never, calc as never, {
+        mode: showFalseColor ? "falsecolor" : "isolines",
+        colorScale: falseColorScale,
+        includeContours: showIsolines,
+        includeValueLabels: showValueLabels,
+        targetLongSide: 800,
+      });
+      if (model) {
+        entries.push({
+          roomId: sr.id,
+          model,
+          clipPolygon: sr.polygon.map((p) => ({ x: p.x, y: p.y })),
+        });
+      }
+    }
+
     return officialPlanIsoluxPaintOrder(entries, scene.ui.activeRoomId);
     // Rebuild when any of the six applied scale numbers change, not only object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2024,6 +2084,7 @@ export function TopView2D({
     storeyId,
     results?.outdoorAreasByStoreyId,
     results?.roadsByStoreyId,
+    results?.sportsAreasByStoreyId,
   ]);
 
   const roomFillLayers = useMemo(() => {
