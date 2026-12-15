@@ -1837,3 +1837,12 @@ export {
   type SportsAreaResult,
   calculateSceneStoreySportsAreas,
 } from "./official-sports-areas";
+export {
+  EMERGENCY_PLACEMENT_DEFAULT_SPACING_M,
+  EMERGENCY_PLACEMENT_MIN_SPACING_M,
+  EMERGENCY_PLACEMENT_MAX_SPACING_M,
+  officialClampEmergencyPlacementSpacingM,
+  officialEmergencyEscapeRouteLengthM,
+  officialEmergencyPointsAlongEscapeRoute,
+  officialEmergencyGridInAntiPanicArea,
+} from "./official-emergency-placement";

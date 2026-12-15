@@ -185,6 +185,10 @@ import {
   officialSetEscapeRouteWidth,
   officialDeleteEscapeRoute,
   ESCAPE_ROUTE_DEFAULT_WIDTH_M,
+  EMERGENCY_PLACEMENT_DEFAULT_SPACING_M,
+  officialClampEmergencyPlacementSpacingM,
+  officialEmergencyPointsAlongEscapeRoute,
+  officialEmergencyGridInAntiPanicArea,
   ESCAPE_ROUTE_DRAW_HINT_STATUS,
   ESCAPE_ROUTE_REFUSE_NO_ROOM_STATUS,
   officialAntiPanicAreasOf,
@@ -813,6 +817,10 @@ export function BuildingEditor({
   const [selectedEscapeRouteId, setSelectedEscapeRouteId] = useState<string | null>(null);
   const [escapeRouteWidthMm, setEscapeRouteWidthMm] = useState(() => String(Math.round(mToMm(ESCAPE_ROUTE_DEFAULT_WIDTH_M))));
   const [selectedAntiPanicAreaId, setSelectedAntiPanicAreaId] = useState<string | null>(null);
+  const [emergencyPlacementSpacingM, setEmergencyPlacementSpacingM] = useState(
+    EMERGENCY_PLACEMENT_DEFAULT_SPACING_M
+  );
+  const [emergencyPlacementLuminaireId, setEmergencyPlacementLuminaireId] = useState<string>("");
   const [selectedObtrusiveObserverId, setSelectedObtrusiveObserverId] = useState<string | null>(null);
   const [obtrusiveHeightMm, setObtrusiveHeightMm] = useState("1500");
   const [selectedLightingSceneId, setSelectedLightingSceneId] = useState<string | null>(null);
@@ -2631,6 +2639,114 @@ export function BuildingEditor({
       return result.ok ? result.scene : s;
     });
     if (selectedEscapeRouteId === routeId) setSelectedEscapeRouteId(null);
+  }
+
+  function emergencyPlacementLuminaire(): { id: string; name: string } | null {
+    const chosen = emergencyPlacementLuminaireId
+      ? projectFixtures.find((l) => l.id === emergencyPlacementLuminaireId)
+      : null;
+    if (chosen) return { id: chosen.id, name: chosen.name };
+    const sel = selectedId ? scene.instances.find((i) => i.instanceId === selectedId) : null;
+    const fromSel = sel ? projectFixtures.find((l) => l.id === sel.luminaireId) : null;
+    const pick = fromSel ?? projectFixtures[0] ?? null;
+    return pick ? { id: pick.id, name: pick.name } : null;
+  }
+
+  function placeEmergencyFixtures(target: "route" | "antiPanic") {
+    if (readOnly) return;
+    const latest = latestRef.current;
+    const route =
+      target === "route" && selectedEscapeRouteId
+        ? officialEscapeRoutesOf(latest.scene).find((r) => r.id === selectedEscapeRouteId) ?? null
+        : null;
+    const area =
+      target === "antiPanic" && selectedAntiPanicAreaId
+        ? officialAntiPanicAreasOf(latest.scene).find((a) => a.id === selectedAntiPanicAreaId) ?? null
+        : null;
+    const owner = route ?? area;
+    if (!owner) {
+      setStatus(
+        "Select an escape route or anti-panic area first. / 請先選取逃生路線或防恐慌區域。"
+      );
+      return;
+    }
+    const room = latest.scene.rooms.find((r) => r.id === owner.roomId);
+    if (!room) {
+      setStatus("The room of this emergency object is missing. / 此緊急物件所在房間不存在。");
+      return;
+    }
+    const lum = emergencyPlacementLuminaire();
+    if (!lum) {
+      setStatus(
+        "Add a luminaire to the project fixture list before placing emergency fixtures. / 請先將燈具加入專案燈具清單，再放置緊急燈具。"
+      );
+      return;
+    }
+    const spacing = officialClampEmergencyPlacementSpacingM(emergencyPlacementSpacingM);
+    const points = route
+      ? officialEmergencyPointsAlongEscapeRoute(route, spacing)
+      : area
+        ? officialEmergencyGridInAntiPanicArea(area, spacing)
+        : [];
+    if (!points.length) {
+      setStatus("No emergency fixture positions found. / 找不到緊急燈具位置。");
+      return;
+    }
+    const mountZ = Math.max(0.1, room.heightM - 0.1);
+    requestFixtureWrite([room.id], () => {
+      void (async () => {
+        try {
+          const cur = latestRef.current;
+          const out = await writeFixtureInstances(
+            {
+              scene: cur.scene,
+              results: cur.results,
+              drafts: points.map((p) => ({
+                luminaireId: lum.id,
+                storeyId: owner.storeyId,
+                roomId: room.id,
+                name: lum.name,
+                position: { x: p.x, y: p.y, z: mountZ },
+                rotationDeg: 0,
+              })),
+              options: { runCalc: false, calcScope: "room" },
+            },
+            writeCalcDeps()
+          );
+          const ids = new Set(out.instanceIds);
+          const nextScene: ProjectSceneV2 = {
+            ...out.scene,
+            instances: out.scene.instances.map((i) =>
+              ids.has(i.instanceId) ? { ...i, emergencyMode: "emergency" as const } : i
+            ),
+          };
+          recordUndoFromLatest();
+          setScene(nextScene);
+          setResults(out.results);
+          setStatus(
+            "Placed " +
+              out.instanceIds.length +
+              " emergency-only fixture(s) of " +
+              lum.name +
+              " at " +
+              spacing.toFixed(2) +
+              " m spacing in " +
+              owner.name +
+              ". Planning aid — run Calc to check emergency results. / 已在 " +
+              owner.name +
+              " 以 " +
+              spacing.toFixed(2) +
+              " m 間距放置 " +
+              out.instanceIds.length +
+              " 盞「只作緊急」燈具（" +
+              lum.name +
+              "）。僅規劃輔助 — 請執行計算檢查緊急結果。"
+          );
+        } catch (e) {
+          setStatus(e instanceof Error ? e.message : "Emergency placement failed");
+        }
+      })();
+    });
   }
 
   function drawAntiPanicAreaPolygon(points: Vec2[]) {
@@ -8553,6 +8669,76 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                     )}
                   </div>
                 )}
+                    {!readOnly && (() => {
+                      const routeSel =
+                        selectedEscapeRoute && selectedEscapeRoute.storeyId === activeStorey?.id
+                          ? selectedEscapeRoute
+                          : null;
+                      const areaSel =
+                        selectedAntiPanicArea && selectedAntiPanicArea.storeyId === activeStorey?.id
+                          ? selectedAntiPanicArea
+                          : null;
+                      const lum = emergencyPlacementLuminaire();
+                      return (
+                        <div className="space-y-1 border-t border-[var(--border)] pt-2" data-emergency-auto-placement="">
+                          <p className="label mb-0">{tx("Emergency auto placement / 緊急自動佈燈")}</p>
+                          <p className="text-[10px] text-[var(--muted)]">
+                            {tx(
+                              "Places new fixtures marked Emergency only, along the selected escape route centre line or on a grid inside the selected anti-panic area, at the spacing below. Planning aid — not optimised and not certification; run Calc to check. / 以所選燈具在選取的逃生路線中心線或選取的防恐慌區域內按下方間距放置新的「只作緊急」燈具。規劃輔助 — 不作優化，非認證；請執行計算檢查。"
+                            )}
+                          </p>
+                          <label className="label">{tx("Emergency fixture / 緊急燈具")}</label>
+                          <select
+                            className="input"
+                            value={lum?.id ?? ""}
+                            onChange={(e) => setEmergencyPlacementLuminaireId(e.target.value)}
+                          >
+                            {projectFixtures.length === 0 && (
+                              <option value="">{tx("No project luminaires / 專案沒有燈具")}</option>
+                            )}
+                            {projectFixtures.map((l) => (
+                              <option key={l.id} value={l.id}>
+                                {l.name}
+                              </option>
+                            ))}
+                          </select>
+                          <label className="label">{tx("Spacing (m) / 間距（米）")}</label>
+                          <OfficialDraftNumberInput
+                            readOnly={readOnly}
+                            className="input"
+                            min={0.5}
+                            max={30}
+                            value={emergencyPlacementSpacingM}
+                            onCommit={(v) =>
+                              setEmergencyPlacementSpacingM(officialClampEmergencyPlacementSpacingM(v))
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-secondary w-full !text-xs"
+                            disabled={!routeSel}
+                            onClick={() => placeEmergencyFixtures("route")}
+                          >
+                            {tx("Place along selected escape route / 沿選取的逃生路線放置")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary w-full !text-xs"
+                            disabled={!areaSel}
+                            onClick={() => placeEmergencyFixtures("antiPanic")}
+                          >
+                            {tx("Place in selected anti-panic area / 在選取的防恐慌區域內放置")}
+                          </button>
+                          {!routeSel && !areaSel && (
+                            <p className="text-[10px] text-[var(--muted)]">
+                              {tx(
+                                "Select an escape route or anti-panic area in the lists above. / 請在上方清單選取逃生路線或防恐慌區域。"
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
               </div>
             </details>
           )}
