@@ -135,6 +135,7 @@ import {
   reportRoomSummaryRight,
   reportSkyTypeLabel,
   reportStoreyFallback,
+  reportText,
   reportWorkingPlaneName,
   resolveReportLang,
   type ReportLang,
@@ -1833,6 +1834,57 @@ class ReportPdfBuilder {
         antiCols[0]!.w += antiW - antiCols.reduce((s, c) => s + c.w, 0);
         y = this.drawOfficialTable(y, antiCols, antiRows, this.chrome("calculationObjects"));
       }
+    }
+
+    // Sports areas: stored Calc results (direct horizontal illuminance), design assist.
+    const sportsRows: string[][] = [];
+    for (const storey of scene.storeys) {
+      for (const a of results.sportsAreasByStoreyId?.[storey.id] ?? []) {
+        sportsRows.push([
+          storey.name,
+          a.name,
+          formatLux(a.summary.eave),
+          formatLux(a.summary.emin),
+          formatLux(a.summary.emax),
+          a.summary.uo.toFixed(2),
+          a.targetEmLx.toFixed(0) + " lx",
+          a.assistPass
+            ? reportText(lang, "assist pass", "輔助通過")
+            : reportText(lang, "assist fail", "輔助未達"),
+        ]);
+      }
+    }
+    if (sportsRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(reportText(lang, "Sports areas (design assist)", "運動場區（設計輔助）"), MARGIN, y);
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        reportText(
+          lang,
+          "Sports-area figures are direct horizontal illuminance only. The target Ēm check is design assist — not a certified sports-standard result.",
+          "運動場區數值只計直接水平照度。目標 Ēm 檢查僅設計輔助，非認證運動場標準結果。"
+        ),
+        this.chrome("calculationObjects")
+      );
+      y += 4;
+      const spW = this.contentWidth();
+      const spCols: OfficialPdfTableCol[] = [
+        { label: reportText(lang, "Storey", "樓層"), w: 26 },
+        { label: this.chrome("name"), w: 40 },
+        { label: "Ēm", w: 18, align: "right" },
+        { label: "Emin", w: 18, align: "right" },
+        { label: "Emax", w: 18, align: "right" },
+        { label: "Uo", w: 12, align: "right" },
+        { label: reportText(lang, "Target Ēm", "目標 Ēm"), w: 18, align: "right" },
+        { label: "Assist", w: 20 },
+      ];
+      spCols[1]!.w += spW - spCols.reduce((s, c) => s + c.w, 0);
+      y = this.drawOfficialTable(y, spCols, sportsRows, this.chrome("calculationObjects"));
     }
 
     this.finishPage(this.chrome("calculationObjects"));

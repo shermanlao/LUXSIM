@@ -75,6 +75,18 @@ export function collectReportUserText(input: {
   for (const surface of input.scene?.calcSurfaces ?? []) add(surface.name);
   for (const surface of input.scene?.verticalCalcSurfaces ?? []) add(surface.name);
   for (const surface of input.scene?.tiltedCalcSurfaces ?? []) add(surface.name);
+  const extra = input.scene as
+    | (ProjectSceneV2 & {
+        sportsAreas?: Array<{ name?: string }>;
+        roads?: Array<{ name?: string }>;
+        escapeRoutes?: Array<{ name?: string }>;
+        antiPanicAreas?: Array<{ name?: string }>;
+        lightingSensors?: Array<{ name?: string }>;
+      })
+    | undefined;
+  for (const list of [extra?.sportsAreas, extra?.roads, extra?.escapeRoutes, extra?.antiPanicAreas, extra?.lightingSensors]) {
+    for (const item of list ?? []) add(item?.name);
+  }
   return chunks.join("\n");
 }
 
