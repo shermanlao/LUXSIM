@@ -23,6 +23,9 @@ import {
   officialRoadCarriagewayPolygon,
   officialAntiPanicAreasOf,
   officialSportsAreasOf,
+  officialVerticalCalcSurfacesOf,
+  officialFurnitureOnStorey,
+  officialFurniturePlanCorners,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
 import type { PhotometricData } from "@luxsim/photometry";
@@ -343,6 +346,59 @@ export function ElevationView2D({
                 .join(" ");
               return <polyline key={"elev-escape-" + r.id} data-elevation-escape="" points={pts} fill="none" stroke="#c09040" strokeWidth={2.2} />;
             })}
+          {officialVerticalCalcSurfacesOf(scene)
+            .filter((vs) => vs.storeyId === storeyId && vs.polyline.length >= 2)
+            .flatMap((vs) => {
+              const bot = elev + (Number.isFinite(vs.bottomM) ? vs.bottomM : 0);
+              const top = elev + (Number.isFinite(vs.topM) ? vs.topM : 0);
+              if (!(top - bot > 1e-4)) return [];
+              const out = [];
+              for (let i = 0; i + 1 < vs.polyline.length; i += 1) {
+                const a = vs.polyline[i]!;
+                const b = vs.polyline[i + 1]!;
+                const aA = mode === "front" ? a.x : a.y;
+                const aB = mode === "front" ? b.x : b.y;
+                const p0 = toScreen(Math.min(aA, aB), bot);
+                const p1 = toScreen(Math.max(aA, aB), top);
+                out.push(
+                  <rect
+                    key={"elev-vcalc-" + vs.id + "-" + i}
+                    data-elevation-vertical-calc=""
+                    x={Math.min(p0.x, p1.x)}
+                    y={Math.min(p0.y, p1.y)}
+                    width={Math.max(Math.abs(p1.x - p0.x), 1.5)}
+                    height={Math.abs(p1.y - p0.y)}
+                    fill="rgba(192,120,64,0.12)"
+                    stroke="#c07840"
+                    strokeWidth={1.5}
+                    strokeDasharray="5 3"
+                  />
+                );
+              }
+              return out;
+            })}
+          {officialFurnitureOnStorey(scene, storeyId ?? "").map((f) => {
+            const corners = officialFurniturePlanCorners(f);
+            if (corners.length < 3) return null;
+            const vals = corners.map((c) => (mode === "front" ? c.x : c.y));
+            const h = Number.isFinite(f.heightM) ? f.heightM : 0;
+            if (!(h > 0)) return null;
+            const p0 = toScreen(Math.min(...vals), elev);
+            const p1 = toScreen(Math.max(...vals), elev + h);
+            return (
+              <rect
+                key={"elev-furn-" + f.id}
+                data-elevation-furniture=""
+                x={Math.min(p0.x, p1.x)}
+                y={Math.min(p0.y, p1.y)}
+                width={Math.max(Math.abs(p1.x - p0.x), 1.5)}
+                height={Math.abs(p1.y - p0.y)}
+                fill="rgba(176,137,104,0.28)"
+                stroke="#b08968"
+                strokeWidth={1.4}
+              />
+            );
+          })}
           {(() => {
             // Horizontal stored areas project onto an elevation as a horizontal segment at their
             // calculation height, spanning the area's extent along this view's axis.
