@@ -842,6 +842,43 @@ export function BuildingScene3D({
             })
           )}
 
+        {showIlluminanceField &&
+          (display3d === "falsecolor" || display3d === "greyscale") &&
+          results &&
+          (() => {
+            const palette = display3d === "greyscale" ? "greyscale" : "falsecolor";
+            return rooms.flatMap((room) =>
+              (results.verticalCalcSurfacesByRoomId?.[room.id] ?? []).map((vs) => {
+                if (!vs.grid || !(vs.grid.nu > 0) || !(vs.grid.nv > 0)) return null;
+                const bandH = Math.max(0.05, (Number.isFinite(vs.topM) ? vs.topM : 0) - (Number.isFinite(vs.bottomM) ? vs.bottomM : 0));
+                const wallLike = {
+                  id: vs.id,
+                  roomId: vs.roomId,
+                  name: vs.name,
+                  polyline: vs.polyline,
+                  normals: vs.normals,
+                  heightM: bandH,
+                  insetM: vs.insetM,
+                  normal: vs.normal,
+                  widthM: vs.widthM,
+                  curved: false,
+                  grid: vs.grid,
+                  summary: vs.summary,
+                } as unknown as Parameters<typeof FalseColorWalls>[0]["surfaces"][number];
+                return (
+                  <group key={`fc-vcalc-${vs.id}`}>
+                    <FalseColorWalls
+                      surfaces={[wallLike]}
+                      elevationM={elev + (Number.isFinite(vs.bottomM) ? vs.bottomM : 0)}
+                      scale={falseColorScale}
+                      palette={palette}
+                    />
+                  </group>
+                );
+              })
+            );
+          })()}
+
         {tiltedSurfaces.length > 0 && (
           <TiltedCalcSurfaces3D
             surfaces={tiltedSurfaces}
