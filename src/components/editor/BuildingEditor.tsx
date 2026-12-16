@@ -4147,11 +4147,12 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       setStatus(tx("Select a room before placing a UGR observer. / 請先選取房間再放置 UGR 觀測點。"));
       return;
     }
+    const roomId = activeRoom.id;
     const heightM = parseLengthToM(ugrUserObserverHeightMm) ?? UGR_EYE_HEIGHT_M;
     const observerId = nid("ugrObs");
     const preview = officialAddUgrUserObserver(
       scene,
-      activeRoom.id,
+      roomId,
       point,
       heightM,
       undefined,
@@ -4162,7 +4163,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     patchScene((s) => {
       const result = officialAddUgrUserObserver(
         s,
-        activeRoom.id,
+        roomId,
         point,
         heightM,
         undefined,
@@ -4170,6 +4171,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       );
       return result.ok ? result.scene : s;
     });
+    // New observer joins the max-UGR set: stored summary UGR and observer list are incomplete until Calculate.
+    clearStaleRoomUgr(roomId);
     setSelectedUgrUserObserverId(observerId);
     selectEditorTool("select");
   }
