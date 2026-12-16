@@ -225,6 +225,8 @@ import {
   officialSetActiveLightingScene,
   officialSetFixtureSceneDim,
   officialFixtureSceneDim,
+  officialSceneDimByInstanceId,
+  officialClampSceneDim,
   LIGHTING_SCENE_DEFAULT_DIM,
   officialLightingSensorsOf,
   officialLightingSensorsForRoom,
@@ -3538,20 +3540,100 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     );
   }
 
+  /** Active scene dims scale room / outdoor / road / sports intensity; emergency paths do not use the dim map. */
+  function clearResultsForActiveSceneDimChange(
+    roomIds: (string | null | undefined)[],
+    storeyIds: (string | null | undefined)[]
+  ) {
+    const rooms = [...new Set(roomIds.filter((id): id is string => Boolean(id)))];
+    const storeys = [...new Set(storeyIds.filter((id): id is string => Boolean(id)))];
+    const connected = rooms.length ? doorConnectedRoomIds(rooms, [scene]) : [];
+    if (!connected.length && !storeys.length) return;
+    setResults((r) => {
+      let next = connected.length ? clearResultsForRooms(r, connected) : r;
+      if (storeys.length) {
+        next = clearOutdoorResultsForStoreys(next, storeys);
+        next = clearRoadResultsForStoreys(next, storeys);
+        next = clearSportsResultsForStoreys(next, storeys);
+      }
+      return next;
+    });
+  }
+
+  function sceneDimMapEqual(
+    a: Record<string, number> | null | undefined,
+    b: Record<string, number> | null | undefined
+  ) {
+    const norm = (m: Record<string, number> | null | undefined) => {
+      const out: Record<string, number> = {};
+      if (!m) return out;
+      for (const [k, v] of Object.entries(m)) {
+        const d = officialClampSceneDim(v);
+        if (Math.abs(d - 1) > 1e-9) out[k] = d;
+      }
+      return out;
+    };
+    const A = norm(a);
+    const B = norm(b);
+    const keys = new Set([...Object.keys(A), ...Object.keys(B)]);
+    for (const k of keys) {
+      if (Math.abs((A[k] ?? 1) - (B[k] ?? 1)) > 1e-9) return false;
+    }
+    return true;
+  }
+
+  function clearResultsForChangedSceneDims(
+    before: Record<string, number> | null | undefined,
+    after: Record<string, number> | null | undefined
+  ) {
+    const dimOf = (m: Record<string, number> | null | undefined, id: string) =>
+      m && m[id] != null ? officialClampSceneDim(m[id]!) : 1;
+    const ids = new Set([
+      ...Object.keys(before ?? {}),
+      ...Object.keys(after ?? {}),
+    ]);
+    const roomIds: string[] = [];
+    const storeyIds: string[] = [];
+    for (const instanceId of ids) {
+      if (Math.abs(dimOf(before, instanceId) - dimOf(after, instanceId)) <= 1e-9) continue;
+      const inst = scene.instances.find((i) => i.instanceId === instanceId);
+      if (!inst) continue;
+      if (inst.roomId) roomIds.push(inst.roomId);
+      if (inst.storeyId) storeyIds.push(inst.storeyId);
+    }
+    // Also include fixtures that exist only under default dim 1 on one side but were listed...
+    // ids already covers keys from both maps. Fixtures at default 1 omitted from maps are fine.
+    clearResultsForActiveSceneDimChange(roomIds, storeyIds);
+  }
+
   function deleteLightingSceneById(sceneId: string) {
     if (readOnly) return;
+    const beforeDims = officialSceneDimByInstanceId(scene);
     const preview = officialDeleteLightingScene(scene, sceneId);
     setStatus(preview.status);
+    if (!preview.deleted) return;
     patchScene((s) => officialDeleteLightingScene(s, sceneId).scene);
     if (selectedLightingSceneId === sceneId) setSelectedLightingSceneId(null);
+    const afterDims = officialSceneDimByInstanceId(preview.scene);
+    if (!sceneDimMapEqual(beforeDims, afterDims)) {
+      clearResultsForChangedSceneDims(beforeDims, afterDims);
+    }
   }
 
   function activateLightingScene(id: string | null) {
     if (readOnly) return;
+    const beforeId = officialActiveLightingSceneId(scene);
+    if (beforeId === id) return;
+    const beforeDims = officialSceneDimByInstanceId(scene);
     const preview = officialSetActiveLightingScene(scene, id);
     setStatus(preview.status);
+    if (officialActiveLightingSceneId(preview.scene) === beforeId) return;
     patchScene((s) => officialSetActiveLightingScene(s, id).scene);
     if (id) setSelectedLightingSceneId(id);
+    const afterDims = officialSceneDimByInstanceId(preview.scene);
+    if (!sceneDimMapEqual(beforeDims, afterDims)) {
+      clearResultsForChangedSceneDims(beforeDims, afterDims);
+    }
   }
 
   function setSelectedFixtureSceneDim(raw: string) {
@@ -3568,11 +3650,24 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       setStatus(preview.status);
       return;
     }
+    const nextDim = officialClampSceneDim(parsed);
+    const beforeDim = (() => {
+      const row = officialLightingScenesOf(scene).find((s) => s.id === selectedLightingScene.id);
+      const v = row?.dimByInstanceId?.[selected.instanceId];
+      return v == null ? 1 : officialClampSceneDim(v);
+    })();
+    const dimChanged = Math.abs(beforeDim - nextDim) > 1e-9;
     patchScene(
       (s) =>
         officialSetFixtureSceneDim(s, selectedLightingScene.id, selected.instanceId, parsed).scene,
       { coalesce: "lighting-scene-dim" }
     );
+    if (
+      dimChanged &&
+      officialActiveLightingSceneId(scene) === selectedLightingScene.id
+    ) {
+      clearResultsForActiveSceneDimChange([selected.roomId], [selected.storeyId]);
+    }
   }
 
   function placeLightingSensorAt(point: { x: number; y: number }) {
