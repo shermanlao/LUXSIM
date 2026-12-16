@@ -813,7 +813,7 @@ export function reportChromeCjkText(): string {
     "Fd 只作用於日間時數",
     "根據",
     "應急充相加每個該的及定值於本＝部†只據混",
-    // Outdoor areas, sports areas, roads, and lighting-sensor planning marks in the calculation-objects chapter.
+    // Outdoor areas, sports areas, roads, obtrusive observers, and lighting-sensor planning marks in the calculation-objects chapter.
     "運動場區（設計輔助）",
     "運動場區數值只計直接水平照度。目標 Ēm 檢查僅設計輔助，非認證運動場標準結果。",
     "目標 Ēm",

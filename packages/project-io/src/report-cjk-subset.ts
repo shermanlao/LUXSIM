@@ -31,6 +31,7 @@ export function collectReportUserText(input: {
     byRoomId?: Record<string, { ugrObservers?: Array<{ name?: string }> }>;
     ceilingsByRoomId?: Record<string, { name?: string }>;
     outdoorAreasByStoreyId?: Record<string, Array<{ name?: string }>>;
+    obtrusiveObserversByStoreyId?: Record<string, Array<{ name?: string }>>;
   };
 }): string {
   const chunks: string[] = [];
@@ -84,6 +85,7 @@ export function collectReportUserText(input: {
         escapeRoutes?: Array<{ name?: string }>;
         antiPanicAreas?: Array<{ name?: string }>;
         lightingSensors?: Array<{ name?: string }>;
+        obtrusiveObservers?: Array<{ name?: string }>;
       })
     | undefined;
   for (const list of [
@@ -93,10 +95,14 @@ export function collectReportUserText(input: {
     extra?.escapeRoutes,
     extra?.antiPanicAreas,
     extra?.lightingSensors,
+    extra?.obtrusiveObservers,
   ]) {
     for (const item of list ?? []) add(item?.name);
   }
   for (const list of Object.values(input.results?.outdoorAreasByStoreyId ?? {})) {
+    for (const a of list ?? []) add(a?.name);
+  }
+  for (const list of Object.values(input.results?.obtrusiveObserversByStoreyId ?? {})) {
     for (const a of list ?? []) add(a?.name);
   }
   return chunks.join("\n");

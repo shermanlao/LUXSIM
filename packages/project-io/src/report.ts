@@ -1994,6 +1994,60 @@ class ReportPdfBuilder {
       y = this.drawOfficialTable(y, rdCols, roadRows, this.chrome("calculationObjects"));
     }
 
+    // Obtrusive-light observers: calculated vertical Ev (design assist, not CIE 150).
+    const obtrusiveRows: string[][] = [];
+    for (const storey of scene.storeys) {
+      for (const a of results.obtrusiveObserversByStoreyId?.[storey.id] ?? []) {
+        if (!Number.isFinite(a.ev)) continue;
+        obtrusiveRows.push([
+          storey.name,
+          a.name,
+          a.heightM.toFixed(2),
+          a.facingDeg.toFixed(0),
+          formatLux(a.ev),
+          a.assistCheck.pass
+            ? reportText(lang, "assist pass", "輔助通過")
+            : reportText(lang, "assist fail", "輔助未達"),
+          a.position.x.toFixed(2) + " / " + a.position.y.toFixed(2),
+        ]);
+      }
+    }
+    if (obtrusiveRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(
+        reportText(lang, "Obtrusive observers (design assist)", "溢光觀測點（設計輔助）"),
+        MARGIN,
+        y
+      );
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        reportText(
+          lang,
+          "Obtrusive-observer Ev is direct vertical illuminance at the check point. The assist pass/fail uses 25 lx — design assist only, not CIE 150 / EN certification.",
+          "溢光觀測點 Ev 為檢查點的直接垂直照度。輔助通過／未達以 25 lx 為準，只屬設計輔助，非 CIE 150／EN 認證。"
+        ),
+        this.chrome("calculationObjects")
+      );
+      y += 4;
+      const obW = this.contentWidth();
+      const obCols: OfficialPdfTableCol[] = [
+        { label: reportText(lang, "Storey", "樓層"), w: 22 },
+        { label: this.chrome("name"), w: 34 },
+        { label: reportText(lang, "Height m", "高度 m"), w: 16, align: "right" },
+        { label: reportText(lang, "Facing deg", "朝向 °"), w: 16, align: "right" },
+        { label: "Ev", w: 18, align: "right" },
+        { label: "Assist", w: 22 },
+        { label: "X / Y m", w: 24, align: "right" },
+      ];
+      obCols[1]!.w += obW - obCols.reduce((sum, c) => sum + c.w, 0);
+      y = this.drawOfficialTable(y, obCols, obtrusiveRows, this.chrome("calculationObjects"));
+    }
+
     // Lighting sensors: planning marks only; no sensor calculation.
     const sensorRows: string[][] = [];
     for (const sensor of scene.lightingSensors ?? []) {
