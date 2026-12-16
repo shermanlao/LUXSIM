@@ -13,6 +13,7 @@ import {
   createOfficial3dIsoluxLabelTexture,
   isoluxLabelSpriteScale,
   official3dIsoluxOverlaysForRooms,
+  official3dIsoluxOverlaysForSportsAreas,
   type Official3dIsoluxLabel,
   type Official3dIsoluxOverlay,
 } from "@/lib/scene-3d-isolux";
@@ -109,13 +110,19 @@ export function Scene3dIsoluxOverlay({
   showWorkplane?: boolean;
 }) {
   const isolineSettings = isolineSettingsFromUi(scene.ui);
+  const storeyId = rooms[0]?.storeyId ?? scene.ui.activeStoreyId ?? null;
   const overlays = useMemo(
-    () =>
-      official3dIsoluxOverlaysForRooms(rooms, results, elevationM, scene.instances, {
+    () => {
+      const roomOverlays = official3dIsoluxOverlaysForRooms(rooms, results, elevationM, scene.instances, {
         showWorkplane,
         isolineSettings,
-      }),
-    [rooms, results, elevationM, scene.instances, showWorkplane, isolineSettings.mode, isolineSettings.levels]
+      });
+      const sportsOverlays = official3dIsoluxOverlaysForSportsAreas(results, storeyId, elevationM, {
+        isolineSettings,
+      });
+      return roomOverlays.concat(sportsOverlays);
+    },
+    [rooms, results, elevationM, scene.instances, showWorkplane, isolineSettings.mode, isolineSettings.levels, storeyId]
   );
   if (overlays.length === 0) return null;
   return (

@@ -283,3 +283,91 @@ export function isoluxLabelSpriteScale(worldHeightM: number, aspect = 2.6): [num
   const h = Math.max(0.08, worldHeightM);
   return [ISOLUX_LABEL_MIRROR_SCALE_X * h * aspect, h, 1];
 }
+
+/**
+ * 3D isolines for calculated sports-area grids on one storey.
+ * Reuses buildIsoluxModel like Top; height is elevation + grid z (ground).
+ * Returns nothing for areas without a calculated grid — never invents numbers.
+ */
+export function official3dIsoluxOverlaysForSportsAreas(
+  results: ResultsV2 | null | undefined,
+  storeyId: string | null | undefined,
+  elevationM = 0,
+  opts?: { isolineSettings?: Pick<IsolineLevelSettings, "mode" | "levels"> | null }
+): Official3dIsoluxOverlay[] {
+  if (!results || !storeyId) return [];
+  const list = results.sportsAreasByStoreyId?.[storeyId] ?? [];
+  const out: Official3dIsoluxOverlay[] = [];
+  for (const sr of list) {
+    if (!sr.grid || !Array.isArray(sr.grid.lux) || !(sr.grid.nx > 0) || !(sr.grid.ny > 0)) continue;
+    const fakeRoom = {
+      id: sr.id,
+      storeyId: sr.storeyId,
+      name: sr.name,
+      polygon: sr.polygon.map((pt) => ({ x: pt.x, y: pt.y })),
+      heightM: 8,
+      workplaneHeightM: sr.grid.z,
+      reflectance: { floor: 0, ceiling: 0, walls: 0 },
+      calc: {
+        gridSpacing: sr.grid.spacing,
+        interreflection: false,
+        bounces: 0,
+        computeUgr: false,
+        maintenanceFactor: 0.8,
+        en12464TemplateId: "",
+      },
+    } as unknown as RoomV2;
+    const calc = {
+      grid: {
+        originX: sr.grid.originX,
+        originY: sr.grid.originY,
+        spacing: sr.grid.spacing,
+        nx: sr.grid.nx,
+        ny: sr.grid.ny,
+        z: sr.grid.z,
+        lux: sr.grid.lux,
+      },
+      summary: {
+        eave: sr.summary.eave,
+        emin: sr.summary.emin,
+        emax: sr.summary.emax,
+        uo: sr.summary.uo,
+        areaM2: 0,
+        totalWatts: 0,
+        lpd: null,
+        annualEnergyKwh: null,
+        leni: null,
+        ugr: null,
+      },
+    } as unknown as CalcResults;
+    const model = officialIsoluxModelForRoom(fakeRoom, calc, {
+      mode: "isolines",
+      includeContours: true,
+      includeValueLabels: true,
+      targetLongSide: 800,
+      isolineSettings: opts?.isolineSettings,
+    });
+    if (!model) continue;
+    const heightM = elevationM + (Number.isFinite(sr.grid.z) ? sr.grid.z : 0) + ISOLUX_WORKPLANE_LIFT_M;
+    const mapLine = (line: { x: number; y: number }[]): Official3dIsoluxPolyline =>
+      line.map((px) => toWorkplanePoint(model, px, heightM));
+    out.push({
+      roomId: "sports-" + sr.id,
+      heightM,
+      model,
+      contours: model.contours.map((c) => ({
+        level: c.level,
+        polylines: c.polylines.filter((line) => line.length >= 2).map(mapLine),
+      })),
+      contourLabels: model.contourLabels.map((label) => ({
+        text: label.text,
+        position: toWorkplanePoint(model, label, heightM),
+      })),
+      valueLabels: model.valueLabels.map((label) => ({
+        text: label.text,
+        position: toWorkplanePoint(model, label, heightM),
+      })),
+    });
+  }
+  return out;
+}
