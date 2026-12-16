@@ -85,8 +85,19 @@ export function wrapOfficialPdfText(
 
   for (const token of tokens) {
     const trial = line + token;
-    if (!line || fits(trial)) {
+    if (line && fits(trial)) {
       line = trial;
+      continue;
+    }
+    if (!line) {
+      // The first token on a line must also fit; otherwise a long unspaced
+      // run (for example a Chinese sentence) would be drawn past the edge.
+      const first = token.trimStart() || token;
+      if (fits(first)) {
+        line = first;
+        continue;
+      }
+      appendBroken(first);
       continue;
     }
     flush();

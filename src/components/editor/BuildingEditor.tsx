@@ -7138,6 +7138,11 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onPlaceObtrusiveObserverAt={placeObtrusiveObserverAt}
           selectedObtrusiveObserverId={selectedObtrusiveObserverId}
           onSelectObtrusiveObserver={(id) => setSelectedObtrusiveObserverId(id)}
+          obtrusiveObserverResults={
+            activeStorey
+              ? results.obtrusiveObserversByStoreyId?.[activeStorey.id] ?? null
+              : null
+          }
           onDeleteObtrusiveObserver={deleteObtrusiveObserverById}
           onCancelPlaceObtrusiveObserver={() => selectEditorTool("select")}
           onPlaceLightingSensorAt={placeLightingSensorAt}

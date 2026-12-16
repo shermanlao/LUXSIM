@@ -2008,8 +2008,8 @@ class ReportPdfBuilder {
         { label: "Uo", w: 10, align: "right" },
         { label: reportText(lang, "Maint. Ēm", "維持 Ēm"), w: 14, align: "right" },
         { label: "q0", w: 10, align: "right" },
-        { label: reportText(lang, "Lavg est.", "Lavg（估算）"), w: 14, align: "right" },
-        { label: reportText(lang, "Per-lane Ēm", "每車道 Ēm"), w: 28 },
+        { label: reportText(lang, "Lavg est.", "Lavg（估算）"), w: 22, align: "right" },
+        { label: reportText(lang, "Per-lane Ēm", "每車道 Ēm"), w: 20 },
       ];
       rdCols[1]!.w += rdW - rdCols.reduce((s, c) => s + c.w, 0);
       y = this.drawOfficialTable(y, rdCols, roadRows, this.chrome("calculationObjects"));
