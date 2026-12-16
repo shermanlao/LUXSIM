@@ -3432,6 +3432,10 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) return;
     const tilt = officialClampAimTiltDeg(parsed);
+    const current = latestRef.current.scene.instances.find((i) => i.instanceId === selectedId);
+    if (!current) return;
+    const beforeTilt = officialFixtureAimTiltDeg(current);
+    if (Math.abs(beforeTilt - tilt) < 1e-9) return;
     patchScene(
       (s) => ({
         ...s,
@@ -3443,6 +3447,12 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       }),
       { coalesce: "fixture-aim-tilt" }
     );
+    if (officialFixtureContributesToNormal(current)) {
+      clearNormalResultsForFixtureMembershipChange(current.storeyId, current.roomId);
+    }
+    if (officialFixtureContributesToEmergency(current)) {
+      clearEmergencyResultsForStorey(current.storeyId);
+    }
   }
 
   function placeObtrusiveObserverAt(point: { x: number; y: number }) {
