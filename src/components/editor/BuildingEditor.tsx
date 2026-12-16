@@ -3896,6 +3896,31 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   }
 
 
+  /** Drop one user-placed UGR observer's stored UGR entry; recompute room summary UGR from remaining stored observers. */
+  function clearStaleUgrUserObserverResult(roomId: string, observerId: string) {
+    setResults((r) => {
+      const roomRes = r.byRoomId?.[roomId];
+      if (!roomRes?.ugrObservers?.length) return r;
+      const kept = roomRes.ugrObservers.filter(
+        (o) => !(o.kind === "user" && o.id === observerId)
+      );
+      if (kept.length === roomRes.ugrObservers.length) return r;
+      const maxUgr = kept.reduce((m, o) => Math.max(m, o.ugr), -Infinity);
+      const nextRoom = {
+        ...roomRes,
+        summary: {
+          ...roomRes.summary,
+          ugr: Number.isFinite(maxUgr) ? maxUgr : null,
+        },
+        ugrObservers: kept.length ? kept : undefined,
+      };
+      return {
+        ...r,
+        byRoomId: { ...r.byRoomId, [roomId]: nextRoom },
+      };
+    });
+  }
+
   function placeUgrUserObserverAt(point: { x: number; y: number }) {
     if (readOnly) return;
     if (!activeRoom) {
@@ -3931,14 +3956,19 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
 
   function moveUgrUserObserverTo(observerId: string, point: { x: number; y: number }) {
     if (readOnly || !activeRoom) return;
+    const before = officialUgrUserObserversOf(activeRoom).find((o) => o.id === observerId) ?? null;
     const preview = officialMoveUgrUserObserver(scene, activeRoom.id, observerId, point);
     setStatus(preview.status);
     if (!preview.ok) return;
+    const moved =
+      !!before &&
+      (Math.abs(before.x - preview.observer.x) > 1e-9 || Math.abs(before.y - preview.observer.y) > 1e-9);
     patchScene((s) => {
       const result = officialMoveUgrUserObserver(s, activeRoom.id, observerId, point);
       return result.ok ? result.scene : s;
     });
     setSelectedUgrUserObserverId(observerId);
+    if (moved) clearStaleUgrUserObserverResult(activeRoom.id, observerId);
   }
 
   function deleteUgrUserObserverById(observerId: string) {
@@ -3946,11 +3976,13 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     const preview = officialDeleteUgrUserObserver(scene, activeRoom.id, observerId);
     setStatus(preview.status);
     if (!preview.ok) return;
+    const roomId = activeRoom.id;
     patchScene((s) => {
-      const result = officialDeleteUgrUserObserver(s, activeRoom.id, observerId);
+      const result = officialDeleteUgrUserObserver(s, roomId, observerId);
       return result.ok ? result.scene : s;
     });
     if (selectedUgrUserObserverId === observerId) setSelectedUgrUserObserverId(null);
+    clearStaleUgrUserObserverResult(roomId, observerId);
   }
 
   function deleteTiltedCalcSurfaceById(surfaceId: string) {
@@ -10983,6 +11015,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                           setStatus(preview.status);
                           return;
                         }
+                        const heightChanged =
+                          Math.abs(selectedUgrUserObserver.heightM - preview.observer.heightM) > 1e-9;
                         patchScene(
                           (s) => {
                             const result = officialUpdateUgrUserObserver(
@@ -10996,6 +11030,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                           { coalesce: "ugr-user-observer-height" }
                         );
                         setStatus(preview.status);
+                        if (heightChanged) clearStaleUgrUserObserverResult(activeRoom.id, observerId);
                       }}
                       onBlur={endCoalesce}
                     />
@@ -11060,6 +11095,14 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                               raw === ""
                                 ? { headingDeg: null as null }
                                 : { headingDeg: normalizeUgrViewHeadingDeg(raw, 0) };
+                            const beforeHeading = selectedUgrUserObserver.headingDeg ?? null;
+                            const afterHeading =
+                              "headingDeg" in patch
+                                ? patch.headingDeg == null
+                                  ? null
+                                  : normalizeUgrViewHeadingDeg(patch.headingDeg, 0)
+                                : beforeHeading;
+                            const headingChanged = beforeHeading !== afterHeading;
                             const preview = officialUpdateUgrUserObserver(
                               scene,
                               activeRoom.id,
@@ -11083,6 +11126,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                               { coalesce: "ugr-user-observer-heading" }
                             );
                             setStatus(preview.status);
+                            if (headingChanged) clearStaleUgrUserObserverResult(activeRoom.id, observerId);
                           }}
                           onBlur={endCoalesce}
                         />
