@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf, officialAntiPanicAreasOf, officialOutdoorAreasOf, officialRoadsOf, officialRoadCarriagewayPolygon, officialRoadLaneDividerSegments, officialSportsAreasOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
@@ -39,6 +39,7 @@ import {
   wallShellOpacity,
 } from "@/lib/scene-3d-model";
 import { planToThree } from "@/lib/scene-3d-isolux";
+import { officialIlluminanceFieldHeightM } from "@/lib/workplane-display";
 import { next3dFixtureSelection } from "@/lib/scene-3d-selection";
 
 /** 3D obtrusive-observer marker + facing arrow at the observer height (0 deg = plan +Y, like Top). */
@@ -75,6 +76,38 @@ function ObtrusiveObserverMarker3D({
         </mesh>
       </group>
     </group>
+  );
+}
+
+type AreaOutline3DLine = {
+  key: string;
+  kind: "outdoor" | "road" | "lane" | "antiPanic" | "sports";
+  points: [number, number, number][];
+};
+
+const AREA_OUTLINE_3D_COLORS = {
+  outdoor: "#4a9a68",
+  road: "#8aa0c0",
+  lane: "#8aa0c0",
+  antiPanic: "#c07050",
+  sports: "#c070a0",
+} as const;
+
+/** Stored outlines of outdoor areas, roads (with lane dividers), anti-panic and sports areas, shown with or without results. Display only. */
+function AreaOutline3D({ line }: { line: AreaOutline3DLine }) {
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    const v = line.points.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+    const pairs: THREE.Vector3[] = [];
+    for (let i = 0; i + 1 < v.length; i += 1) pairs.push(v[i]!, v[i + 1]!);
+    g.setFromPoints(pairs);
+    return g;
+  }, [line.points]);
+  useLayoutEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <lineSegments geometry={geo} raycast={() => null} userData={{ officialAreaOutline3d: line.kind }}>
+      <lineBasicMaterial color={AREA_OUTLINE_3D_COLORS[line.kind]} depthTest />
+    </lineSegments>
   );
 }
 
@@ -654,6 +687,48 @@ export function BuildingScene3D({
   const elev = storey?.elevationM ?? 0;
   const outlineRing = isolateId ? null : officialStoreyOutlineRing(storey);
   const escapeRouteLines3d: EscapeRouteLine3D[] = [];
+  const areaOutlines3d: AreaOutline3DLine[] = [];
+  {
+    const closed = (poly: { x: number; y: number }[], z: number): [number, number, number][] =>
+      poly.length >= 3 ? [...poly, poly[0]!].map((p) => planToThree(p.x, p.y, z)) : [];
+    const planeZ = (heightM: number | undefined) =>
+      officialIlluminanceFieldHeightM(
+        { workplaneHeightM: Number.isFinite(heightM) ? (heightM as number) : 0 },
+        elev,
+        showWorkplane
+      );
+    if (!isolateId) {
+      for (const oa of officialOutdoorAreasOf(scene)) {
+        if (oa.storeyId !== storeyId) continue;
+        const pts = closed(oa.polygon, planeZ(oa.heightM));
+        if (pts.length) areaOutlines3d.push({ key: "outdoor3d-" + oa.id, kind: "outdoor", points: pts });
+      }
+      for (const road of officialRoadsOf(scene)) {
+        if (road.storeyId !== storeyId) continue;
+        const z = planeZ(road.heightM);
+        const pts = closed(officialRoadCarriagewayPolygon(road), z);
+        if (pts.length) areaOutlines3d.push({ key: "road3d-" + road.id, kind: "road", points: pts });
+        officialRoadLaneDividerSegments(road).forEach((seg, i) => {
+          areaOutlines3d.push({
+            key: "road3d-lane-" + road.id + "-" + i,
+            kind: "lane",
+            points: [planToThree(seg.start.x, seg.start.y, z), planToThree(seg.end.x, seg.end.y, z)],
+          });
+        });
+      }
+      for (const sr of officialSportsAreasOf(scene)) {
+        if (sr.storeyId !== storeyId) continue;
+        const pts = closed(sr.polygon, planeZ(0));
+        if (pts.length) areaOutlines3d.push({ key: "sports3d-" + sr.id, kind: "sports", points: pts });
+      }
+    }
+    for (const ap of officialAntiPanicAreasOf(scene)) {
+      if (ap.storeyId !== storeyId) continue;
+      if (isolateId && ap.roomId !== isolateId) continue;
+      const pts = closed(ap.polygon, planeZ(0));
+      if (pts.length) areaOutlines3d.push({ key: "antipanic3d-" + ap.id, kind: "antiPanic", points: pts });
+    }
+  }
   {
     const zEsc = elev + 0.02;
     for (const route of officialEscapeRoutesOf(scene)) {
@@ -1362,6 +1437,9 @@ export function BuildingScene3D({
             </group>
           );
         })}
+        {areaOutlines3d.map((l) => (
+          <AreaOutline3D key={l.key} line={l} />
+        ))}
         {escapeRouteLines3d.map((l) => (
           <EscapeRouteOutline3D key={l.key} line={l} />
         ))}
