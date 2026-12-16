@@ -475,11 +475,13 @@ import {
   clearAllRoadResults,
   clearRoadResultsForStoreys,
   clearAllEscapeRouteResults,
+  clearEscapeRouteResultsForStoreys,
   clearAllAntiPanicAreaResults,
   clearAntiPanicAreaResultsForStoreys,
   clearAllObtrusiveObserverResults,
   clearObtrusiveObserverResultsForStoreys,
   clearAllSportsResults,
+  clearSportsResultsForStoreys,
   clearResultsForRooms,
   writeFixtureInstances,
   type WriteInstancesCalcDeps,
@@ -2764,6 +2766,7 @@ export function BuildingEditor({
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) return;
     const widthM = mmToM(parsed);
+    const storeyId = selectedEscapeRoute?.storeyId;
     const preview = officialSetEscapeRouteWidth(scene, selectedEscapeRouteId, widthM);
     if (!preview.ok) {
       setStatus(preview.status);
@@ -2776,6 +2779,7 @@ export function BuildingEditor({
       },
       { coalesce: "escape-route-width" }
     );
+    if (storeyId) setResults((r) => clearEscapeRouteResultsForStoreys(r, [storeyId]));
   }
 
   function deleteEscapeRouteById(routeId: string) {
@@ -9004,6 +9008,11 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       onChange={(e) => renameSelectedEscapeRoute(e.target.value)}
                       onBlur={endCoalesce}
                     />
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "Changing width clears this storey’s escape-route results (including the ≤ 2 m / 1 lx assist) until you Calc again. / 改寬度會清除本層逃生路線結果（含 ≤ 2 m／1 lx 輔助），需再計算。"
+                      )}
+                    </p>
                     {!readOnly && (
                       <button
                         type="button"
@@ -9544,12 +9553,19 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       max={5000}
                       value={selectedSportsArea.targetEmLx ?? SPORTS_AREA_DEFAULT_TARGET_EM}
                       onCommit={(v) => {
+                        const storeyId = selectedSportsArea.storeyId;
                         patchScene((sc) => officialSetSportsAreaTargetEm(sc, selectedSportsArea.id, v).scene, {
                           coalesce: "sports-target-em",
                         });
+                        setResults((r) => clearSportsResultsForStoreys(r, [storeyId]));
                       }}
                       onBlur={endCoalesce}
                     />
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "Changing the target clears this storey’s sports-area results (including assist pass/fail) until you Calc again. / 改目標會清除本層運動場區結果（含輔助通過／未達），需再計算。"
+                      )}
+                    </p>
                     {!readOnly && (
                       <button
                         type="button"
