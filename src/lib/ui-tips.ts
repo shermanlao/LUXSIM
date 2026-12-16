@@ -116,8 +116,8 @@ export const UI_TIPS: UiTipSeed[] = [
     helpKey: "tool.drawRoad",
     title: "Draw road",
     titleZh: "畫道路",
-    body: "On the Calculation tab, open Road and click Draw road. On the Top plan click the start and end of the centre line. Set carriageway width in millimetres (default 7000 = 7 m). Esc cancels an unfinished pick. Roads are not rooms; this slice calculates direct horizontal illuminance on the carriageway only.",
-    bodyZh: "在 Calculation 分頁開啟「道路」，按「畫道路」。於俯視圖點選中心線起點與終點。以毫米設定車道寬度（預設 7000 = 7 米）。Esc 取消未完成點選。道路不是房間；本段只計算車道上的直接水平照度。",
+    body: "On the Calculation tab, open Road and click Draw road. On the Top plan click the start and end of the centre line. Set carriageway width in millimetres (default 7000 = 7 m). Esc cancels an unfinished pick. Roads are not rooms; this slice calculates direct horizontal illuminance on the carriageway only. Select a road to rename it, change width, set calc height / grid spacing / MF, or delete it. Changing those clears that storey’s road results until you Calc again (not road observer luminance / EN 13201).",
+    bodyZh: "在 Calculation 分頁開啟「道路」，按「畫道路」。於俯視圖點選中心線起點與終點。以毫米設定車道寬度（預設 7000 = 7 米）。Esc 取消未完成點選。道路不是房間；本段只計算車道上的直接水平照度。選取道路可重新命名、改寬度、設定計算高度／網格間距／維護係數或刪除；改這些會清除該樓層道路結果，需再計算（非道路觀測點亮度／EN 13201）。",
   },
   {
     helpKey: "tool.drawEscapeRoute",

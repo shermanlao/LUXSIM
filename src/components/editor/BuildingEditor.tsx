@@ -176,9 +176,13 @@ import {
   officialAddRoad,
   officialRenameRoad,
   officialSetRoadWidth,
+  officialUpdateRoad,
   officialDeleteRoad,
   ROAD_DEFAULT_WIDTH_M,
   ROAD_DEFAULT_LANE_COUNT,
+  ROAD_DEFAULT_HEIGHT_M,
+  ROAD_DEFAULT_GRID_SPACING_M,
+  ROAD_DEFAULT_MAINTENANCE_FACTOR,
   ROAD_DRAW_HINT_STATUS,
   ROAD_REFUSE_NO_STOREY_STATUS,
   officialEscapeRoutesOf,
@@ -466,6 +470,7 @@ import {
   clearAllOutdoorResults,
   clearOutdoorResultsForStoreys,
   clearAllRoadResults,
+  clearRoadResultsForStoreys,
   clearAllEscapeRouteResults,
   clearAllAntiPanicAreaResults,
   clearAllObtrusiveObserverResults,
@@ -2653,6 +2658,7 @@ export function BuildingEditor({
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) return;
     const widthM = mmToM(parsed);
+    const storeyId = selectedRoad?.storeyId;
     const preview = officialSetRoadWidth(scene, selectedRoadId, widthM);
     if (!preview.ok) {
       setStatus(preview.status);
@@ -2665,6 +2671,29 @@ export function BuildingEditor({
       },
       { coalesce: "road-width" }
     );
+    if (storeyId) setResults((r) => clearRoadResultsForStoreys(r, [storeyId]));
+  }
+
+  function updateSelectedRoad(
+    patch: { heightM?: number; gridSpacingM?: number; maintenanceFactor?: number }
+  ) {
+    if (readOnly || !selectedRoad) return;
+    const id = selectedRoad.id;
+    const storeyId = selectedRoad.storeyId;
+    const preview = officialUpdateRoad(scene, id, patch);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialUpdateRoad(s, id, patch);
+      return result.ok ? result.scene : s;
+    });
+    if (
+      patch.heightM != null ||
+      patch.gridSpacingM != null ||
+      patch.maintenanceFactor != null
+    ) {
+      setResults((r) => clearRoadResultsForStoreys(r, [storeyId]));
+    }
   }
 
   function deleteRoadById(roadId: string) {
@@ -8753,6 +8782,64 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       onChange={(e) => renameSelectedRoad(e.target.value)}
                       onBlur={endCoalesce}
                     />
+                    <label className="label">{tx("Calc height (mm) / 計算高度（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      defaultValue={String(
+                        Math.round(mToMm(selectedRoad.heightM ?? ROAD_DEFAULT_HEIGHT_M))
+                      )}
+                      key={"road-h-" + selectedRoad.id + "-" + (selectedRoad.heightM ?? ROAD_DEFAULT_HEIGHT_M)}
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const mm = Number(e.currentTarget.value);
+                        if (!Number.isFinite(mm)) return;
+                        updateSelectedRoad({ heightM: Math.max(0, mmToM(mm)) });
+                      }}
+                    />
+                    <label className="label">{tx("Grid spacing (mm) / 網格間距（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      defaultValue={String(
+                        Math.round(
+                          mToMm(selectedRoad.gridSpacingM ?? ROAD_DEFAULT_GRID_SPACING_M)
+                        )
+                      )}
+                      key={"road-g-" + selectedRoad.id + "-" + (selectedRoad.gridSpacingM ?? ROAD_DEFAULT_GRID_SPACING_M)}
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const mm = Number(e.currentTarget.value);
+                        if (!Number.isFinite(mm) || mm <= 0) return;
+                        updateSelectedRoad({ gridSpacingM: mmToM(mm) });
+                      }}
+                    />
+                    <label className="label">{tx("Maintenance factor / 維護係數")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      defaultValue={String(
+                        selectedRoad.maintenanceFactor ?? ROAD_DEFAULT_MAINTENANCE_FACTOR
+                      )}
+                      key={"road-mf-" + selectedRoad.id + "-" + (selectedRoad.maintenanceFactor ?? ROAD_DEFAULT_MAINTENANCE_FACTOR)}
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const mf = Number(e.currentTarget.value);
+                        if (!Number.isFinite(mf)) return;
+                        updateSelectedRoad({ maintenanceFactor: mf });
+                      }}
+                    />
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "Height is the horizontal calc plane on the carriageway (0 = ground). Changing width, height, grid, or MF clears this storey’s road results until you Calc again. Direct horizontal E only — not road observer luminance / EN 13201. / 高度為車道水平計算平面（0 = 地面）。改寬度、高度、網格或維護係數會清除本層道路結果，需再計算。只計直接水平照度 — 非道路觀測點亮度／EN 13201。"
+                      )}
+                    </p>
                     {!readOnly && (
                       <button
                         type="button"

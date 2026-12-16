@@ -29,6 +29,7 @@ export const ROAD_ADDED_STATUS = "Road added. / 已加入道路。";
 export const ROAD_RENAMED_STATUS = "Road renamed. / 已重新命名道路。";
 export const ROAD_DELETED_STATUS = "Road deleted. / 已刪除道路。";
 export const ROAD_WIDTH_SET_STATUS = "Road width updated. / 已更新道路寬度。";
+export const ROAD_UPDATED_STATUS = "Road updated. / 已更新道路。";
 
 export const ROAD_REFUSE_NO_STOREY_STATUS =
   "Select a storey before drawing a road. / 請先選取樓層再畫道路。";
@@ -42,6 +43,12 @@ export const ROAD_REFUSE_MISSING_STATUS =
   "Road refused: the storey or road is missing. / 道路被拒絕：樓層或道路不存在。";
 export const ROAD_REFUSE_EMPTY_NAME_STATUS =
   "Road refused: enter a name. / 道路被拒絕：請輸入名稱。";
+export const ROAD_REFUSE_HEIGHT_STATUS =
+  "Road refused: height must be ≥ 0. / 道路被拒絕：高度須 ≥ 0。";
+export const ROAD_REFUSE_GRID_STATUS =
+  "Road refused: grid spacing must be > 0. / 道路被拒絕：網格間距須 > 0。";
+export const ROAD_REFUSE_MF_STATUS =
+  "Road refused: maintenance factor must be 0.5–1. / 道路被拒絕：維護係數須為 0.5–1。";
 export const ROAD_DRAW_HINT_STATUS =
   "Click the start and end of the road centre line on the Top plan. Esc cancels. / 在俯視圖點選道路中心線起點與終點。Esc 取消。";
 
@@ -51,7 +58,10 @@ export type OfficialRoadRefuseReason =
   | "width"
   | "area"
   | "missing"
-  | "empty-name";
+  | "empty-name"
+  | "height"
+  | "grid"
+  | "mf";
 
 export function officialRoadsOf(scene: ProjectSceneV2): OfficialRoad[] {
   return Array.isArray(scene.roads) ? scene.roads : [];
@@ -105,20 +115,15 @@ export function officialRoadCarriagewayPolygon(road: Pick<OfficialRoad, "centreS
 }
 
 function refuseStatus(reason: OfficialRoadRefuseReason): string {
-  switch (reason) {
-    case "no-storey":
-      return ROAD_REFUSE_NO_STOREY_STATUS;
-    case "length":
-      return ROAD_REFUSE_LENGTH_STATUS;
-    case "width":
-      return ROAD_REFUSE_WIDTH_STATUS;
-    case "area":
-      return ROAD_REFUSE_AREA_STATUS;
-    case "empty-name":
-      return ROAD_REFUSE_EMPTY_NAME_STATUS;
-    default:
-      return ROAD_REFUSE_MISSING_STATUS;
-  }
+  if (reason === "no-storey") return ROAD_REFUSE_NO_STOREY_STATUS;
+  if (reason === "length") return ROAD_REFUSE_LENGTH_STATUS;
+  if (reason === "width") return ROAD_REFUSE_WIDTH_STATUS;
+  if (reason === "area") return ROAD_REFUSE_AREA_STATUS;
+  if (reason === "empty-name") return ROAD_REFUSE_EMPTY_NAME_STATUS;
+  if (reason === "height") return ROAD_REFUSE_HEIGHT_STATUS;
+  if (reason === "grid") return ROAD_REFUSE_GRID_STATUS;
+  if (reason === "mf") return ROAD_REFUSE_MF_STATUS;
+  return ROAD_REFUSE_MISSING_STATUS;
 }
 
 export function officialClampRoadWidthM(widthM: number | undefined | null): number {
@@ -317,6 +322,47 @@ export function officialSetRoadWidth(
   const roads = existing.slice();
   roads[idx] = next;
   return { ok: true, scene: { ...scene, roads }, road: next, status: ROAD_WIDTH_SET_STATUS };
+}
+
+
+export function officialUpdateRoad(
+  scene: ProjectSceneV2,
+  roadId: string,
+  patch: { heightM?: number; gridSpacingM?: number; maintenanceFactor?: number }
+): OfficialUpdateRoadResult {
+  const existing = officialRoadsOf(scene);
+  const idx = existing.findIndex((r) => r.id === roadId);
+  if (idx < 0) {
+    return { ok: false, scene, reason: "missing", status: ROAD_REFUSE_MISSING_STATUS };
+  }
+  const cur = existing[idx]!;
+  let heightM = cur.heightM;
+  if (typeof patch.heightM === "number" && Number.isFinite(patch.heightM)) {
+    if (patch.heightM < 0) {
+      return { ok: false, scene, reason: "height", status: ROAD_REFUSE_HEIGHT_STATUS };
+    }
+    heightM = patch.heightM;
+  }
+  let gridSpacingM = cur.gridSpacingM;
+  if (typeof patch.gridSpacingM === "number" && Number.isFinite(patch.gridSpacingM)) {
+    if (patch.gridSpacingM <= 0) {
+      return { ok: false, scene, reason: "grid", status: ROAD_REFUSE_GRID_STATUS };
+    }
+    gridSpacingM = patch.gridSpacingM;
+  }
+  let maintenanceFactor = cur.maintenanceFactor;
+  if (typeof patch.maintenanceFactor === "number" && Number.isFinite(patch.maintenanceFactor)) {
+    if (patch.maintenanceFactor < 0.5 || patch.maintenanceFactor > 1) {
+      return { ok: false, scene, reason: "mf", status: ROAD_REFUSE_MF_STATUS };
+    }
+    maintenanceFactor = patch.maintenanceFactor;
+  }
+  const next: OfficialRoad = { ...cur, heightM, gridSpacingM, maintenanceFactor };
+  const reason = officialValidateRoad(scene, next);
+  if (reason) return { ok: false, scene, reason, status: refuseStatus(reason) };
+  const roads = existing.slice();
+  roads[idx] = next;
+  return { ok: true, scene: { ...scene, roads }, road: next, status: ROAD_UPDATED_STATUS };
 }
 
 export function officialDeleteRoad(
