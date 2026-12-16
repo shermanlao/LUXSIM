@@ -11,6 +11,9 @@ import {
   isoluxPxToWorld,
   officialDisplayIlluminanceResults,
   officialIsoluxModelForRoom,
+  officialTiltedCalcSurfaceCentroid,
+  officialTiltedCalcSurfaceNormal,
+  officialTiltedCalcSurfaceZAt,
 } from "@luxsim/project-io";
 import {
   OFFICIAL_ILLUMINANCE_DISPLAY_LIFT_M,
@@ -582,6 +585,111 @@ export function official3dIsoluxOverlaysForTaskAreas(
         heightM: wp,
       }, elevationM, opts);
       if (overlay) out.push(overlay);
+    }
+  }
+  return out;
+}
+
+/**
+ * 3D isolines / value labels for calculated tilted calculation surfaces.
+ * Contours are built in plan from the lux grid; each point is lifted to the
+ * tilted plane height (storey elevation + Z on plane + display lift).
+ * Same shared isoline settings as horizontal calculation surfaces.
+ */
+export function official3dIsoluxOverlaysForTiltedCalcSurfaces(
+  results: ResultsV2 | null | undefined,
+  rooms: RoomV2[],
+  elevationM = 0,
+  opts?: { isolineSettings?: Pick<IsolineLevelSettings, "mode" | "levels"> | null }
+): Official3dIsoluxOverlay[] {
+  if (!results || !rooms.length) return [];
+  const out: Official3dIsoluxOverlay[] = [];
+  for (const room of rooms) {
+    for (const ts of results.tiltedCalcSurfacesByRoomId?.[room.id] ?? []) {
+      const g = ts.grid;
+      if (!g || !Array.isArray(g.lux) || !(g.nx > 0) || !(g.ny > 0)) continue;
+      const hp = Number.isFinite(ts.heightM) ? ts.heightM : 0;
+      const fakeRoom = {
+        id: ts.id,
+        storeyId: room.storeyId,
+        name: ts.name,
+        polygon: ts.polygon.map((pt) => ({ x: pt.x, y: pt.y })),
+        heightM: Math.max(room.heightM, hp + 1, 8),
+        workplaneHeightM: hp,
+        reflectance: { floor: 0, ceiling: 0, walls: 0 },
+        calc: {
+          gridSpacing: g.spacing,
+          interreflection: false,
+          bounces: 0,
+          computeUgr: false,
+          maintenanceFactor: 0.8,
+          en12464TemplateId: "",
+        },
+      } as unknown as RoomV2;
+      const calc = {
+        grid: {
+          originX: g.originX,
+          originY: g.originY,
+          spacing: g.spacing,
+          nx: g.nx,
+          ny: g.ny,
+          z: hp,
+          lux: g.lux,
+        },
+        summary: {
+          eave: ts.summary.eave,
+          emin: ts.summary.emin,
+          emax: ts.summary.emax,
+          uo: ts.summary.uo,
+          areaM2: ts.summary.areaM2,
+          totalWatts: 0,
+          lpd: null,
+          annualEnergyKwh: null,
+          leni: null,
+          ugr: null,
+        },
+      } as unknown as CalcResults;
+      const model = officialIsoluxModelForRoom(fakeRoom, calc, {
+        mode: "isolines",
+        includeContours: true,
+        includeValueLabels: true,
+        targetLongSide: 800,
+        isolineSettings: opts?.isolineSettings,
+      });
+      if (!model) continue;
+      const normal = officialTiltedCalcSurfaceNormal(ts.tiltDeg, ts.headingDeg);
+      const c = officialTiltedCalcSurfaceCentroid(ts.polygon);
+      const mapPoint = (px: { x: number; y: number }): [number, number, number] => {
+        const world = isoluxPxToWorld(model.world, px);
+        const z =
+          elevationM +
+          officialTiltedCalcSurfaceZAt(world.x, world.y, c.x, c.y, hp, normal) +
+          ISOLUX_WORKPLANE_LIFT_M;
+        return planToThree(world.x, world.y, z);
+      };
+      const mapLine = (line: { x: number; y: number }[]): Official3dIsoluxPolyline =>
+        line.map((px) => mapPoint(px));
+      const refZ =
+        elevationM +
+        officialTiltedCalcSurfaceZAt(c.x, c.y, c.x, c.y, hp, normal) +
+        ISOLUX_WORKPLANE_LIFT_M;
+      out.push({
+        roomId: "tilted-" + ts.id,
+        heightM: refZ,
+        model,
+        contours: model.contours.map((contour) => ({
+          level: contour.level,
+          polylines: contour.polylines.filter((line) => line.length >= 2).map(mapLine),
+        })),
+        contourLabels: model.contourLabels.map((label) => ({
+          text: label.text,
+          position: mapPoint(label),
+        })),
+        valueLabels: model.valueLabels.map((label) => ({
+          text: label.text,
+          position: mapPoint(label),
+        })),
+      });
     }
   }
   return out;
