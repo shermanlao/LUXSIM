@@ -153,6 +153,9 @@ import {
 } from "./report-room-energy-table";
 import { wrapOfficialPdfText } from "./official-table-wrap";
 import { drawQrCode } from "./qr-code";
+import { evaluateEn12464 } from "./en12464";
+import { lightingStandardFromUi } from "./lighting-standards";
+import { officialDaylightSensorControlAssist } from "./official-lighting-sensors";
 import {
   officialFullPdfIncludes,
   type OfficialFullPdfSectionId,
@@ -2048,8 +2051,9 @@ class ReportPdfBuilder {
       y = this.drawOfficialTable(y, obCols, obtrusiveRows, this.chrome("calculationObjects"));
     }
 
-    // Lighting sensors: planning marks only; no sensor calculation.
+    // Lighting sensors: planning marks, plus daylight-control assist when daylight sensors exist.
     const sensorRows: string[][] = [];
+    const daylightAssistRows: string[][] = [];
     for (const sensor of scene.lightingSensors ?? []) {
       const room = scene.rooms.find((r) => r.id === sensor.roomId);
       if (!room) continue;
@@ -2064,6 +2068,57 @@ class ReportPdfBuilder {
         sensor.heightM.toFixed(2),
         (sensor.coverageRadiusM ?? 3).toFixed(2),
         sensor.position.x.toFixed(2) + " / " + sensor.position.y.toFixed(2),
+      ]);
+      if (sensor.kind !== "daylight") continue;
+      const electric = results.byRoomId[room.id] ?? null;
+      const daylight = results.daylightByRoomId?.[room.id] ?? null;
+      const target = electric
+        ? evaluateEn12464({
+            templateId: room.calc.en12464TemplateId,
+            standardId: lightingStandardFromUi(scene.ui),
+            maintenanceFactor: room.calc.maintenanceFactor,
+            mfBreakdown: room.calc.mfBreakdown,
+            taskResults: electric,
+          })?.checks.taskEm.target ?? null
+        : null;
+      const assist = officialDaylightSensorControlAssist(
+        scene,
+        sensor.id,
+        daylight,
+        electric,
+        target
+      );
+      let dLux = "—";
+      let eLux = "—";
+      let tLux = "—";
+      let dimPct = "—";
+      let statusText: string;
+      if (!assist) {
+        statusText = reportText(lang, "unavailable", "無法計算");
+      } else if (assist.status === "ok") {
+        dLux = formatLux(assist.daylightLux);
+        eLux = formatLux(assist.electricMaintainedLux);
+        tLux = formatLux(assist.targetLux);
+        dimPct = Math.round(assist.dimLevel * 100) + "%";
+        statusText = reportText(lang, "design assist", "設計輔助");
+      } else if (assist.status === "no-daylight") {
+        statusText = reportText(lang, "no daylight results", "無日光結果");
+      } else if (assist.status === "no-electric") {
+        statusText = reportText(lang, "no electric results", "無電照結果");
+      } else if (assist.status === "no-target") {
+        statusText = reportText(lang, "no EN target", "無 EN 目標");
+      } else {
+        statusText = reportText(lang, "no sample under sensor", "感測點下方無取樣");
+      }
+      daylightAssistRows.push([
+        storey?.name ?? "",
+        room.name,
+        sensor.name,
+        dLux,
+        eLux,
+        tLux,
+        dimPct,
+        statusText,
       ]);
     }
     if (sensorRows.length) {
@@ -2100,6 +2155,42 @@ class ReportPdfBuilder {
       ];
       seCols[2]!.w += seW - seCols.reduce((s, c) => s + c.w, 0);
       y = this.drawOfficialTable(y, seCols, sensorRows, this.chrome("calculationObjects"));
+    }
+    if (daylightAssistRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(
+        reportText(lang, "Daylight-control assist (design assist)", "日光控制輔助（設計輔助）"),
+        MARGIN,
+        y
+      );
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        reportText(
+          lang,
+          "Workplane under each daylight sensor for the calculated sky and time: daylight lx, maintained electric lx (× room MF), EN assist maintained target, and estimated dim level of daylight-controlled fixtures. Design assist only — does not change calculated illuminance or energy. Not EN 15193.",
+          "各日光感測點下方工作面（按已計算天空與時間）：日光 lx、維持電照度 lx（× 房間 MF）、EN 輔助維持目標，以及日光控制燈具估計調光程度。只是設計輔助，不改動計算照度或能耗。非 EN 15193。"
+        ),
+        this.chrome("calculationObjects")
+      );
+      y += 4;
+      const daW = this.contentWidth();
+      const daCols: OfficialPdfTableCol[] = [
+        { label: reportText(lang, "Storey", "樓層"), w: 18 },
+        { label: reportText(lang, "Room", "房間"), w: 24 },
+        { label: this.chrome("name"), w: 26 },
+        { label: reportText(lang, "Daylight lx", "日光 lx"), w: 18, align: "right" },
+        { label: reportText(lang, "Maint. E lx", "維持電照 lx"), w: 20, align: "right" },
+        { label: reportText(lang, "Target lx", "目標 lx"), w: 16, align: "right" },
+        { label: reportText(lang, "Est. dim", "估計調光"), w: 16, align: "right" },
+        { label: reportText(lang, "Note", "備註"), w: 22 },
+      ];
+      daCols[2]!.w += daW - daCols.reduce((s, c) => s + c.w, 0);
+      y = this.drawOfficialTable(y, daCols, daylightAssistRows, this.chrome("calculationObjects"));
     }
 
     this.finishPage(this.chrome("calculationObjects"));
