@@ -2,8 +2,11 @@
  * Lighting-control sensor planning assist (occupancy / daylight points).
  * Design assist only — not EN 15193 daylight-autonomy certification.
  */
+import { roomBounds } from "./geometry";
+import { resolveMaintenanceFactor } from "./maintenance-factor";
 import type {
   FixtureInstance,
+  RoomV2,
   OfficialLightingSensor,
   ProjectSceneV2,
   Vec2,
@@ -316,5 +319,90 @@ export function officialRoomSensorAssistSummary(
     fixturesDaylight: fixtures.filter((i) => officialFixtureControlRole(i) === "daylightControlled").length,
     fixturesAlwaysOn: fixtures.filter((i) => officialFixtureControlRole(i) === "alwaysOn").length,
     fixturesAlwaysOff: fixtures.filter((i) => officialFixtureControlRole(i) === "alwaysOff").length,
+  };
+}
+
+export type OfficialDaylightSensorControlAssist =
+  | {
+      status: "ok";
+      /** Daylight illuminance on the workplane under the sensor (lux). */
+      daylightLux: number;
+      /** Maintained electric illuminance on the workplane under the sensor (lux). */
+      electricMaintainedLux: number;
+      targetLux: number;
+      /** Estimated dim level of the daylight-controlled fixtures (0–1). */
+      dimLevel: number;
+      maintenanceFactor: number;
+    }
+  | { status: "no-daylight" | "no-electric" | "no-target" | "no-sample" };
+
+type GridLike = {
+  originX: number;
+  originY: number;
+  spacing: number;
+  nx: number;
+  ny: number;
+  lux: number[];
+};
+
+/** Bilinear sample of a room grid at a world plan point; null outside the grid. */
+function sampleRoomGrid(grid: GridLike, room: RoomV2, pt: Vec2): number | null {
+  if (!(grid.spacing > 0) || grid.nx < 1 || grid.ny < 1) return null;
+  const b = roomBounds(room);
+  const fx = (pt.x - b.minX - grid.originX) / grid.spacing;
+  const fy = (pt.y - b.minY - grid.originY) / grid.spacing;
+  if (fx < -1e-9 || fy < -1e-9 || fx > grid.nx - 1 + 1e-9 || fy > grid.ny - 1 + 1e-9) return null;
+  const i0 = Math.min(grid.nx - 1, Math.max(0, Math.floor(fx)));
+  const j0 = Math.min(grid.ny - 1, Math.max(0, Math.floor(fy)));
+  const i1 = Math.min(grid.nx - 1, i0 + 1);
+  const j1 = Math.min(grid.ny - 1, j0 + 1);
+  const tx = Math.min(1, Math.max(0, fx - i0));
+  const ty = Math.min(1, Math.max(0, fy - j0));
+  const at = (i: number, j: number) => grid.lux[j * grid.nx + i] ?? 0;
+  const a = at(i0, j0) * (1 - tx) + at(i1, j0) * tx;
+  const c = at(i0, j1) * (1 - tx) + at(i1, j1) * tx;
+  const v = a * (1 - ty) + c * ty;
+  return Number.isFinite(v) ? v : null;
+}
+
+/**
+ * Design-assist daylight-control estimate for one daylight sensor:
+ * reads the calculated daylight and electric workplane illuminance under the
+ * sensor and estimates the dim level at which maintained electric light plus
+ * daylight meets the room's EN assist maintained target.
+ * Does not change calculated illuminance or energy. Not EN 15193, not certified.
+ */
+export function officialDaylightSensorControlAssist(
+  scene: ProjectSceneV2,
+  sensorId: string,
+  daylight: { grid: GridLike } | null | undefined,
+  electric: { grid: GridLike } | null | undefined,
+  targetMaintainedLux: number | null | undefined): OfficialDaylightSensorControlAssist | null {
+  const sensor = officialLightingSensorsOf(scene).find((s) => s.id === sensorId);
+  if (!sensor || sensor.kind !== "daylight") return null;
+  const room = scene.rooms.find((r) => r.id === sensor.roomId);
+  if (!room) return null;
+  if (!daylight?.grid?.lux?.length) return { status: "no-daylight" };
+  if (!electric?.grid?.lux?.length) return { status: "no-electric" };
+  if (targetMaintainedLux == null || !(targetMaintainedLux > 0)) return { status: "no-target" };
+  const d = sampleRoomGrid(daylight.grid, room, sensor.position);
+  const e = sampleRoomGrid(electric.grid, room, sensor.position);
+  if (d == null || e == null) return { status: "no-sample" };
+  const mf = resolveMaintenanceFactor({
+    maintenanceFactor: room.calc.maintenanceFactor,
+    mfBreakdown: room.calc.mfBreakdown,
+  }).mf;
+  const em = Math.max(0, e) * (Number.isFinite(mf) && mf > 0 ? mf : 1);
+  const dl = Math.max(0, d);
+  let dim = 1;
+  if (dl >= targetMaintainedLux) dim = 0;
+  else if (em > 1e-9) dim = Math.min(1, Math.max(0, (targetMaintainedLux - dl) / em));
+  return {
+    status: "ok",
+    daylightLux: dl,
+    electricMaintainedLux: em,
+    targetLux: targetMaintainedLux,
+    dimLevel: dim,
+    maintenanceFactor: Number.isFinite(mf) && mf > 0 ? mf : 1,
   };
 }

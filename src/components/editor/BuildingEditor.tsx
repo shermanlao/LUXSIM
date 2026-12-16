@@ -224,6 +224,7 @@ import {
   officialRoomSensorAssistSummary,
   officialSetLightingSensorCoverageRadius,
   officialSensorCoverageAssist,
+  officialDaylightSensorControlAssist,
   LIGHTING_SENSOR_DEFAULT_COVERAGE_M,
   LIGHTING_SENSOR_DRAW_HINT_STATUS,
   LIGHTING_SENSOR_DEFAULT_HEIGHT_M,
@@ -9054,6 +9055,72 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                         </p>
                       );
                     })()}
+                    {selectedLightingSensor.kind === "daylight" &&
+                      (() => {
+                        const sensorRoom = scene.rooms.find((r) => r.id === selectedLightingSensor.roomId);
+                        if (!sensorRoom) return null;
+                        const electric = results.byRoomId[sensorRoom.id] ?? null;
+                        const daylight = results.daylightByRoomId?.[sensorRoom.id] ?? null;
+                        const target = electric
+                          ? evaluateEn12464({
+                              templateId: sensorRoom.calc.en12464TemplateId,
+                              standardId: lightingStandardFromUi(scene.ui),
+                              maintenanceFactor: sensorRoom.calc.maintenanceFactor,
+                              mfBreakdown: sensorRoom.calc.mfBreakdown,
+                              taskResults: electric,
+                            })?.checks.taskEm.target ?? null
+                          : null;
+                        const a = officialDaylightSensorControlAssist(
+                          scene,
+                          selectedLightingSensor.id,
+                          daylight,
+                          electric,
+                          target
+                        );
+                        if (!a) return null;
+                        let text: string;
+                        if (a.status === "ok") {
+                          text =
+                            "Daylight-control assist (workplane under the sensor): daylight " +
+                            a.daylightLux.toFixed(0) +
+                            " lx, maintained electric " +
+                            a.electricMaintainedLux.toFixed(0) +
+                            " lx (MF " +
+                            a.maintenanceFactor.toFixed(2) +
+                            "), target " +
+                            a.targetLux.toFixed(0) +
+                            " lx; estimated dim level of daylight-controlled fixtures " +
+                            Math.round(a.dimLevel * 100) +
+                            "%. Calculated for this sky and time only; does not change calculated illuminance or energy. Design assist, not EN 15193. / 日光控制輔助（感測點下方工作面）：日光 " +
+                            a.daylightLux.toFixed(0) +
+                            " lx，維持電照度 " +
+                            a.electricMaintainedLux.toFixed(0) +
+                            " lx（MF " +
+                            a.maintenanceFactor.toFixed(2) +
+                            "），目標 " +
+                            a.targetLux.toFixed(0) +
+                            " lx；日光控制燈具估計調光程度 " +
+                            Math.round(a.dimLevel * 100) +
+                            "%。只按此天空與時間計算；不改動計算照度或能耗。設計輔助，非 EN 15193。";
+                        } else if (a.status === "no-daylight") {
+                          text =
+                            "Daylight-control assist: calculate daylight for this room first. / 日光控制輔助：請先計算此房間的日光。";
+                        } else if (a.status === "no-electric") {
+                          text =
+                            "Daylight-control assist: calculate this room first. / 日光控制輔助：請先計算此房間。";
+                        } else if (a.status === "no-target") {
+                          text =
+                            "Daylight-control assist: this room has no EN assist illuminance target. / 日光控制輔助：此房間沒有 EN 輔助照度目標。";
+                        } else {
+                          text =
+                            "Daylight-control assist: the sensor is outside the calculated grid. / 日光控制輔助：感測點在計算網格之外。";
+                        }
+                        return (
+                          <p className="text-[10px] text-[var(--muted)]" data-sensor-daylight-control-assist="">
+                            {tx(text)}
+                          </p>
+                        );
+                      })()}
                     <button
                       type="button"
                       className="btn btn-secondary w-full !text-xs"

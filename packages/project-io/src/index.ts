@@ -1805,6 +1805,7 @@ export {
   officialLightingSensorsForRoom,
   officialSetLightingSensorCoverageRadius,
   officialSensorCoverageAssist,
+  officialDaylightSensorControlAssist,
   officialDefaultLightingSensorName,
   officialNextLightingSensorName,
   officialNormalizeLightingSensors,
