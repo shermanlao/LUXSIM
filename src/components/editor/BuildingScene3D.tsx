@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf, officialAntiPanicAreasOf, officialOutdoorAreasOf, officialRoadsOf, officialRoadCarriagewayPolygon, officialRoadLaneDividerSegments, officialSportsAreasOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf, officialAntiPanicAreasOf, officialOutdoorAreasOf, officialRoadsOf, officialRoadCarriagewayPolygon, officialRoadLaneDividerSegments, officialSportsAreasOf, officialCalcSurfacesOf, officialTaskAreasOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
@@ -81,7 +81,7 @@ function ObtrusiveObserverMarker3D({
 
 type AreaOutline3DLine = {
   key: string;
-  kind: "outdoor" | "road" | "lane" | "antiPanic" | "sports";
+  kind: "outdoor" | "road" | "lane" | "antiPanic" | "sports" | "task" | "calcSurface";
   points: [number, number, number][];
 };
 
@@ -91,9 +91,11 @@ const AREA_OUTLINE_3D_COLORS = {
   lane: "#8aa0c0",
   antiPanic: "#c07050",
   sports: "#c070a0",
+  task: "#5a8cc8",
+  calcSurface: "#8c6eb4",
 } as const;
 
-/** Stored outlines of outdoor areas, roads (with lane dividers), anti-panic and sports areas, shown with or without results. Display only. */
+/** Stored outlines of outdoor/road/anti-panic/sports/task areas and horizontal calculation surfaces, shown with or without results. Display only. */
 function AreaOutline3D({ line }: { line: AreaOutline3DLine }) {
   const geo = useMemo(() => {
     const g = new THREE.BufferGeometry();
@@ -727,6 +729,20 @@ export function BuildingScene3D({
       if (isolateId && ap.roomId !== isolateId) continue;
       const pts = closed(ap.polygon, planeZ(0));
       if (pts.length) areaOutlines3d.push({ key: "antipanic3d-" + ap.id, kind: "antiPanic", points: pts });
+    }
+    for (const ta of officialTaskAreasOf(scene)) {
+      if (ta.storeyId !== storeyId) continue;
+      if (isolateId && ta.roomId !== isolateId) continue;
+      const room = scene.rooms.find((r) => r.id === ta.roomId);
+      const wp = room && Number.isFinite(room.workplaneHeightM) ? room.workplaneHeightM : 0;
+      const pts = closed(ta.polygon, planeZ(wp));
+      if (pts.length) areaOutlines3d.push({ key: "task3d-" + ta.id, kind: "task", points: pts });
+    }
+    for (const cs of officialCalcSurfacesOf(scene)) {
+      if (cs.storeyId !== storeyId) continue;
+      if (isolateId && cs.roomId !== isolateId) continue;
+      const pts = closed(cs.polygon, planeZ(cs.heightM));
+      if (pts.length) areaOutlines3d.push({ key: "csurf3d-" + cs.id, kind: "calcSurface", points: pts });
     }
   }
   {
