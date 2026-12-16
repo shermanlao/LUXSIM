@@ -196,6 +196,7 @@ import {
   officialAddAntiPanicArea,
   officialAddObtrusiveObserver,
   officialDeleteObtrusiveObserver,
+  officialUpdateObtrusiveObserver,
   officialObtrusiveObserversOf,
   officialObtrusiveObserversForStorey,
   OBTRUSIVE_DRAW_HINT_STATUS,
@@ -463,6 +464,7 @@ import {
   clearAllEscapeRouteResults,
   clearAllAntiPanicAreaResults,
   clearAllObtrusiveObserverResults,
+  clearObtrusiveObserverResultsForStoreys,
   clearAllSportsResults,
   clearResultsForRooms,
   writeFixtureInstances,
@@ -3008,6 +3010,25 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (!preview.deleted) return;
     patchScene((s) => officialDeleteObtrusiveObserver(s, observerId).scene);
     if (selectedObtrusiveObserverId === observerId) setSelectedObtrusiveObserverId(null);
+  }
+
+  function updateSelectedObtrusiveObserver(
+    patch: { name?: string; heightM?: number; facingDeg?: number },
+    coalesce?: string
+  ) {
+    if (readOnly || !selectedObtrusiveObserver) return;
+    const id = selectedObtrusiveObserver.id;
+    const storeyId = selectedObtrusiveObserver.storeyId;
+    const preview = officialUpdateObtrusiveObserver(scene, id, patch);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialUpdateObtrusiveObserver(s, id, patch);
+      return result.ok ? result.scene : s;
+    }, coalesce ? { coalesce } : undefined);
+    if (patch.heightM != null || patch.facingDeg != null) {
+      setResults((r) => clearObtrusiveObserverResultsForStoreys(r, [storeyId]));
+    }
   }
 
   function addLightingScene() {
@@ -8446,14 +8467,63 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                     })}
                   </div>
                 )}
-                {selectedObtrusiveObserver && selectedObtrusiveObserver.storeyId === activeStorey?.id && !readOnly && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary w-full !text-xs"
-                    onClick={() => deleteObtrusiveObserverById(selectedObtrusiveObserver.id)}
-                  >
-                    {tx("Delete obtrusive observer / 刪除溢光觀測點")}
-                  </button>
+                {selectedObtrusiveObserver && selectedObtrusiveObserver.storeyId === activeStorey?.id && (
+                  <div className="space-y-1">
+                    <label className="label">{tx("Observer name / 觀測點名稱")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      value={selectedObtrusiveObserver.name}
+                      onChange={(e) =>
+                        updateSelectedObtrusiveObserver({ name: e.target.value }, "obtrusive-name")
+                      }
+                      onBlur={endCoalesce}
+                    />
+                    <label className="label">{tx("Observer height (mm) / 觀測高度（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      defaultValue={String(Math.round(selectedObtrusiveObserver.heightM * 1000))}
+                      key={`obtrusive-h-${selectedObtrusiveObserver.id}-${selectedObtrusiveObserver.heightM}`}
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const mm = Number(e.currentTarget.value);
+                        if (!Number.isFinite(mm)) return;
+                        updateSelectedObtrusiveObserver({ heightM: Math.max(0, mm / 1000) });
+                      }}
+                    />
+                    <label className="label">{tx("Facing (°) / 朝向（°）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      defaultValue={selectedObtrusiveObserver.facingDeg.toFixed(0)}
+                      key={`obtrusive-f-${selectedObtrusiveObserver.id}-${selectedObtrusiveObserver.facingDeg}`}
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const deg = Number(e.currentTarget.value);
+                        if (!Number.isFinite(deg)) return;
+                        updateSelectedObtrusiveObserver({ facingDeg: deg });
+                      }}
+                    />
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "Facing 0° = plan +Y. Top shows a facing arrow. Changing height or facing clears this storey’s Ev results until you Calc again. / 朝向 0° = 平面 +Y。俯視圖顯示朝向箭頭。改高度或朝向會清除本層 Ev 結果，需再計算。"
+                      )}
+                    </p>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary w-full !text-xs"
+                        onClick={() => deleteObtrusiveObserverById(selectedObtrusiveObserver.id)}
+                      >
+                        {tx("Delete obtrusive observer / 刪除溢光觀測點")}
+                      </button>
+                    )}
+                  </div>
                 )}
                 {activeStoreyOutdoorAreas.length > 0 && (
                   <div className="space-y-1">

@@ -21,6 +21,7 @@ export const OBTRUSIVE_DEFAULT_HEIGHT_M = 1.5;
 
 export const OBTRUSIVE_ADDED_STATUS = "Obtrusive-light observer added. / 已加入溢光觀測點。";
 export const OBTRUSIVE_DELETED_STATUS = "Obtrusive-light observer deleted. / 已刪除溢光觀測點。";
+export const OBTRUSIVE_UPDATED_STATUS = "Obtrusive-light observer updated. / 已更新溢光觀測點。";
 export const OBTRUSIVE_DRAW_HINT_STATUS =
   "Click on Top to place an obtrusive-light observer. Esc cancels. / 於俯視圖點一下放置溢光觀測點。Esc 取消。";
 
@@ -91,6 +92,47 @@ export function officialDeleteObtrusiveObserver(
     scene: { ...scene, obtrusiveObservers: next.length ? next : undefined },
     status: OBTRUSIVE_DELETED_STATUS,
     deleted: true,
+  };
+}
+
+export function officialUpdateObtrusiveObserver(
+  scene: ProjectSceneV2,
+  id: string,
+  patch: { name?: string; heightM?: number; facingDeg?: number }
+): { ok: true; scene: ProjectSceneV2; observer: OfficialObtrusiveObserver; status: string } | { ok: false; scene: ProjectSceneV2; status: string } {
+  const existing = officialObtrusiveObserversOf(scene);
+  const idx = existing.findIndex((o) => o.id === id);
+  if (idx < 0) {
+    return { ok: false, scene, status: "Obtrusive-light observer not found. / 找不到溢光觀測點。" };
+  }
+  const cur = existing[idx]!;
+  let name = cur.name;
+  if (typeof patch.name === "string") {
+    const trimmed = patch.name.trim();
+    if (!trimmed) {
+      return { ok: false, scene, status: "Enter a name. / 請輸入名稱。" };
+    }
+    name = trimmed;
+  }
+  let heightM = cur.heightM;
+  if (typeof patch.heightM === "number" && Number.isFinite(patch.heightM)) {
+    if (patch.heightM < 0) {
+      return { ok: false, scene, status: "Height must be ≥ 0. / 高度須 ≥ 0。" };
+    }
+    heightM = patch.heightM;
+  }
+  let facingDeg = cur.facingDeg;
+  if (typeof patch.facingDeg === "number" && Number.isFinite(patch.facingDeg)) {
+    facingDeg = ((patch.facingDeg % 360) + 360) % 360;
+  }
+  const observer: OfficialObtrusiveObserver = { ...cur, name, heightM, facingDeg };
+  const next = existing.slice();
+  next[idx] = observer;
+  return {
+    ok: true,
+    scene: { ...scene, obtrusiveObservers: next },
+    observer,
+    status: OBTRUSIVE_UPDATED_STATUS,
   };
 }
 

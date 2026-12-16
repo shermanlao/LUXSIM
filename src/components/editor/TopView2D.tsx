@@ -3304,6 +3304,50 @@ export function TopView2D({
                 stroke={selected ? "#fff" : "#c07050"}
                 strokeWidth={1.5}
               />
+              {(() => {
+                const rad = (obs.facingDeg * Math.PI) / 180;
+                const lenM = selected ? 1.2 : 0.9;
+                const tip = toScreen(
+                  obs.position.x + Math.sin(rad) * lenM,
+                  obs.position.y + Math.cos(rad) * lenM
+                );
+                const dx = tip.x - s.x;
+                const dy = tip.y - s.y;
+                const L = Math.hypot(dx, dy) || 1;
+                const ux = dx / L;
+                const uy = dy / L;
+                const ah = selected ? 8 : 6;
+                const aw = selected ? 5 : 4;
+                const bx = tip.x - ux * ah;
+                const by = tip.y - uy * ah;
+                const px = -uy;
+                const py = ux;
+                const pts =
+                  tip.x +
+                  "," +
+                  tip.y +
+                  " " +
+                  (bx + px * aw) +
+                  "," +
+                  (by + py * aw) +
+                  " " +
+                  (bx - px * aw) +
+                  "," +
+                  (by - py * aw);
+                return (
+                  <g data-obtrusive-facing="" pointerEvents="none">
+                    <line
+                      x1={s.x}
+                      y1={s.y}
+                      x2={tip.x}
+                      y2={tip.y}
+                      stroke={selected ? "#ffe0c0" : "#d09070"}
+                      strokeWidth={selected ? 2 : 1.5}
+                    />
+                    <polygon points={pts} fill={selected ? "#ffe0c0" : "#d09070"} />
+                  </g>
+                );
+              })()}
               {showValueLabels &&
                 (obtrusiveObserverResults ?? [])
                   .filter((r) => r.observerId === obs.id)

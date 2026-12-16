@@ -1597,6 +1597,7 @@ export {
   OBTRUSIVE_DEFAULT_HEIGHT_M,
   OBTRUSIVE_ADDED_STATUS,
   OBTRUSIVE_DELETED_STATUS,
+  OBTRUSIVE_UPDATED_STATUS,
   OBTRUSIVE_DRAW_HINT_STATUS,
   officialObtrusiveObserversOf,
   officialObtrusiveObserversForStorey,
@@ -1604,6 +1605,7 @@ export {
   officialNextObtrusiveName,
   officialAddObtrusiveObserver,
   officialDeleteObtrusiveObserver,
+  officialUpdateObtrusiveObserver,
   officialNormalizeObtrusiveObservers,
   calculateSceneStoreyObtrusiveObservers,
 } from "./official-obtrusive";
