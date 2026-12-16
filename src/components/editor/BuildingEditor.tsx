@@ -1930,6 +1930,27 @@ export function BuildingEditor({
     patchScene((s) => applyOfficialStoreyMetrics(s, storeyId, patch));
   }
 
+  /** UGR viewing mode / heading changes the room's stored UGR only; drop that room's stored UGR until the next Calculate. */
+  function clearStaleRoomUgr(roomId: string) {
+    setResults((r) => {
+      const roomRes = r.byRoomId?.[roomId];
+      if (!roomRes) return r;
+      if (roomRes.summary.ugr == null && !roomRes.ugrObservers?.length) return r;
+      const nextRoom = {
+        ...roomRes,
+        summary: { ...roomRes.summary, ugr: null },
+        ugrObservers: undefined,
+      };
+      return { ...r, byRoomId: { ...r.byRoomId, [roomId]: nextRoom } };
+    });
+  }
+
+  function officialRoomUgrViewKey(room: ProjectSceneV2["rooms"][number]): string {
+    return officialUgrViewMode(room) === "heading"
+      ? "heading:" + normalizeUgrViewHeadingDeg(room.calc.ugrViewHeadingDeg, 0)
+      : "towardRoomCentre";
+  }
+
   /** Room height changes the enclosure, so the room's results and its door-connected rooms' results go stale. */
   function clearResultsForRoomSettingChange(roomId: string, includeDoorConnected: boolean) {
     const ids = includeDoorConnected ? doorConnectedRoomIds([roomId], [scene]) : [roomId];
@@ -11061,10 +11082,17 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   value={officialUgrViewMode(activeRoom)}
                   onChange={(e) => {
                     const mode = e.target.value === "heading" ? "heading" : "towardRoomCentre";
+                    const ugrViewRoomId = activeRoom.id;
+                    const ugrViewBefore = officialRoomUgrViewKey(activeRoom);
+                    const ugrViewChanged =
+                      ugrViewBefore !==
+                      (mode === "heading"
+                        ? "heading:" + normalizeUgrViewHeadingDeg(activeRoom.calc.ugrViewHeadingDeg, 0)
+                        : "towardRoomCentre");
                     patchScene((s) => ({
                       ...s,
                       rooms: s.rooms.map((r) => {
-                        if (r.id !== activeRoom.id) return r;
+                        if (r.id !== ugrViewRoomId) return r;
                         if (mode === "heading") {
                           return {
                             ...r,
@@ -11084,6 +11112,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                         return { ...r, calc: nextCalc };
                       }),
                     }));
+                    if (ugrViewChanged) clearStaleRoomUgr(ugrViewRoomId);
                   }}
                 >
                   <option value="towardRoomCentre">
@@ -11105,10 +11134,12 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       value={normalizeUgrViewHeadingDeg(activeRoom.calc.ugrViewHeadingDeg, 0)}
                       onChange={(e) => {
                         const next = normalizeUgrViewHeadingDeg(e.target.value, 0);
+                        const ugrViewRoomId = activeRoom.id;
+                        const ugrViewChanged = officialRoomUgrViewKey(activeRoom) !== "heading:" + next;
                         patchScene((s) => ({
                           ...s,
                           rooms: s.rooms.map((r) =>
-                            r.id === activeRoom.id
+                            r.id === ugrViewRoomId
                               ? {
                                   ...r,
                                   calc: {
@@ -11120,6 +11151,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                               : r
                           ),
                         }));
+                        if (ugrViewChanged) clearStaleRoomUgr(ugrViewRoomId);
                       }}
                     />
                     <p className="text-[10px] text-[var(--muted)]">
