@@ -158,6 +158,11 @@ import { lightingStandardFromUi } from "./lighting-standards";
 import { officialDaylightSensorControlAssist } from "./official-lighting-sensors";
 import { officialFurnitureOf } from "./official-furniture";
 import {
+  normalizeUgrViewHeadingDeg,
+  officialUgrViewMode,
+} from "./ugr-observers";
+import { officialUgrUserObserversOf } from "./official-ugr-user-observers";
+import {
   officialActiveLightingSceneId,
   officialLightingScenesOf,
 } from "./official-lighting-scenes";
@@ -2901,6 +2906,16 @@ class ReportPdfBuilder {
               lang
             ),
           ugr: summary.ugr != null ? summary.ugr.toFixed(1) : undefined,
+          ugrViewing:
+            summary.ugr != null
+              ? officialUgrViewMode(room) === "heading"
+                ? reportText(
+                    lang,
+                    `UGR viewing: plan heading ${normalizeUgrViewHeadingDeg(room.calc.ugrViewHeadingDeg, 0).toFixed(0)}°`,
+                    `UGR 視向：平面方位 ${normalizeUgrViewHeadingDeg(room.calc.ugrViewHeadingDeg, 0).toFixed(0)}°`
+                  )
+                : reportText(lang, "UGR viewing: toward room centre", "UGR 視向：望向房間中心")
+              : undefined,
         })
       );
     } else {
@@ -3084,16 +3099,21 @@ class ReportPdfBuilder {
       y += 6;
       const ugrW = this.contentWidth();
       const ugrCols: OfficialPdfTableCol[] = [
-        { label: this.chrome("name"), w: 70 },
-        { label: this.chrome("height"), w: 30, align: "right" },
-        { label: "UGR", w: 25, align: "right" },
+        { label: this.chrome("name"), w: 60 },
+        { label: this.chrome("height"), w: 26, align: "right" },
+        { label: reportText(lang, "Heading", "方位"), w: 34, align: "right" },
+        { label: "UGR", w: 22, align: "right" },
       ];
       ugrCols[0]!.w += ugrW - ugrCols.reduce((s, c) => s + c.w, 0);
-      const ugrRows = ugrUserObservers.map((o) => [
-        o.name ?? o.id ?? "—",
-        `${o.z.toFixed(2)} m`,
-        o.ugr.toFixed(1),
-      ]);
+      const placedUgrObservers = officialUgrUserObserversOf(room);
+      const ugrRows = ugrUserObservers.map((o) => {
+        const placed = placedUgrObservers.find((u) => u.id === o.id);
+        const heading =
+          placed?.headingDeg != null && Number.isFinite(placed.headingDeg)
+            ? `${normalizeUgrViewHeadingDeg(placed.headingDeg, 0).toFixed(0)}°`
+            : reportText(lang, "room", "跟隨房間");
+        return [o.name ?? o.id ?? "—", `${o.z.toFixed(2)} m`, heading, o.ugr.toFixed(1)];
+      });
       y = this.drawOfficialTable(y, ugrCols, ugrRows, this.chrome("summaryResults"), ctx);
       y += 4;
     }

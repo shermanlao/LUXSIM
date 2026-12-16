@@ -621,6 +621,8 @@ export function reportResultsRows(
     lpdWp: string;
     lpdRoom: string;
     ugr?: string;
+    /** Room UGR viewing mode / heading used for the stored UGR (assist). */
+    ugrViewing?: string;
     installedPower?: string;
     annualEnergy?: string;
     leni?: string;
@@ -702,6 +704,9 @@ export function reportResultsRows(
   }
   if (args.ugr) {
     rows.push(`UGR: ${args.ugr}`);
+  }
+  if (args.ugrViewing) {
+    rows.push(args.ugrViewing);
   }
   return rows;
 }
