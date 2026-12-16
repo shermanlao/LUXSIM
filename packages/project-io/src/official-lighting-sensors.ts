@@ -202,6 +202,30 @@ export function officialSetLightingSensorCoverageRadius(
   return { ok: true, scene: { ...scene, lightingSensors: next }, status: LIGHTING_SENSOR_COVERAGE_SET_STATUS };
 }
 
+export const LIGHTING_SENSOR_HEIGHT_SET_STATUS =
+  "Lighting sensor height updated. / 已更新感測點高度。";
+
+/**
+ * Set the stored sensor height (metres, clamped 0.5-10 like placement).
+ * Planning property only - does not change calculated results or the
+ * daylight-control assist, which samples the workplane under the sensor.
+ */
+export function officialSetLightingSensorHeight(
+  scene: ProjectSceneV2,
+  id: string,
+  heightM: number
+): { ok: boolean; scene: ProjectSceneV2; status: string } {
+  const list = officialLightingSensorsOf(scene);
+  const idx = list.findIndex((s) => s.id === id);
+  if (idx < 0) return { ok: false, scene, status: "Lighting sensor not found. / 找不到照明感測點。" };
+  if (!Number.isFinite(heightM)) {
+    return { ok: false, scene, status: "Enter a sensor height. / 請輸入感測高度。" };
+  }
+  const next = list.slice();
+  next[idx] = { ...next[idx]!, heightM: officialClampSensorHeightM(heightM) };
+  return { ok: true, scene: { ...scene, lightingSensors: next }, status: LIGHTING_SENSOR_HEIGHT_SET_STATUS };
+}
+
 export type OfficialSensorCoverageAssist = {
   radiusM: number;
   /** Fixtures of the sensor's room whose plan position is inside the coverage circle. */

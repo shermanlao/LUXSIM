@@ -235,6 +235,7 @@ import {
   officialSetFixtureControlRole,
   officialRoomSensorAssistSummary,
   officialSetLightingSensorCoverageRadius,
+  officialSetLightingSensorHeight,
   officialSensorCoverageAssist,
   officialDaylightSensorControlAssist,
   LIGHTING_SENSOR_DEFAULT_COVERAGE_M,
@@ -9376,6 +9377,39 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       onChange={(e) => renameSelectedLightingSensor(e.target.value)}
                       onBlur={endCoalesce}
                     />
+                    <label className="label">{tx("Sensor height (mm) / 感測高度（毫米）")}</label>
+                    <OfficialDraftNumberInput
+                      key={`sensor-height-${selectedLightingSensor.id}`}
+                      readOnly={readOnly}
+                      className="input"
+                      min={500}
+                      max={10000}
+                      value={Math.round(selectedLightingSensor.heightM * 1000)}
+                      onCommit={(v) => {
+                        const res = officialSetLightingSensorHeight(
+                          scene,
+                          selectedLightingSensor.id,
+                          v / 1000
+                        );
+                        if (!res.ok) {
+                          setStatus(res.status);
+                          return;
+                        }
+                        patchScene(
+                          (sc) =>
+                            officialSetLightingSensorHeight(sc, selectedLightingSensor.id, v / 1000)
+                              .scene,
+                          { coalesce: "lighting-sensor-height" }
+                        );
+                        setStatus(res.status);
+                      }}
+                      onBlur={endCoalesce}
+                    />
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "Stored planning height, 500–10000 mm (clamped like placement). It is listed in the Full PDF sensor table. Changing it does not change calculated results or the daylight-control assist, which reads the workplane under the sensor. / 已儲存的規劃高度，500–10000 毫米（與放置時同樣限制）。會列於完整 PDF 感測點表。改動不影響計算結果或日光控制輔助，該輔助讀取感測點下方工作面。"
+                      )}
+                    </p>
                     <label className="label">{tx("Coverage radius (mm) / 覆蓋半徑（毫米）")}</label>
                     <OfficialDraftNumberInput
                       key={`sensor-coverage-${selectedLightingSensor.id}`}
