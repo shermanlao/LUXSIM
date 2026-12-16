@@ -49,6 +49,8 @@ export const ROAD_REFUSE_GRID_STATUS =
   "Road refused: grid spacing must be > 0. / 道路被拒絕：網格間距須 > 0。";
 export const ROAD_REFUSE_MF_STATUS =
   "Road refused: maintenance factor must be 0.5–1. / 道路被拒絕：維護係數須為 0.5–1。";
+export const ROAD_REFUSE_Q0_STATUS =
+  "Road refused: q0 must be 0.01–0.2. / 道路被拒絕：q0 須為 0.01–0.2。";
 export const ROAD_DRAW_HINT_STATUS =
   "Click the start and end of the road centre line on the Top plan. Esc cancels. / 在俯視圖點選道路中心線起點與終點。Esc 取消。";
 
@@ -61,7 +63,8 @@ export type OfficialRoadRefuseReason =
   | "empty-name"
   | "height"
   | "grid"
-  | "mf";
+  | "mf"
+  | "q0";
 
 export function officialRoadsOf(scene: ProjectSceneV2): OfficialRoad[] {
   return Array.isArray(scene.roads) ? scene.roads : [];
@@ -123,6 +126,7 @@ function refuseStatus(reason: OfficialRoadRefuseReason): string {
   if (reason === "height") return ROAD_REFUSE_HEIGHT_STATUS;
   if (reason === "grid") return ROAD_REFUSE_GRID_STATUS;
   if (reason === "mf") return ROAD_REFUSE_MF_STATUS;
+  if (reason === "q0") return ROAD_REFUSE_Q0_STATUS;
   return ROAD_REFUSE_MISSING_STATUS;
 }
 
@@ -328,7 +332,12 @@ export function officialSetRoadWidth(
 export function officialUpdateRoad(
   scene: ProjectSceneV2,
   roadId: string,
-  patch: { heightM?: number; gridSpacingM?: number; maintenanceFactor?: number }
+  patch: {
+    heightM?: number;
+    gridSpacingM?: number;
+    maintenanceFactor?: number;
+    q0ReducedLuminance?: number;
+  }
 ): OfficialUpdateRoadResult {
   const existing = officialRoadsOf(scene);
   const idx = existing.findIndex((r) => r.id === roadId);
@@ -357,7 +366,20 @@ export function officialUpdateRoad(
     }
     maintenanceFactor = patch.maintenanceFactor;
   }
-  const next: OfficialRoad = { ...cur, heightM, gridSpacingM, maintenanceFactor };
+  let q0ReducedLuminance = cur.q0ReducedLuminance;
+  if (typeof patch.q0ReducedLuminance === "number" && Number.isFinite(patch.q0ReducedLuminance)) {
+    if (patch.q0ReducedLuminance < ROAD_Q0_MIN || patch.q0ReducedLuminance > ROAD_Q0_MAX) {
+      return { ok: false, scene, reason: "q0", status: ROAD_REFUSE_Q0_STATUS };
+    }
+    q0ReducedLuminance = officialClampRoadQ0(patch.q0ReducedLuminance);
+  }
+  const next: OfficialRoad = {
+    ...cur,
+    heightM,
+    gridSpacingM,
+    maintenanceFactor,
+    q0ReducedLuminance,
+  };
   const reason = officialValidateRoad(scene, next);
   if (reason) return { ok: false, scene, reason, status: refuseStatus(reason) };
   const roads = existing.slice();

@@ -183,6 +183,7 @@ import {
   ROAD_DEFAULT_HEIGHT_M,
   ROAD_DEFAULT_GRID_SPACING_M,
   ROAD_DEFAULT_MAINTENANCE_FACTOR,
+  ROAD_DEFAULT_Q0,
   ROAD_DRAW_HINT_STATUS,
   ROAD_REFUSE_NO_STOREY_STATUS,
   officialEscapeRoutesOf,
@@ -2678,7 +2679,12 @@ export function BuildingEditor({
   }
 
   function updateSelectedRoad(
-    patch: { heightM?: number; gridSpacingM?: number; maintenanceFactor?: number }
+    patch: {
+      heightM?: number;
+      gridSpacingM?: number;
+      maintenanceFactor?: number;
+      q0ReducedLuminance?: number;
+    }
   ) {
     if (readOnly || !selectedRoad) return;
     const id = selectedRoad.id;
@@ -2693,7 +2699,8 @@ export function BuildingEditor({
     if (
       patch.heightM != null ||
       patch.gridSpacingM != null ||
-      patch.maintenanceFactor != null
+      patch.maintenanceFactor != null ||
+      patch.q0ReducedLuminance != null
     ) {
       setResults((r) => clearRoadResultsForStoreys(r, [storeyId]));
     }
@@ -8854,9 +8861,31 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                         updateSelectedRoad({ maintenanceFactor: mf });
                       }}
                     />
+                    <label className="label">{tx("q0 (L≈q0·E) / q0（L≈q0·E）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      defaultValue={String(
+                        selectedRoad.q0ReducedLuminance ?? ROAD_DEFAULT_Q0
+                      )}
+                      key={
+                        "road-q0-" +
+                        selectedRoad.id +
+                        "-" +
+                        (selectedRoad.q0ReducedLuminance ?? ROAD_DEFAULT_Q0)
+                      }
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const q0 = Number(e.currentTarget.value);
+                        if (!Number.isFinite(q0)) return;
+                        updateSelectedRoad({ q0ReducedLuminance: q0 });
+                      }}
+                    />
                     <p className="text-[10px] text-[var(--muted)]">
                       {tx(
-                        "Height is the horizontal calc plane on the carriageway (0 = ground). Changing width, height, grid, or MF clears this storey’s road results until you Calc again. Direct horizontal E only — not road observer luminance / EN 13201. / 高度為車道水平計算平面（0 = 地面）。改寬度、高度、網格或維護係數會清除本層道路結果，需再計算。只計直接水平照度 — 非道路觀測點亮度／EN 13201。"
+                        "Height is the horizontal calc plane on the carriageway (0 = ground). q0 (0.01–0.2, default 0.07) scales the simplified Lavg≈q0·Ēm assist estimate only — not EN 13201 / observer luminance. Changing width, height, grid, MF, or q0 clears this storey’s road results until you Calc again. / 高度為車道水平計算平面（0 = 地面）。q0（0.01–0.2，預設 0.07）只用於簡化 Lavg≈q0·Ēm 輔助估算 — 非 EN 13201／觀測點亮度。改寬度、高度、網格、維護係數或 q0 會清除本層道路結果，需再計算。"
                       )}
                     </p>
                     {!readOnly && (
