@@ -719,7 +719,7 @@ On the **Calculation** tab, with a room selected, use **Draw tilted calculation 
 
 ## UGR 視向 / UGR viewing
 
-在 **Calculation** 右側、選取房間後，可用 **UGR viewing／UGR 視向** 設定此房簡化 CIE 117 輔助眩光估計的望向方式。這仍是**輔助估計，不是認證 UGR**。預設仍有六個觀測點、坐姿眼高 1.2 m；**結果 UGR 取預設六點與所有使用者放置觀測點的最大值**（房間內最大輔助 UGR）。
+在 **Calculation** 右側、選取房間後，可用 **UGR viewing／UGR 視向** 設定此房簡化 CIE 117 輔助眩光估計的望向方式。這仍是**輔助估計，不是認證 UGR**。預設仍有六個觀測點、坐姿眼高 1.2 m；**結果 UGR 取預設六點與所有使用者放置觀測點的最大值**（房間內最大輔助 UGR）。 計算採用 CIE 117 UGR 公式 8·log10(0.25/Lb·Σ L²·ω/p²)：每盞燈的亮度 L 為射向觀測者的光強（包括場景調光）除以發光面在該方向的投影面積；立體角 ω 由投影面積與距離求得；p 為 Guth 位置指數。發光面積優先取光度檔的發光開口尺寸（矩形或圓形），檔案沒有開口尺寸時以光通量／峰值光強估算。觀測者前方且不低於眼高的燈具都會計入。背景亮度 Lb 仍是輔助估算（工作面平均照度 × 0.35／π，最少 3 cd/m²），不是 CIE 的眼部間接照度／π；預設觀測點仍是六個，不是 CIE 117 的 19 點表。這是公式法輔助估計，不是 EN 12464-1 表格法，也不是認證結果；重新計算後，UGR 數值可能與舊版不同。
 
 1. **Toward room centre／望向房間中心**（預設）：每個預設觀測點水平望向房間包圍盒中心，與既有行為相同；未設定新欄位的舊專案維持此模式，已測數字不會無故改變。
 2. **Plan heading／平面方位**：輸入方位角（度）。**0°＝望向平面 +Y（俯視北方）**，平面內順時針，與場地北向（`northDegCwFromPosY`）同一慣例。六個預設觀測點都沿此同一方位望，而不是望向中心。
@@ -731,7 +731,7 @@ On the **Calculation** tab, with a room selected, use **Draw tilted calculation 
 
 ![放置 UGR 觀測點 / Place UGR observer](/docs/guide/place-ugr-observer.svg)
 
-On **Calculation**, with a room selected, **UGR viewing** sets how this room’s simplified CIE 117 assist glare estimate looks. It remains an **assist estimate, not certified UGR**. The default six observers and seated eye height 1.2 m remain; **summary UGR is the maximum of the default six and every user-placed observer** (the highest assist UGR in the room).
+On **Calculation**, with a room selected, **UGR viewing** sets how this room’s simplified CIE 117 assist glare estimate looks. It remains an **assist estimate, not certified UGR**. The default six observers and seated eye height 1.2 m remain; **summary UGR is the maximum of the default six and every user-placed observer** (the highest assist UGR in the room). The calculation uses the CIE 117 UGR formula 8·log10(0.25/Lb·Σ L²·ω/p²): each luminaire luminance L is its intensity toward the observer (including scene dimming) divided by the luminous area projected toward the observer; the solid angle ω comes from that projected area and the distance; p is the Guth position index. The luminous area uses the luminous opening size in the photometric file (rectangle or circle) when present, otherwise an estimate from flux / peak intensity. Luminaires in front of the observer and not below eye level are included. The background luminance Lb is still an assist proxy (average workplane illuminance × 0.35 / π, at least 3 cd/m²), not the CIE indirect illuminance at the eye / π, and the default observers are still six, not the CIE 117 19-position table. This is a formula-method assist estimate, not the EN 12464-1 tabular method and not a certified result; after recalculation, UGR values may differ from earlier versions.
 
 1. **Toward room centre** (default): each default observer looks horizontally toward the room AABB centre — the previous behaviour. Existing projects without the new fields keep this mode, so already-tested numbers do not change silently.
 2. **Plan heading**: type a heading in degrees. **0° = look toward plan +Y (Top north)**, clockwise in plan, the same sense as site north (`northDegCwFromPosY`). All six default observers use that same heading instead of aiming at the centre.
