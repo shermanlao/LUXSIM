@@ -1777,11 +1777,11 @@ class ReportPdfBuilder {
         const assist =
           a.assistCheck.applied && a.assistCheck.pass != null
             ? a.assistCheck.pass
-              ? "assist pass"
-              : "assist fail"
+              ? reportText(lang, "assist pass", "輔助通過")
+              : reportText(lang, "assist fail", "輔助未達")
             : a.assistCheck.applied
               ? "—"
-              : "assist N/A";
+              : reportText(lang, "assist N/A", "輔助不適用");
         escapeRows.push([
           a.name,
           Number.isFinite(a.widthM) ? a.widthM.toFixed(2) : "—",
@@ -1801,7 +1801,9 @@ class ReportPdfBuilder {
           formatLux(a.summary.emin),
           formatLux(a.summary.emax),
           a.summary.uo.toFixed(2),
-          a.assistCheck.pass ? "0.5 lx assist pass" : "0.5 lx assist fail",
+          a.assistCheck.pass
+            ? reportText(lang, "0.5 lx assist pass", "0.5 lx 輔助通過")
+            : reportText(lang, "0.5 lx assist fail", "0.5 lx 輔助未達"),
         ]);
       }
     }
@@ -1815,7 +1817,11 @@ class ReportPdfBuilder {
       y += 6;
       y = this.drawWrappedParagraph(
         y,
-        "Emergency figures are direct illuminance only. Assist checks are design assist — not certification. / 緊急數值只計直接照度。輔助檢查僅設計輔助，非認證。",
+        reportText(
+          lang,
+          "Emergency figures are direct illuminance only. Assist checks are design assist — not certification.",
+          "緊急數值只計直接照度。輔助檢查僅設計輔助，非認證。"
+        ),
         this.chrome("calculationObjects")
       );
       if (escapeRows.length) {
@@ -1832,7 +1838,7 @@ class ReportPdfBuilder {
           { label: "Emin", w: 22, align: "right" },
           { label: "Emax", w: 22, align: "right" },
           { label: "Emin/Emax", w: 28, align: "right" },
-          { label: "Assist", w: 36 },
+          { label: reportText(lang, "Assist", "輔助"), w: 36 },
         ];
         escCols[0]!.w += escW - escCols.reduce((s, c) => s + c.w, 0);
         y = this.drawOfficialTable(y, escCols, escapeRows, this.chrome("calculationObjects"));
@@ -1851,7 +1857,7 @@ class ReportPdfBuilder {
           { label: "Emin", w: 18, align: "right" },
           { label: "Emax", w: 18, align: "right" },
           { label: "Uo", w: 16, align: "right" },
-          { label: "Assist", w: 40 },
+          { label: reportText(lang, "Assist", "輔助"), w: 40 },
         ];
         antiCols[0]!.w += antiW - antiCols.reduce((s, c) => s + c.w, 0);
         y = this.drawOfficialTable(y, antiCols, antiRows, this.chrome("calculationObjects"));
@@ -1955,7 +1961,7 @@ class ReportPdfBuilder {
         { label: "Emax", w: 18, align: "right" },
         { label: "Uo", w: 12, align: "right" },
         { label: reportText(lang, "Target Ēm", "目標 Ēm"), w: 18, align: "right" },
-        { label: "Assist", w: 20 },
+        { label: reportText(lang, "Assist", "輔助"), w: 20 },
       ];
       spCols[1]!.w += spW - spCols.reduce((s, c) => s + c.w, 0);
       y = this.drawOfficialTable(y, spCols, sportsRows, this.chrome("calculationObjects"));
@@ -2073,7 +2079,7 @@ class ReportPdfBuilder {
         { label: reportText(lang, "Height m", "高度 m"), w: 16, align: "right" },
         { label: reportText(lang, "Facing deg", "朝向 °"), w: 16, align: "right" },
         { label: "Ev", w: 18, align: "right" },
-        { label: "Assist", w: 22 },
+        { label: reportText(lang, "Assist", "輔助"), w: 22 },
         { label: "X / Y m", w: 24, align: "right" },
       ];
       obCols[1]!.w += obW - obCols.reduce((sum, c) => sum + c.w, 0);
