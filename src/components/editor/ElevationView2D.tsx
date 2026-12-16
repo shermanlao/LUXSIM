@@ -26,6 +26,10 @@ import {
   officialVerticalCalcSurfacesOf,
   officialFurnitureOnStorey,
   officialFurniturePlanCorners,
+  officialTiltedCalcSurfacesOf,
+  officialTiltedCalcSurfaceCentroid,
+  officialTiltedCalcSurfaceNormal,
+  officialTiltedCalcSurfaceZAt,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
 import type { PhotometricData } from "@luxsim/photometry";
@@ -376,6 +380,30 @@ export function ElevationView2D({
                 );
               }
               return out;
+            })}
+          {officialTiltedCalcSurfacesOf(scene)
+            .filter((ts) => ts.storeyId === storeyId && ts.polygon.length >= 3)
+            .map((ts) => {
+              const c = officialTiltedCalcSurfaceCentroid(ts.polygon);
+              const n = officialTiltedCalcSurfaceNormal(ts.tiltDeg, ts.headingDeg);
+              const pts = ts.polygon
+                .map((p) => {
+                  const z = elev + officialTiltedCalcSurfaceZAt(p.x, p.y, c.x, c.y, ts.heightM, n);
+                  const sc = toScreen(mode === "front" ? p.x : p.y, z);
+                  return sc.x + "," + sc.y;
+                })
+                .join(" ");
+              return (
+                <polygon
+                  key={"elev-tilted-" + ts.id}
+                  data-elevation-tilted=""
+                  points={pts}
+                  fill="rgba(70,140,180,0.12)"
+                  stroke="#468cb4"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 3"
+                />
+              );
             })}
           {officialFurnitureOnStorey(scene, storeyId ?? "").map((f) => {
             const corners = officialFurniturePlanCorners(f);
