@@ -1925,12 +1925,20 @@ export function BuildingEditor({
     patchScene((s) => applyOfficialStoreyMetrics(s, storeyId, patch));
   }
 
+  /** Room height changes the enclosure, so the room's results and its door-connected rooms' results go stale. */
+  function clearResultsForRoomSettingChange(roomId: string, includeDoorConnected: boolean) {
+    const ids = includeDoorConnected ? doorConnectedRoomIds([roomId], [scene]) : [roomId];
+    if (ids.length) setResults((r) => clearResultsForRooms(r, ids));
+  }
+
   function applyRoomHeightMm(raw: string) {
     if (readOnly) return;
     setRoomHeightMm(raw);
     const selectedId = activeRoom?.id ?? null;
     if (!selectedId) return;
+    const updatedRoomId = applyOfficialRoomHeightMm(scene, raw, selectedId).updatedRoomId;
     patchScene((s) => applyOfficialRoomHeightMm(s, raw, selectedId).scene);
+    if (updatedRoomId) clearResultsForRoomSettingChange(updatedRoomId, true);
   }
 
   function resolveNewRoomHeightM(): number {
@@ -10073,6 +10081,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       const v = Number(e.target.value);
                       if (!Number.isFinite(v)) return;
                       const rho = clampReflectance(v);
+                      const rhoChanged = activeRoom.reflectance[face] !== rho;
                       patchScene((s) => ({
                         ...s,
                         rooms: s.rooms.map((r) =>
@@ -10084,6 +10093,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                             : r
                         ),
                       }));
+                      if (rhoChanged) clearResultsForRoomSettingChange(activeRoom.id, true);
                     }}
                    />
                 </div>
@@ -10626,12 +10636,14 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   const next = Number(e.target.value);
                   if (!Number.isFinite(next)) return;
                   const heightM = clampWorkplaneHeightM(next, activeRoom.heightM);
+                  const workplaneChanged = activeRoom.workplaneHeightM !== heightM;
                   patchScene((s) => ({
                     ...s,
                     rooms: s.rooms.map((r) =>
                       r.id === activeRoom.id ? { ...r, workplaneHeightM: heightM } : r
                     ),
                   }));
+                  if (workplaneChanged) clearResultsForRoomSettingChange(activeRoom.id, false);
                 }}
                />
               <label className="label">{tx("Grid spacing (m) / 網格間距（米）")}</label>
@@ -10647,6 +10659,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   const v = Number(e.target.value);
                   if (!Number.isFinite(v)) return;
                   const spacing = clampGridSpacingM(v);
+                  const spacingChanged = activeRoom.calc.gridSpacing !== spacing;
                   patchScene((s) => ({
                     ...s,
                     rooms: s.rooms.map((r) =>
@@ -10655,6 +10668,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                         : r
                     ),
                   }));
+                  if (spacingChanged) clearResultsForRoomSettingChange(activeRoom.id, false);
                 }}
                />
                 </div>

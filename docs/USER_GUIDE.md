@@ -242,7 +242,7 @@ If the plan underlay is an image or PDF that has not been calibrated, drawing a 
 
 在左側 **Building** 樹選取樓層時，在該層房間填色範圍上拖曳也不會移動整層。點一下房間仍會選取該房間。這不是平移圖面：左鍵在空白處拖曳仍不會移動視野；按住滑鼠中鍵拖曳才會平移。
 
-在 **Construction** 分頁左側 **Building** 面板可設定 **Room height**（毫米，預設 2800）。未選房間時此欄仍可見，會用於下一間用 **Draw room**、**Create rectangle** 或 **Create rooms from DXF** 建立的房間。若已選房間，改此欄也會更新該房的天花板高度，其他房間不變。
+在 **Construction** 分頁左側 **Building** 面板可設定 **Room height**（毫米，預設 2800）。未選房間時此欄仍可見，會用於下一間用 **Draw room**、**Create rectangle** 或 **Create rooms from DXF** 建立的房間。若已選房間，改此欄也會更新該房的天花板高度，其他房間不變。 若該房高度確實改變，該房間及經門相連房間的已計算結果（房間、牆面、作業區、計算面、天花、日光與組合）會立即清除，需重新計算；數值無效或沒有改變高度時不清除。**Ctrl+Z** 會同時還原高度與先前結果。
 
 矩形房間：在工具列輸入 **Length** 和 **Width**（毫米，或加 `m` / `cm` 後綴）後建立，房間會放在樓層原點 `(0, 0)`。高度取自 **Room height**。建立後可用角點控制點調整形狀；不能整間拖移到圖則位置。
 
@@ -286,7 +286,7 @@ With a room selected, drag a corner handle to stretch that existing vertex in wo
 
 If the **Building** tree selection is a storey, dragging a room fill still does not translate that storey. A click on a room still selects that room. This is not plan panning: left-dragging an empty area still does not move the view. Hold the middle mouse button to pan.
 
-Set **Room height** in the **Building** panel on the **Construction** tab (millimetres, default 2800) before you create a room. The field stays visible when no room is selected and is used for the next room you draw or create with **Draw room**, **Create rectangle**, or **Create rooms from DXF**. If a room is selected, changing it also updates that room’s ceiling. Other rooms stay as they are.
+Set **Room height** in the **Building** panel on the **Construction** tab (millimetres, default 2800) before you create a room. The field stays visible when no room is selected and is used for the next room you draw or create with **Draw room**, **Create rectangle**, or **Create rooms from DXF**. If a room is selected, changing it also updates that room’s ceiling. Other rooms stay as they are. If the selected room’s height actually changes, the calculated results (room, walls, task areas, calculation surfaces, ceiling, daylight, and combined) of that room and of rooms connected to it through doors are cleared straight away and must be calculated again; an invalid value or an unchanged height does not clear them. **Ctrl+Z** restores both the height and the previous results.
 
 For a simple rectangle, enter **Length** and **Width** in millimetres (or with an `m` / `cm` suffix). The room is placed at the storey origin `(0, 0)`. Height comes from **Room height**. After creation, use a corner handle to adjust the shape; the room cannot be dragged as a whole to a plan location.
 
@@ -1149,15 +1149,15 @@ Display: below the constant illuminance control, the Energy section shows the ef
 - **Bounding min** — 只在第一個角點不是外接矩形的最小角時顯示
 - ρ 地板／天花／牆面
 
-工作面、網格間距與維護係數不在此分頁。若未選房間（或已選燈具），Construction 的右欄會收起。
+工作面、網格間距與維護係數不在此分頁。若未選房間（或已選燈具），Construction 的右欄會收起。 在 **Construction** 更改房間的 ρ 地板／天花／牆面後，若數值確實改變，該房間及經門相連房間的已計算結果會立即清除，需重新計算。
 
-在 **Calculation**，右側顯示計算屬性：房間名稱與面積（供對照）、**Workplane (m)** 與 **Show**、**Grid spacing**、維護係數／CIE 97、**Energy／能源評估**（年運行時數預設 2500 小時／年，在室係數 Fo、恆照度係數 Fc 與日光依存係數 Fd 預設 1.0；自動日光聯動調光預設關閉）、**Daylight／日光採光**（是否在 Calculate 時包含日光、天空類型、地面反射率 ρ），以及該專案照明標準的輔助檢查（預設 EN 12464-1:2021；僅為輔助，不是認證）。未選房間時仍會顯示 Isoline levels。選取燈具時，燈具屬性改在 **Light** 分頁右側顯示；選取燈具不會改動目前房間。
+在 **Calculation**，右側顯示計算屬性：房間名稱與面積（供對照）、**Workplane (m)** 與 **Show**、**Grid spacing**、維護係數／CIE 97、**Energy／能源評估**（年運行時數預設 2500 小時／年，在室係數 Fo、恆照度係數 Fc 與日光依存係數 Fd 預設 1.0；自動日光聯動調光預設關閉）、**Daylight／日光採光**（是否在 Calculate 時包含日光、天空類型、地面反射率 ρ），以及該專案照明標準的輔助檢查（預設 EN 12464-1:2021；僅為輔助，不是認證）。未選房間時仍會顯示 Isoline levels。選取燈具時，燈具屬性改在 **Light** 分頁右側顯示；選取燈具不會改動目前房間。 在 **Calculation** 更改 **Workplane (m)** 或 **Grid spacing** 後，若數值確實改變，該房間的已計算結果會立即清除，需重新計算。沒有改變的數值不清除結果；**Ctrl+Z** 會同時還原設定與先前結果。
 
 After you select a room, properties are split by workflow tab.
 
-On **Construction**, the right-hand rail shows modelling properties only when a room is selected and no fixture is selected: name, **Height (mm)**, **Area**, **Origin (first corner)**, **Bounding min** when the first corner is not the bounding-box minimum, and ρ floor / ceiling / walls. Workplane, grid spacing, and maintenance factor are not shown here. If no room is selected (or a fixture is selected), the Construction right rail hides.
+On **Construction**, the right-hand rail shows modelling properties only when a room is selected and no fixture is selected: name, **Height (mm)**, **Area**, **Origin (first corner)**, **Bounding min** when the first corner is not the bounding-box minimum, and ρ floor / ceiling / walls. Workplane, grid spacing, and maintenance factor are not shown here. If no room is selected (or a fixture is selected), the Construction right rail hides. On **Construction**, changing a room’s ρ floor / ceiling / walls clears the calculated results of that room and of rooms connected to it through doors straight away, if the value actually changes, and they must be calculated again.
 
-On **Calculation**, the right-hand rail shows calculation properties: room name and area for context, **Workplane (m)** with the **Show** checkbox, **Grid spacing**, maintenance factor / CIE 97, **Energy** (annual operating hours default 2500 h/a; Fo, Fc, and Fd default 1.0; automatic daylight-linked dimming default off), **Daylight** (whether Calculate includes daylight, the sky type, and ground reflectance ρ), and lighting-standard assist for that project (default EN 12464-1:2021; assist only — not certification). Isoline levels stay visible when no room is selected. When a fixture is selected, its properties appear on the **Light** tab. Selecting a fixture does not change the active room.
+On **Calculation**, the right-hand rail shows calculation properties: room name and area for context, **Workplane (m)** with the **Show** checkbox, **Grid spacing**, maintenance factor / CIE 97, **Energy** (annual operating hours default 2500 h/a; Fo, Fc, and Fd default 1.0; automatic daylight-linked dimming default off), **Daylight** (whether Calculate includes daylight, the sky type, and ground reflectance ρ), and lighting-standard assist for that project (default EN 12464-1:2021; assist only — not certification). Isoline levels stay visible when no room is selected. When a fixture is selected, its properties appear on the **Light** tab. Selecting a fixture does not change the active room. On **Calculation**, changing **Workplane (m)** or **Grid spacing** clears that room’s calculated results straight away, if the value actually changes, and they must be calculated again. An unchanged value does not clear results; **Ctrl+Z** restores both the setting and the previous results.
 
 ## 專案燈具庫 / Fixture library
 
