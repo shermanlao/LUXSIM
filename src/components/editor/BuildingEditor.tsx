@@ -37,6 +37,7 @@ import {
   officialWindowEdge,
   officialClampWindowOffsetM,
   officialDaylightOf,
+  officialNormalizeDaylightSettings,
   officialEnergyOf,
   officialEnergyWithAnnualOperatingHours,
   officialEnergyWithDaytimeOperatingHours,
@@ -2590,6 +2591,32 @@ export function BuildingEditor({
       }
       return next;
     });
+  }
+
+  /** Project daylight settings feed every room: drop all stored daylight and combined results. Electric byRoomId stays. */
+  function clearAllStoredDaylightAndCombinedResults() {
+    setResults((r) => {
+      if (!r.daylightByRoomId && !r.combinedByRoomId) return r;
+      const next: ResultsV2 = { ...r };
+      delete next.daylightByRoomId;
+      delete next.combinedByRoomId;
+      return next;
+    });
+  }
+
+  /** Patch project daylight settings; clear stored daylight/combined only when the normalized settings actually change. */
+  function applyOfficialDaylightPatch(patch: Partial<ReturnType<typeof officialDaylightOf>>) {
+    const before = officialDaylightOf(scene);
+    const after = officialNormalizeDaylightSettings({ ...before, ...patch });
+    const changed = JSON.stringify(before) !== JSON.stringify(after);
+    patchScene((s) => ({
+      ...s,
+      daylight: {
+        ...officialDaylightOf(s),
+        ...patch,
+      },
+    }));
+    if (changed) clearAllStoredDaylightAndCombinedResults();
   }
 
   /** Doors couple rooms for electric light and daylight IRC: clear every room result of the coupled rooms, before and after the change. */
@@ -12558,14 +12585,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                     checked={daylightSettings.include}
                     disabled={readOnly}
                     onChange={(e) => {
-                      const include = e.target.checked;
-                      patchScene((s) => ({
-                        ...s,
-                        daylight: {
-                          ...officialDaylightOf(s),
-                          include,
-                        },
-                      }));
+                      applyOfficialDaylightPatch({ include: e.target.checked });
                     }}
                     data-daylight-include=""
                   />
@@ -12585,13 +12605,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       v === "cie_clear" || v === "cie_intermediate" || v === "cie_overcast"
                         ? v
                         : "cie_overcast";
-                    patchScene((s) => ({
-                      ...s,
-                      daylight: {
-                        ...officialDaylightOf(s),
-                        skyType,
-                      },
-                    }));
+                    applyOfficialDaylightPatch({ skyType });
                   }}
                 >
                   <option value="cie_overcast">{tx("CIE overcast / CIE 陰天")}</option>
@@ -12613,10 +12627,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   onChange={(e) => {
                     const latitudeDeg = Number(e.target.value);
                     if (!Number.isFinite(latitudeDeg)) return;
-                    patchScene((s) => ({
-                      ...s,
-                      daylight: { ...officialDaylightOf(s), latitudeDeg },
-                    }));
+                    applyOfficialDaylightPatch({ latitudeDeg });
                   }}
                 />
                 <label className="label" htmlFor="officialDaylightLon">
@@ -12634,10 +12645,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   onChange={(e) => {
                     const longitudeDeg = Number(e.target.value);
                     if (!Number.isFinite(longitudeDeg)) return;
-                    patchScene((s) => ({
-                      ...s,
-                      daylight: { ...officialDaylightOf(s), longitudeDeg },
-                    }));
+                    applyOfficialDaylightPatch({ longitudeDeg });
                   }}
                 />
                 <label className="label" htmlFor="officialDaylightNorth">
@@ -12655,10 +12663,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   onChange={(e) => {
                     const northDegCwFromPosY = Number(e.target.value);
                     if (!Number.isFinite(northDegCwFromPosY)) return;
-                    patchScene((s) => ({
-                      ...s,
-                      daylight: { ...officialDaylightOf(s), northDegCwFromPosY },
-                    }));
+                    applyOfficialDaylightPatch({ northDegCwFromPosY });
                   }}
                 />
                 <label className="label" htmlFor="officialDaylightDate">
@@ -12673,10 +12678,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   onChange={(e) => {
                     const dateLocal = e.target.value;
                     if (!dateLocal) return;
-                    patchScene((s) => ({
-                      ...s,
-                      daylight: { ...officialDaylightOf(s), dateLocal },
-                    }));
+                    applyOfficialDaylightPatch({ dateLocal });
                   }}
                 />
                 <label className="label" htmlFor="officialDaylightTime">
@@ -12691,10 +12693,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   onChange={(e) => {
                     const timeLocal = e.target.value;
                     if (!timeLocal) return;
-                    patchScene((s) => ({
-                      ...s,
-                      daylight: { ...officialDaylightOf(s), timeLocal },
-                    }));
+                    applyOfficialDaylightPatch({ timeLocal });
                   }}
                 />
                 <label className="label" htmlFor="officialDaylightGroundRho">
@@ -12712,13 +12711,9 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   onChange={(e) => {
                     const groundReflectance = Number(e.target.value);
                     if (!Number.isFinite(groundReflectance)) return;
-                    patchScene((s) => ({
-                      ...s,
-                      daylight: {
-                        ...officialDaylightOf(s),
-                        groundReflectance: Math.min(1, Math.max(0, groundReflectance)),
-                      },
-                    }));
+                    applyOfficialDaylightPatch({
+                      groundReflectance: Math.min(1, Math.max(0, groundReflectance)),
+                    });
                   }}
                   data-daylight-ground-rho=""
                 />
