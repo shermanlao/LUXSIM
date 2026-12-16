@@ -9,22 +9,36 @@ export function FixtureLightConePreview({
   photo,
   fixtureZ,
   room,
+  aimTiltDeg = 0,
 }: {
   photo?: PhotometricData | null;
   fixtureZ: number;
   room?: Pick<RoomV2, "workplaneHeightM"> | null;
+  /** Aim tilt from nadir toward C0, degrees. 0 = straight down. */
+  aimTiltDeg?: number;
 }) {
   const { tx } = useLocalizedText();
   const geom = officialLightConeGeom({ photo, fixtureZ, room });
   return (
     <div className="fixture-light-cone-preview" data-fixture-light-cone="">
       <p className="label">{tx("Light cone / 光束錐")}</p>
-      <LightConeElevationSvg geom={geom} label={tx("Light cone / 光束錐")} />
+      <LightConeElevationSvg geom={geom} label={tx("Light cone / 光束錐")} aimTiltDeg={aimTiltDeg} />
     </div>
   );
 }
 
-function LightConeElevationSvg({ geom, label }: { geom: OfficialLightConeGeom; label: string }) {
+function LightConeElevationSvg({
+  geom,
+  label,
+  aimTiltDeg = 0,
+}: {
+  geom: OfficialLightConeGeom;
+  label: string;
+  aimTiltDeg?: number;
+}) {
+  // Elevation seen along C90: C0 points to the right. SVG y grows downward, so a
+  // negative rotation leans the downward axis to the right.
+  const tilt = Number.isFinite(aimTiltDeg) ? Math.min(90, Math.max(0, aimTiltDeg)) : 0;
   const width = 220;
   const height = 118;
   const padX = 16;
@@ -56,6 +70,7 @@ function LightConeElevationSvg({ geom, label }: { geom: OfficialLightConeGeom; l
       role="img"
       aria-label={label}
     >
+      <g transform={tilt !== 0 ? `rotate(${-tilt} ${cx} ${apexY})` : undefined}>
       {geom.elliptic && (
         <path
           d={`M ${cx} ${apexY} L ${right90} ${endY} L ${left90} ${endY} Z`}
@@ -80,6 +95,7 @@ function LightConeElevationSvg({ geom, label }: { geom: OfficialLightConeGeom; l
         strokeWidth={1.6}
         markerEnd="url(#fixture-cone-arrow)"
       />
+      </g>
       <line
         x1={cx - Math.max(r0, r90) - 8}
         y1={workY}

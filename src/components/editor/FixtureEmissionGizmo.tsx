@@ -9,10 +9,12 @@ type Props = {
   photo?: PhotometricData | null;
   fixtureZ: number;
   room?: { workplaneHeightM: number } | null;
+  /** Aim tilt from nadir toward C0 (local +X), degrees. 0 = straight down. */
+  aimTiltDeg?: number;
 };
 
 /** Selected-fixture emission arrow and beam cone. Pointer hits are disabled. */
-export function FixtureEmissionGizmo({ photo, fixtureZ, room }: Props) {
+export function FixtureEmissionGizmo({ photo, fixtureZ, room, aimTiltDeg = 0 }: Props) {
   const geom = officialLightConeGeom({ photo, fixtureZ, room });
   const [ax, ay, az] = geom.apexLocal;
   const length = geom.lengthM;
@@ -26,8 +28,12 @@ export function FixtureEmissionGizmo({ photo, fixtureZ, room }: Props) {
   const headR = 0.022;
   const coneCenterY = ay - length / 2;
 
+  const tilt = Number.isFinite(aimTiltDeg) ? Math.min(90, Math.max(0, aimTiltDeg)) : 0;
+  // Local −Y is nadir and local +X is C0; a negative rotation about local Z leans −Y toward +X.
+  const tiltRad = (-tilt * Math.PI) / 180;
+
   return (
-    <group raycast={noopRaycast}>
+    <group raycast={noopRaycast} rotation={[0, 0, tiltRad]}>
       <mesh
         position={[ax, coneCenterY, az]}
         scale={[1, 1, scaleZ]}

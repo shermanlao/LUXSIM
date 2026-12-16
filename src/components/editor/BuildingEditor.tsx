@@ -12964,6 +12964,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 photo={photoCache[selected.luminaireId]}
                 fixtureZ={selected.position.z}
                 room={scene.rooms.find((r) => r.id === selected.roomId) ?? null}
+                aimTiltDeg={officialFixtureAimTiltDeg(selected)}
               />
             </div>
           )}

@@ -1475,6 +1475,7 @@ export function BuildingScene3D({
                   photo={photometry?.[lum.luminaireId]}
                   fixtureZ={lum.position.z}
                   room={scene.rooms.find((r) => r.id === lum.roomId) ?? null}
+                  aimTiltDeg={lum.aimTiltDeg ?? 0}
                 />
               )}
             </group>
