@@ -17,6 +17,7 @@ import {
   official3dIsoluxOverlaysForRoads,
   official3dIsoluxOverlaysForSportsAreas,
   official3dIsoluxOverlaysForAntiPanicAreas,
+  official3dEscapeRouteValueLabels,
   type Official3dIsoluxLabel,
   type Official3dIsoluxOverlay,
 } from "@/lib/scene-3d-isolux";
@@ -136,7 +137,11 @@ export function Scene3dIsoluxOverlay({
     },
     [rooms, results, elevationM, scene.instances, showWorkplane, isolineSettings.mode, isolineSettings.levels, storeyId]
   );
-  if (overlays.length === 0) return null;
+  const escapeValueLabels = useMemo(
+    () => (showValueLabels ? official3dEscapeRouteValueLabels(results, storeyId, elevationM) : []),
+    [showValueLabels, results, storeyId, elevationM]
+  );
+  if (overlays.length === 0 && escapeValueLabels.length === 0) return null;
   return (
     <group>
       {overlays.map((overlay) => (
@@ -148,6 +153,13 @@ export function Scene3dIsoluxOverlay({
           )}
         </group>
       ))}
+      {escapeValueLabels.length > 0 && (
+        <IsoluxLabels
+          labels={escapeValueLabels}
+          fill="#f0d090"
+          heightM={ISOLUX_VALUE_LABEL_HEIGHT_M}
+        />
+      )}
     </group>
   );
 }

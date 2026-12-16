@@ -488,3 +488,27 @@ export function official3dIsoluxOverlaysForAntiPanicAreas(
   }
   return out;
 }
+
+/**
+ * 3D value labels for calculated escape-route centre-line samples on one storey.
+ * Floor height = storey elevation + official illuminance lift. No false-colour grid —
+ * escape routes are centre-line samples only (same as Top Value labels).
+ */
+export function official3dEscapeRouteValueLabels(
+  results: ResultsV2 | null | undefined,
+  storeyId: string | null | undefined,
+  elevationM = 0
+): Official3dIsoluxLabel[] {
+  if (!results || !storeyId) return [];
+  const heightM = elevationM + ISOLUX_WORKPLANE_LIFT_M;
+  const out: Official3dIsoluxLabel[] = [];
+  for (const er of results.escapeRoutesByStoreyId?.[storeyId] ?? []) {
+    for (const sm of er.samples ?? []) {
+      out.push({
+        text: String(Math.round(sm.lux)),
+        position: planToThree(sm.x, sm.y, heightM),
+      });
+    }
+  }
+  return out;
+}
