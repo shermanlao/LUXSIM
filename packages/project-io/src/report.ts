@@ -157,6 +157,8 @@ import { evaluateEn12464 } from "./en12464";
 import { lightingStandardFromUi } from "./lighting-standards";
 import { officialDaylightSensorControlAssist } from "./official-lighting-sensors";
 import { officialFurnitureOf } from "./official-furniture";
+import { officialFixtureAimTiltDeg } from "./official-aim-tilt";
+import { officialFixtureEmergencyMode } from "./emergency-fixtures";
 import {
   normalizeUgrViewHeadingDeg,
   officialUgrViewMode,
@@ -3347,14 +3349,16 @@ class ReportPdfBuilder {
     let y = this.pageHeader(this.chrome("luminaireSchedule"));
     const lang = this.reportLang();
     const cols: { key: string; label: string; w: number; align?: "left" | "right" }[] = [
-      { key: "n", label: "#", w: 10, align: "right" },
-      { key: "name", label: reportChrome(lang, "name"), w: 32 },
-      { key: "storey", label: reportChrome(lang, "storey"), w: 26 },
-      { key: "room", label: reportChrome(lang, "room"), w: 32 },
-      { key: "x", label: "X", w: 18, align: "right" },
-      { key: "y", label: "Y", w: 18, align: "right" },
-      { key: "z", label: "Z", w: 16, align: "right" },
-      { key: "rot", label: reportChrome(lang, "rot"), w: 18, align: "right" },
+      { key: "n", label: "#", w: 8, align: "right" },
+      { key: "name", label: reportChrome(lang, "name"), w: 28 },
+      { key: "storey", label: reportChrome(lang, "storey"), w: 18 },
+      { key: "room", label: reportChrome(lang, "room"), w: 22 },
+      { key: "x", label: "X", w: 14, align: "right" },
+      { key: "y", label: "Y", w: 14, align: "right" },
+      { key: "z", label: "Z", w: 14, align: "right" },
+      { key: "rot", label: reportChrome(lang, "rot"), w: 12, align: "right" },
+      { key: "aim", label: reportText(lang, "Aim tilt", "瞄準傾角"), w: 17, align: "right" },
+      { key: "emerg", label: reportText(lang, "Emergency use", "緊急用途"), w: 23 },
     ];
     const tableW = cols.reduce((s, c) => s + c.w, 0);
     const rowH = 6.4;
@@ -3385,6 +3389,12 @@ class ReportPdfBuilder {
         inst.position.y.toFixed(2),
         inst.position.z.toFixed(2),
         inst.rotationDeg.toFixed(0),
+        officialFixtureAimTiltDeg(inst).toFixed(0) + "°",
+        officialFixtureEmergencyMode(inst) === "emergency"
+          ? reportText(lang, "Emergency", "緊急")
+          : officialFixtureEmergencyMode(inst) === "both"
+            ? reportText(lang, "Both", "一般＋緊急")
+            : reportText(lang, "Normal", "一般"),
       ];
       this.font("normal", TYPE.table);
       const wrapped = values.map((value, i) => officialTableCellLines(this.doc, value, cols[i]!.w - 3));
