@@ -252,6 +252,8 @@ import {
   SPORTS_AREA_DEFAULT_TARGET_EM,
   calculateSceneStoreySportsAreas,
   officialFixtureEmergencyMode,
+  officialFixtureContributesToEmergency,
+  officialFixtureEmergencyFluxFactor,
   officialClampEmergencyFluxFactor,
   officialClampAimTiltDeg,
   officialFixtureAimTiltDeg,
@@ -3303,8 +3305,24 @@ export function BuildingEditor({
   }
 
 
+  /** Escape-route and anti-panic results use emergency-marked fixtures and their flux factor. */
+  function clearEmergencyResultsForStorey(storeyId: string | null | undefined) {
+    if (!storeyId) return;
+    setResults((r) => {
+      let next = clearEscapeRouteResultsForStoreys(r, [storeyId]);
+      next = clearAntiPanicAreaResultsForStoreys(next, [storeyId]);
+      return next;
+    });
+  }
+
   function setSelectedFixtureEmergencyMode(mode: "normal" | "emergency" | "both") {
     if (readOnly || !selectedId) return;
+    const current = latestRef.current.scene.instances.find((i) => i.instanceId === selectedId);
+    if (!current) return;
+    const beforeMode = officialFixtureEmergencyMode(current);
+    if (beforeMode === mode) return;
+    const beforeEmergency = officialFixtureContributesToEmergency(current);
+    const afterEmergency = mode === "emergency" || mode === "both";
     patchScene((s) => ({
       ...s,
       instances: s.instances.map((i) => {
@@ -3316,6 +3334,7 @@ export function BuildingEditor({
         return { ...i, emergencyMode: mode };
       }),
     }));
+    if (beforeEmergency !== afterEmergency) clearEmergencyResultsForStorey(current.storeyId);
   }
 
   function setSelectedFixtureEmergencyFluxFactor(raw: string) {
@@ -3323,6 +3342,10 @@ export function BuildingEditor({
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) return;
     const factor = officialClampEmergencyFluxFactor(parsed);
+    const current = latestRef.current.scene.instances.find((i) => i.instanceId === selectedId);
+    if (!current) return;
+    const beforeFactor = officialFixtureEmergencyFluxFactor(current);
+    if (Math.abs(beforeFactor - factor) < 1e-12) return;
     patchScene(
       (s) => ({
         ...s,
@@ -3337,6 +3360,9 @@ export function BuildingEditor({
       }),
       { coalesce: "emergency-flux" }
     );
+    if (officialFixtureContributesToEmergency(current)) {
+      clearEmergencyResultsForStorey(current.storeyId);
+    }
   }
 
 function drawCalcSurfacePolygon(points: Vec2[]) {
