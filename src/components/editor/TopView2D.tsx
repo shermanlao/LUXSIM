@@ -2129,6 +2129,69 @@ export function TopView2D({
         });
       }
     }
+
+    // Task-area false colour: same official scale as rooms / outdoor / roads / sports / anti-panic; height = room workplane.
+    for (const room of rooms) {
+      const taskResults = results.taskAreasByRoomId?.[room.id] ?? [];
+      for (const ta of taskResults) {
+        if (!ta.grid || !Array.isArray(ta.grid.lux) || !(ta.grid.nx > 0) || !(ta.grid.ny > 0)) continue;
+        const wp = Number.isFinite(ta.workplaneHeightM) ? ta.workplaneHeightM : ta.grid.z;
+        const fakeRoom = {
+          id: ta.id,
+          storeyId: room.storeyId,
+          name: ta.name,
+          polygon: ta.polygon.map((p) => ({ x: p.x, y: p.y })),
+          heightM: Math.max(3, (Number.isFinite(wp) ? wp : 0) + 1, 8),
+          workplaneHeightM: Number.isFinite(wp) ? wp : 0,
+          reflectance: { floor: 0, ceiling: 0, walls: 0 },
+          calc: {
+            gridSpacing: ta.grid.spacing,
+            interreflection: false,
+            bounces: 0,
+            computeUgr: false,
+            maintenanceFactor: 0.8,
+            en12464TemplateId: "",
+          },
+        };
+        const calc = {
+          grid: {
+            originX: ta.grid.originX,
+            originY: ta.grid.originY,
+            spacing: ta.grid.spacing,
+            nx: ta.grid.nx,
+            ny: ta.grid.ny,
+            z: ta.grid.z,
+            lux: ta.grid.lux,
+          },
+          summary: {
+            eave: ta.summary.eave,
+            emin: ta.summary.emin,
+            emax: ta.summary.emax,
+            uo: ta.summary.uo,
+            areaM2: ta.summary.areaM2,
+            totalWatts: 0,
+            lpd: null,
+            annualEnergyKwh: null,
+            leni: null,
+            ugr: null,
+          },
+        };
+        const model = buildIsoluxModel(fakeRoom as never, calc as never, {
+          mode: showFalseColor ? "falsecolor" : "isolines",
+          colorScale: falseColorScale,
+          includeContours: showIsolines,
+          includeValueLabels: showValueLabels,
+          targetLongSide: 800,
+        });
+        if (model) {
+          entries.push({
+            roomId: ta.id,
+            model,
+            clipPolygon: ta.polygon.map((p) => ({ x: p.x, y: p.y })),
+          });
+        }
+      }
+    }
     return officialPlanIsoluxPaintOrder(entries, scene.ui.activeRoomId);
     // Rebuild when any of the six applied scale numbers change, not only object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2146,6 +2209,7 @@ export function TopView2D({
     results?.roadsByStoreyId,
     results?.sportsAreasByStoreyId,
     results?.antiPanicAreasByStoreyId,
+    results?.taskAreasByRoomId,
   ]);
 
   const roomFillLayers = useMemo(() => {

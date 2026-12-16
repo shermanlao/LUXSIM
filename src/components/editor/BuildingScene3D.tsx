@@ -714,6 +714,70 @@ export function BuildingScene3D({
             );
           })}
 
+        {showIlluminanceField &&
+          (display3d === "falsecolor" || display3d === "greyscale") &&
+          results &&
+          rooms.flatMap((room) =>
+            (results.taskAreasByRoomId?.[room.id] ?? []).map((ta) => {
+              if (!ta.grid || !Array.isArray(ta.grid.lux) || !(ta.grid.nx > 0) || !(ta.grid.ny > 0)) {
+                return null;
+              }
+              const wp = Number.isFinite(ta.workplaneHeightM) ? ta.workplaneHeightM : ta.grid.z;
+              const fakeRoom = {
+                id: ta.id,
+                storeyId: room.storeyId,
+                name: ta.name,
+                polygon: ta.polygon.map((p) => ({ x: p.x, y: p.y })),
+                heightM: Math.max(3, (Number.isFinite(wp) ? wp : 0) + 1, 8),
+                workplaneHeightM: Number.isFinite(wp) ? wp : 0,
+                reflectance: { floor: 0, ceiling: 0, walls: 0 },
+                calc: {
+                  gridSpacing: ta.grid.spacing,
+                  interreflection: false,
+                  bounces: 0,
+                  computeUgr: false,
+                  maintenanceFactor: 0.8,
+                  en12464TemplateId: "",
+                },
+              } as unknown as Parameters<typeof FalseColorPlane>[0]["room"];
+              const calc = {
+                grid: {
+                  originX: ta.grid.originX,
+                  originY: ta.grid.originY,
+                  spacing: ta.grid.spacing,
+                  nx: ta.grid.nx,
+                  ny: ta.grid.ny,
+                  z: ta.grid.z,
+                  lux: ta.grid.lux,
+                },
+                summary: {
+                  eave: ta.summary.eave,
+                  emin: ta.summary.emin,
+                  emax: ta.summary.emax,
+                  uo: ta.summary.uo,
+                  areaM2: ta.summary.areaM2,
+                  totalWatts: 0,
+                  lpd: null,
+                  annualEnergyKwh: null,
+                  leni: null,
+                  ugr: null,
+                },
+              } as unknown as Parameters<typeof FalseColorPlane>[0]["results"];
+              return (
+                <group key={`fc-task-${ta.id}`}>
+                  <FalseColorPlane
+                    room={fakeRoom}
+                    results={calc}
+                    elevationM={elev}
+                    scale={falseColorScale}
+                    palette={display3d === "greyscale" ? "greyscale" : "falsecolor"}
+                    showWorkplane={showWorkplane}
+                  />
+                </group>
+              );
+            })
+          )}
+
         {tiltedSurfaces.length > 0 && (
           <TiltedCalcSurfaces3D
             surfaces={tiltedSurfaces}

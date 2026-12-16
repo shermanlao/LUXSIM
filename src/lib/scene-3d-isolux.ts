@@ -494,6 +494,38 @@ export function official3dIsoluxOverlaysForAntiPanicAreas(
  * Floor height = storey elevation + official illuminance lift. No false-colour grid —
  * escape routes are centre-line samples only (same as Top Value labels).
  */
+
+/**
+ * 3D isolines for calculated task-area grids on the given rooms.
+ * Same shared room isoline settings as outdoor / road / sports / anti-panic;
+ * height is elevation + workplane (grid z).
+ */
+export function official3dIsoluxOverlaysForTaskAreas(
+  results: ResultsV2 | null | undefined,
+  rooms: RoomV2[],
+  elevationM = 0,
+  opts?: { isolineSettings?: Pick<IsolineLevelSettings, "mode" | "levels"> | null }
+): Official3dIsoluxOverlay[] {
+  if (!results || !rooms.length) return [];
+  const out: Official3dIsoluxOverlay[] = [];
+  for (const room of rooms) {
+    for (const ta of results.taskAreasByRoomId?.[room.id] ?? []) {
+      const wp = Number.isFinite(ta.workplaneHeightM) ? ta.workplaneHeightM : ta.grid.z;
+      const overlay = official3dIsoluxOverlayFromPlanGrid("task-", {
+        id: ta.id,
+        storeyId: room.storeyId,
+        name: ta.name,
+        polygon: ta.polygon,
+        grid: ta.grid,
+        summary: ta.summary,
+        heightM: wp,
+      }, elevationM, opts);
+      if (overlay) out.push(overlay);
+    }
+  }
+  return out;
+}
+
 export function official3dEscapeRouteValueLabels(
   results: ResultsV2 | null | undefined,
   storeyId: string | null | undefined,
