@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
@@ -72,6 +72,64 @@ function ObtrusiveObserverMarker3D({
         <mesh position={[0, len + 0.09, 0]} raycast={() => null}>
           <coneGeometry args={[0.08, 0.18, 12]} />
           <meshStandardMaterial color="#d09070" roughness={0.7} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** Resolve plan facing for a user UGR observer (display only; does not change Calc). */
+function resolveUgrUserObserverFacingDeg(
+  observer: { x: number; y: number; headingDeg?: number },
+  room: Parameters<typeof officialUgrViewHeadingDeg>[0]
+): number {
+  if (observer.headingDeg != null && Number.isFinite(observer.headingDeg)) {
+    return observer.headingDeg;
+  }
+  const roomHeading = officialUgrViewHeadingDeg(room);
+  if (roomHeading != null) return roomHeading;
+  const c = polygonCentroid(room.polygon);
+  if (!c) return 0;
+  const dx = c.x - observer.x;
+  const dy = c.y - observer.y;
+  if (Math.hypot(dx, dy) < 1e-9) return 0;
+  let deg = (Math.atan2(dx, dy) * 180) / Math.PI;
+  if (deg < 0) deg += 360;
+  return deg;
+}
+
+/** 3D user-placed UGR observer at stored eye height; teal like Top, facing arrow like obtrusive markers. Display only. */
+function UgrUserObserverMarker3D({
+  x,
+  y,
+  z,
+  facingDeg,
+}: {
+  x: number;
+  y: number;
+  z: number;
+  facingDeg: number;
+}) {
+  const rad = ((Number.isFinite(facingDeg) ? facingDeg : 0) * Math.PI) / 180;
+  const dir = new THREE.Vector3(Math.sin(rad), 0, Math.cos(rad)).normalize();
+  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  const len = 0.75;
+  const color = "#1f6f8b";
+  const arrow = "#4690a8";
+  return (
+    <group position={planToThree(x, y, z)} userData={{ officialUgrUserObserver3d: true }}>
+      <mesh raycast={() => null}>
+        <sphereGeometry args={[0.13, 16, 12]} />
+        <meshStandardMaterial color={color} roughness={0.65} metalness={0.05} />
+      </mesh>
+      <group quaternion={quat}>
+        <mesh position={[0, len / 2, 0]} raycast={() => null}>
+          <cylinderGeometry args={[0.022, 0.022, len, 8]} />
+          <meshStandardMaterial color={arrow} roughness={0.7} />
+        </mesh>
+        <mesh position={[0, len + 0.08, 0]} raycast={() => null}>
+          <coneGeometry args={[0.07, 0.16, 12]} />
+          <meshStandardMaterial color={arrow} roughness={0.7} />
         </mesh>
       </group>
     </group>
@@ -413,6 +471,28 @@ export function BuildingScene3D({
     if (!room || room.storeyId !== storeyId) return false;
     return isolateId ? sensor.roomId === isolateId : true;
   });
+  const ugrUserObservers3d: {
+    id: string;
+    roomId: string;
+    x: number;
+    y: number;
+    heightM: number;
+    facingDeg: number;
+  }[] = [];
+  for (const room of scene.rooms) {
+    if (room.storeyId !== storeyId) continue;
+    if (isolateId && room.id !== isolateId) continue;
+    for (const observer of officialUgrUserObserversOf(room)) {
+      ugrUserObservers3d.push({
+        id: observer.id,
+        roomId: room.id,
+        x: observer.x,
+        y: observer.y,
+        heightM: Number.isFinite(observer.heightM) ? observer.heightM : UGR_EYE_HEIGHT_M,
+        facingDeg: resolveUgrUserObserverFacingDeg(observer, room),
+      });
+    }
+  }
   const furnitureItems = officialFurnitureOnStorey(scene, storeyId ?? "").filter((f) =>
     isolateId ? f.roomId === isolateId : true
   );
@@ -1088,6 +1168,15 @@ export function BuildingScene3D({
             z={elev + (Number.isFinite(sensor.heightM) ? sensor.heightM : 0)}
             kind={sensor.kind}
             coverageRadiusM={sensor.coverageRadiusM ?? 3}
+          />
+        ))}
+        {ugrUserObservers3d.map((obs) => (
+          <UgrUserObserverMarker3D
+            key={"ugr-user-3d-" + obs.id}
+            x={obs.x}
+            y={obs.y}
+            z={elev + obs.heightM}
+            facingDeg={obs.facingDeg}
           />
         ))}
         {obtrusiveObservers3d.map((obs) => (
