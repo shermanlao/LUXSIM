@@ -5110,6 +5110,47 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     });
   }
 
+  function sameStoredPolygon(a: { x: number; y: number }[] | undefined, b: { x: number; y: number }[] | undefined) {
+    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  }
+
+  function previewRoomPolygonEdit(roomId: string, polygon: { x: number; y: number }[]) {
+    const prev = scene.rooms.find((room) => room.id === roomId)?.polygon;
+    const next = officialSetRoomPolygon(scene, roomId, polygon);
+    return officialRebindOpeningsOnHost(next, { hostKind: "room", hostId: roomId }, prev, polygon);
+  }
+
+  /**
+   * Room reshape or room / storey move: clear the edited rooms and their door-connected rooms,
+   * plus the storey emergency results (routes and areas stay in world coordinates).
+   * fixturesMoved: the room's fixtures moved too, which also changes outdoor, road, sports, and obtrusive results.
+   */
+  function clearResultsForRoomGeometryChange(
+    roomIds: string[],
+    storeyIds: string[],
+    after: ProjectSceneV2,
+    fixturesMoved: boolean
+  ) {
+    if (readOnly) return;
+    const ids = doorConnectedRoomIds(roomIds, [scene, after]);
+    const storeys = [...new Set(storeyIds)];
+    if (!ids.length && !storeys.length) return;
+    setResults((r) => {
+      let next = ids.length ? clearResultsForRooms(r, ids) : r;
+      if (storeys.length) {
+        next = clearEscapeRouteResultsForStoreys(next, storeys);
+        next = clearAntiPanicAreaResultsForStoreys(next, storeys);
+        if (fixturesMoved) {
+          next = clearOutdoorResultsForStoreys(next, storeys);
+          next = clearRoadResultsForStoreys(next, storeys);
+          next = clearSportsResultsForStoreys(next, storeys);
+          next = clearObtrusiveObserverResultsForStoreys(next, storeys);
+        }
+      }
+      return next;
+    });
+  }
+
   function moveRoom(roomId: string, dx: number, dy: number) {
     if (readOnly) return;
     if (dx === 0 && dy === 0) return;
@@ -5121,7 +5162,13 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       };
       window.addEventListener("mouseup", end);
     }
+    const movedRoom = scene.rooms.find((room) => room.id === roomId) ?? null;
+    const afterMove = officialTranslateRoom(scene, roomId, dx, dy);
     patchScene((s) => officialTranslateRoom(s, roomId, dx, dy));
+    if (movedRoom && afterMove !== scene) {
+      const hasFixtures = scene.instances.some((i) => i.roomId === roomId);
+      clearResultsForRoomGeometryChange([roomId], [movedRoom.storeyId], afterMove, hasFixtures);
+    }
   }
 
   function setRoomPolygon(
@@ -5129,6 +5176,21 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     polygon: { x: number; y: number }[],
     opts?: { discrete?: boolean }
   ) {
+    const polygonRoom = scene.rooms.find((room) => room.id === roomId) ?? null;
+    const afterPolygon = previewRoomPolygonEdit(roomId, polygon);
+    const polygonChanged =
+      !!polygonRoom &&
+      (!sameStoredPolygon(
+        polygonRoom.polygon,
+        afterPolygon.rooms.find((room) => room.id === roomId)?.polygon
+      ) ||
+        JSON.stringify([scene.windows ?? [], scene.doors ?? [], scene.skylights ?? []]) !==
+          JSON.stringify([afterPolygon.windows ?? [], afterPolygon.doors ?? [], afterPolygon.skylights ?? []]));
+    const clearPolygon = () => {
+      if (polygonRoom && polygonChanged) {
+        clearResultsForRoomGeometryChange([roomId], [polygonRoom.storeyId], afterPolygon, false);
+      }
+    };
     if (opts?.discrete) {
       endCoalesce();
       patchScene((s) => {
@@ -5136,6 +5198,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
         const next = officialSetRoomPolygon(s, roomId, polygon);
         return officialRebindOpeningsOnHost(next, { hostKind: "room", hostId: roomId }, prev, polygon);
       });
+      clearPolygon();
       return;
     }
     if (coalesceRef.current !== "drag") {
@@ -5151,6 +5214,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       const next = officialSetRoomPolygon(s, roomId, polygon);
       return officialRebindOpeningsOnHost(next, { hostKind: "room", hostId: roomId }, prev, polygon);
     });
+    clearPolygon();
   }
 
   function moveStorey(storeyId: string, dx: number, dy: number) {
@@ -5164,7 +5228,13 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       };
       window.addEventListener("mouseup", end);
     }
+    const storeyRoomIds = scene.rooms.filter((room) => room.storeyId === storeyId).map((room) => room.id);
+    const afterStorey = officialTranslateStorey(scene, storeyId, dx, dy);
     patchScene((s) => officialTranslateStorey(s, storeyId, dx, dy));
+    if (storeyRoomIds.length && afterStorey !== scene) {
+      const hasFixtures = scene.instances.some((i) => i.roomId != null && storeyRoomIds.includes(i.roomId));
+      clearResultsForRoomGeometryChange(storeyRoomIds, [storeyId], afterStorey, hasFixtures);
+    }
   }
 
   function moveInstance(instanceId: string, x: number, y: number, z?: number) {
