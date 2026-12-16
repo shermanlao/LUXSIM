@@ -2791,6 +2791,56 @@ export function BuildingEditor({
     );
   }
 
+  /** Remove one deleted calculation object's stored results, leaving other objects' results in place. */
+  function dropDeletedObjectResults<T>(
+    map: Record<string, T[]> | undefined,
+    ownerId: string,
+    matches: (item: T) => boolean
+  ): Record<string, T[]> | undefined {
+    const list = map?.[ownerId];
+    if (!map || !list || !list.some(matches)) return map;
+    const kept = list.filter((item) => !matches(item));
+    const next = { ...map };
+    if (kept.length) next[ownerId] = kept;
+    else delete next[ownerId];
+    return next;
+  }
+
+  function clearResultsForDeletedObject(
+    kind:
+      | "taskArea"
+      | "outdoorArea"
+      | "road"
+      | "escapeRoute"
+      | "antiPanicArea"
+      | "obtrusiveObserver"
+      | "sportsArea"
+      | "calcSurface"
+      | "verticalCalcSurface"
+      | "tiltedCalcSurface",
+    objectId: string,
+    ownerId: string
+  ) {
+    setResults((r) => {
+      const next: ResultsV2 = { ...r };
+      const put = <K extends keyof ResultsV2>(key: K, value: ResultsV2[K] | undefined) => {
+        if (value && Object.keys(value as object).length) next[key] = value as ResultsV2[K];
+        else delete next[key];
+      };
+      if (kind === "taskArea") put("taskAreasByRoomId", dropDeletedObjectResults(r.taskAreasByRoomId, ownerId, (t) => t.taskAreaId === objectId || t.id === objectId));
+      else if (kind === "outdoorArea") put("outdoorAreasByStoreyId", dropDeletedObjectResults(r.outdoorAreasByStoreyId, ownerId, (t) => t.outdoorAreaId === objectId || t.id === objectId));
+      else if (kind === "road") put("roadsByStoreyId", dropDeletedObjectResults(r.roadsByStoreyId, ownerId, (t) => t.roadId === objectId || t.id === objectId));
+      else if (kind === "escapeRoute") put("escapeRoutesByStoreyId", dropDeletedObjectResults(r.escapeRoutesByStoreyId, ownerId, (t) => t.escapeRouteId === objectId || t.id === objectId));
+      else if (kind === "antiPanicArea") put("antiPanicAreasByStoreyId", dropDeletedObjectResults(r.antiPanicAreasByStoreyId, ownerId, (t) => t.antiPanicAreaId === objectId || t.id === objectId));
+      else if (kind === "obtrusiveObserver") put("obtrusiveObserversByStoreyId", dropDeletedObjectResults(r.obtrusiveObserversByStoreyId, ownerId, (t) => t.observerId === objectId || t.id === objectId));
+      else if (kind === "sportsArea") put("sportsAreasByStoreyId", dropDeletedObjectResults(r.sportsAreasByStoreyId, ownerId, (t) => t.sportsAreaId === objectId || t.id === objectId));
+      else if (kind === "calcSurface") put("calcSurfacesByRoomId", dropDeletedObjectResults(r.calcSurfacesByRoomId, ownerId, (t) => t.calcSurfaceId === objectId || t.id === objectId));
+      else if (kind === "verticalCalcSurface") put("verticalCalcSurfacesByRoomId", dropDeletedObjectResults(r.verticalCalcSurfacesByRoomId, ownerId, (t) => t.verticalCalcSurfaceId === objectId || t.id === objectId));
+      else if (kind === "tiltedCalcSurface") put("tiltedCalcSurfacesByRoomId", dropDeletedObjectResults(r.tiltedCalcSurfacesByRoomId, ownerId, (t) => t.tiltedCalcSurfaceId === objectId || t.id === objectId));
+      return next;
+    });
+  }
+
   function deleteTaskAreaById(taskAreaId: string) {
     if (readOnly) return;
     const preview = officialDeleteTaskArea(scene, taskAreaId);
@@ -2801,6 +2851,8 @@ export function BuildingEditor({
       return result.ok ? result.scene : s;
     });
     if (selectedTaskAreaId === taskAreaId) setSelectedTaskAreaId(null);
+    const deletedTaskArea = officialTaskAreasOf(scene).find((t) => t.id === taskAreaId);
+    if (deletedTaskArea) clearResultsForDeletedObject("taskArea", taskAreaId, deletedTaskArea.roomId);
   }
 
   
@@ -2874,6 +2926,8 @@ export function BuildingEditor({
       return result.ok ? result.scene : s;
     });
     if (selectedOutdoorAreaId === outdoorAreaId) setSelectedOutdoorAreaId(null);
+    const deletedOutdoorArea = officialOutdoorAreasOf(scene).find((a) => a.id === outdoorAreaId);
+    if (deletedOutdoorArea) clearResultsForDeletedObject("outdoorArea", outdoorAreaId, deletedOutdoorArea.storeyId);
   }
 
   function drawRoadCentreLine(start: Vec2, end: Vec2) {
@@ -2993,6 +3047,8 @@ export function BuildingEditor({
       return result.ok ? result.scene : s;
     });
     if (selectedRoadId === roadId) setSelectedRoadId(null);
+    const deletedRoad = officialRoadsOf(scene).find((a) => a.id === roadId);
+    if (deletedRoad) clearResultsForDeletedObject("road", roadId, deletedRoad.storeyId);
   }
 
 
@@ -3067,6 +3123,8 @@ export function BuildingEditor({
       return result.ok ? result.scene : s;
     });
     if (selectedEscapeRouteId === routeId) setSelectedEscapeRouteId(null);
+    const deletedRoute = officialEscapeRoutesOf(scene).find((a) => a.id === routeId);
+    if (deletedRoute) clearResultsForDeletedObject("escapeRoute", routeId, deletedRoute.storeyId);
   }
 
   function emergencyPlacementLuminaire(): { id: string; name: string } | null {
@@ -3240,6 +3298,8 @@ export function BuildingEditor({
     if (!preview.deleted) return;
     patchScene((s) => officialDeleteAntiPanicArea(s, areaId).scene);
     if (selectedAntiPanicAreaId === areaId) setSelectedAntiPanicAreaId(null);
+    const deletedAntiPanic = officialAntiPanicAreasOf(scene).find((a) => a.id === areaId);
+    if (deletedAntiPanic) clearResultsForDeletedObject("antiPanicArea", areaId, deletedAntiPanic.storeyId);
   }
 
 
@@ -3371,6 +3431,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (!preview.deleted) return;
     patchScene((s) => officialDeleteObtrusiveObserver(s, observerId).scene);
     if (selectedObtrusiveObserverId === observerId) setSelectedObtrusiveObserverId(null);
+    const deletedObserver = officialObtrusiveObserversOf(scene).find((a) => a.id === observerId);
+    if (deletedObserver) clearResultsForDeletedObject("obtrusiveObserver", observerId, deletedObserver.storeyId);
   }
 
   function updateSelectedObtrusiveObserver(
@@ -3547,6 +3609,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (!preview.deleted) return;
     patchScene((s) => officialDeleteSportsArea(s, areaId).scene);
     if (selectedSportsAreaId === areaId) setSelectedSportsAreaId(null);
+    const deletedSports = officialSportsAreasOf(scene).find((a) => a.id === areaId);
+    if (deletedSports) clearResultsForDeletedObject("sportsArea", areaId, deletedSports.storeyId);
   }
 
   function renameSelectedSportsArea(name: string) {
@@ -3610,6 +3674,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       return result.ok ? result.scene : s;
     });
     if (selectedCalcSurfaceId === surfaceId) setSelectedCalcSurfaceId(null);
+    const deletedCalcSurface = officialCalcSurfacesOf(scene).find((a) => a.id === surfaceId);
+    if (deletedCalcSurface) clearResultsForDeletedObject("calcSurface", surfaceId, deletedCalcSurface.roomId);
   }
 
 
@@ -3714,6 +3780,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       return result.ok ? result.scene : s;
     });
     if (selectedVerticalCalcSurfaceId === surfaceId) setSelectedVerticalCalcSurfaceId(null);
+    const deletedVertical = officialVerticalCalcSurfacesOf(scene).find((a) => a.id === surfaceId);
+    if (deletedVertical) clearResultsForDeletedObject("verticalCalcSurface", surfaceId, deletedVertical.roomId);
   }
 
   function drawTiltedCalcSurfacePolygon(points: Vec2[]) {
@@ -3895,6 +3963,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       return result.ok ? result.scene : s;
     });
     if (selectedTiltedCalcSurfaceId === surfaceId) setSelectedTiltedCalcSurfaceId(null);
+    const deletedTilted = officialTiltedCalcSurfacesOf(scene).find((a) => a.id === surfaceId);
+    if (deletedTilted) clearResultsForDeletedObject("tiltedCalcSurface", surfaceId, deletedTilted.roomId);
   }
 
 
