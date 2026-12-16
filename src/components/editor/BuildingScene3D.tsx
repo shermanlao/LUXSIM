@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialObtrusiveObserversOf, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
@@ -40,6 +40,43 @@ import {
 } from "@/lib/scene-3d-model";
 import { planToThree } from "@/lib/scene-3d-isolux";
 import { next3dFixtureSelection } from "@/lib/scene-3d-selection";
+
+/** 3D obtrusive-observer marker + facing arrow at the observer height (0 deg = plan +Y, like Top). */
+function ObtrusiveObserverMarker3D({
+  x,
+  y,
+  z,
+  facingDeg,
+}: {
+  x: number;
+  y: number;
+  z: number;
+  facingDeg: number;
+}) {
+  const rad = ((Number.isFinite(facingDeg) ? facingDeg : 0) * Math.PI) / 180;
+  // planToThree maps plan (x, y) to three (x, z=height, y); plan +Y is three +Z.
+  const dir = new THREE.Vector3(Math.sin(rad), 0, Math.cos(rad)).normalize();
+  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  const len = 0.9;
+  return (
+    <group position={planToThree(x, y, z)} userData={{ officialObtrusiveObserver3d: true }}>
+      <mesh raycast={() => null}>
+        <sphereGeometry args={[0.14, 16, 12]} />
+        <meshStandardMaterial color="#b45a3c" roughness={0.7} metalness={0.05} />
+      </mesh>
+      <group quaternion={quat}>
+        <mesh position={[0, len / 2, 0]} raycast={() => null}>
+          <cylinderGeometry args={[0.025, 0.025, len, 8]} />
+          <meshStandardMaterial color="#d09070" roughness={0.7} />
+        </mesh>
+        <mesh position={[0, len + 0.09, 0]} raycast={() => null}>
+          <coneGeometry args={[0.08, 0.18, 12]} />
+          <meshStandardMaterial color="#d09070" roughness={0.7} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
 
 function MirroredFrontFace() {
   const gl = useThree((s) => s.gl);
@@ -333,6 +370,7 @@ export function BuildingScene3D({
     if (i.storeyId !== storeyId) return false;
     return isolateId ? i.roomId === isolateId : true;
   });
+  const obtrusiveObservers3d = officialObtrusiveObserversOf(scene).filter((o) => o.storeyId === storeyId);
   const furnitureItems = officialFurnitureOnStorey(scene, storeyId ?? "").filter((f) =>
     isolateId ? f.roomId === isolateId : true
   );
@@ -1000,6 +1038,15 @@ export function BuildingScene3D({
             </group>
           );
         })}
+        {obtrusiveObservers3d.map((obs) => (
+          <ObtrusiveObserverMarker3D
+            key={"obtrusive-3d-" + obs.id}
+            x={obs.position.x}
+            y={obs.position.y}
+            z={elev + (Number.isFinite(obs.heightM) ? obs.heightM : 0)}
+            facingDeg={obs.facingDeg}
+          />
+        ))}
         {furnitureItems.map((item) => {
           const selected = item.id === selectedFurnitureId;
           const color = selected ? "#e8c27a" : "#b08968";
