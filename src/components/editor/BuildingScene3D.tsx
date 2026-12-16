@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
@@ -75,6 +75,26 @@ function ObtrusiveObserverMarker3D({
         </mesh>
       </group>
     </group>
+  );
+}
+
+type EscapeRouteLine3D = { key: string; kind: "outline" | "centre"; points: [number, number, number][] };
+
+/** Escape-route width outline and centre line at floor level (same small lift as the 3D lux labels). Display only. */
+function EscapeRouteOutline3D({ line }: { line: EscapeRouteLine3D }) {
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    const v = line.points.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+    const pairs: THREE.Vector3[] = [];
+    for (let i = 0; i + 1 < v.length; i += 1) pairs.push(v[i]!, v[i + 1]!);
+    g.setFromPoints(pairs);
+    return g;
+  }, [line.points]);
+  useLayoutEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <lineSegments geometry={geo} raycast={() => null} userData={{ officialEscapeRoute3d: line.kind }}>
+      <lineBasicMaterial color={line.kind === "outline" ? "#b07830" : "#c09040"} depthTest />
+    </lineSegments>
   );
 }
 
@@ -633,6 +653,30 @@ export function BuildingScene3D({
   });
   const elev = storey?.elevationM ?? 0;
   const outlineRing = isolateId ? null : officialStoreyOutlineRing(storey);
+  const escapeRouteLines3d: EscapeRouteLine3D[] = [];
+  {
+    const zEsc = elev + 0.02;
+    for (const route of officialEscapeRoutesOf(scene)) {
+      if (route.storeyId !== storeyId) continue;
+      if (isolateId && route.roomId !== isolateId) continue;
+      const poly = officialEscapeRouteOutlinePolygon(route);
+      if (poly.length >= 3) {
+        const ring = [...poly, poly[0]!];
+        escapeRouteLines3d.push({
+          key: "escape3d-outline-" + route.id,
+          kind: "outline",
+          points: ring.map((p) => planToThree(p.x, p.y, zEsc)),
+        });
+      }
+      if (route.centreLine.length >= 2) {
+        escapeRouteLines3d.push({
+          key: "escape3d-centre-" + route.id,
+          kind: "centre",
+          points: route.centreLine.map((p) => planToThree(p.x, p.y, zEsc)),
+        });
+      }
+    }
+  }
   const openingOutlines3d: OpeningOutline[] = [];
   for (const room of rooms) {
     const roomH = Number.isFinite(room.heightM) ? room.heightM : 3;
@@ -1318,6 +1362,9 @@ export function BuildingScene3D({
             </group>
           );
         })}
+        {escapeRouteLines3d.map((l) => (
+          <EscapeRouteOutline3D key={l.key} line={l} />
+        ))}
         {openingOutlines3d.map((o) => (
           <OpeningOutline3D key={o.key} outline={o} />
         ))}
