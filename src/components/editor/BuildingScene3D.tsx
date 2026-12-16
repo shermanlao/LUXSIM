@@ -879,6 +879,69 @@ export function BuildingScene3D({
             );
           })()}
 
+        {showIlluminanceField &&
+          (display3d === "falsecolor" || display3d === "greyscale") &&
+          results &&
+          rooms.map((room) => {
+            const ceiling = results.ceilingsByRoomId?.[room.id];
+            if (!ceiling?.grid || !Array.isArray(ceiling.grid.lux) || !(ceiling.grid.nx > 0) || !(ceiling.grid.ny > 0)) {
+              return null;
+            }
+            const hp = Number.isFinite(ceiling.heightM) ? ceiling.heightM : ceiling.grid.z;
+            const fakeRoom = {
+              id: ceiling.id,
+              storeyId: room.storeyId,
+              name: ceiling.name,
+              polygon: room.polygon.map((p) => ({ x: p.x, y: p.y })),
+              heightM: Math.max(room.heightM, (Number.isFinite(hp) ? hp : 0) + 0.1, 8),
+              workplaneHeightM: Number.isFinite(hp) ? hp : 0,
+              reflectance: { floor: 0, ceiling: 0, walls: 0 },
+              calc: {
+                gridSpacing: ceiling.grid.spacing,
+                interreflection: false,
+                bounces: 0,
+                computeUgr: false,
+                maintenanceFactor: 0.8,
+                en12464TemplateId: "",
+              },
+            } as unknown as Parameters<typeof FalseColorPlane>[0]["room"];
+            const calc = {
+              grid: {
+                originX: ceiling.grid.originX,
+                originY: ceiling.grid.originY,
+                spacing: ceiling.grid.spacing,
+                nx: ceiling.grid.nx,
+                ny: ceiling.grid.ny,
+                z: ceiling.grid.z,
+                lux: ceiling.grid.lux,
+              },
+              summary: {
+                eave: ceiling.summary.eave,
+                emin: ceiling.summary.emin,
+                emax: ceiling.summary.emax,
+                uo: ceiling.summary.uo,
+                areaM2: ceiling.summary.areaM2,
+                totalWatts: 0,
+                lpd: null,
+                annualEnergyKwh: null,
+                leni: null,
+                ugr: null,
+              },
+            } as unknown as Parameters<typeof FalseColorPlane>[0]["results"];
+            return (
+              <group key={`fc-ceiling-${ceiling.id}`}>
+                <FalseColorPlane
+                  room={fakeRoom}
+                  results={calc}
+                  elevationM={elev}
+                  scale={falseColorScale}
+                  palette={display3d === "greyscale" ? "greyscale" : "falsecolor"}
+                  showWorkplane={true}
+                />
+              </group>
+            );
+          })}
+
         {tiltedSurfaces.length > 0 && (
           <TiltedCalcSurfaces3D
             surfaces={tiltedSurfaces}

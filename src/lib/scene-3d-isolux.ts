@@ -505,6 +505,36 @@ export function official3dIsoluxOverlaysForAntiPanicAreas(
  * 3D isolines for calculated horizontal calculation-surface grids on the given rooms.
  * Same shared room isoline settings; height is elevation + surface heightM (grid z).
  */
+/**
+ * 3D isolines for calculated automatic ceiling grids on the given rooms.
+ * Height is elevation + ceiling heightM. Not painted on Top (would cover the workplane).
+ */
+export function official3dIsoluxOverlaysForCeilings(
+  results: ResultsV2 | null | undefined,
+  rooms: RoomV2[],
+  elevationM = 0,
+  opts?: { isolineSettings?: Pick<IsolineLevelSettings, "mode" | "levels"> | null }
+): Official3dIsoluxOverlay[] {
+  if (!results || !rooms.length) return [];
+  const out: Official3dIsoluxOverlay[] = [];
+  for (const room of rooms) {
+    const ceiling = results.ceilingsByRoomId?.[room.id];
+    if (!ceiling) continue;
+    const hp = Number.isFinite(ceiling.heightM) ? ceiling.heightM : ceiling.grid.z;
+    const overlay = official3dIsoluxOverlayFromPlanGrid("ceiling-", {
+      id: ceiling.id,
+      storeyId: room.storeyId,
+      name: ceiling.name,
+      polygon: room.polygon,
+      grid: ceiling.grid,
+      summary: ceiling.summary,
+      heightM: hp,
+    }, elevationM, opts);
+    if (overlay) out.push(overlay);
+  }
+  return out;
+}
+
 export function official3dIsoluxOverlaysForCalcSurfaces(
   results: ResultsV2 | null | undefined,
   rooms: RoomV2[],
