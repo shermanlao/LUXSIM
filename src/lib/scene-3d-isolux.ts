@@ -8,17 +8,21 @@ import type {
   RoomV2,
 } from "@luxsim/project-io";
 import {
+  buildIsoluxModel,
   isoluxPxToWorld,
+  locateOnPolyline,
   officialDisplayIlluminanceResults,
   officialIsoluxModelForRoom,
   officialTiltedCalcSurfaceCentroid,
   officialTiltedCalcSurfaceNormal,
   officialTiltedCalcSurfaceZAt,
+  resolveIsolineLevels,
 } from "@luxsim/project-io";
 import {
   OFFICIAL_ILLUMINANCE_DISPLAY_LIFT_M,
   officialIlluminanceFieldHeightM,
 } from "./workplane-display";
+import { WALL_FALSE_COLOR_INSET_M } from "./scene-3d-model";
 
 /**
  * Official plan→Three convention used by BuildingScene3D:
@@ -675,6 +679,129 @@ export function official3dIsoluxOverlaysForTiltedCalcSurfaces(
         ISOLUX_WORKPLANE_LIFT_M;
       out.push({
         roomId: "tilted-" + ts.id,
+        heightM: refZ,
+        model,
+        contours: model.contours.map((contour) => ({
+          level: contour.level,
+          polylines: contour.polylines.filter((line) => line.length >= 2).map(mapLine),
+        })),
+        contourLabels: model.contourLabels.map((label) => ({
+          text: label.text,
+          position: mapPoint(label),
+        })),
+        valueLabels: model.valueLabels.map((label) => ({
+          text: label.text,
+          position: mapPoint(label),
+        })),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * 3D isolines / value labels for calculated vertical calculation surfaces.
+ * Contours are built in the unrolled (u, v) wall grid; each point is mapped
+ * onto the vertical plane with locateOnPolyline (same inset as wall false colour).
+ * Shared isoline settings. Top stays plan polyline geometry only.
+ */
+export function official3dIsoluxOverlaysForVerticalCalcSurfaces(
+  results: ResultsV2 | null | undefined,
+  rooms: RoomV2[],
+  elevationM = 0,
+  opts?: { isolineSettings?: Pick<IsolineLevelSettings, "mode" | "levels"> | null }
+): Official3dIsoluxOverlay[] {
+  if (!results || !rooms.length) return [];
+  const out: Official3dIsoluxOverlay[] = [];
+  for (const room of rooms) {
+    for (const vs of results.verticalCalcSurfacesByRoomId?.[room.id] ?? []) {
+      const g = vs.grid;
+      if (!g || !Array.isArray(g.lux) || !(g.nu > 0) || !(g.nv > 0)) continue;
+      if (!vs.polyline || vs.polyline.length < 2 || !vs.normals?.length) continue;
+      const bottom = Number.isFinite(vs.bottomM) ? vs.bottomM : 0;
+      const top = Number.isFinite(vs.topM) ? vs.topM : bottom;
+      const bandH = Math.max(0.05, top - bottom);
+      const widthM = Math.max(
+        Number.isFinite(vs.widthM) ? vs.widthM : 0,
+        g.originU + Math.max(0, g.nu - 1) * Math.max(g.spacing, 1e-6),
+        0.05
+      );
+      const fakeRoom = {
+        id: vs.id,
+        storeyId: room.storeyId,
+        name: vs.name,
+        polygon: [
+          { x: 0, y: 0 },
+          { x: widthM, y: 0 },
+          { x: widthM, y: bandH },
+          { x: 0, y: bandH },
+        ],
+        heightM: Math.max(bandH, 1),
+        workplaneHeightM: 0,
+        reflectance: { floor: 0, ceiling: 0, walls: 0 },
+        calc: {
+          gridSpacing: g.spacing,
+          interreflection: false,
+          bounces: 0,
+          computeUgr: false,
+          maintenanceFactor: 0.8,
+          en12464TemplateId: "",
+        },
+      } as unknown as RoomV2;
+      const calc = {
+        grid: {
+          originX: g.originU,
+          originY: g.originV,
+          spacing: g.spacing,
+          nx: g.nu,
+          ny: g.nv,
+          z: 0,
+          lux: g.lux,
+        },
+        summary: {
+          eave: vs.summary.eave,
+          emin: vs.summary.emin,
+          emax: vs.summary.emax,
+          uo: vs.summary.uo,
+          areaM2: vs.summary.areaM2,
+          totalWatts: 0,
+          lpd: null,
+          annualEnergyKwh: null,
+          leni: null,
+          ugr: null,
+        },
+      } as unknown as CalcResults;
+      const contourLevels = resolveIsolineLevels(
+        vs.summary.emin,
+        vs.summary.emax,
+        opts?.isolineSettings
+      );
+      const model = buildIsoluxModel(fakeRoom, calc, {
+        mode: "isolines",
+        wallZoneM: 0,
+        includeContours: true,
+        includeValueLabels: true,
+        targetLongSide: 800,
+        contourLevels,
+      });
+      if (!model) continue;
+      const mapPoint = (px: { x: number; y: number }): [number, number, number] => {
+        const uv = isoluxPxToWorld(model.world, px);
+        const u = uv.x;
+        const v = uv.y;
+        const loc = locateOnPolyline(vs.polyline, vs.normals, u);
+        const z = elevationM + bottom + v + ISOLUX_WORKPLANE_LIFT_M;
+        return planToThree(
+          loc.x + loc.normal.x * WALL_FALSE_COLOR_INSET_M,
+          loc.y + loc.normal.y * WALL_FALSE_COLOR_INSET_M,
+          z
+        );
+      };
+      const mapLine = (line: { x: number; y: number }[]): Official3dIsoluxPolyline =>
+        line.map((px) => mapPoint(px));
+      const refZ = elevationM + bottom + bandH / 2 + ISOLUX_WORKPLANE_LIFT_M;
+      out.push({
+        roomId: "vcalc-" + vs.id,
         heightM: refZ,
         model,
         contours: model.contours.map((contour) => ({
