@@ -253,6 +253,7 @@ import {
   calculateSceneStoreySportsAreas,
   officialFixtureEmergencyMode,
   officialFixtureContributesToEmergency,
+  officialFixtureContributesToNormal,
   officialFixtureEmergencyFluxFactor,
   officialClampEmergencyFluxFactor,
   officialClampAimTiltDeg,
@@ -3315,6 +3316,25 @@ export function BuildingEditor({
     });
   }
 
+  /** Normal room / outdoor / road / sports / obtrusive results exclude emergency-only fixtures. */
+  function clearNormalResultsForFixtureMembershipChange(
+    storeyId: string | null | undefined,
+    roomId: string | null | undefined
+  ) {
+    if (!storeyId && !roomId) return;
+    const roomIds = roomId ? doorConnectedRoomIds([roomId], [scene]) : [];
+    setResults((r) => {
+      let next = roomIds.length ? clearResultsForRooms(r, roomIds) : r;
+      if (storeyId) {
+        next = clearOutdoorResultsForStoreys(next, [storeyId]);
+        next = clearRoadResultsForStoreys(next, [storeyId]);
+        next = clearSportsResultsForStoreys(next, [storeyId]);
+        next = clearObtrusiveObserverResultsForStoreys(next, [storeyId]);
+      }
+      return next;
+    });
+  }
+
   function setSelectedFixtureEmergencyMode(mode: "normal" | "emergency" | "both") {
     if (readOnly || !selectedId) return;
     const current = latestRef.current.scene.instances.find((i) => i.instanceId === selectedId);
@@ -3323,6 +3343,8 @@ export function BuildingEditor({
     if (beforeMode === mode) return;
     const beforeEmergency = officialFixtureContributesToEmergency(current);
     const afterEmergency = mode === "emergency" || mode === "both";
+    const beforeNormal = officialFixtureContributesToNormal(current);
+    const afterNormal = mode !== "emergency";
     patchScene((s) => ({
       ...s,
       instances: s.instances.map((i) => {
@@ -3335,6 +3357,9 @@ export function BuildingEditor({
       }),
     }));
     if (beforeEmergency !== afterEmergency) clearEmergencyResultsForStorey(current.storeyId);
+    if (beforeNormal !== afterNormal) {
+      clearNormalResultsForFixtureMembershipChange(current.storeyId, current.roomId);
+    }
   }
 
   function setSelectedFixtureEmergencyFluxFactor(raw: string) {
