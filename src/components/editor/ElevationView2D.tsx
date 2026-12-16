@@ -2,7 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FixtureInstance, ProjectSceneV2 } from "@luxsim/project-io";
-import { officialStoreyOutlineRing, roomBounds } from "@luxsim/project-io";
+import {
+  officialStoreyOutlineRing,
+  roomBounds,
+  officialWindowsOf,
+  officialDoorsOf,
+  officialSkylightsOf,
+  officialWindowHostPolygon,
+  officialWindowPlanEnds,
+  officialDoorPlanEnds,
+  officialSkylightPlanRect,
+  officialLightingSensorsOf,
+  officialUgrUserObserversOf,
+  officialObtrusiveObserversOf,
+  officialEscapeRoutesOf,
+} from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
 import type { PhotometricData } from "@luxsim/photometry";
 import { planSymbolGeom } from "./LuminaireBody";
@@ -218,6 +232,111 @@ export function ElevationView2D({
             />
           );
         })}
+        {/* Stored openings / sensors / observers / escape routes projected onto this storey elevation. Display only. */}
+        <g data-elevation-projected="" pointerEvents="none">
+          {[
+            ...officialWindowsOf(scene)
+              .filter((w) => w.storeyId === storeyId)
+              .map((w) => ({ id: w.id, host: w, ends: (() => { const poly = officialWindowHostPolygon(scene, w); return poly ? officialWindowPlanEnds(poly, w) : null; })(), sill: w.sillHeightM, h: w.heightM, kind: "window" as const })),
+            ...officialDoorsOf(scene)
+              .filter((d) => d.storeyId === storeyId)
+              .map((d) => ({ id: d.id, host: d, ends: (() => { const poly = officialWindowHostPolygon(scene, d); return poly ? officialDoorPlanEnds(poly, d) : null; })(), sill: d.sillHeightM, h: d.heightM, kind: "door" as const })),
+          ].map((op) => {
+            if (!op.ends) return null;
+            const aA = mode === "front" ? op.ends.a.x : op.ends.a.y;
+            const aB = mode === "front" ? op.ends.b.x : op.ends.b.y;
+            const sill = elev + (Number.isFinite(op.sill) ? op.sill : 0);
+            const head = sill + (Number.isFinite(op.h) ? op.h : 0);
+            if (!(head > sill)) return null;
+            const p0 = toScreen(Math.min(aA, aB), sill);
+            const p1 = toScreen(Math.max(aA, aB), head);
+            const w = Math.max(Math.abs(p1.x - p0.x), 1.5);
+            const color = op.kind === "window" ? "#5cb8e6" : "#c48a4a";
+            return (
+              <g key={"elev-" + op.kind + "-" + op.id} data-elevation-opening={op.kind}>
+                <rect
+                  x={Math.min(p0.x, p1.x)}
+                  y={Math.min(p0.y, p1.y)}
+                  width={w}
+                  height={Math.abs(p1.y - p0.y)}
+                  fill={op.kind === "window" ? "rgba(92,184,230,0.18)" : "rgba(196,138,74,0.18)"}
+                  stroke={color}
+                  strokeWidth={1.4}
+                />
+                {op.kind === "door" && (
+                  <line
+                    x1={Math.min(p0.x, p1.x)}
+                    y1={Math.max(p0.y, p1.y)}
+                    x2={Math.min(p0.x, p1.x) + w}
+                    y2={Math.min(p0.y, p1.y)}
+                    stroke={color}
+                    strokeWidth={1}
+                  />
+                )}
+              </g>
+            );
+          })}
+          {officialSkylightsOf(scene)
+            .filter((sk) => sk.storeyId === storeyId)
+            .map((sk) => {
+              const room = scene.rooms.find((r) => r.id === sk.roomId);
+              if (!room) return null;
+              const rect = officialSkylightPlanRect(sk);
+              const a0 = mode === "front" ? rect.minX : rect.minY;
+              const a1 = mode === "front" ? rect.maxX : rect.maxY;
+              const z = elev + room.heightM;
+              const p0 = toScreen(a0, z);
+              const p1 = toScreen(a1, z);
+              return (
+                <line
+                  key={"elev-sky-" + sk.id}
+                  data-elevation-skylight=""
+                  x1={p0.x}
+                  y1={p0.y}
+                  x2={p1.x}
+                  y2={p1.y}
+                  stroke="#7ec8a3"
+                  strokeWidth={3}
+                />
+              );
+            })}
+          {officialLightingSensorsOf(scene).map((sensor) => {
+            const room = scene.rooms.find((r) => r.id === sensor.roomId);
+            if (!room || room.storeyId !== storeyId) return null;
+            const a = mode === "front" ? sensor.position.x : sensor.position.y;
+            const z = elev + (Number.isFinite(sensor.heightM) ? sensor.heightM : 0);
+            const c = toScreen(a, z);
+            const color = sensor.kind === "daylight" ? "#4696d2" : "#64b45a";
+            return <circle key={"elev-sensor-" + sensor.id} data-elevation-sensor={sensor.kind} cx={c.x} cy={c.y} r={4.5} fill={color} stroke="#0f1c24" strokeWidth={0.8} />;
+          })}
+          {rooms.flatMap((room) =>
+            officialUgrUserObserversOf(room).map((obs) => {
+              const a = mode === "front" ? obs.x : obs.y;
+              const z = elev + (Number.isFinite(obs.heightM) ? obs.heightM : 1.2);
+              const c = toScreen(a, z);
+              return <circle key={"elev-ugr-" + obs.id} data-elevation-ugr="" cx={c.x} cy={c.y} r={4.5} fill="#1f6f8b" stroke="#9fd0e0" strokeWidth={1} />;
+            })
+          )}
+          {officialObtrusiveObserversOf(scene)
+            .filter((o) => o.storeyId === storeyId)
+            .map((o) => {
+              const a = mode === "front" ? o.position.x : o.position.y;
+              const z = elev + (Number.isFinite(o.heightM) ? o.heightM : 0);
+              const c = toScreen(a, z);
+              return <circle key={"elev-obtr-" + o.id} data-elevation-obtrusive="" cx={c.x} cy={c.y} r={4.5} fill="#b45a3c" stroke="#f0c0a8" strokeWidth={1} />;
+            })}
+          {officialEscapeRoutesOf(scene)
+            .filter((r) => r.storeyId === storeyId && r.centreLine.length >= 2)
+            .map((r) => {
+              const pts = r.centreLine
+                .map((p) => {
+                  const c = toScreen(mode === "front" ? p.x : p.y, elev);
+                  return c.x + "," + c.y;
+                })
+                .join(" ");
+              return <polyline key={"elev-escape-" + r.id} data-elevation-escape="" points={pts} fill="none" stroke="#c09040" strokeWidth={2.2} />;
+            })}
+        </g>
         {showFixtures && instances.map((inst) => {
           const a = mode === "front" ? inst.position.x : inst.position.y;
           const s = toScreen(a, inst.position.z);
