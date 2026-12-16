@@ -1836,6 +1836,58 @@ class ReportPdfBuilder {
       }
     }
 
+    // Outdoor areas: stored Calc results (direct horizontal illuminance).
+    const outdoorRows: string[][] = [];
+    for (const storey of scene.storeys) {
+      for (const a of results.outdoorAreasByStoreyId?.[storey.id] ?? []) {
+        const mf = a.maintenanceFactor ?? 0.8;
+        outdoorRows.push([
+          storey.name,
+          a.name,
+          a.heightM.toFixed(2),
+          formatLux(a.summary.eave),
+          formatLux(a.summary.emin),
+          formatLux(a.summary.emax),
+          a.summary.uo.toFixed(2),
+          formatLux(a.summary.eave * mf),
+          a.summary.areaM2.toFixed(2),
+        ]);
+      }
+    }
+    if (outdoorRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(reportText(lang, "Outdoor areas", "室外區域"), MARGIN, y);
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        reportText(
+          lang,
+          "Outdoor-area figures are direct horizontal illuminance only (no enclosure interreflection). Maint. Ēm = Ēm × maintenance factor.",
+          "室外區域數值只計直接水平照度（無圍護互反射）。維持 Ēm＝Ēm × 維護係數。"
+        ),
+        this.chrome("calculationObjects")
+      );
+      y += 4;
+      const oaW = this.contentWidth();
+      const oaCols: OfficialPdfTableCol[] = [
+        { label: reportText(lang, "Storey", "樓層"), w: 24 },
+        { label: this.chrome("name"), w: 36 },
+        { label: reportText(lang, "Height m", "高度 m"), w: 16, align: "right" },
+        { label: "Ēm", w: 16, align: "right" },
+        { label: "Emin", w: 16, align: "right" },
+        { label: "Emax", w: 16, align: "right" },
+        { label: "Uo", w: 12, align: "right" },
+        { label: reportText(lang, "Maint. Ēm", "維持 Ēm"), w: 18, align: "right" },
+        { label: reportText(lang, "Area m²", "面積 m²"), w: 16, align: "right" },
+      ];
+      oaCols[1]!.w += oaW - oaCols.reduce((sum, c) => sum + c.w, 0);
+      y = this.drawOfficialTable(y, oaCols, outdoorRows, this.chrome("calculationObjects"));
+    }
+
     // Sports areas: stored Calc results (direct horizontal illuminance), design assist.
     const sportsRows: string[][] = [];
     for (const storey of scene.storeys) {

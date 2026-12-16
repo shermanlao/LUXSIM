@@ -30,6 +30,7 @@ export function collectReportUserText(input: {
     tiltedCalcSurfacesByRoomId?: Record<string, Array<{ name?: string }>>;
     byRoomId?: Record<string, { ugrObservers?: Array<{ name?: string }> }>;
     ceilingsByRoomId?: Record<string, { name?: string }>;
+    outdoorAreasByStoreyId?: Record<string, Array<{ name?: string }>>;
   };
 }): string {
   const chunks: string[] = [];
@@ -77,6 +78,7 @@ export function collectReportUserText(input: {
   for (const surface of input.scene?.tiltedCalcSurfaces ?? []) add(surface.name);
   const extra = input.scene as
     | (ProjectSceneV2 & {
+        outdoorAreas?: Array<{ name?: string }>;
         sportsAreas?: Array<{ name?: string }>;
         roads?: Array<{ name?: string }>;
         escapeRoutes?: Array<{ name?: string }>;
@@ -84,8 +86,18 @@ export function collectReportUserText(input: {
         lightingSensors?: Array<{ name?: string }>;
       })
     | undefined;
-  for (const list of [extra?.sportsAreas, extra?.roads, extra?.escapeRoutes, extra?.antiPanicAreas, extra?.lightingSensors]) {
+  for (const list of [
+    extra?.outdoorAreas,
+    extra?.sportsAreas,
+    extra?.roads,
+    extra?.escapeRoutes,
+    extra?.antiPanicAreas,
+    extra?.lightingSensors,
+  ]) {
     for (const item of list ?? []) add(item?.name);
+  }
+  for (const list of Object.values(input.results?.outdoorAreasByStoreyId ?? {})) {
+    for (const a of list ?? []) add(a?.name);
   }
   return chunks.join("\n");
 }
