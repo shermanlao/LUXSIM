@@ -2371,12 +2371,35 @@ export function BuildingEditor({
     };
   }
 
+  /** Furniture blocks light and reflects it, so its room results and the storey's emergency results go stale. */
+  function clearResultsForFurnitureChange(roomIds: (string | null | undefined)[], storeyIds: (string | null | undefined)[]) {
+    const rooms = [...new Set(roomIds.filter((id): id is string => Boolean(id)))];
+    const storeys = [...new Set(storeyIds.filter((id): id is string => Boolean(id)))];
+    if (!rooms.length && !storeys.length) return;
+    setResults((r) => {
+      let next = rooms.length ? clearResultsForRooms(r, rooms) : r;
+      if (storeys.length) {
+        next = clearEscapeRouteResultsForStoreys(next, storeys);
+        next = clearAntiPanicAreaResultsForStoreys(next, storeys);
+      }
+      return next;
+    });
+  }
+
   function addFurnitureAtPoint(point: { x: number; y: number }) {
     if (readOnly) return;
     const dims = furniturePlaceDims();
+    const furnitureId = nid("furniture");
+    const added = officialAddFurnitureAt(scene, {
+      id: furnitureId,
+      storeyId: scene.ui.activeStoreyId,
+      point,
+      preferRoomId: scene.ui.activeRoomId,
+      ...dims,
+    });
     patchScene((s) => {
       const result = officialAddFurnitureAt(s, {
-        id: nid("furniture"),
+        id: furnitureId,
         storeyId: s.ui.activeStoreyId,
         point,
         preferRoomId: s.ui.activeRoomId,
@@ -2393,6 +2416,7 @@ export function BuildingEditor({
       }
       return s;
     });
+    if (added.ok) clearResultsForFurnitureChange([added.furniture.roomId], [added.furniture.storeyId]);
   }
 
   function updateSelectedFurniture(
@@ -2408,6 +2432,22 @@ export function BuildingEditor({
     }>
   ) {
     if (readOnly || !selectedFurnitureId) return;
+    const before = officialFurnitureOf(scene).find((f) => f.id === selectedFurnitureId) ?? null;
+    const preview = officialUpdateFurniture(scene, selectedFurnitureId, patch);
+    let changedCalc = false;
+    if (before && preview.ok) {
+      const a = before;
+      const b = preview.furniture;
+      changedCalc =
+        a.kind !== b.kind ||
+        a.widthM !== b.widthM ||
+        a.depthM !== b.depthM ||
+        a.heightM !== b.heightM ||
+        a.rotationDeg !== b.rotationDeg ||
+        a.reflectance !== b.reflectance ||
+        a.center.x !== b.center.x ||
+        a.center.y !== b.center.y;
+    }
     patchScene((s) => {
       const result = officialUpdateFurniture(s, selectedFurnitureId, patch);
       if (!result.ok) {
@@ -2416,6 +2456,7 @@ export function BuildingEditor({
       }
       return result.scene;
     });
+    if (before && changedCalc) clearResultsForFurnitureChange([before.roomId], [before.storeyId]);
   }
 
   function moveFurnitureCenter(
@@ -2424,6 +2465,20 @@ export function BuildingEditor({
     opts?: { discrete?: boolean }
   ) {
     if (readOnly) return;
+    const moved = officialFurnitureOf(scene).find((f) => f.id === furnitureId) ?? null;
+    const preview = officialUpdateFurniture(scene, furnitureId, { center });
+    const movedActually =
+      !!moved &&
+      preview.ok &&
+      (Math.abs(moved.center.x - preview.furniture.center.x) > 1e-9 ||
+        Math.abs(moved.center.y - preview.furniture.center.y) > 1e-9);
+    const clearMoved = () => {
+      if (!moved || !movedActually || !preview.ok) return;
+      clearResultsForFurnitureChange(
+        [moved.roomId, preview.furniture.roomId],
+        [moved.storeyId, preview.furniture.storeyId]
+      );
+    };
     const apply = (s: ProjectSceneV2) => {
       const result = officialUpdateFurniture(s, furnitureId, { center });
       if (!result.ok) {
@@ -2435,6 +2490,7 @@ export function BuildingEditor({
     if (opts?.discrete) {
       endCoalesce();
       patchScene(apply);
+      clearMoved();
       return;
     }
     if (coalesceRef.current !== "drag") {
@@ -2446,17 +2502,21 @@ export function BuildingEditor({
       window.addEventListener("mouseup", end);
     }
     patchScene(apply);
+    clearMoved();
   }
 
   function deleteFurnitureById(furnitureId: string) {
     if (readOnly) return;
     endCoalesce();
+    const removed = officialFurnitureOf(scene).find((f) => f.id === furnitureId) ?? null;
+    const deleted = officialDeleteFurniture(scene, furnitureId).deleted;
     patchScene((s) => {
       const result = officialDeleteFurniture(s, furnitureId);
       setStatus(result.status);
       return result.deleted ? result.scene : s;
     });
     setSelectedFurnitureId((id) => (id === furnitureId ? null : id));
+    if (removed && deleted) clearResultsForFurnitureChange([removed.roomId], [removed.storeyId]);
   }
 
 
