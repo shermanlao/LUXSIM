@@ -472,6 +472,128 @@ export function BuildingScene3D({
         {showIlluminanceField &&
           (display3d === "falsecolor" || display3d === "greyscale") &&
           results &&
+          (results.outdoorAreasByStoreyId?.[storeyId ?? ""] ?? []).map((oa) => {
+            if (!oa.grid || !Array.isArray(oa.grid.lux) || !(oa.grid.nx > 0) || !(oa.grid.ny > 0)) {
+              return null;
+            }
+            const fakeRoom = {
+              id: oa.id,
+              storeyId: oa.storeyId,
+              name: oa.name,
+              polygon: oa.polygon.map((p) => ({ x: p.x, y: p.y })),
+              heightM: Math.max(3, oa.heightM + 1, 8),
+              workplaneHeightM: oa.heightM,
+              reflectance: { floor: 0, ceiling: 0, walls: 0 },
+              calc: {
+                gridSpacing: oa.grid.spacing,
+                interreflection: false,
+                bounces: 0,
+                computeUgr: false,
+                maintenanceFactor: oa.maintenanceFactor,
+                en12464TemplateId: "",
+              },
+            } as unknown as Parameters<typeof FalseColorPlane>[0]["room"];
+            const calc = {
+              grid: {
+                originX: oa.grid.originX,
+                originY: oa.grid.originY,
+                spacing: oa.grid.spacing,
+                nx: oa.grid.nx,
+                ny: oa.grid.ny,
+                z: oa.grid.z,
+                lux: oa.grid.lux,
+              },
+              summary: {
+                eave: oa.summary.eave,
+                emin: oa.summary.emin,
+                emax: oa.summary.emax,
+                uo: oa.summary.uo,
+                areaM2: oa.summary.areaM2,
+                totalWatts: 0,
+                lpd: null,
+                annualEnergyKwh: null,
+                leni: null,
+                ugr: null,
+              },
+            } as unknown as Parameters<typeof FalseColorPlane>[0]["results"];
+            return (
+              <group key={"fc-outdoor-" + oa.id}>
+                <FalseColorPlane
+                  room={fakeRoom}
+                  results={calc}
+                  elevationM={elev}
+                  scale={falseColorScale}
+                  palette={display3d === "greyscale" ? "greyscale" : "falsecolor"}
+                  showWorkplane={showWorkplane}
+                />
+              </group>
+            );
+          })}
+
+        {showIlluminanceField &&
+          (display3d === "falsecolor" || display3d === "greyscale") &&
+          results &&
+          (results.roadsByStoreyId?.[storeyId ?? ""] ?? []).map((rr) => {
+            if (!rr.grid || !Array.isArray(rr.grid.lux) || !(rr.grid.nx > 0) || !(rr.grid.ny > 0)) {
+              return null;
+            }
+            const fakeRoom = {
+              id: rr.id,
+              storeyId: rr.storeyId,
+              name: rr.name,
+              polygon: rr.polygon.map((p) => ({ x: p.x, y: p.y })),
+              heightM: Math.max(3, rr.heightM + 1, 8),
+              workplaneHeightM: rr.heightM,
+              reflectance: { floor: 0, ceiling: 0, walls: 0 },
+              calc: {
+                gridSpacing: rr.grid.spacing,
+                interreflection: false,
+                bounces: 0,
+                computeUgr: false,
+                maintenanceFactor: rr.maintenanceFactor,
+                en12464TemplateId: "",
+              },
+            } as unknown as Parameters<typeof FalseColorPlane>[0]["room"];
+            const calc = {
+              grid: {
+                originX: rr.grid.originX,
+                originY: rr.grid.originY,
+                spacing: rr.grid.spacing,
+                nx: rr.grid.nx,
+                ny: rr.grid.ny,
+                z: rr.grid.z,
+                lux: rr.grid.lux,
+              },
+              summary: {
+                eave: rr.summary.eave,
+                emin: rr.summary.emin,
+                emax: rr.summary.emax,
+                uo: rr.summary.uo,
+                areaM2: rr.summary.areaM2,
+                totalWatts: 0,
+                lpd: null,
+                annualEnergyKwh: null,
+                leni: null,
+                ugr: null,
+              },
+            } as unknown as Parameters<typeof FalseColorPlane>[0]["results"];
+            return (
+              <group key={"fc-road-" + rr.id}>
+                <FalseColorPlane
+                  room={fakeRoom}
+                  results={calc}
+                  elevationM={elev}
+                  scale={falseColorScale}
+                  palette={display3d === "greyscale" ? "greyscale" : "falsecolor"}
+                  showWorkplane={showWorkplane}
+                />
+              </group>
+            );
+          })}
+
+        {showIlluminanceField &&
+          (display3d === "falsecolor" || display3d === "greyscale") &&
+          results &&
           (results.sportsAreasByStoreyId?.[storeyId ?? ""] ?? []).map((sr) => {
             if (!sr.grid || !Array.isArray(sr.grid.lux) || !(sr.grid.nx > 0) || !(sr.grid.ny > 0)) {
               return null;
