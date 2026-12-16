@@ -32,6 +32,7 @@ import {
   officialDeleteWindow,
   officialUpdateWindow,
   officialWindowsOf,
+  findOfficialDoorRoomCouplings,
   officialWindowHostPolygon,
   officialWindowEdge,
   officialClampWindowOffsetM,
@@ -2091,9 +2092,18 @@ export function BuildingEditor({
   function addWindowAtPoint(point: { x: number; y: number }, maxDistanceM: number) {
     if (readOnly) return;
     const dims = windowPlaceDims();
+    const windowId = nid("win");
+    const addedWindow = officialAddWindowAt(scene, {
+      id: windowId,
+      storeyId: scene.ui.activeStoreyId,
+      point,
+      maxDistanceM,
+      preferHostId: scene.ui.activeRoomId,
+      ...dims,
+    });
     patchScene((s) => {
       const result = officialAddWindowAt(s, {
-        id: nid("win"),
+        id: windowId,
         storeyId: s.ui.activeStoreyId,
         point,
         maxDistanceM,
@@ -2110,6 +2120,9 @@ export function BuildingEditor({
       }
       return s;
     });
+    if (addedWindow.ok && addedWindow.window.hostKind === "room") {
+      clearDaylightResultsForOpeningRooms([addedWindow.window.hostId], addedWindow.scene);
+    }
   }
 
   function updateSelectedWindow(
@@ -2124,6 +2137,8 @@ export function BuildingEditor({
     }>
   ) {
     if (readOnly || !selectedWindowId) return;
+    const windowBefore = officialWindowsOf(scene).find((w) => w.id === selectedWindowId) ?? null;
+    const windowPreview = officialUpdateWindow(scene, selectedWindowId, patch);
     patchScene((s) => {
       const result = officialUpdateWindow(s, selectedWindowId, patch);
       if (!result.ok) {
@@ -2132,10 +2147,39 @@ export function BuildingEditor({
       }
       return result.scene;
     });
+    if (
+      windowBefore &&
+      windowPreview.ok &&
+      windowBefore.hostKind === "room" &&
+      !sameStoredOpening(windowBefore, windowPreview.window)
+    ) {
+      clearDaylightResultsForOpeningRooms([windowBefore.hostId], windowPreview.scene);
+    }
   }
 
   function moveWindowOffset(windowId: string, offsetM: number, opts?: { discrete?: boolean }) {
     if (readOnly) return;
+    const windowMoved = officialWindowsOf(scene).find((w) => w.id === windowId) ?? null;
+    const windowMovePreview = (() => {
+      if (!windowMoved) return null;
+      const polygon = officialWindowHostPolygon(scene, windowMoved);
+      if (!polygon) return null;
+      const edge = officialWindowEdge(polygon, windowMoved.wallIndex);
+      if (!edge) return null;
+      return officialUpdateWindow(scene, windowId, {
+        offsetM: officialClampWindowOffsetM(offsetM, windowMoved.widthM, edge.lengthM),
+      });
+    })();
+    const clearWindowMove = () => {
+      if (
+        windowMoved &&
+        windowMovePreview?.ok &&
+        windowMoved.hostKind === "room" &&
+        !sameStoredOpening(windowMoved, windowMovePreview.window)
+      ) {
+        clearDaylightResultsForOpeningRooms([windowMoved.hostId], windowMovePreview.scene);
+      }
+    };
     const apply = (s: ProjectSceneV2) => {
       const current = officialWindowsOf(s).find((w) => w.id === windowId);
       if (!current) return s;
@@ -2154,6 +2198,7 @@ export function BuildingEditor({
     if (opts?.discrete) {
       endCoalesce();
       patchScene(apply);
+      clearWindowMove();
       return;
     }
     if (coalesceRef.current !== "drag") {
@@ -2165,17 +2210,23 @@ export function BuildingEditor({
       window.addEventListener("mouseup", end);
     }
     patchScene(apply);
+    clearWindowMove();
   }
 
   function deleteWindowById(windowId: string) {
     if (readOnly) return;
     endCoalesce();
+    const windowRemoved = officialWindowsOf(scene).find((w) => w.id === windowId) ?? null;
+    const windowDeleted = officialDeleteWindow(scene, windowId).ok;
     patchScene((s) => {
       const result = officialDeleteWindow(s, windowId);
       setStatus(result.status);
       return result.ok ? result.scene : s;
     });
     setSelectedWindowId((id) => (id === windowId ? null : id));
+    if (windowRemoved && windowDeleted && windowRemoved.hostKind === "room") {
+      clearDaylightResultsForOpeningRooms([windowRemoved.hostId]);
+    }
   }
 
   function doorPlaceDims() {
@@ -2189,9 +2240,18 @@ export function BuildingEditor({
   function addDoorAtPoint(point: { x: number; y: number }, maxDistanceM: number) {
     if (readOnly) return;
     const dims = doorPlaceDims();
+    const doorId = nid("door");
+    const addedDoor = officialAddDoorAt(scene, {
+      id: doorId,
+      storeyId: scene.ui.activeStoreyId,
+      point,
+      maxDistanceM,
+      preferHostId: scene.ui.activeRoomId,
+      ...dims,
+    });
     patchScene((s) => {
       const result = officialAddDoorAt(s, {
-        id: nid("door"),
+        id: doorId,
         storeyId: s.ui.activeStoreyId,
         point,
         maxDistanceM,
@@ -2208,12 +2268,18 @@ export function BuildingEditor({
       }
       return s;
     });
+    if (addedDoor.ok) {
+      const coupled = roomsCoupledByDoor(addedDoor.scene, addedDoor.door.id, addedDoor.door.storeyId);
+      if (coupled.length) clearResultsForDoorRooms(coupled, addedDoor.scene);
+    }
   }
 
   function updateSelectedDoor(
     patch: Partial<{ widthM: number; heightM: number; sillHeightM: number; offsetM: number }>
   ) {
     if (readOnly || !selectedDoorId) return;
+    const doorBefore = officialDoorsOf(scene).find((d) => d.id === selectedDoorId) ?? null;
+    const doorPreview = officialUpdateDoor(scene, selectedDoorId, patch);
     patchScene((s) => {
       const result = officialUpdateDoor(s, selectedDoorId, patch);
       if (!result.ok) {
@@ -2222,10 +2288,41 @@ export function BuildingEditor({
       }
       return result.scene;
     });
+    if (doorBefore && doorPreview.ok && !sameStoredOpening(doorBefore, doorPreview.door)) {
+      clearResultsForDoorRooms(
+        [
+          ...roomsCoupledByDoor(scene, doorBefore.id, doorBefore.storeyId),
+          ...roomsCoupledByDoor(doorPreview.scene, doorBefore.id, doorBefore.storeyId),
+        ],
+        doorPreview.scene
+      );
+    }
   }
 
   function moveDoorOffset(doorId: string, offsetM: number, opts?: { discrete?: boolean }) {
     if (readOnly) return;
+    const doorMoved = officialDoorsOf(scene).find((d) => d.id === doorId) ?? null;
+    const doorMovePreview = (() => {
+      if (!doorMoved) return null;
+      const polygon = officialWindowHostPolygon(scene, doorMoved);
+      if (!polygon) return null;
+      const edge = officialWindowEdge(polygon, doorMoved.wallIndex);
+      if (!edge) return null;
+      return officialUpdateDoor(scene, doorId, {
+        offsetM: officialClampWindowOffsetM(offsetM, doorMoved.widthM, edge.lengthM),
+      });
+    })();
+    const clearDoorMove = () => {
+      if (doorMoved && doorMovePreview?.ok && !sameStoredOpening(doorMoved, doorMovePreview.door)) {
+        clearResultsForDoorRooms(
+          [
+            ...roomsCoupledByDoor(scene, doorMoved.id, doorMoved.storeyId),
+            ...roomsCoupledByDoor(doorMovePreview.scene, doorMoved.id, doorMoved.storeyId),
+          ],
+          doorMovePreview.scene
+        );
+      }
+    };
     const apply = (s: ProjectSceneV2) => {
       const current = officialDoorsOf(s).find((d) => d.id === doorId);
       if (!current) return s;
@@ -2244,6 +2341,7 @@ export function BuildingEditor({
     if (opts?.discrete) {
       endCoalesce();
       patchScene(apply);
+      clearDoorMove();
       return;
     }
     if (coalesceRef.current !== "drag") {
@@ -2255,17 +2353,22 @@ export function BuildingEditor({
       window.addEventListener("mouseup", end);
     }
     patchScene(apply);
+    clearDoorMove();
   }
 
   function deleteDoorById(doorId: string) {
     if (readOnly) return;
     endCoalesce();
+    const doorRemoved = officialDoorsOf(scene).find((d) => d.id === doorId) ?? null;
+    const doorDeleted = officialDeleteDoor(scene, doorId).ok;
+    const doorCoupledBefore = doorRemoved ? roomsCoupledByDoor(scene, doorRemoved.id, doorRemoved.storeyId) : [];
     patchScene((s) => {
       const result = officialDeleteDoor(s, doorId);
       setStatus(result.status);
       return result.ok ? result.scene : s;
     });
     setSelectedDoorId((id) => (id === doorId ? null : id));
+    if (doorRemoved && doorDeleted && doorCoupledBefore.length) clearResultsForDoorRooms(doorCoupledBefore);
   }
 
   function skylightPlaceDims() {
@@ -2278,9 +2381,17 @@ export function BuildingEditor({
   function addSkylightAtPoint(point: { x: number; y: number }) {
     if (readOnly) return;
     const dims = skylightPlaceDims();
+    const skylightId = nid("skylight");
+    const addedSkylight = officialAddSkylightAt(scene, {
+      id: skylightId,
+      storeyId: scene.ui.activeStoreyId,
+      point,
+      preferRoomId: scene.ui.activeRoomId,
+      ...dims,
+    });
     patchScene((s) => {
       const result = officialAddSkylightAt(s, {
-        id: nid("skylight"),
+        id: skylightId,
         storeyId: s.ui.activeStoreyId,
         point,
         preferRoomId: s.ui.activeRoomId,
@@ -2297,6 +2408,7 @@ export function BuildingEditor({
       }
       return s;
     });
+    if (addedSkylight.ok) clearDaylightResultsForOpeningRooms([addedSkylight.skylight.roomId], addedSkylight.scene);
   }
 
   function updateSelectedSkylight(
@@ -2309,6 +2421,8 @@ export function BuildingEditor({
     }>
   ) {
     if (readOnly || !selectedSkylightId) return;
+    const skylightBefore = officialSkylightsOf(scene).find((k) => k.id === selectedSkylightId) ?? null;
+    const skylightPreview = officialUpdateSkylight(scene, selectedSkylightId, patch);
     patchScene((s) => {
       const result = officialUpdateSkylight(s, selectedSkylightId, patch);
       if (!result.ok) {
@@ -2317,6 +2431,13 @@ export function BuildingEditor({
       }
       return result.scene;
     });
+    if (
+      skylightBefore &&
+      skylightPreview.ok &&
+      !sameStoredOpening(skylightBefore, skylightPreview.skylight)
+    ) {
+      clearDaylightResultsForOpeningRooms([skylightBefore.roomId], skylightPreview.scene);
+    }
   }
 
   function moveSkylightCenter(
@@ -2325,6 +2446,13 @@ export function BuildingEditor({
     opts?: { discrete?: boolean }
   ) {
     if (readOnly) return;
+    const skylightMoved = officialSkylightsOf(scene).find((k) => k.id === skylightId) ?? null;
+    const skylightMovePreview = officialUpdateSkylight(scene, skylightId, { center });
+    const clearSkylightMove = () => {
+      if (skylightMoved && skylightMovePreview.ok && !sameStoredOpening(skylightMoved, skylightMovePreview.skylight)) {
+        clearDaylightResultsForOpeningRooms([skylightMoved.roomId], skylightMovePreview.scene);
+      }
+    };
     const apply = (s: ProjectSceneV2) => {
       const result = officialUpdateSkylight(s, skylightId, { center });
       if (!result.ok) {
@@ -2336,6 +2464,7 @@ export function BuildingEditor({
     if (opts?.discrete) {
       endCoalesce();
       patchScene(apply);
+      clearSkylightMove();
       return;
     }
     if (coalesceRef.current !== "drag") {
@@ -2347,17 +2476,21 @@ export function BuildingEditor({
       window.addEventListener("mouseup", end);
     }
     patchScene(apply);
+    clearSkylightMove();
   }
 
   function deleteSkylightById(skylightId: string) {
     if (readOnly) return;
     endCoalesce();
+    const skylightRemoved = officialSkylightsOf(scene).find((k) => k.id === skylightId) ?? null;
+    const skylightDeleted = officialDeleteSkylight(scene, skylightId).deleted;
     patchScene((s) => {
       const result = officialDeleteSkylight(s, skylightId);
       setStatus(result.status);
       return result.deleted ? result.scene : s;
     });
     setSelectedSkylightId((id) => (id === skylightId ? null : id));
+    if (skylightRemoved && skylightDeleted) clearDaylightResultsForOpeningRooms([skylightRemoved.roomId]);
   }
 
   function furniturePlaceDims() {
@@ -2369,6 +2502,77 @@ export function BuildingEditor({
       depthM: parseLengthToM(furnitureDepthMm) ?? defaults.depthM,
       heightM: parseLengthToM(furnitureHeightMm) ?? defaults.heightM,
     };
+  }
+
+  /**
+   * Rooms joined to the seed rooms, directly or through a chain, by official doors that couple rooms.
+   * Door exchange carries electric light and daylight IRC across those doors.
+   */
+  function doorConnectedRoomIds(rooms: (string | null | undefined)[], scenes: ProjectSceneV2[]) {
+    const seeds = rooms.filter((id): id is string => Boolean(id));
+    if (!seeds.length) return [];
+    const out = new Set(seeds);
+    const adjacency = new Map<string, string[]>();
+    for (const sc of scenes) {
+      const storeys = new Set(sc.rooms.filter((r) => out.has(r.id) || seeds.includes(r.id)).map((r) => r.storeyId));
+      for (const r of sc.rooms) if (seeds.includes(r.id)) storeys.add(r.storeyId);
+      for (const sid of storeys) {
+        for (const c of findOfficialDoorRoomCouplings(sc, sid)) {
+          adjacency.set(c.roomIdA, [...(adjacency.get(c.roomIdA) ?? []), c.roomIdB]);
+          adjacency.set(c.roomIdB, [...(adjacency.get(c.roomIdB) ?? []), c.roomIdA]);
+        }
+      }
+    }
+    const queue = [...seeds];
+    while (queue.length) {
+      const id = queue.pop()!;
+      for (const n of adjacency.get(id) ?? []) {
+        if (!out.has(n)) {
+          out.add(n);
+          queue.push(n);
+        }
+      }
+    }
+    return [...out];
+  }
+
+  /** Windows and skylights feed daylight only: clear daylight and combined results of the host room and its door-connected rooms. */
+  function clearDaylightResultsForOpeningRooms(roomIds: (string | null | undefined)[], after?: ProjectSceneV2) {
+    const ids = doorConnectedRoomIds(roomIds, after ? [scene, after] : [scene]);
+    if (!ids.length) return;
+    setResults((r) => {
+      const next: ResultsV2 = { ...r };
+      if (r.daylightByRoomId) {
+        const d = { ...r.daylightByRoomId };
+        for (const id of ids) delete d[id];
+        if (Object.keys(d).length) next.daylightByRoomId = d;
+        else delete next.daylightByRoomId;
+      }
+      if (r.combinedByRoomId) {
+        const c = { ...r.combinedByRoomId };
+        for (const id of ids) delete c[id];
+        if (Object.keys(c).length) next.combinedByRoomId = c;
+        else delete next.combinedByRoomId;
+      }
+      return next;
+    });
+  }
+
+  /** Doors couple rooms for electric light and daylight IRC: clear every room result of the coupled rooms, before and after the change. */
+  function clearResultsForDoorRooms(roomIds: (string | null | undefined)[], after?: ProjectSceneV2) {
+    const ids = doorConnectedRoomIds(roomIds, after ? [scene, after] : [scene]);
+    if (ids.length) setResults((r) => clearResultsForRooms(r, ids));
+  }
+
+  /** Rooms a door couples (empty when the door opens to the outside or to no neighbouring room). */
+  function roomsCoupledByDoor(sc: ProjectSceneV2, doorId: string, storeyId: string) {
+    return findOfficialDoorRoomCouplings(sc, storeyId)
+      .filter((c) => c.doorId === doorId)
+      .flatMap((c) => [c.roomIdA, c.roomIdB]);
+  }
+
+  function sameStoredOpening(a: unknown, b: unknown) {
+    return JSON.stringify(a) === JSON.stringify(b);
   }
 
   /** Furniture blocks light and reflects it, so its room results and the storey's emergency results go stale. */
