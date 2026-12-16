@@ -601,11 +601,11 @@ With a room selected, click **Draw escape route**, then click centre-line points
 
 在 **Calculation** 分頁右側有 **Lighting scenes / 照明情境** 面板。按 **Add lighting scene**（加入照明情境）建立具名情境；預設名稱「Lighting scene N / 照明情境 N」，可重新命名或刪除。按情境名稱可**啟用**該情境；**No scene (full output)**／**無情境（全輸出）** 表示計算使用全功率，不套用調光。
 
-在 **Light** 分頁選取燈具後，若已有選取／啟用的情境，可設 **Scene dim (0–1)**（情境調光）。省略的燈具視為 1（全輸出）。**Calc room**／**Calc storey**／**Calc all**／**Calc current view** 會以**目前啟用情境**的每燈調光縮放光強（直接照度與互反射路徑皆套用 dimFactor）。室內、室外、道路與緊急計算路徑皆會帶入啟用情境的調光表。專案儲存與重開會保留情境；舊專案沒有情境時載入不變。本段不是感測器排程或自動場景切換。
+在 **Light** 分頁選取燈具後，若已有選取／啟用的情境，可設 **Scene dim (0–1)**（情境調光）。省略的燈具視為 1（全輸出）。**Calc room**／**Calc storey**／**Calc all**／**Calc current view** 會以**目前啟用情境**的每燈調光縮放光強（直接照度與互反射路徑皆套用 dimFactor）。室內、室外、道路與緊急計算路徑皆會帶入啟用情境的調光表。專案儲存與重開會保留情境；舊專案沒有情境時載入不變。本段不是感測器排程或自動場景切換。有已儲存照明情境時，完整 PDF 的計算物件章節會加入「照明情境」表（名稱、是否啟用、明確調光條目數），若有每燈調光則另加「照明情境調光」表（情境、燈具、樓層、房間、調光 0–1）。只列出已儲存資料；省略的燈具視為 1；不是新的計算結果。
 
 On the **Calculation** tab the right rail has a **Lighting scenes** panel. Click **Add lighting scene** to create a named scene; default names are “Lighting scene N”; rename or delete in the panel. Click a scene name to **activate** it; **No scene (full output)** means Calc uses full output with no scene dims.
 
-On the **Light** tab, with a fixture selected and a scene selected/active, set **Scene dim (0–1)**. Omitted fixtures stay at 1 (full). **Calc room** / **Calc storey** / **Calc all** / **Calc current view** scale luminous intensity by each fixture’s dim in the **active** scene (direct and interreflected paths use `dimFactor`). Indoor, outdoor, road, and emergency calc paths pass the active scene’s dim map. Save and reopen keep scenes; older projects without them load unchanged. This slice is not sensor scheduling or automatic scene switching.
+On the **Light** tab, with a fixture selected and a scene selected/active, set **Scene dim (0–1)**. Omitted fixtures stay at 1 (full). **Calc room** / **Calc storey** / **Calc all** / **Calc current view** scale luminous intensity by each fixture’s dim in the **active** scene (direct and interreflected paths use `dimFactor`). Indoor, outdoor, road, and emergency calc paths pass the active scene’s dim map. Save and reopen keep scenes; older projects without them load unchanged. This slice is not sensor scheduling or automatic scene switching. When lighting scenes are saved, the Full PDF calculation-objects chapter adds a **Lighting scenes** table (name, active flag, count of explicit dim entries) and, when any per-fixture dims are stored, a **Lighting scene dims** table (scene, fixture, storey, room, dim 0–1). Listing only from stored data; omitted fixtures stay at 1; not a new calculation.
 
 ## 感測規劃 / Sensor planning
 

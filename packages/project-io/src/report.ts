@@ -158,6 +158,10 @@ import { lightingStandardFromUi } from "./lighting-standards";
 import { officialDaylightSensorControlAssist } from "./official-lighting-sensors";
 import { officialFurnitureOf } from "./official-furniture";
 import {
+  officialActiveLightingSceneId,
+  officialLightingScenesOf,
+} from "./official-lighting-scenes";
+import {
   officialFullPdfIncludes,
   type OfficialFullPdfSectionId,
 } from "./official-full-pdf-options";
@@ -2256,6 +2260,122 @@ class ReportPdfBuilder {
       ];
       fuCols[2]!.w += fuW - fuCols.reduce((s, c) => s + c.w, 0);
       y = this.drawOfficialTable(y, fuCols, furnitureRows, this.chrome("calculationObjects"));
+    }
+
+    // Lighting scenes: inventory of saved dim schedules (no invented calculation).
+    const lightingScenesList = officialLightingScenesOf(scene);
+    const activeSceneId = officialActiveLightingSceneId(scene);
+    const sceneSummaryRows: string[][] = [];
+    const sceneDimRows: string[][] = [];
+    const instanceById = new Map(scene.instances.map((inst) => [inst.instanceId, inst]));
+    for (const ls of lightingScenesList) {
+      const dims = ls.dimByInstanceId ?? {};
+      const explicitIds = Object.keys(dims);
+      const isActive = activeSceneId != null && ls.id === activeSceneId;
+      sceneSummaryRows.push([
+        ls.name,
+        isActive
+          ? reportText(lang, "Active", "啟用中")
+          : reportText(lang, "—", "—"),
+        String(explicitIds.length),
+      ]);
+      for (const instanceId of explicitIds) {
+        const inst = instanceById.get(instanceId);
+        const raw = dims[instanceId];
+        const dim =
+          typeof raw === "number" && Number.isFinite(raw)
+            ? Math.min(1, Math.max(0, raw)).toFixed(2)
+            : "—";
+        if (!inst) {
+          sceneDimRows.push([
+            ls.name,
+            instanceId,
+            "—",
+            "—",
+            dim,
+          ]);
+          continue;
+        }
+        const storey = scene.storeys.find((st) => st.id === inst.storeyId);
+        const room = inst.roomId
+          ? scene.rooms.find((r) => r.id === inst.roomId)
+          : undefined;
+        sceneDimRows.push([
+          ls.name,
+          inst.name || instanceId,
+          storey?.name ?? "—",
+          room?.name ?? "—",
+          dim,
+        ]);
+      }
+    }
+    if (sceneSummaryRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(
+        reportText(lang, "Lighting scenes", "照明情境"),
+        MARGIN,
+        y
+      );
+      this.font("normal");
+      y += 6;
+      const activeNote =
+        activeSceneId == null
+          ? reportText(
+              lang,
+              "No scene active (full output). Listing is the saved dim schedule only — not a new calculation.",
+              "目前無啟用情境（全輸出）。以下只列出已儲存的調光表，不是新的計算結果。"
+            )
+          : reportText(
+              lang,
+              "Active scene is marked below. Explicit dim entries are stored factors 0–1 (omitted fixtures = 1). Listing only — not a new calculation.",
+              "啟用中的情境已標示如下。明確調光項目為已儲存的 0–1 係數（省略的燈具 = 1）。只是清單，不是新的計算結果。"
+            );
+      y = this.drawWrappedParagraph(y, activeNote, this.chrome("calculationObjects"));
+      y += 4;
+      const ssW = this.contentWidth();
+      const ssCols: OfficialPdfTableCol[] = [
+        { label: this.chrome("name"), w: 90 },
+        { label: reportText(lang, "Active", "啟用"), w: 28 },
+        { label: reportText(lang, "Explicit dims", "明確調光數"), w: 32, align: "right" },
+      ];
+      ssCols[0]!.w += ssW - ssCols.reduce((s, c) => s + c.w, 0);
+      y = this.drawOfficialTable(y, ssCols, sceneSummaryRows, this.chrome("calculationObjects"));
+      if (sceneDimRows.length) {
+        y += 6;
+        y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+        this.doc.setFontSize(TYPE.body);
+        this.font("bold");
+        this.doc.text(
+          reportText(lang, "Lighting scene dims", "照明情境調光"),
+          MARGIN,
+          y
+        );
+        this.font("normal");
+        y += 6;
+        y = this.drawWrappedParagraph(
+          y,
+          reportText(
+            lang,
+            "Per-fixture dim factors stored on each lighting scene. Fixtures without an entry stay at 1 (full).",
+            "各照明情境中已儲存的每燈調光係數。沒有條目的燈具維持 1（全輸出）。"
+          ),
+          this.chrome("calculationObjects")
+        );
+        y += 4;
+        const sdW = this.contentWidth();
+        const sdCols: OfficialPdfTableCol[] = [
+          { label: reportText(lang, "Scene", "情境"), w: 36 },
+          { label: reportText(lang, "Fixture", "燈具"), w: 40 },
+          { label: reportText(lang, "Storey", "樓層"), w: 28 },
+          { label: reportText(lang, "Room", "房間"), w: 28 },
+          { label: reportText(lang, "Dim 0–1", "調光 0–1"), w: 22, align: "right" },
+        ];
+        sdCols[1]!.w += sdW - sdCols.reduce((s, c) => s + c.w, 0);
+        y = this.drawOfficialTable(y, sdCols, sceneDimRows, this.chrome("calculationObjects"));
+      }
     }
 
     this.finishPage(this.chrome("calculationObjects"));
