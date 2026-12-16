@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf, officialAntiPanicAreasOf, officialOutdoorAreasOf, officialRoadsOf, officialRoadCarriagewayPolygon, officialRoadLaneDividerSegments, officialSportsAreasOf, officialCalcSurfacesOf, officialTaskAreasOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf, officialAntiPanicAreasOf, officialOutdoorAreasOf, officialRoadsOf, officialRoadCarriagewayPolygon, officialRoadLaneDividerSegments, officialSportsAreasOf, officialCalcSurfacesOf, officialTaskAreasOf, officialVerticalCalcSurfacesOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
@@ -81,7 +81,7 @@ function ObtrusiveObserverMarker3D({
 
 type AreaOutline3DLine = {
   key: string;
-  kind: "outdoor" | "road" | "lane" | "antiPanic" | "sports" | "task" | "calcSurface";
+  kind: "outdoor" | "road" | "lane" | "antiPanic" | "sports" | "task" | "calcSurface" | "verticalCalc";
   points: [number, number, number][];
 };
 
@@ -93,9 +93,10 @@ const AREA_OUTLINE_3D_COLORS = {
   sports: "#c070a0",
   task: "#5a8cc8",
   calcSurface: "#8c6eb4",
+  verticalCalc: "#c07840",
 } as const;
 
-/** Stored outlines of outdoor/road/anti-panic/sports/task areas and horizontal calculation surfaces, shown with or without results. Display only. */
+/** Stored outlines of outdoor/road/anti-panic/sports/task areas, horizontal calculation surfaces, and vertical calculation surfaces, shown with or without results. Display only. */
 function AreaOutline3D({ line }: { line: AreaOutline3DLine }) {
   const geo = useMemo(() => {
     const g = new THREE.BufferGeometry();
@@ -743,6 +744,32 @@ export function BuildingScene3D({
       if (isolateId && cs.roomId !== isolateId) continue;
       const pts = closed(cs.polygon, planeZ(cs.heightM));
       if (pts.length) areaOutlines3d.push({ key: "csurf3d-" + cs.id, kind: "calcSurface", points: pts });
+    }
+    for (const vs of officialVerticalCalcSurfacesOf(scene)) {
+      if (vs.storeyId !== storeyId) continue;
+      if (isolateId && vs.roomId !== isolateId) continue;
+      const poly = vs.polyline;
+      if (!poly || poly.length < 2) continue;
+      const bot = elev + (Number.isFinite(vs.bottomM) ? vs.bottomM : 0);
+      const top = elev + (Number.isFinite(vs.topM) ? vs.topM : bot);
+      if (!(top - bot > 1e-4)) continue;
+      for (let i = 0; i + 1 < poly.length; i += 1) {
+        const a = poly[i]!;
+        const b = poly[i + 1]!;
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 1e-6) continue;
+        // One rectangular panel outline per polyline segment (bottom, top, and two uprights).
+        areaOutlines3d.push({
+          key: "vcalc3d-" + vs.id + "-" + i,
+          kind: "verticalCalc",
+          points: [
+            planToThree(a.x, a.y, bot),
+            planToThree(b.x, b.y, bot),
+            planToThree(b.x, b.y, top),
+            planToThree(a.x, a.y, top),
+            planToThree(a.x, a.y, bot),
+          ],
+        });
+      }
     }
   }
   {
