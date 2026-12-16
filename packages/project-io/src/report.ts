@@ -158,7 +158,7 @@ import { lightingStandardFromUi } from "./lighting-standards";
 import { officialDaylightSensorControlAssist } from "./official-lighting-sensors";
 import { officialFurnitureOf } from "./official-furniture";
 import { officialFixtureAimTiltDeg } from "./official-aim-tilt";
-import { officialFixtureEmergencyMode } from "./emergency-fixtures";
+import { officialFixtureEmergencyMode, officialFixtureEmergencyFluxFactor } from "./emergency-fixtures";
 import {
   normalizeUgrViewHeadingDeg,
   officialUgrViewMode,
@@ -1708,8 +1708,9 @@ class ReportPdfBuilder {
       y += 8;
       const tSurfW = this.contentWidth();
       const tSurfCols: OfficialPdfTableCol[] = [
-        { label: this.chrome("name"), w: 70 },
-        { label: this.chrome("height"), w: 28, align: "right" },
+        { label: this.chrome("name"), w: 54 },
+        { label: this.chrome("height"), w: 26, align: "right" },
+        { label: reportText(this.reportLang(), "Heading", "方位"), w: 18, align: "right" },
         { label: "Eavg", w: 18, align: "right" },
         { label: "Emin", w: 18, align: "right" },
         { label: "Emax", w: 18, align: "right" },
@@ -1722,6 +1723,7 @@ class ReportPdfBuilder {
           tSurfRows.push([
             s.name,
             `${s.heightM.toFixed(2)} m · ${s.tiltDeg.toFixed(0)}°`,
+            Number.isFinite(s.headingDeg) ? `${Math.round(s.headingDeg)}°` : "—",
             formatLux(s.summary.eave),
             formatLux(s.summary.emin),
             formatLux(s.summary.emax),
@@ -1782,6 +1784,7 @@ class ReportPdfBuilder {
               : "assist N/A";
         escapeRows.push([
           a.name,
+          Number.isFinite(a.widthM) ? a.widthM.toFixed(2) : "—",
           formatLux(a.summary.emin),
           formatLux(a.summary.emax),
           a.summary.eminOverEmax.toFixed(2),
@@ -1824,7 +1827,8 @@ class ReportPdfBuilder {
         y += 8;
         const escW = this.contentWidth();
         const escCols: OfficialPdfTableCol[] = [
-          { label: this.chrome("name"), w: 70 },
+          { label: this.chrome("name"), w: 54 },
+          { label: reportText(this.reportLang(), "Width m", "寬度 m"), w: 16, align: "right" },
           { label: "Emin", w: 22, align: "right" },
           { label: "Emax", w: 22, align: "right" },
           { label: "Emin/Emax", w: 28, align: "right" },
@@ -3071,8 +3075,9 @@ class ReportPdfBuilder {
       y += 6;
       const tSurfW = this.contentWidth();
       const tSurfCols: OfficialPdfTableCol[] = [
-        { label: this.chrome("name"), w: 55 },
-        { label: this.chrome("height"), w: 28, align: "right" },
+        { label: this.chrome("name"), w: 45 },
+        { label: this.chrome("height"), w: 22, align: "right" },
+        { label: reportText(this.reportLang(), "Heading", "方位"), w: 16, align: "right" },
         { label: "Eavg", w: 20, align: "right" },
         { label: "Emin", w: 20, align: "right" },
         { label: "Emax", w: 20, align: "right" },
@@ -3082,6 +3087,7 @@ class ReportPdfBuilder {
       const tSurfRows = tiltedCalcSurfaces.map((s) => [
         s.name,
         `${s.heightM.toFixed(2)} m · ${s.tiltDeg.toFixed(0)}°`,
+        Number.isFinite(s.headingDeg) ? `${Math.round(s.headingDeg)}°` : "—",
         formatLux(s.summary.eave),
         formatLux(s.summary.emin),
         formatLux(s.summary.emax),
@@ -3349,16 +3355,17 @@ class ReportPdfBuilder {
     let y = this.pageHeader(this.chrome("luminaireSchedule"));
     const lang = this.reportLang();
     const cols: { key: string; label: string; w: number; align?: "left" | "right" }[] = [
-      { key: "n", label: "#", w: 8, align: "right" },
-      { key: "name", label: reportChrome(lang, "name"), w: 28 },
-      { key: "storey", label: reportChrome(lang, "storey"), w: 18 },
-      { key: "room", label: reportChrome(lang, "room"), w: 22 },
-      { key: "x", label: "X", w: 14, align: "right" },
-      { key: "y", label: "Y", w: 14, align: "right" },
-      { key: "z", label: "Z", w: 14, align: "right" },
-      { key: "rot", label: reportChrome(lang, "rot"), w: 12, align: "right" },
-      { key: "aim", label: reportText(lang, "Aim tilt", "瞄準傾角"), w: 17, align: "right" },
-      { key: "emerg", label: reportText(lang, "Emergency use", "緊急用途"), w: 23 },
+      { key: "n", label: "#", w: 7, align: "right" },
+      { key: "name", label: reportChrome(lang, "name"), w: 22 },
+      { key: "storey", label: reportChrome(lang, "storey"), w: 16 },
+      { key: "room", label: reportChrome(lang, "room"), w: 21 },
+      { key: "x", label: "X", w: 13, align: "right" },
+      { key: "y", label: "Y", w: 13, align: "right" },
+      { key: "z", label: "Z", w: 13, align: "right" },
+      { key: "rot", label: reportChrome(lang, "rot"), w: 11, align: "right" },
+      { key: "aim", label: reportText(lang, "Aim tilt", "瞄準傾角"), w: 16, align: "right" },
+      { key: "emerg", label: reportText(lang, "Emergency use", "緊急用途"), w: 22 },
+      { key: "eflux", label: reportText(lang, "Emerg. flux", "緊急係數"), w: 16, align: "right" },
     ];
     const tableW = cols.reduce((s, c) => s + c.w, 0);
     const rowH = 6.4;
@@ -3395,6 +3402,7 @@ class ReportPdfBuilder {
           : officialFixtureEmergencyMode(inst) === "both"
             ? reportText(lang, "Both", "一般＋緊急")
             : reportText(lang, "Normal", "一般"),
+        officialFixtureEmergencyFluxFactor(inst).toFixed(2),
       ];
       this.font("normal", TYPE.table);
       const wrapped = values.map((value, i) => officialTableCellLines(this.doc, value, cols[i]!.w - 3));
