@@ -500,6 +500,37 @@ export function official3dIsoluxOverlaysForAntiPanicAreas(
  * Same shared room isoline settings as outdoor / road / sports / anti-panic;
  * height is elevation + workplane (grid z).
  */
+
+/**
+ * 3D isolines for calculated horizontal calculation-surface grids on the given rooms.
+ * Same shared room isoline settings; height is elevation + surface heightM (grid z).
+ */
+export function official3dIsoluxOverlaysForCalcSurfaces(
+  results: ResultsV2 | null | undefined,
+  rooms: RoomV2[],
+  elevationM = 0,
+  opts?: { isolineSettings?: Pick<IsolineLevelSettings, "mode" | "levels"> | null }
+): Official3dIsoluxOverlay[] {
+  if (!results || !rooms.length) return [];
+  const out: Official3dIsoluxOverlay[] = [];
+  for (const room of rooms) {
+    for (const cs of results.calcSurfacesByRoomId?.[room.id] ?? []) {
+      const hp = Number.isFinite(cs.heightM) ? cs.heightM : cs.grid.z;
+      const overlay = official3dIsoluxOverlayFromPlanGrid("calc-", {
+        id: cs.id,
+        storeyId: room.storeyId,
+        name: cs.name,
+        polygon: cs.polygon,
+        grid: cs.grid,
+        summary: cs.summary,
+        heightM: hp,
+      }, elevationM, opts);
+      if (overlay) out.push(overlay);
+    }
+  }
+  return out;
+}
+
 export function official3dIsoluxOverlaysForTaskAreas(
   results: ResultsV2 | null | undefined,
   rooms: RoomV2[],

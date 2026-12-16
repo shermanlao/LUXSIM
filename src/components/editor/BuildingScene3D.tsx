@@ -778,6 +778,70 @@ export function BuildingScene3D({
             })
           )}
 
+        {showIlluminanceField &&
+          (display3d === "falsecolor" || display3d === "greyscale") &&
+          results &&
+          rooms.flatMap((room) =>
+            (results.calcSurfacesByRoomId?.[room.id] ?? []).map((cs) => {
+              if (!cs.grid || !Array.isArray(cs.grid.lux) || !(cs.grid.nx > 0) || !(cs.grid.ny > 0)) {
+                return null;
+              }
+              const hp = Number.isFinite(cs.heightM) ? cs.heightM : cs.grid.z;
+              const fakeRoom = {
+                id: cs.id,
+                storeyId: room.storeyId,
+                name: cs.name,
+                polygon: cs.polygon.map((p) => ({ x: p.x, y: p.y })),
+                heightM: Math.max(3, (Number.isFinite(hp) ? hp : 0) + 1, 8),
+                workplaneHeightM: Number.isFinite(hp) ? hp : 0,
+                reflectance: { floor: 0, ceiling: 0, walls: 0 },
+                calc: {
+                  gridSpacing: cs.grid.spacing,
+                  interreflection: false,
+                  bounces: 0,
+                  computeUgr: false,
+                  maintenanceFactor: 0.8,
+                  en12464TemplateId: "",
+                },
+              } as unknown as Parameters<typeof FalseColorPlane>[0]["room"];
+              const calc = {
+                grid: {
+                  originX: cs.grid.originX,
+                  originY: cs.grid.originY,
+                  spacing: cs.grid.spacing,
+                  nx: cs.grid.nx,
+                  ny: cs.grid.ny,
+                  z: cs.grid.z,
+                  lux: cs.grid.lux,
+                },
+                summary: {
+                  eave: cs.summary.eave,
+                  emin: cs.summary.emin,
+                  emax: cs.summary.emax,
+                  uo: cs.summary.uo,
+                  areaM2: cs.summary.areaM2,
+                  totalWatts: 0,
+                  lpd: null,
+                  annualEnergyKwh: null,
+                  leni: null,
+                  ugr: null,
+                },
+              } as unknown as Parameters<typeof FalseColorPlane>[0]["results"];
+              return (
+                <group key={`fc-calc-${cs.id}`}>
+                  <FalseColorPlane
+                    room={fakeRoom}
+                    results={calc}
+                    elevationM={elev}
+                    scale={falseColorScale}
+                    palette={display3d === "greyscale" ? "greyscale" : "falsecolor"}
+                    showWorkplane={true}
+                  />
+                </group>
+              );
+            })
+          )}
+
         {tiltedSurfaces.length > 0 && (
           <TiltedCalcSurfaces3D
             surfaces={tiltedSurfaces}

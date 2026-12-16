@@ -2192,6 +2192,70 @@ export function TopView2D({
         }
       }
     }
+
+    // Horizontal calculation-surface false colour: same official scale; height = surface heightM.
+    for (const room of rooms) {
+      const calcSurfaceResults = results.calcSurfacesByRoomId?.[room.id] ?? [];
+      for (const cs of calcSurfaceResults) {
+        if (!cs.grid || !Array.isArray(cs.grid.lux) || !(cs.grid.nx > 0) || !(cs.grid.ny > 0)) continue;
+        const hp = Number.isFinite(cs.heightM) ? cs.heightM : cs.grid.z;
+        const fakeRoom = {
+          id: cs.id,
+          storeyId: room.storeyId,
+          name: cs.name,
+          polygon: cs.polygon.map((p) => ({ x: p.x, y: p.y })),
+          heightM: Math.max(3, (Number.isFinite(hp) ? hp : 0) + 1, 8),
+          workplaneHeightM: Number.isFinite(hp) ? hp : 0,
+          reflectance: { floor: 0, ceiling: 0, walls: 0 },
+          calc: {
+            gridSpacing: cs.grid.spacing,
+            interreflection: false,
+            bounces: 0,
+            computeUgr: false,
+            maintenanceFactor: 0.8,
+            en12464TemplateId: "",
+          },
+        };
+        const calc = {
+          grid: {
+            originX: cs.grid.originX,
+            originY: cs.grid.originY,
+            spacing: cs.grid.spacing,
+            nx: cs.grid.nx,
+            ny: cs.grid.ny,
+            z: cs.grid.z,
+            lux: cs.grid.lux,
+          },
+          summary: {
+            eave: cs.summary.eave,
+            emin: cs.summary.emin,
+            emax: cs.summary.emax,
+            uo: cs.summary.uo,
+            areaM2: cs.summary.areaM2,
+            totalWatts: 0,
+            lpd: null,
+            annualEnergyKwh: null,
+            leni: null,
+            ugr: null,
+          },
+        };
+        const model = buildIsoluxModel(fakeRoom as never, calc as never, {
+          mode: showFalseColor ? "falsecolor" : "isolines",
+          colorScale: falseColorScale,
+          includeContours: showIsolines,
+          includeValueLabels: showValueLabels,
+          targetLongSide: 800,
+        });
+        if (model) {
+          entries.push({
+            roomId: cs.id,
+            model,
+            clipPolygon: cs.polygon.map((p) => ({ x: p.x, y: p.y })),
+          });
+        }
+      }
+    }
+
     return officialPlanIsoluxPaintOrder(entries, scene.ui.activeRoomId);
     // Rebuild when any of the six applied scale numbers change, not only object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2210,6 +2274,7 @@ export function TopView2D({
     results?.sportsAreasByStoreyId,
     results?.antiPanicAreasByStoreyId,
     results?.taskAreasByRoomId,
+    results?.calcSurfacesByRoomId,
   ]);
 
   const roomFillLayers = useMemo(() => {
