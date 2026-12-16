@@ -13,6 +13,8 @@ import {
   createOfficial3dIsoluxLabelTexture,
   isoluxLabelSpriteScale,
   official3dIsoluxOverlaysForRooms,
+  official3dIsoluxOverlaysForOutdoorAreas,
+  official3dIsoluxOverlaysForRoads,
   official3dIsoluxOverlaysForSportsAreas,
   type Official3dIsoluxLabel,
   type Official3dIsoluxOverlay,
@@ -117,10 +119,16 @@ export function Scene3dIsoluxOverlay({
         showWorkplane,
         isolineSettings,
       });
+      const outdoorOverlays = official3dIsoluxOverlaysForOutdoorAreas(results, storeyId, elevationM, {
+        isolineSettings,
+      });
+      const roadOverlays = official3dIsoluxOverlaysForRoads(results, storeyId, elevationM, {
+        isolineSettings,
+      });
       const sportsOverlays = official3dIsoluxOverlaysForSportsAreas(results, storeyId, elevationM, {
         isolineSettings,
       });
-      return roomOverlays.concat(sportsOverlays);
+      return roomOverlays.concat(outdoorOverlays, roadOverlays, sportsOverlays);
     },
     [rooms, results, elevationM, scene.instances, showWorkplane, isolineSettings.mode, isolineSettings.levels, storeyId]
   );
