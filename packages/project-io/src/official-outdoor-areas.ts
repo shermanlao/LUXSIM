@@ -22,6 +22,8 @@ export const OUTDOOR_AREA_ADDED_STATUS =
   "Outdoor area added. / 已加入室外區域。";
 export const OUTDOOR_AREA_RENAMED_STATUS =
   "Outdoor area renamed. / 已重新命名室外區域。";
+export const OUTDOOR_AREA_UPDATED_STATUS =
+  "Outdoor area updated. / 已更新室外區域。";
 export const OUTDOOR_AREA_DELETED_STATUS =
   "Outdoor area deleted. / 已刪除室外區域。";
 
@@ -37,6 +39,12 @@ export const OUTDOOR_AREA_REFUSE_MISSING_STATUS =
   "Outdoor area refused: the storey or outdoor area is missing. / 室外區域被拒絕：樓層或室外區域不存在。";
 export const OUTDOOR_AREA_REFUSE_EMPTY_NAME_STATUS =
   "Outdoor area refused: enter a name. / 室外區域被拒絕：請輸入名稱。";
+export const OUTDOOR_AREA_REFUSE_HEIGHT_STATUS =
+  "Outdoor area refused: height must be ≥ 0. / 室外區域被拒絕：高度須 ≥ 0。";
+export const OUTDOOR_AREA_REFUSE_GRID_STATUS =
+  "Outdoor area refused: grid spacing must be > 0. / 室外區域被拒絕：網格間距須 > 0。";
+export const OUTDOOR_AREA_REFUSE_MF_STATUS =
+  "Outdoor area refused: maintenance factor must be 0.5–1. / 室外區域被拒絕：維護係數須為 0.5–1。";
 
 export type OfficialOutdoorAreaRefuseReason =
   | "no-storey"
@@ -44,7 +52,10 @@ export type OfficialOutdoorAreaRefuseReason =
   | "self-crossing"
   | "area"
   | "missing"
-  | "empty-name";
+  | "empty-name"
+  | "height"
+  | "grid"
+  | "mf";
 
 export function officialOutdoorAreasOf(scene: ProjectSceneV2): OfficialOutdoorArea[] {
   return Array.isArray(scene.outdoorAreas) ? scene.outdoorAreas : [];
@@ -71,20 +82,15 @@ export function officialNextOutdoorAreaName(scene: ProjectSceneV2, storeyId: str
 }
 
 function refuseStatus(reason: OfficialOutdoorAreaRefuseReason): string {
-  switch (reason) {
-    case "no-storey":
-      return OUTDOOR_AREA_REFUSE_NO_STOREY_STATUS;
-    case "degenerate-vertices":
-      return OUTDOOR_AREA_REFUSE_VERTICES_STATUS;
-    case "self-crossing":
-      return OUTDOOR_AREA_REFUSE_CROSS_STATUS;
-    case "area":
-      return OUTDOOR_AREA_REFUSE_AREA_STATUS;
-    case "empty-name":
-      return OUTDOOR_AREA_REFUSE_EMPTY_NAME_STATUS;
-    default:
-      return OUTDOOR_AREA_REFUSE_MISSING_STATUS;
-  }
+  if (reason === "no-storey") return OUTDOOR_AREA_REFUSE_NO_STOREY_STATUS;
+  if (reason === "degenerate-vertices") return OUTDOOR_AREA_REFUSE_VERTICES_STATUS;
+  if (reason === "self-crossing") return OUTDOOR_AREA_REFUSE_CROSS_STATUS;
+  if (reason === "area") return OUTDOOR_AREA_REFUSE_AREA_STATUS;
+  if (reason === "empty-name") return OUTDOOR_AREA_REFUSE_EMPTY_NAME_STATUS;
+  if (reason === "height") return OUTDOOR_AREA_REFUSE_HEIGHT_STATUS;
+  if (reason === "grid") return OUTDOOR_AREA_REFUSE_GRID_STATUS;
+  if (reason === "mf") return OUTDOOR_AREA_REFUSE_MF_STATUS;
+  return OUTDOOR_AREA_REFUSE_MISSING_STATUS;
 }
 
 export function officialValidateOutdoorArea(
@@ -265,6 +271,91 @@ export function officialRenameOutdoorArea(
     scene: { ...scene, outdoorAreas },
     outdoorArea: next,
     status: OUTDOOR_AREA_RENAMED_STATUS,
+  };
+}
+
+export function officialUpdateOutdoorArea(
+  scene: ProjectSceneV2,
+  outdoorAreaId: string,
+  patch: { name?: string; heightM?: number; gridSpacingM?: number; maintenanceFactor?: number }
+): OfficialUpdateOutdoorAreaResult {
+  const existing = officialOutdoorAreasOf(scene);
+  const idx = existing.findIndex((a) => a.id === outdoorAreaId);
+  if (idx < 0) {
+    return {
+      ok: false,
+      scene,
+      reason: "missing",
+      status: OUTDOOR_AREA_REFUSE_MISSING_STATUS,
+    };
+  }
+  const cur = existing[idx]!;
+  let name = cur.name;
+  if (typeof patch.name === "string") {
+    if (!patch.name.trim()) {
+      return {
+        ok: false,
+        scene,
+        reason: "empty-name",
+        status: OUTDOOR_AREA_REFUSE_EMPTY_NAME_STATUS,
+      };
+    }
+    name = patch.name;
+  }
+  let heightM = cur.heightM;
+  if (typeof patch.heightM === "number" && Number.isFinite(patch.heightM)) {
+    if (patch.heightM < 0) {
+      return {
+        ok: false,
+        scene,
+        reason: "height",
+        status: OUTDOOR_AREA_REFUSE_HEIGHT_STATUS,
+      };
+    }
+    heightM = patch.heightM;
+  }
+  let gridSpacingM = cur.gridSpacingM;
+  if (typeof patch.gridSpacingM === "number" && Number.isFinite(patch.gridSpacingM)) {
+    if (patch.gridSpacingM <= 0) {
+      return {
+        ok: false,
+        scene,
+        reason: "grid",
+        status: OUTDOOR_AREA_REFUSE_GRID_STATUS,
+      };
+    }
+    gridSpacingM = patch.gridSpacingM;
+  }
+  let maintenanceFactor = cur.maintenanceFactor;
+  if (typeof patch.maintenanceFactor === "number" && Number.isFinite(patch.maintenanceFactor)) {
+    if (patch.maintenanceFactor < 0.5 || patch.maintenanceFactor > 1) {
+      return {
+        ok: false,
+        scene,
+        reason: "mf",
+        status: OUTDOOR_AREA_REFUSE_MF_STATUS,
+      };
+    }
+    maintenanceFactor = patch.maintenanceFactor;
+  }
+  const next: OfficialOutdoorArea = {
+    ...cur,
+    name,
+    heightM,
+    gridSpacingM,
+    maintenanceFactor,
+  };
+  const reason = officialValidateOutdoorArea(scene, next);
+  if (reason) {
+    return { ok: false, scene, reason, status: refuseStatus(reason) };
+  }
+  const outdoorAreas = existing.slice();
+  outdoorAreas[idx] = next;
+  return {
+    ok: true,
+    scene: { ...scene, outdoorAreas },
+    outdoorArea: next,
+    status: OUTDOOR_AREA_UPDATED_STATUS,
   };
 }
 

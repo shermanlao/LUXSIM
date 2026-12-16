@@ -1402,6 +1402,7 @@ export {
   OUTDOOR_AREA_DEFAULT_MAINTENANCE_FACTOR,
   OUTDOOR_AREA_ADDED_STATUS,
   OUTDOOR_AREA_RENAMED_STATUS,
+  OUTDOOR_AREA_UPDATED_STATUS,
   OUTDOOR_AREA_DELETED_STATUS,
   OUTDOOR_AREA_REFUSE_NO_STOREY_STATUS,
   OUTDOOR_AREA_REFUSE_VERTICES_STATUS,
@@ -1409,6 +1410,9 @@ export {
   OUTDOOR_AREA_REFUSE_AREA_STATUS,
   OUTDOOR_AREA_REFUSE_MISSING_STATUS,
   OUTDOOR_AREA_REFUSE_EMPTY_NAME_STATUS,
+  OUTDOOR_AREA_REFUSE_HEIGHT_STATUS,
+  OUTDOOR_AREA_REFUSE_GRID_STATUS,
+  OUTDOOR_AREA_REFUSE_MF_STATUS,
   officialOutdoorAreasOf,
   officialOutdoorAreasForStorey,
   officialDefaultOutdoorAreaName,
@@ -1417,6 +1421,7 @@ export {
   officialNormalizeOutdoorAreas,
   officialAddOutdoorArea,
   officialRenameOutdoorArea,
+  officialUpdateOutdoorArea,
   officialDeleteOutdoorArea,
 } from "./official-outdoor-areas";
 export type {

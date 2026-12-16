@@ -165,7 +165,11 @@ import {
   officialOutdoorAreasForStorey,
   officialAddOutdoorArea,
   officialRenameOutdoorArea,
+  officialUpdateOutdoorArea,
   officialDeleteOutdoorArea,
+  OUTDOOR_AREA_DEFAULT_HEIGHT_M,
+  OUTDOOR_AREA_DEFAULT_GRID_SPACING_M,
+  OUTDOOR_AREA_DEFAULT_MAINTENANCE_FACTOR,
   OUTDOOR_AREA_REFUSE_NO_STOREY_STATUS,
   officialRoadsOf,
   officialRoadsForStorey,
@@ -460,6 +464,7 @@ import {
 } from "@/lib/room-props-format";
 import {
   clearAllOutdoorResults,
+  clearOutdoorResultsForStoreys,
   clearAllRoadResults,
   clearAllEscapeRouteResults,
   clearAllAntiPanicAreaResults,
@@ -2551,6 +2556,28 @@ export function BuildingEditor({
       },
       { coalesce: "outdoor-area-name" }
     );
+  }
+
+  function updateSelectedOutdoorArea(
+    patch: { heightM?: number; gridSpacingM?: number; maintenanceFactor?: number }
+  ) {
+    if (readOnly || !selectedOutdoorArea) return;
+    const id = selectedOutdoorArea.id;
+    const storeyId = selectedOutdoorArea.storeyId;
+    const preview = officialUpdateOutdoorArea(scene, id, patch);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialUpdateOutdoorArea(s, id, patch);
+      return result.ok ? result.scene : s;
+    });
+    if (
+      patch.heightM != null ||
+      patch.gridSpacingM != null ||
+      patch.maintenanceFactor != null
+    ) {
+      setResults((r) => clearOutdoorResultsForStoreys(r, [storeyId]));
+    }
   }
 
   function deleteOutdoorAreaById(outdoorAreaId: string) {
@@ -8560,6 +8587,72 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       onChange={(e) => renameSelectedOutdoorArea(e.target.value)}
                       onBlur={endCoalesce}
                     />
+                    <label className="label">{tx("Calc height (mm) / 計算高度（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      defaultValue={String(
+                        Math.round(
+                          mToMm(
+                            selectedOutdoorArea.heightM ?? OUTDOOR_AREA_DEFAULT_HEIGHT_M
+                          )
+                        )
+                      )}
+                      key={"outdoor-h-" + selectedOutdoorArea.id + "-" + (selectedOutdoorArea.heightM ?? OUTDOOR_AREA_DEFAULT_HEIGHT_M)}
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const mm = Number(e.currentTarget.value);
+                        if (!Number.isFinite(mm)) return;
+                        updateSelectedOutdoorArea({ heightM: Math.max(0, mmToM(mm)) });
+                      }}
+                    />
+                    <label className="label">{tx("Grid spacing (mm) / 網格間距（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      defaultValue={String(
+                        Math.round(
+                          mToMm(
+                            selectedOutdoorArea.gridSpacingM ??
+                              OUTDOOR_AREA_DEFAULT_GRID_SPACING_M
+                          )
+                        )
+                      )}
+                      key={"outdoor-g-" + selectedOutdoorArea.id + "-" + (selectedOutdoorArea.gridSpacingM ?? OUTDOOR_AREA_DEFAULT_GRID_SPACING_M)}
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const mm = Number(e.currentTarget.value);
+                        if (!Number.isFinite(mm) || mm <= 0) return;
+                        updateSelectedOutdoorArea({ gridSpacingM: mmToM(mm) });
+                      }}
+                    />
+                    <label className="label">{tx("Maintenance factor / 維護係數")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      defaultValue={String(
+                        selectedOutdoorArea.maintenanceFactor ??
+                          OUTDOOR_AREA_DEFAULT_MAINTENANCE_FACTOR
+                      )}
+                      key={"outdoor-mf-" + selectedOutdoorArea.id + "-" + (selectedOutdoorArea.maintenanceFactor ?? OUTDOOR_AREA_DEFAULT_MAINTENANCE_FACTOR)}
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const mf = Number(e.currentTarget.value);
+                        if (!Number.isFinite(mf)) return;
+                        updateSelectedOutdoorArea({ maintenanceFactor: mf });
+                      }}
+                    />
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "Height is the horizontal calc plane (0 = ground). Changing height, grid, or MF clears this storey’s outdoor results until you Calc again. / 高度為水平計算平面（0 = 地面）。改高度、網格或維護係數會清除本層室外結果，需再計算。"
+                      )}
+                    </p>
                     {!readOnly && (
                       <button
                         type="button"
