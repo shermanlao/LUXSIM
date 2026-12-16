@@ -208,6 +208,7 @@ import {
   officialAddObtrusiveObserver,
   officialDeleteObtrusiveObserver,
   officialUpdateObtrusiveObserver,
+  officialMoveObtrusiveObserver,
   officialObtrusiveObserversOf,
   officialObtrusiveObserversForStorey,
   OBTRUSIVE_DRAW_HINT_STATUS,
@@ -240,6 +241,7 @@ import {
   officialRoomSensorAssistSummary,
   officialSetLightingSensorCoverageRadius,
   officialSetLightingSensorHeight,
+  officialMoveLightingSensor,
   officialSensorCoverageAssist,
   officialDaylightSensorControlAssist,
   LIGHTING_SENSOR_DEFAULT_COVERAGE_M,
@@ -3544,6 +3546,39 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (selectedObtrusiveObserverId === observerId) setSelectedObtrusiveObserverId(null);
     const deletedObserver = officialObtrusiveObserversOf(scene).find((a) => a.id === observerId);
     if (deletedObserver) clearResultsForDeletedObject("obtrusiveObserver", observerId, deletedObserver.storeyId);
+  }
+
+  /** Drag a placed lighting sensor on Top. It must stay inside its own room. Planning only: no stored results depend on it. */
+  function moveLightingSensorTo(sensorId: string, point: { x: number; y: number }) {
+    if (readOnly) return;
+    const preview = officialMoveLightingSensor(scene, sensorId, point);
+    if (preview.status) setStatus(preview.status);
+    if (!preview.ok) return;
+    if (preview.scene === scene) return;
+    patchScene((s) => {
+      const result = officialMoveLightingSensor(s, sensorId, point);
+      return result.ok ? result.scene : s;
+    });
+    setSelectedLightingSensorId(sensorId);
+  }
+
+  /** Drag a placed obtrusive observer on Top. Its stored Ev is for the old position, so drop that storey's obtrusive results. */
+  function moveObtrusiveObserverTo(observerId: string, point: { x: number; y: number }) {
+    if (readOnly) return;
+    const before = officialObtrusiveObserversOf(scene).find((o) => o.id === observerId) ?? null;
+    if (!before) return;
+    const preview = officialMoveObtrusiveObserver(scene, observerId, point);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    const moved =
+      Math.abs(before.position.x - point.x) > 1e-9 || Math.abs(before.position.y - point.y) > 1e-9;
+    if (!moved) return;
+    patchScene((s) => {
+      const result = officialMoveObtrusiveObserver(s, observerId, point);
+      return result.ok ? result.scene : s;
+    });
+    setSelectedObtrusiveObserverId(observerId);
+    setResults((r) => clearObtrusiveObserverResultsForStoreys(r, [before.storeyId]));
   }
 
   function updateSelectedObtrusiveObserver(
@@ -7821,6 +7856,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onSelectSportsArea={(id) => setSelectedSportsAreaId(id)}
           sportsAreas={sportsAreas}
           onMoveUgrUserObserverTo={moveUgrUserObserverTo}
+          onMoveLightingSensorTo={moveLightingSensorTo}
+          onMoveObtrusiveObserverTo={moveObtrusiveObserverTo}
           onDeleteUgrUserObserver={deleteUgrUserObserverById}
           onCancelPlaceUgrUserObserver={() => selectEditorTool("select")}
           photometry={photoCache}

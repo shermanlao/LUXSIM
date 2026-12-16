@@ -333,6 +333,8 @@ type Props = {
   onCancelPlaceObtrusiveObserver?: () => void;
   obtrusiveObserverResults?: { observerId: string; ev: number }[] | null;
   onMoveUgrUserObserverTo?: (observerId: string, point: Vec2) => void;
+  onMoveLightingSensorTo?: (sensorId: string, point: Vec2) => void;
+  onMoveObtrusiveObserverTo?: (observerId: string, point: Vec2) => void;
   onDeleteUgrUserObserver?: (observerId: string) => void;
   onCancelPlaceUgrUserObserver?: () => void;
   /** Optional API for Calc current view — visible plan AABB after pan/zoom. */
@@ -487,6 +489,8 @@ export function TopView2D({
   onCancelPlaceObtrusiveObserver,
   obtrusiveObserverResults = null,
   onMoveUgrUserObserverTo,
+  onMoveLightingSensorTo,
+  onMoveObtrusiveObserverTo,
   onDeleteUgrUserObserver,
   onCancelPlaceUgrUserObserver,
   viewQueryApiRef,
@@ -3314,6 +3318,21 @@ export function TopView2D({
                 onSelectObtrusiveObserver?.(obs.id);
                 onSelectOutdoorArea?.(null);
                 onSelect?.(null);
+                if (onMoveObtrusiveObserverTo) {
+                  const start = toWorld(e.clientX, e.clientY);
+                  const origin = { x: obs.position.x, y: obs.position.y };
+                  const onUp = (ev: MouseEvent) => {
+                    window.removeEventListener("mouseup", onUp);
+                    const now = toWorld(ev.clientX, ev.clientY);
+                    const next = {
+                      x: origin.x + (now.x - start.x),
+                      y: origin.y + (now.y - start.y),
+                    };
+                    if (Math.hypot(next.x - origin.x, next.y - origin.y) < 1e-6) return;
+                    onMoveObtrusiveObserverTo(obs.id, next);
+                  };
+                  window.addEventListener("mouseup", onUp);
+                }
               }}
             >
               <circle
@@ -3408,6 +3427,21 @@ export function TopView2D({
                   e.stopPropagation();
                   onSelectLightingSensor?.(sensor.id);
                   onSelect?.(null);
+                  if (onMoveLightingSensorTo) {
+                    const start = toWorld(e.clientX, e.clientY);
+                    const origin = { x: sensor.position.x, y: sensor.position.y };
+                    const onUp = (ev: MouseEvent) => {
+                      window.removeEventListener("mouseup", onUp);
+                      const now = toWorld(ev.clientX, ev.clientY);
+                      const next = {
+                        x: origin.x + (now.x - start.x),
+                        y: origin.y + (now.y - start.y),
+                      };
+                      if (Math.hypot(next.x - origin.x, next.y - origin.y) < 1e-6) return;
+                      onMoveLightingSensorTo(sensor.id, next);
+                    };
+                    window.addEventListener("mouseup", onUp);
+                  }
                 }}
               >
                 <circle

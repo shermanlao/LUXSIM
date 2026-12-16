@@ -136,6 +136,32 @@ export function officialUpdateObtrusiveObserver(
   };
 }
 
+/** Move a placed obtrusive-light observer in plan on its storey. */
+export function officialMoveObtrusiveObserver(
+  scene: ProjectSceneV2,
+  id: string,
+  position: Vec2
+): { ok: true; scene: ProjectSceneV2; observer: OfficialObtrusiveObserver; status: string } | { ok: false; scene: ProjectSceneV2; status: string } {
+  const existing = officialObtrusiveObserversOf(scene);
+  const idx = existing.findIndex((o) => o.id === id);
+  if (idx < 0) {
+    return { ok: false, scene, status: "Obtrusive-light observer not found. / 找不到溢光觀測點。" };
+  }
+  if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+    return { ok: false, scene, status: "Invalid observer position. / 觀測點位置無效。" };
+  }
+  const cur = existing[idx]!;
+  const observer: OfficialObtrusiveObserver = { ...cur, position: { x: position.x, y: position.y } };
+  const next = existing.slice();
+  next[idx] = observer;
+  return {
+    ok: true,
+    scene: { ...scene, obtrusiveObservers: next },
+    observer,
+    status: "Obtrusive-light observer moved. / 已移動溢光觀測點。",
+  };
+}
+
 export function officialNormalizeObtrusiveObservers(
   raw: OfficialObtrusiveObserver[] | undefined,
   scene: ProjectSceneV2

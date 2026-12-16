@@ -1621,6 +1621,7 @@ export {
   officialAddObtrusiveObserver,
   officialDeleteObtrusiveObserver,
   officialUpdateObtrusiveObserver,
+  officialMoveObtrusiveObserver,
   officialNormalizeObtrusiveObservers,
   calculateSceneStoreyObtrusiveObservers,
 } from "./official-obtrusive";
@@ -1822,6 +1823,7 @@ export {
   officialLightingSensorsForRoom,
   officialSetLightingSensorCoverageRadius,
   officialSetLightingSensorHeight,
+  officialMoveLightingSensor,
   officialSensorCoverageAssist,
   officialDaylightSensorControlAssist,
   officialDefaultLightingSensorName,

@@ -226,6 +226,39 @@ export function officialSetLightingSensorHeight(
   return { ok: true, scene: { ...scene, lightingSensors: next }, status: LIGHTING_SENSOR_HEIGHT_SET_STATUS };
 }
 
+/**
+ * Move a placed lighting sensor in plan. The sensor stays in its own room
+ * (placement requires a click inside a room).
+ */
+export function officialMoveLightingSensor(
+  scene: ProjectSceneV2,
+  id: string,
+  position: Vec2
+): { ok: boolean; scene: ProjectSceneV2; status: string } {
+  const list = officialLightingSensorsOf(scene);
+  const idx = list.findIndex((s) => s.id === id);
+  if (idx < 0) return { ok: false, scene, status: "Lighting sensor not found. / 找不到照明感測點。" };
+  if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
+    return { ok: false, scene, status: "Invalid sensor position. / 感測點位置無效。" };
+  }
+  const cur = list[idx]!;
+  const room = scene.rooms.find((r) => r.id === cur.roomId);
+  if (!room) return { ok: false, scene, status: LIGHTING_SENSOR_REFUSE_NO_ROOM_STATUS };
+  if (!pointInRoomPolygon(position, room.polygon)) {
+    return { ok: false, scene, status: "Lighting sensor must stay inside its room. / 照明感測點須留在所屬房間內。" };
+  }
+  if (Math.abs(cur.position.x - position.x) < 1e-9 && Math.abs(cur.position.y - position.y) < 1e-9) {
+    return { ok: true, scene, status: "" };
+  }
+  const next = list.slice();
+  next[idx] = { ...cur, position: { x: position.x, y: position.y } };
+  return {
+    ok: true,
+    scene: { ...scene, lightingSensors: next },
+    status: "Lighting sensor moved. / 已移動照明感測點。",
+  };
+}
+
 export type OfficialSensorCoverageAssist = {
   radiusM: number;
   /** Fixtures of the sensor's room whose plan position is inside the coverage circle. */
