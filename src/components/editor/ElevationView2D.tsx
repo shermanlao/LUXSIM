@@ -16,6 +16,13 @@ import {
   officialUgrUserObserversOf,
   officialObtrusiveObserversOf,
   officialEscapeRoutesOf,
+  officialTaskAreasOf,
+  officialCalcSurfacesOf,
+  officialOutdoorAreasOf,
+  officialRoadsOf,
+  officialRoadCarriagewayPolygon,
+  officialAntiPanicAreasOf,
+  officialSportsAreasOf,
 } from "@luxsim/project-io";
 import { clientToSvgPoint } from "./svg-coords";
 import type { PhotometricData } from "@luxsim/photometry";
@@ -336,6 +343,65 @@ export function ElevationView2D({
                 .join(" ");
               return <polyline key={"elev-escape-" + r.id} data-elevation-escape="" points={pts} fill="none" stroke="#c09040" strokeWidth={2.2} />;
             })}
+          {(() => {
+            // Horizontal stored areas project onto an elevation as a horizontal segment at their
+            // calculation height, spanning the area's extent along this view's axis.
+            const segs: { key: string; kind: string; a0: number; a1: number; z: number; color: string }[] = [];
+            const span = (poly: { x: number; y: number }[]) => {
+              if (poly.length < 2) return null;
+              const vals = poly.map((p) => (mode === "front" ? p.x : p.y));
+              return { a0: Math.min(...vals), a1: Math.max(...vals) };
+            };
+            const roomOf = (id: string) => scene.rooms.find((r) => r.id === id) ?? null;
+            for (const ta of officialTaskAreasOf(scene)) {
+              const room = roomOf(ta.roomId);
+              if (ta.storeyId !== storeyId || !room) continue;
+              const sp = span(ta.polygon);
+              if (sp) segs.push({ key: "elev-task-" + ta.id, kind: "task", ...sp, z: elev + room.workplaneHeightM, color: "#5a8cc8" });
+            }
+            for (const cs of officialCalcSurfacesOf(scene)) {
+              if (cs.storeyId !== storeyId) continue;
+              const sp = span(cs.polygon);
+              if (sp) segs.push({ key: "elev-csurf-" + cs.id, kind: "calcSurface", ...sp, z: elev + (Number.isFinite(cs.heightM) ? cs.heightM : 0), color: "#8c6eb4" });
+            }
+            for (const oa of officialOutdoorAreasOf(scene)) {
+              if (oa.storeyId !== storeyId) continue;
+              const sp = span(oa.polygon);
+              if (sp) segs.push({ key: "elev-outdoor-" + oa.id, kind: "outdoor", ...sp, z: elev + (Number.isFinite(oa.heightM) ? (oa.heightM as number) : 0), color: "#4a9a68" });
+            }
+            for (const road of officialRoadsOf(scene)) {
+              if (road.storeyId !== storeyId) continue;
+              const sp = span(officialRoadCarriagewayPolygon(road));
+              if (sp) segs.push({ key: "elev-road-" + road.id, kind: "road", ...sp, z: elev + (Number.isFinite(road.heightM) ? (road.heightM as number) : 0), color: "#8aa0c0" });
+            }
+            for (const ap of officialAntiPanicAreasOf(scene)) {
+              if (ap.storeyId !== storeyId) continue;
+              const sp = span(ap.polygon);
+              if (sp) segs.push({ key: "elev-antipanic-" + ap.id, kind: "antiPanic", ...sp, z: elev, color: "#c07050" });
+            }
+            for (const sr of officialSportsAreasOf(scene)) {
+              if (sr.storeyId !== storeyId) continue;
+              const sp = span(sr.polygon);
+              if (sp) segs.push({ key: "elev-sports-" + sr.id, kind: "sports", ...sp, z: elev, color: "#c070a0" });
+            }
+            return segs.map((sg) => {
+              const p0 = toScreen(sg.a0, sg.z);
+              const p1 = toScreen(sg.a1, sg.z);
+              return (
+                <line
+                  key={sg.key}
+                  data-elevation-area={sg.kind}
+                  x1={p0.x}
+                  y1={p0.y}
+                  x2={p1.x}
+                  y2={p1.y}
+                  stroke={sg.color}
+                  strokeWidth={2.4}
+                  strokeDasharray="6 3"
+                />
+              );
+            });
+          })()}
         </g>
         {showFixtures && instances.map((inst) => {
           const a = mode === "front" ? inst.position.x : inst.position.y;
