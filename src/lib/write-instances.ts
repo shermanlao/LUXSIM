@@ -459,7 +459,12 @@ export async function runClientCalcForRooms(
         opts.radiosityApertures = bundle.apertures;
       }
       let calc: CalcResults = await runSolver(opts);
-      calc = clipResultsToPolygon(room, calc, opts.luminaires);
+      calc = clipResultsToPolygon(room, calc, opts.luminaires, {
+        bounces: opts.bounces,
+        occluders: opts.occluders,
+        furnitureRadiosityPatches: opts.furnitureRadiosityPatches,
+        apertures: opts.radiosityApertures,
+      });
       nextByRoom[room.id] = calc;
       electric = calc;
       const calcRadiosity = calcRadiosityFor(room);

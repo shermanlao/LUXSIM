@@ -1,6 +1,12 @@
 import { estimateFlux, totalDirectIlluminance } from "./direct";
 import { WORKPLANE_CLEARANCE_M, clampGridSpacingM } from "./grid-spacing";
-import { interreflectedWorkplaneField } from "./radiosity";
+import {
+  gatherIndirectAtPoint,
+  illuminanceFromApertures,
+  resolveRoomPolygon,
+  solveEnclosureRadiosity,
+  type EnclosureRadiosity,
+} from "./radiosity";
 import { computeUgr } from "./ugr";
 import type { CalcOptions, CalcResults } from "./types";
 
@@ -43,19 +49,54 @@ export function calculate(options: CalcOptions): CalcResults {
     }
   }
 
-  let lux: number[];
-  if (options.interreflection) {
-    const indirect = interreflectedWorkplaneField({
+  // One enclosure solve shared by workplane IRC and UGR background luminance.
+  const needEnclosure =
+    Boolean(options.interreflection) || (Boolean(options.computeUgr) && luminaires.length > 0);
+  let enclosure: EnclosureRadiosity | null = null;
+  if (needEnclosure) {
+    enclosure = solveEnclosureRadiosity({
       room,
       luminaires,
-      points,
       bounces: options.bounces ?? 2,
       polygon: options.polygon,
       apertures: options.radiosityApertures,
       occluders: options.occluders,
       furnitureRadiosityPatches: options.furnitureRadiosityPatches,
     });
-    lux = direct.map((e, idx) => e + (indirect[idx] ?? 0));
+  }
+
+  let lux: number[];
+  if (options.interreflection) {
+    if (enclosure) {
+      lux = points.map((p, idx) => {
+        const irc = gatherIndirectAtPoint(
+          p,
+          enclosure!.patches,
+          enclosure!.B,
+          enclosure!.polygon,
+          undefined,
+          enclosure!.apertures,
+          enclosure!.occluders
+        );
+        return direct[idx]! + irc;
+      });
+    } else if (options.radiosityApertures?.length) {
+      // Zero-ρ room with door apertures only (same path as interreflectedWorkplaneField).
+      const polygon = resolveRoomPolygon(room, options.polygon);
+      const up = { x: 0, y: 0, z: 1 };
+      lux = points.map((p, idx) => {
+        const irc = illuminanceFromApertures(
+          p,
+          up,
+          options.radiosityApertures!,
+          polygon,
+          options.occluders
+        );
+        return direct[idx]! + (irc > 0 ? irc : 0);
+      });
+    } else {
+      lux = direct.slice();
+    }
   } else {
     lux = direct.slice();
   }
@@ -109,7 +150,7 @@ export function calculate(options: CalcOptions): CalcResults {
   let ugr: number | null = null;
   let ugrObservers: CalcResults["ugrObservers"];
   if (options.computeUgr && luminaires.length > 0) {
-    const ugrResult = computeUgr(room, luminaires, eave);
+    const ugrResult = computeUgr(room, luminaires, eave, undefined, enclosure);
     ugr = ugrResult.ugr;
     ugrObservers = ugrResult.observers;
   }

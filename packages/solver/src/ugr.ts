@@ -1,6 +1,7 @@
 import { sampleIntensityCd } from "../../photometry/src/interpolate";
 import type { PhotometricData } from "../../photometry/src/types";
 import { length, normalize, radToDeg, rotateX, rotateZ, sub, type Vec3 } from "./geometry";
+import { gatherIndirectAtPoint, type EnclosureRadiosity } from "./radiosity";
 import type { LuminaireInstance, RoomSpec } from "./types";
 
 /** Seated eye height used by the documented simplified CIE 117 assist. */
@@ -84,9 +85,11 @@ function viewDirectionForObserver(
  *   between the upward direction and the luminaire direction).
  * - Luminaires in front of the observer and not below eye level are included;
  *   the Guth index weights peripheral luminaires instead of a fixed cut-off.
- * - Background luminance Lb is still the assist proxy: average workplane
- *   illuminance × 0.35 / π, at least 3 cd/m² (not the CIE indirect eye
- *   illuminance / π).
+ * - Background luminance Lb: when an enclosure radiosity solve is supplied,
+ *   Lb = Eind / π at each observer, where Eind is the vertical indirect
+ *   illuminance on a plane facing the viewing direction (CIE 117 assist). Floor
+ *   3 cd/m². Without a solve (or when Eind is zero), Lb falls back to the
+ *   workplane proxy Ēm × 0.35 / π, at least 3 cd/m².
  * - Observer eye height 1.2 m (seated). Default view toward room centre; optional
  *   per-observer plan heading (0° = +Y, clockwise). Six default positions, not the
  *   CIE 117 19-position table. No window glare.
@@ -95,7 +98,13 @@ export function computeUgr(
   room: RoomSpec,
   luminaires: LuminaireInstance[],
   backgroundLux: number,
-  observerPositions?: UgrObserverPosition[]
+  observerPositions?: UgrObserverPosition[],
+  /**
+   * Optional enclosure radiosity already solved for this room (AABB-local).
+   * When present, each observer uses Lb = Eind/π from vertical indirect
+   * illuminance at the eye. When omitted / null, Lb uses the workplane proxy.
+   */
+  enclosure?: EnclosureRadiosity | null
 ): {
   ugr: number;
   observers: {
@@ -115,13 +124,27 @@ export function computeUgr(
 
   const observers: { x: number; y: number; z: number; ugr: number }[] = [];
 
-  // Lb (cd/m²) assist proxy from average workplane illuminance.
+  // Proxy Lb (cd/m²) from average workplane illuminance — used when no enclosure.
   const rhoBg = 0.35;
-  const Lb = Math.max((backgroundLux * rhoBg) / Math.PI, 3);
+  const LbProxy = Math.max((backgroundLux * rhoBg) / Math.PI, 3);
+  const useEyeLb = Boolean(enclosure?.patches?.length && enclosure.B?.length);
 
   for (const eyePos of positions) {
     const eye: Vec3 = { x: eyePos.x, y: eyePos.y, z: eyePos.z };
     const view = viewDirectionForObserver(eye, room, eyePos.viewHeadingDeg);
+    let Lb = LbProxy;
+    if (useEyeLb && enclosure) {
+      const Eind = gatherIndirectAtPoint(
+        eye,
+        enclosure.patches,
+        enclosure.B,
+        enclosure.polygon,
+        view,
+        enclosure.apertures,
+        enclosure.occluders
+      );
+      if (Eind > 0) Lb = Math.max(Eind / Math.PI, 3);
+    }
     let sum = 0;
     for (const lum of luminaires) {
       const toLum = sub(lum.position, eye);

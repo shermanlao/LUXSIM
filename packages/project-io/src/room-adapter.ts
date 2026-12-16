@@ -1,5 +1,12 @@
-import type { CalcOptions, CalcResults, LuminaireInstance, RoomSpec } from "../../solver/src/types";
+import type {
+  CalcOptions,
+  CalcResults,
+  DirectOccluder,
+  LuminaireInstance,
+  RoomSpec,
+} from "../../solver/src/types";
 import { computeUgr } from "../../solver/src/ugr";
+import { solveEnclosureRadiosity } from "../../solver/src/radiosity";
 import type { PhotometricData } from "../../photometry/src/types";
 import type { FixtureInstance, OfficialEnergySettings, OfficialFurniture, RoomV2 } from "./types";
 import { officialFurnitureSolverContribution } from "./official-furniture";
@@ -138,14 +145,21 @@ export function roomSpecFromV2(room: RoomV2): RoomSpec {
 /**
  * Zero lux samples whose world position falls outside the room polygon,
  * recompute Ēm / Uo / LPD from interior samples, and — when luminaires are
- * provided and UGR was requested — refresh the simplified CIE 117 assist so
- * observers sit inside the polygon and Lb uses the same clipped Ēm shown
- * on the results strip. Still assist only, not certified UGR.
+ * provided and UGR was requested — refresh the CIE 117 assist so observers
+ * sit inside the polygon. Background luminance uses vertical indirect
+ * illuminance at the eye when an enclosure can be solved; otherwise the
+ * clipped Ēm proxy. Still assist only, not certified UGR.
  */
 export function clipResultsToPolygon(
   room: RoomV2,
   results: CalcResults,
-  luminaires?: LuminaireInstance[]
+  luminaires?: LuminaireInstance[],
+  radiosity?: {
+    bounces?: number;
+    occluders?: DirectOccluder[] | null;
+    furnitureRadiosityPatches?: CalcOptions["furnitureRadiosityPatches"];
+    apertures?: CalcOptions["radiosityApertures"];
+  } | null
 ): CalcResults {
   const b = roomBounds(room);
   const { grid } = results;
@@ -235,11 +249,26 @@ export function clipResultsToPolygon(
     luminaires !== undefined &&
     luminaires.every((lum) => Array.isArray(lum.photometry?.intensities));
   if (ugrWasRequested && photometryUsable && luminaires.length > 0) {
+    const spec = roomSpecFromV2(room);
+    const localPolygon = room.polygon.map((pt) => ({
+      x: pt.x - b.minX,
+      y: pt.y - b.minY,
+    }));
+    const enclosure = solveEnclosureRadiosity({
+      room: spec,
+      luminaires,
+      bounces: radiosity?.bounces ?? room.calc.bounces ?? 2,
+      polygon: localPolygon,
+      apertures: radiosity?.apertures,
+      occluders: radiosity?.occluders,
+      furnitureRadiosityPatches: radiosity?.furnitureRadiosityPatches,
+    });
     const ugrResult = computeUgr(
-      roomSpecFromV2(room),
+      spec,
       luminaires,
       eave,
-      ugrAllObserverPositionsInRoom(room)
+      ugrAllObserverPositionsInRoom(room),
+      enclosure
     );
     next.summary.ugr = ugrResult.ugr;
     next.ugrObservers = ugrResult.observers;
