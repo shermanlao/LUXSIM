@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialObtrusiveObserversOf, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialUnderlayDisplayVisible, resolveEditorCamera, roomBounds } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
@@ -74,6 +74,43 @@ function ObtrusiveObserverMarker3D({
           <meshStandardMaterial color="#d09070" roughness={0.7} />
         </mesh>
       </group>
+    </group>
+  );
+}
+
+/** 3D lighting-sensor marker at stored height; occupancy green / daylight blue like Top. Coverage ring is plan radius; display only. */
+function LightingSensorMarker3D({
+  x,
+  y,
+  z,
+  kind,
+  coverageRadiusM,
+}: {
+  x: number;
+  y: number;
+  z: number;
+  kind: string;
+  coverageRadiusM: number;
+}) {
+  const daylight = kind === "daylight";
+  const color = daylight ? "#4696d2" : "#64b45a";
+  const ring = Number.isFinite(coverageRadiusM) && coverageRadiusM > 0 ? coverageRadiusM : 3;
+  return (
+    <group position={planToThree(x, y, z)} userData={{ officialLightingSensor3d: true }}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+        <ringGeometry args={[Math.max(0.05, ring - 0.04), ring, 48]} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={0.35}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      <mesh raycast={() => null}>
+        <sphereGeometry args={[0.12, 16, 12]} />
+        <meshStandardMaterial color={color} roughness={0.65} metalness={0.05} />
+      </mesh>
     </group>
   );
 }
@@ -371,6 +408,11 @@ export function BuildingScene3D({
     return isolateId ? i.roomId === isolateId : true;
   });
   const obtrusiveObservers3d = officialObtrusiveObserversOf(scene).filter((o) => o.storeyId === storeyId);
+  const lightingSensors3d = officialLightingSensorsOf(scene).filter((sensor) => {
+    const room = scene.rooms.find((r) => r.id === sensor.roomId);
+    if (!room || room.storeyId !== storeyId) return false;
+    return isolateId ? sensor.roomId === isolateId : true;
+  });
   const furnitureItems = officialFurnitureOnStorey(scene, storeyId ?? "").filter((f) =>
     isolateId ? f.roomId === isolateId : true
   );
@@ -1038,6 +1080,16 @@ export function BuildingScene3D({
             </group>
           );
         })}
+        {lightingSensors3d.map((sensor) => (
+          <LightingSensorMarker3D
+            key={"lightsensor-3d-" + sensor.id}
+            x={sensor.position.x}
+            y={sensor.position.y}
+            z={elev + (Number.isFinite(sensor.heightM) ? sensor.heightM : 0)}
+            kind={sensor.kind}
+            coverageRadiusM={sensor.coverageRadiusM ?? 3}
+          />
+        ))}
         {obtrusiveObservers3d.map((obs) => (
           <ObtrusiveObserverMarker3D
             key={"obtrusive-3d-" + obs.id}
