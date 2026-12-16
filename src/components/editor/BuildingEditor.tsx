@@ -2817,7 +2817,7 @@ export function BuildingEditor({
     );
   }
 
-  /** Remove one deleted calculation object's stored results, leaving other objects' results in place. */
+  /** Remove one calculation object's stored results (after delete or a geometry/setting edit), leaving other objects' results in place. */
   function dropDeletedObjectResults<T>(
     map: Record<string, T[]> | undefined,
     ownerId: string,
@@ -3827,18 +3827,25 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       setStatus(CALC_SURFACE_REFUSE_HEIGHT_STATUS);
       return;
     }
-    const preview = officialSetCalcSurfaceHeight(scene, selectedCalcSurfaceId, heightM);
+    const surfaceId = selectedCalcSurfaceId;
+    const before = officialCalcSurfacesOf(scene).find((a) => a.id === surfaceId) ?? null;
+    const preview = officialSetCalcSurfaceHeight(scene, surfaceId, heightM);
     if (!preview.ok) {
       setStatus(preview.status);
       return;
     }
+    const heightChanged =
+      !!before && Math.abs(before.heightM - preview.surface.heightM) > 1e-9;
     patchScene(
       (s) => {
-        const result = officialSetCalcSurfaceHeight(s, selectedCalcSurfaceId, heightM);
+        const result = officialSetCalcSurfaceHeight(s, surfaceId, heightM);
         return result.ok ? result.scene : s;
       },
       { coalesce: "calc-surface-height" }
     );
+    if (heightChanged) {
+      clearResultsForDeletedObject("calcSurface", surfaceId, preview.surface.roomId);
+    }
   }
 
   function deleteCalcSurfaceById(surfaceId: string) {
@@ -3923,28 +3930,27 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       setStatus(VERTICAL_CALC_SURFACE_REFUSE_HEIGHT_STATUS);
       return;
     }
-    const preview = officialSetVerticalCalcSurfaceHeights(
-      scene,
-      selectedVerticalCalcSurfaceId,
-      bottomM,
-      topM
-    );
+    const surfaceId = selectedVerticalCalcSurfaceId;
+    const before = officialVerticalCalcSurfacesOf(scene).find((a) => a.id === surfaceId) ?? null;
+    const preview = officialSetVerticalCalcSurfaceHeights(scene, surfaceId, bottomM, topM);
     if (!preview.ok) {
       setStatus(preview.status);
       return;
     }
+    const bandChanged =
+      !!before &&
+      (Math.abs(before.bottomM - preview.surface.bottomM) > 1e-9 ||
+        Math.abs(before.topM - preview.surface.topM) > 1e-9);
     patchScene(
       (s) => {
-        const result = officialSetVerticalCalcSurfaceHeights(
-          s,
-          selectedVerticalCalcSurfaceId,
-          bottomM,
-          topM
-        );
+        const result = officialSetVerticalCalcSurfaceHeights(s, surfaceId, bottomM, topM);
         return result.ok ? result.scene : s;
       },
       { coalesce: "vertical-calc-surface-height" }
     );
+    if (bandChanged) {
+      clearResultsForDeletedObject("verticalCalcSurface", surfaceId, preview.surface.roomId);
+    }
   }
 
   function deleteVerticalCalcSurfaceById(surfaceId: string) {
@@ -4050,7 +4056,9 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       setStatus(TILTED_CALC_SURFACE_REFUSE_HEADING_STATUS);
       return;
     }
-    const preview = officialSetTiltedCalcSurfacePlane(scene, selectedTiltedCalcSurfaceId, {
+    const surfaceId = selectedTiltedCalcSurfaceId;
+    const before = officialTiltedCalcSurfacesOf(scene).find((a) => a.id === surfaceId) ?? null;
+    const preview = officialSetTiltedCalcSurfacePlane(scene, surfaceId, {
       heightM,
       tiltDeg,
       headingDeg,
@@ -4059,9 +4067,14 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       setStatus(preview.status);
       return;
     }
+    const planeChanged =
+      !!before &&
+      (Math.abs(before.heightM - preview.surface.heightM) > 1e-9 ||
+        Math.abs(before.tiltDeg - preview.surface.tiltDeg) > 1e-9 ||
+        Math.abs(before.headingDeg - preview.surface.headingDeg) > 1e-9);
     patchScene(
       (s) => {
-        const result = officialSetTiltedCalcSurfacePlane(s, selectedTiltedCalcSurfaceId, {
+        const result = officialSetTiltedCalcSurfacePlane(s, surfaceId, {
           heightM,
           tiltDeg,
           headingDeg,
@@ -4070,6 +4083,9 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       },
       { coalesce: "tilted-calc-surface-plane" }
     );
+    if (planeChanged) {
+      clearResultsForDeletedObject("tiltedCalcSurface", surfaceId, preview.surface.roomId);
+    }
   }
 
 
