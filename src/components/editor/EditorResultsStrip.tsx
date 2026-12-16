@@ -819,14 +819,23 @@ export function EditorResultsStrip({
           const Lsub = L
             ? ` · Lavg (est.) ${L.lavg.toFixed(2)} cd/m² · q0 ${L.q0.toFixed(3)} · not EN 13201 certified / 非 EN 13201 認證`
             : "";
+          const lanes = a.laneSummaries?.length
+            ? " · " +
+              a.laneSummaries
+                .map((lane) => `L${lane.laneIndex} ${lane.eave.toFixed(0)} lx`)
+                .join(" · ")
+            : a.laneCount && a.laneCount > 1
+              ? ` · ${a.laneCount} lanes / ${a.laneCount} 線`
+              : "";
           return (
             <Metric
               key={a.id}
               label={`${selected ? "★ " : ""}${tx("Road / 道路")} · ${a.name}`}
               value={`${a.summary.eave.toFixed(0)} lx`}
-              sub={`Emin ${a.summary.emin.toFixed(0)} · Emax ${a.summary.emax.toFixed(0)} · Uo ${a.summary.uo.toFixed(2)} · Maint. ${(a.summary.eave * mf).toFixed(0)} lx${Lsub}`}
+              sub={`Emin ${a.summary.emin.toFixed(0)} · Emax ${a.summary.emax.toFixed(0)} · Uo ${a.summary.uo.toFixed(2)} · Maint. ${(a.summary.eave * mf).toFixed(0)} lx${lanes}${Lsub}`}
             />
-          );        })}
+          );
+        })}
         {(escapeRouteResults ?? []).map((a) => {
           const selected =
             selectedEscapeRouteId != null && a.escapeRouteId === selectedEscapeRouteId;

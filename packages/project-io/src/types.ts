@@ -401,7 +401,7 @@ export interface OfficialRoad {
   centreEnd: Vec2;
   /** Carriageway width in metres (default 7). */
   widthM: number;
-  /** Stored lane count (default 2). Not used for illuminance in this slice. */
+  /** Lane count across the carriageway width (default 2, range 1–8). Used for Top lane lines and per-lane horizontal-illuminance assist. */
   laneCount?: number;
   /** Horizontal calculation plane height in metres (default 0 = ground). */
   heightM?: number;
@@ -1140,6 +1140,20 @@ export interface RoadResult {
     uo: number;
     areaM2: number;
   };
+  /** Lane count used when this result was calculated. */
+  laneCount: number;
+  /**
+   * Per-lane direct horizontal illuminance from the carriageway grid
+   * (lanes split evenly across width). Design assist only — not EN 13201.
+   */
+  laneSummaries?: Array<{
+    laneIndex: number;
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    sampleCount: number;
+  }>;
   maintenanceFactor: number;
   /**
    * Simplified average luminance estimate Lavg ≈ q0 · Eave (cd/m²).

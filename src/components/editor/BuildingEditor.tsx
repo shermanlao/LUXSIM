@@ -2686,6 +2686,7 @@ export function BuildingEditor({
       gridSpacingM?: number;
       maintenanceFactor?: number;
       q0ReducedLuminance?: number;
+      laneCount?: number;
     }
   ) {
     if (readOnly || !selectedRoad) return;
@@ -2702,7 +2703,8 @@ export function BuildingEditor({
       patch.heightM != null ||
       patch.gridSpacingM != null ||
       patch.maintenanceFactor != null ||
-      patch.q0ReducedLuminance != null
+      patch.q0ReducedLuminance != null ||
+      patch.laneCount != null
     ) {
       setResults((r) => clearRoadResultsForStoreys(r, [storeyId]));
     }
@@ -8865,6 +8867,28 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                         updateSelectedRoad({ maintenanceFactor: mf });
                       }}
                     />
+                    <label className="label">{tx("Lane count / 車道數")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="numeric"
+                      defaultValue={String(
+                        selectedRoad.laneCount ?? ROAD_DEFAULT_LANE_COUNT
+                      )}
+                      key={
+                        "road-lanes-" +
+                        selectedRoad.id +
+                        "-" +
+                        (selectedRoad.laneCount ?? ROAD_DEFAULT_LANE_COUNT)
+                      }
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const n = Number(e.currentTarget.value);
+                        if (!Number.isFinite(n)) return;
+                        updateSelectedRoad({ laneCount: n });
+                      }}
+                    />
                     <label className="label">{tx("q0 (L≈q0·E) / q0（L≈q0·E）")}</label>
                     <OfficialMaybeInput
                       readOnly={readOnly}
@@ -8889,7 +8913,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                     />
                     <p className="text-[10px] text-[var(--muted)]">
                       {tx(
-                        "Height is the horizontal calc plane on the carriageway (0 = ground). q0 (0.01–0.2, default 0.07) scales the simplified Lavg≈q0·Ēm assist estimate only — not EN 13201 / observer luminance. Changing width, height, grid, MF, or q0 clears this storey’s road results until you Calc again. / 高度為車道水平計算平面（0 = 地面）。q0（0.01–0.2，預設 0.07）只用於簡化 Lavg≈q0·Ēm 輔助估算 — 非 EN 13201／觀測點亮度。改寬度、高度、網格、維護係數或 q0 會清除本層道路結果，需再計算。"
+                        "Height is the horizontal calc plane on the carriageway (0 = ground). Lane count (1–8) draws equal-width lane lines on Top and splits the calculated grid into per-lane Ēm assist figures — still direct horizontal illuminance only, not EN 13201. q0 (0.01–0.2, default 0.07) scales the simplified Lavg≈q0·Ēm assist estimate only — not observer luminance. Changing width, height, lanes, grid, MF, or q0 clears this storey’s road results until you Calc again. / 高度為車道水平計算平面（0 = 地面）。車道數（1–8）於俯視畫等寬車道線，並把計算網格分成每車道 Ēm 輔助數字 — 仍只係直接水平照度，非 EN 13201。q0（0.01–0.2，預設 0.07）只用於簡化 Lavg≈q0·Ēm 輔助估算 — 非觀測點亮度。改寬度、高度、車道數、網格、維護係數或 q0 會清除本層道路結果，需再計算。"
                       )}
                     </p>
                     {!readOnly && (

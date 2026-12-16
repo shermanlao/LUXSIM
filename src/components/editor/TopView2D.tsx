@@ -64,6 +64,7 @@ import {
   officialOutdoorAreasOf,
   officialRoadsOf,
   officialRoadCarriagewayPolygon,
+  officialRoadLaneDividerSegments,
   officialEscapeRoutesOf,
   officialEscapeRouteOutlinePolygon,
   officialAntiPanicAreasOf,
@@ -3128,6 +3129,7 @@ export function TopView2D({
             .join(" ");
           const a = toScreen(road.centreStart.x, road.centreStart.y);
           const b = toScreen(road.centreEnd.x, road.centreEnd.y);
+          const laneLines = officialRoadLaneDividerSegments(road);
           return (
             <g key={`road-${road.id}`} data-road="">
               <polygon
@@ -3162,6 +3164,24 @@ export function TopView2D({
                 strokeDasharray="4 3"
                 pointerEvents="none"
               />
+              {laneLines.map((seg, i) => {
+                const s0 = toScreen(seg.start.x, seg.start.y);
+                const s1 = toScreen(seg.end.x, seg.end.y);
+                return (
+                  <line
+                    key={`road-${road.id}-lane-${i}`}
+                    data-road-lane-divider=""
+                    x1={s0.x}
+                    y1={s0.y}
+                    x2={s1.x}
+                    y2={s1.y}
+                    stroke={selected ? "#a8c0e0" : "#7088a8"}
+                    strokeWidth={1}
+                    strokeDasharray="2 4"
+                    pointerEvents="none"
+                  />
+                );
+              })}
             </g>
           );
         })}

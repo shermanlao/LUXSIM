@@ -12,8 +12,10 @@ import { roomToCalcOptions } from "./room-adapter";
 import {
   ROAD_DEFAULT_GRID_SPACING_M,
   ROAD_DEFAULT_HEIGHT_M,
+  ROAD_DEFAULT_LANE_COUNT,
   ROAD_DEFAULT_MAINTENANCE_FACTOR,
   ROAD_DEFAULT_Q0,
+  officialClampRoadLaneCount,
   officialClampRoadQ0,
   officialRoadCarriagewayPolygon,
   officialRoadsForStorey,
@@ -112,8 +114,98 @@ export function clipResultsToRoadPolygon(roadRoom: RoomV2, results: CalcResults)
   };
 }
 
+
+/** Per-lane direct horizontal illuminance from an already-clipped carriageway grid. */
+export function roadLaneSummariesFromGrid(
+  road: OfficialRoad,
+  grid: {
+    originX: number;
+    originY: number;
+    spacing: number;
+    nx: number;
+    ny: number;
+    lux: number[];
+  },
+  polygon: { x: number; y: number }[]
+): Array<{
+  laneIndex: number;
+  eave: number;
+  emin: number;
+  emax: number;
+  uo: number;
+  sampleCount: number;
+}> {
+  const lanes = officialClampRoadLaneCount(road.laneCount ?? ROAD_DEFAULT_LANE_COUNT);
+  const dx = road.centreEnd.x - road.centreStart.x;
+  const dy = road.centreEnd.y - road.centreStart.y;
+  const len = Math.hypot(dx, dy);
+  if (!(len > 1e-9) || !(road.widthM > 0) || lanes < 1 || !polygon.length) {
+    return [];
+  }
+  const nxDir = -dy / len;
+  const nyDir = dx / len;
+  const half = road.widthM / 2;
+  const laneW = road.widthM / lanes;
+  const minX = Math.min(...polygon.map((p) => p.x));
+  const minY = Math.min(...polygon.map((p) => p.y));
+  const sums = Array.from({ length: lanes }, () => 0);
+  const mins = Array.from({ length: lanes }, () => Infinity);
+  const maxs = Array.from({ length: lanes }, () => -Infinity);
+  const counts = Array.from({ length: lanes }, () => 0);
+  for (let j = 0; j < grid.ny; j += 1) {
+    for (let i = 0; i < grid.nx; i += 1) {
+      const e = grid.lux[j * grid.nx + i] ?? 0;
+      if (!(e > 0)) continue;
+      const lx = minX + grid.originX + i * grid.spacing;
+      const ly = minY + grid.originY + j * grid.spacing;
+      const lat =
+        (lx - road.centreStart.x) * nxDir + (ly - road.centreStart.y) * nyDir;
+      let idx = Math.floor((lat + half) / laneW);
+      if (idx < 0) idx = 0;
+      if (idx >= lanes) idx = lanes - 1;
+      sums[idx]! += e;
+      counts[idx]! += 1;
+      mins[idx] = Math.min(mins[idx]!, e);
+      maxs[idx] = Math.max(maxs[idx]!, e);
+    }
+  }
+  const out: Array<{
+    laneIndex: number;
+    eave: number;
+    emin: number;
+    emax: number;
+    uo: number;
+    sampleCount: number;
+  }> = [];
+  for (let i = 0; i < lanes; i += 1) {
+    const n = counts[i]!;
+    const eave = n > 0 ? sums[i]! / n : 0;
+    const emin = n > 0 && Number.isFinite(mins[i]!) ? mins[i]! : 0;
+    const emax = n > 0 && Number.isFinite(maxs[i]!) ? maxs[i]! : 0;
+    out.push({
+      laneIndex: i + 1,
+      eave,
+      emin,
+      emax,
+      uo: eave > 1e-6 ? emin / eave : 0,
+      sampleCount: n,
+    });
+  }
+  return out;
+}
+
 export function roadResultFromCalc(road: OfficialRoad, calc: CalcResults): RoadResult {
   const polygon = officialRoadCarriagewayPolygon(road);
+  const laneCount = officialClampRoadLaneCount(road.laneCount ?? ROAD_DEFAULT_LANE_COUNT);
+  const grid = {
+    originX: calc.grid.originX,
+    originY: calc.grid.originY,
+    spacing: calc.grid.spacing,
+    nx: calc.grid.nx,
+    ny: calc.grid.ny,
+    z: calc.grid.z,
+    lux: calc.grid.lux.slice(),
+  };
   return {
     id: `road-${road.id}`,
     storeyId: road.storeyId,
@@ -124,15 +216,7 @@ export function roadResultFromCalc(road: OfficialRoad, calc: CalcResults): RoadR
     centreEnd: { x: road.centreEnd.x, y: road.centreEnd.y },
     widthM: road.widthM,
     heightM: road.heightM ?? ROAD_DEFAULT_HEIGHT_M,
-    grid: {
-      originX: calc.grid.originX,
-      originY: calc.grid.originY,
-      spacing: calc.grid.spacing,
-      nx: calc.grid.nx,
-      ny: calc.grid.ny,
-      z: calc.grid.z,
-      lux: calc.grid.lux.slice(),
-    },
+    grid,
     summary: {
       eave: calc.summary.eave,
       emin: calc.summary.emin,
@@ -140,6 +224,8 @@ export function roadResultFromCalc(road: OfficialRoad, calc: CalcResults): RoadR
       uo: calc.summary.uo,
       areaM2: calc.summary.areaM2,
     },
+    laneCount,
+    laneSummaries: roadLaneSummariesFromGrid(road, grid, polygon),
     maintenanceFactor: road.maintenanceFactor ?? ROAD_DEFAULT_MAINTENANCE_FACTOR,
     luminanceEstimate: (() => {
       const q0 = officialClampRoadQ0(road.q0ReducedLuminance ?? ROAD_DEFAULT_Q0);

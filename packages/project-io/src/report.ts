@@ -1956,10 +1956,17 @@ class ReportPdfBuilder {
       for (const a of results.roadsByStoreyId?.[storey.id] ?? []) {
         const mf = a.maintenanceFactor ?? 0.8;
         const L = a.luminanceEstimate;
+        const laneBit =
+          a.laneSummaries?.length
+            ? a.laneSummaries
+                .map((lane) => `L${lane.laneIndex} ${formatLux(lane.eave)}`)
+                .join("; ")
+            : String(a.laneCount ?? "—");
         roadRows.push([
           storey.name,
           a.name,
           a.widthM.toFixed(2),
+          String(a.laneCount ?? "—"),
           formatLux(a.summary.eave),
           formatLux(a.summary.emin),
           formatLux(a.summary.emax),
@@ -1967,6 +1974,7 @@ class ReportPdfBuilder {
           formatLux(a.summary.eave * mf),
           L ? L.q0.toFixed(3) : "—",
           L ? L.lavg.toFixed(2) : "—",
+          laneBit,
         ]);
       }
     }
@@ -1982,24 +1990,26 @@ class ReportPdfBuilder {
         y,
         reportText(
           lang,
-          "Road figures are direct horizontal illuminance on the carriageway only. Maint. Ēm = Ēm × maintenance factor. Lavg (est.) ≈ q0 × Ēm is a simplified estimate — not EN 13201 certified; no observer luminance, wet road, or IPEA / IPEI.",
-          "道路數值只計車道直接水平照度。維持 Ēm＝Ēm × 維護係數。Lavg（估算）≈ q0 × Ēm，只是簡化估算，非 EN 13201 認證，不含觀測者亮度、濕路或 IPEA／IPEI。"
+          "Road figures are direct horizontal illuminance on the carriageway only. Maint. Ēm = Ēm × maintenance factor. Per-lane Ēm splits that same grid evenly across the lane count (design assist). Lavg (est.) ≈ q0 × Ēm is a simplified estimate — not EN 13201 certified; no observer luminance, wet road, or IPEA / IPEI.",
+          "道路數值只計車道直接水平照度。維持 Ēm＝Ēm × 維護係數。每車道 Ēm 把同一網格按車道數等分（設計輔助）。Lavg（估算）≈ q0 × Ēm，只是簡化估算，非 EN 13201 認證，不含觀測者亮度、濕路或 IPEA／IPEI。"
         ),
         this.chrome("calculationObjects")
       );
       y += 4;
       const rdW = this.contentWidth();
       const rdCols: OfficialPdfTableCol[] = [
-        { label: reportText(lang, "Storey", "樓層"), w: 22 },
-        { label: this.chrome("name"), w: 30 },
-        { label: reportText(lang, "Width m", "寬度 m"), w: 15, align: "right" },
-        { label: "Ēm", w: 16, align: "right" },
-        { label: "Emin", w: 16, align: "right" },
-        { label: "Emax", w: 16, align: "right" },
-        { label: "Uo", w: 11, align: "right" },
-        { label: reportText(lang, "Maint. Ēm", "維持 Ēm"), w: 17, align: "right" },
-        { label: "q0", w: 11, align: "right" },
-        { label: reportText(lang, "Lavg est.", "Lavg（估算）"), w: 16, align: "right" },
+        { label: reportText(lang, "Storey", "樓層"), w: 18 },
+        { label: this.chrome("name"), w: 24 },
+        { label: reportText(lang, "Width m", "寬度 m"), w: 12, align: "right" },
+        { label: reportText(lang, "Lanes", "車道"), w: 10, align: "right" },
+        { label: "Ēm", w: 12, align: "right" },
+        { label: "Emin", w: 12, align: "right" },
+        { label: "Emax", w: 12, align: "right" },
+        { label: "Uo", w: 10, align: "right" },
+        { label: reportText(lang, "Maint. Ēm", "維持 Ēm"), w: 14, align: "right" },
+        { label: "q0", w: 10, align: "right" },
+        { label: reportText(lang, "Lavg est.", "Lavg（估算）"), w: 14, align: "right" },
+        { label: reportText(lang, "Per-lane Ēm", "每車道 Ēm"), w: 28 },
       ];
       rdCols[1]!.w += rdW - rdCols.reduce((s, c) => s + c.w, 0);
       y = this.drawOfficialTable(y, rdCols, roadRows, this.chrome("calculationObjects"));

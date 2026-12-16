@@ -51,6 +51,8 @@ export const ROAD_REFUSE_MF_STATUS =
   "Road refused: maintenance factor must be 0.5–1. / 道路被拒絕：維護係數須為 0.5–1。";
 export const ROAD_REFUSE_Q0_STATUS =
   "Road refused: q0 must be 0.01–0.2. / 道路被拒絕：q0 須為 0.01–0.2。";
+export const ROAD_REFUSE_LANE_STATUS =
+  "Road refused: lane count must be 1–8. / 道路被拒絕：車道數須為 1–8。";
 export const ROAD_DRAW_HINT_STATUS =
   "Click the start and end of the road centre line on the Top plan. Esc cancels. / 在俯視圖點選道路中心線起點與終點。Esc 取消。";
 
@@ -64,7 +66,8 @@ export type OfficialRoadRefuseReason =
   | "height"
   | "grid"
   | "mf"
-  | "q0";
+  | "q0"
+  | "lanes";
 
 export function officialRoadsOf(scene: ProjectSceneV2): OfficialRoad[] {
   return Array.isArray(scene.roads) ? scene.roads : [];
@@ -127,7 +130,39 @@ function refuseStatus(reason: OfficialRoadRefuseReason): string {
   if (reason === "grid") return ROAD_REFUSE_GRID_STATUS;
   if (reason === "mf") return ROAD_REFUSE_MF_STATUS;
   if (reason === "q0") return ROAD_REFUSE_Q0_STATUS;
+  if (reason === "lanes") return ROAD_REFUSE_LANE_STATUS;
   return ROAD_REFUSE_MISSING_STATUS;
+}
+
+
+/**
+ * Lane divider polylines parallel to the centre line (N lanes → N−1 lines).
+ * Even split across carriageway width. Plan geometry only — not EN 13201.
+ */
+export function officialRoadLaneDividerSegments(
+  road: Pick<OfficialRoad, "centreStart" | "centreEnd" | "widthM" | "laneCount">
+): Array<{ start: Vec2; end: Vec2 }> {
+  const lanes = officialClampRoadLaneCount(road.laneCount ?? ROAD_DEFAULT_LANE_COUNT);
+  if (lanes < 2) return [];
+  const dx = road.centreEnd.x - road.centreStart.x;
+  const dy = road.centreEnd.y - road.centreStart.y;
+  const len = Math.hypot(dx, dy);
+  if (!(len > 1e-9) || !(road.widthM > 0)) return [];
+  const nx = -dy / len;
+  const ny = dx / len;
+  const half = road.widthM / 2;
+  const laneW = road.widthM / lanes;
+  const a = road.centreStart;
+  const b = road.centreEnd;
+  const out: Array<{ start: Vec2; end: Vec2 }> = [];
+  for (let i = 1; i < lanes; i += 1) {
+    const off = -half + i * laneW;
+    out.push({
+      start: { x: a.x + nx * off, y: a.y + ny * off },
+      end: { x: b.x + nx * off, y: b.y + ny * off },
+    });
+  }
+  return out;
 }
 
 export function officialClampRoadWidthM(widthM: number | undefined | null): number {
@@ -337,6 +372,7 @@ export function officialUpdateRoad(
     gridSpacingM?: number;
     maintenanceFactor?: number;
     q0ReducedLuminance?: number;
+    laneCount?: number;
   }
 ): OfficialUpdateRoadResult {
   const existing = officialRoadsOf(scene);
@@ -373,12 +409,21 @@ export function officialUpdateRoad(
     }
     q0ReducedLuminance = officialClampRoadQ0(patch.q0ReducedLuminance);
   }
+  let laneCount = cur.laneCount;
+  if (typeof patch.laneCount === "number" && Number.isFinite(patch.laneCount)) {
+    const rounded = Math.round(patch.laneCount);
+    if (rounded < 1 || rounded > 8) {
+      return { ok: false, scene, reason: "lanes", status: ROAD_REFUSE_LANE_STATUS };
+    }
+    laneCount = rounded;
+  }
   const next: OfficialRoad = {
     ...cur,
     heightM,
     gridSpacingM,
     maintenanceFactor,
     q0ReducedLuminance,
+    laneCount,
   };
   const reason = officialValidateRoad(scene, next);
   if (reason) return { ok: false, scene, reason, status: refuseStatus(reason) };
