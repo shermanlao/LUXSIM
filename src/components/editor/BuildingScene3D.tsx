@@ -594,6 +594,67 @@ export function BuildingScene3D({
         {showIlluminanceField &&
           (display3d === "falsecolor" || display3d === "greyscale") &&
           results &&
+          (results.antiPanicAreasByStoreyId?.[storeyId ?? ""] ?? []).map((ap) => {
+            if (!ap.grid || !Array.isArray(ap.grid.lux) || !(ap.grid.nx > 0) || !(ap.grid.ny > 0)) {
+              return null;
+            }
+            const fakeRoom = {
+              id: ap.id,
+              storeyId: ap.storeyId,
+              name: ap.name,
+              polygon: ap.polygon.map((p) => ({ x: p.x, y: p.y })),
+              heightM: 8,
+              workplaneHeightM: 0,
+              reflectance: { floor: 0, ceiling: 0, walls: 0 },
+              calc: {
+                gridSpacing: ap.grid.spacing,
+                interreflection: false,
+                bounces: 0,
+                computeUgr: false,
+                maintenanceFactor: 0.8,
+                en12464TemplateId: "",
+              },
+            } as unknown as Parameters<typeof FalseColorPlane>[0]["room"];
+            const calc = {
+              grid: {
+                originX: ap.grid.originX,
+                originY: ap.grid.originY,
+                spacing: ap.grid.spacing,
+                nx: ap.grid.nx,
+                ny: ap.grid.ny,
+                z: ap.grid.z,
+                lux: ap.grid.lux,
+              },
+              summary: {
+                eave: ap.summary.eave,
+                emin: ap.summary.emin,
+                emax: ap.summary.emax,
+                uo: ap.summary.uo,
+                areaM2: ap.summary.areaM2,
+                totalWatts: 0,
+                lpd: null,
+                annualEnergyKwh: null,
+                leni: null,
+                ugr: null,
+              },
+            } as unknown as Parameters<typeof FalseColorPlane>[0]["results"];
+            return (
+              <group key={"fc-antipanic-" + ap.id}>
+                <FalseColorPlane
+                  room={fakeRoom}
+                  results={calc}
+                  elevationM={elev}
+                  scale={falseColorScale}
+                  palette={display3d === "greyscale" ? "greyscale" : "falsecolor"}
+                  showWorkplane={showWorkplane}
+                />
+              </group>
+            );
+          })}
+
+        {showIlluminanceField &&
+          (display3d === "falsecolor" || display3d === "greyscale") &&
+          results &&
           (results.sportsAreasByStoreyId?.[storeyId ?? ""] ?? []).map((sr) => {
             if (!sr.grid || !Array.isArray(sr.grid.lux) || !(sr.grid.nx > 0) || !(sr.grid.ny > 0)) {
               return null;

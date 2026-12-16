@@ -16,6 +16,7 @@ import {
   official3dIsoluxOverlaysForOutdoorAreas,
   official3dIsoluxOverlaysForRoads,
   official3dIsoluxOverlaysForSportsAreas,
+  official3dIsoluxOverlaysForAntiPanicAreas,
   type Official3dIsoluxLabel,
   type Official3dIsoluxOverlay,
 } from "@/lib/scene-3d-isolux";
@@ -128,7 +129,10 @@ export function Scene3dIsoluxOverlay({
       const sportsOverlays = official3dIsoluxOverlaysForSportsAreas(results, storeyId, elevationM, {
         isolineSettings,
       });
-      return roomOverlays.concat(outdoorOverlays, roadOverlays, sportsOverlays);
+      const antiPanicOverlays = official3dIsoluxOverlaysForAntiPanicAreas(results, storeyId, elevationM, {
+        isolineSettings,
+      });
+      return roomOverlays.concat(outdoorOverlays, roadOverlays, sportsOverlays, antiPanicOverlays);
     },
     [rooms, results, elevationM, scene.instances, showWorkplane, isolineSettings.mode, isolineSettings.levels, storeyId]
   );

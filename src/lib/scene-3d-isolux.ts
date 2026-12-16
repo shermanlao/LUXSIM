@@ -462,3 +462,29 @@ export function official3dIsoluxOverlaysForSportsAreas(
   }
   return out;
 }
+/**
+ * 3D isolines for calculated anti-panic area grids on one storey.
+ * Same shared room isoline settings as outdoor / road / sports; height is elevation + grid z.
+ */
+export function official3dIsoluxOverlaysForAntiPanicAreas(
+  results: ResultsV2 | null | undefined,
+  storeyId: string | null | undefined,
+  elevationM = 0,
+  opts?: { isolineSettings?: Pick<IsolineLevelSettings, "mode" | "levels"> | null }
+): Official3dIsoluxOverlay[] {
+  if (!results || !storeyId) return [];
+  const out: Official3dIsoluxOverlay[] = [];
+  for (const ap of results.antiPanicAreasByStoreyId?.[storeyId] ?? []) {
+    const overlay = official3dIsoluxOverlayFromPlanGrid("antipanic-", {
+      id: ap.id,
+      storeyId: ap.storeyId,
+      name: ap.name,
+      polygon: ap.polygon,
+      grid: ap.grid,
+      summary: ap.summary,
+      heightM: ap.grid.z,
+    }, elevationM, opts);
+    if (overlay) out.push(overlay);
+  }
+  return out;
+}
