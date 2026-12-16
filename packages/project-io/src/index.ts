@@ -1577,6 +1577,7 @@ export {
   ANTI_PANIC_ASSIST_MIN_LX,
   ANTI_PANIC_ADDED_STATUS,
   ANTI_PANIC_RENAMED_STATUS,
+  ANTI_PANIC_UPDATED_STATUS,
   ANTI_PANIC_DELETED_STATUS,
   ANTI_PANIC_DRAW_HINT_STATUS,
   ANTI_PANIC_REFUSE_NO_ROOM_STATUS,
@@ -1589,6 +1590,7 @@ export {
   officialNormalizeAntiPanicAreas,
   officialAddAntiPanicArea,
   officialRenameAntiPanicArea,
+  officialUpdateAntiPanicArea,
   officialDeleteAntiPanicArea,
 } from "./official-anti-panic-areas";
 export type {

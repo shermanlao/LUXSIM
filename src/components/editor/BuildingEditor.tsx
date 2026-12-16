@@ -209,7 +209,9 @@ import {
   officialObtrusiveObserversForStorey,
   OBTRUSIVE_DRAW_HINT_STATUS,
   officialRenameAntiPanicArea,
+  officialUpdateAntiPanicArea,
   officialDeleteAntiPanicArea,
+  ANTI_PANIC_DEFAULT_GRID_SPACING_M,
   ANTI_PANIC_DRAW_HINT_STATUS,
   ANTI_PANIC_REFUSE_NO_ROOM_STATUS,
   officialLightingScenesOf,
@@ -473,6 +475,7 @@ import {
   clearRoadResultsForStoreys,
   clearAllEscapeRouteResults,
   clearAllAntiPanicAreaResults,
+  clearAntiPanicAreaResultsForStoreys,
   clearAllObtrusiveObserverResults,
   clearObtrusiveObserverResultsForStoreys,
   clearAllSportsResults,
@@ -2926,6 +2929,22 @@ export function BuildingEditor({
       },
       { coalesce: "anti-panic-area-name" }
     );
+  }
+
+  function updateSelectedAntiPanicArea(patch: { gridSpacingM?: number }) {
+    if (readOnly || !selectedAntiPanicArea) return;
+    const id = selectedAntiPanicArea.id;
+    const storeyId = selectedAntiPanicArea.storeyId;
+    const preview = officialUpdateAntiPanicArea(scene, id, patch);
+    setStatus(preview.status);
+    if (!preview.ok) return;
+    patchScene((s) => {
+      const result = officialUpdateAntiPanicArea(s, id, patch);
+      return result.ok ? result.scene : s;
+    });
+    if (patch.gridSpacingM != null) {
+      setResults((r) => clearAntiPanicAreaResultsForStoreys(r, [storeyId]));
+    }
   }
 
   function deleteAntiPanicAreaById(areaId: string) {
@@ -9001,6 +9020,38 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                       onChange={(e) => renameSelectedAntiPanicArea(e.target.value)}
                       onBlur={endCoalesce}
                     />
+                    <label className="label">{tx("Grid spacing (mm) / 網格間距（毫米）")}</label>
+                    <OfficialMaybeInput
+                      readOnly={readOnly}
+                      className="input"
+                      inputMode="decimal"
+                      defaultValue={String(
+                        Math.round(
+                          mToMm(
+                            selectedAntiPanicArea.gridSpacingM ??
+                              ANTI_PANIC_DEFAULT_GRID_SPACING_M
+                          )
+                        )
+                      )}
+                      key={
+                        "anti-g-" +
+                        selectedAntiPanicArea.id +
+                        "-" +
+                        (selectedAntiPanicArea.gridSpacingM ?? ANTI_PANIC_DEFAULT_GRID_SPACING_M)
+                      }
+                      onBlur={(e) => {
+                        endCoalesce();
+                        if (readOnly) return;
+                        const mm = Number(e.currentTarget.value);
+                        if (!Number.isFinite(mm) || mm <= 0) return;
+                        updateSelectedAntiPanicArea({ gridSpacingM: mmToM(mm) });
+                      }}
+                    />
+                    <p className="text-[10px] text-[var(--muted)]">
+                      {tx(
+                        "Floor-level emergency direct illuminance grid. Changing grid spacing clears this storey’s anti-panic results until you Calc again. / 地面緊急直接照度網格。改網格間距會清除本層防恐慌結果，需再計算。"
+                      )}
+                    </p>
                     {!readOnly && (
                       <button
                         type="button"

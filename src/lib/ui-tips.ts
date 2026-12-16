@@ -130,8 +130,8 @@ export const UI_TIPS: UiTipSeed[] = [
     helpKey: "tool.drawAntiPanicArea",
     title: "Draw anti-panic area",
     titleZh: "畫防恐慌區域",
-    body: "On the Calculation tab, open Emergency. Select a room, then Draw anti-panic area. Click corners on Top inside the room and close on the start. Esc cancels. Calc storey / all compute direct floor illuminance from emergency fixtures with an assist 0.5 lx check (design assist only — not certification).",
-    bodyZh: "在 Calculation 分頁開啟「緊急照明」。先選房間，再按「畫防恐慌區域」。於俯視圖房間內點選角點並閉合起點。Esc 取消。Calc storey／all 以緊急燈具計算地面直接照度，並有 0.5 lx 輔助檢查（僅設計輔助，非認證）。",
+    body: "On the Calculation tab, open Emergency. Select a room, then Draw anti-panic area. Click corners on Top inside the room and close on the start. Esc cancels. Select an area to rename it, set grid spacing, or delete it; changing grid spacing clears that storey’s anti-panic results until you Calc again. Calc storey / all compute direct floor illuminance from emergency fixtures with an assist 0.5 lx check (design assist only — not certification).",
+    bodyZh: "在 Calculation 分頁開啟「緊急照明」。先選房間，再按「畫防恐慌區域」。於俯視圖房間內點選角點並閉合起點。Esc 取消。選取區域可重新命名、設定網格間距或刪除；改網格間距會清除該樓層防恐慌結果，需再計算。Calc storey／all 以緊急燈具計算地面直接照度，並有 0.5 lx 輔助檢查（僅設計輔助，非認證）。",
   },
   {
     helpKey: "tool.drawTaskArea",

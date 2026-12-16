@@ -14,6 +14,7 @@ export const ANTI_PANIC_ASSIST_MIN_LX = 0.5;
 
 export const ANTI_PANIC_ADDED_STATUS = "Anti-panic area added. / 已加入防恐慌區域。";
 export const ANTI_PANIC_RENAMED_STATUS = "Anti-panic area renamed. / 已重新命名防恐慌區域。";
+export const ANTI_PANIC_UPDATED_STATUS = "Anti-panic area updated. / 已更新防恐慌區域。";
 export const ANTI_PANIC_DELETED_STATUS = "Anti-panic area deleted. / 已刪除防恐慌區域。";
 export const ANTI_PANIC_DRAW_HINT_STATUS =
   "Click corners on the Top plan inside the room to draw an anti-panic area. Close on the start. Esc cancels. / 在俯視圖房間內點選角點畫防恐慌區域。閉合起點。Esc 取消。";
@@ -32,6 +33,8 @@ export const ANTI_PANIC_REFUSE_MISSING_STATUS =
   "Anti-panic area refused: the room or area is missing. / 防恐慌區域被拒絕：房間或區域不存在。";
 export const ANTI_PANIC_REFUSE_EMPTY_NAME_STATUS =
   "Anti-panic area refused: enter a name. / 防恐慌區域被拒絕：請輸入名稱。";
+export const ANTI_PANIC_REFUSE_GRID_STATUS =
+  "Anti-panic area refused: grid spacing must be > 0. / 防恐慌區域被拒絕：網格間距須 > 0。";
 
 export type OfficialAntiPanicRefuseReason =
   | "no-room"
@@ -40,7 +43,8 @@ export type OfficialAntiPanicRefuseReason =
   | "area"
   | "outside"
   | "missing"
-  | "empty-name";
+  | "empty-name"
+  | "grid";
 
 function refuseStatus(reason: OfficialAntiPanicRefuseReason): string {
   switch (reason) {
@@ -56,6 +60,8 @@ function refuseStatus(reason: OfficialAntiPanicRefuseReason): string {
       return ANTI_PANIC_REFUSE_OUTSIDE_STATUS;
     case "empty-name":
       return ANTI_PANIC_REFUSE_EMPTY_NAME_STATUS;
+    case "grid":
+      return ANTI_PANIC_REFUSE_GRID_STATUS;
     default:
       return ANTI_PANIC_REFUSE_MISSING_STATUS;
   }
@@ -214,6 +220,40 @@ export function officialRenameAntiPanicArea(
     scene: { ...scene, antiPanicAreas: next },
     area: next[idx]!,
     status: ANTI_PANIC_RENAMED_STATUS,
+  };
+}
+
+
+export function officialUpdateAntiPanicArea(
+  scene: ProjectSceneV2,
+  areaId: string,
+  patch: { gridSpacingM?: number }
+): OfficialAddAntiPanicResult {
+  const existing = officialAntiPanicAreasOf(scene);
+  const idx = existing.findIndex((a) => a.id === areaId);
+  if (idx < 0) {
+    return { ok: false, scene, reason: "missing", status: ANTI_PANIC_REFUSE_MISSING_STATUS };
+  }
+  const cur = existing[idx]!;
+  let gridSpacingM = cur.gridSpacingM;
+  if (typeof patch.gridSpacingM === "number" && Number.isFinite(patch.gridSpacingM)) {
+    if (patch.gridSpacingM <= 0) {
+      return { ok: false, scene, reason: "grid", status: ANTI_PANIC_REFUSE_GRID_STATUS };
+    }
+    gridSpacingM = patch.gridSpacingM;
+  }
+  const nextArea: OfficialAntiPanicArea = { ...cur, gridSpacingM };
+  const reason = officialValidateAntiPanicArea(scene, nextArea);
+  if (reason) {
+    return { ok: false, scene, reason, status: refuseStatus(reason) };
+  }
+  const next = existing.slice();
+  next[idx] = nextArea;
+  return {
+    ok: true,
+    scene: { ...scene, antiPanicAreas: next },
+    area: nextArea,
+    status: ANTI_PANIC_UPDATED_STATUS,
   };
 }
 
