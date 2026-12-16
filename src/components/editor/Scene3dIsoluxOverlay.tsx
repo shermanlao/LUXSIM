@@ -21,6 +21,7 @@ import {
   official3dIsoluxOverlaysForCalcSurfaces,
   official3dIsoluxOverlaysForCeilings,
   official3dEscapeRouteValueLabels,
+  official3dObtrusiveObserverValueLabels,
   type Official3dIsoluxLabel,
   type Official3dIsoluxOverlay,
 } from "@/lib/scene-3d-isolux";
@@ -107,6 +108,7 @@ export function Scene3dIsoluxOverlay({
   results,
   elevationM,
   showValueLabels,
+  showIsolines = true,
   showWorkplane = true,
 }: {
   scene: ProjectSceneV2;
@@ -114,6 +116,8 @@ export function Scene3dIsoluxOverlay({
   results: ResultsV2;
   elevationM: number;
   showValueLabels: boolean;
+  /** When false, contours/contour labels are omitted (value labels may still show). */
+  showIsolines?: boolean;
   showWorkplane?: boolean;
 }) {
   const isolineSettings = isolineSettingsFromUi(scene.ui);
@@ -153,13 +157,19 @@ export function Scene3dIsoluxOverlay({
     () => (showValueLabels ? official3dEscapeRouteValueLabels(results, storeyId, elevationM) : []),
     [showValueLabels, results, storeyId, elevationM]
   );
-  if (overlays.length === 0 && escapeValueLabels.length === 0) return null;
+  const obtrusiveValueLabels = useMemo(
+    () => (showValueLabels ? official3dObtrusiveObserverValueLabels(results, storeyId, elevationM) : []),
+    [showValueLabels, results, storeyId, elevationM]
+  );
+  if (overlays.length === 0 && escapeValueLabels.length === 0 && obtrusiveValueLabels.length === 0) return null;
   return (
     <group>
       {overlays.map((overlay) => (
         <group key={overlay.roomId}>
-          <IsoluxContours overlay={overlay} />
-          <IsoluxLabels labels={overlay.contourLabels} fill={ISOLUX_CONTOUR_LABEL_FILL} heightM={ISOLUX_CONTOUR_LABEL_HEIGHT_M} />
+          {showIsolines && <IsoluxContours overlay={overlay} />}
+          {showIsolines && (
+            <IsoluxLabels labels={overlay.contourLabels} fill={ISOLUX_CONTOUR_LABEL_FILL} heightM={ISOLUX_CONTOUR_LABEL_HEIGHT_M} />
+          )}
           {showValueLabels && (
             <IsoluxLabels labels={overlay.valueLabels} fill={ISOLUX_VALUE_LABEL_FILL} heightM={ISOLUX_VALUE_LABEL_HEIGHT_M} />
           )}
@@ -169,6 +179,13 @@ export function Scene3dIsoluxOverlay({
         <IsoluxLabels
           labels={escapeValueLabels}
           fill="#f0d090"
+          heightM={ISOLUX_VALUE_LABEL_HEIGHT_M}
+        />
+      )}
+      {obtrusiveValueLabels.length > 0 && (
+        <IsoluxLabels
+          labels={obtrusiveValueLabels}
+          fill="#f0b080"
           heightM={ISOLUX_VALUE_LABEL_HEIGHT_M}
         />
       )}

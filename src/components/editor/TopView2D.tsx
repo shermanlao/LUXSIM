@@ -3304,6 +3304,23 @@ export function TopView2D({
                 stroke={selected ? "#fff" : "#c07050"}
                 strokeWidth={1.5}
               />
+              {showValueLabels &&
+                (obtrusiveObserverResults ?? [])
+                  .filter((r) => r.observerId === obs.id)
+                  .map((r) => (
+                    <text
+                      key={"obtrusive-ev-" + obs.id}
+                      x={s.x}
+                      y={s.y - 10}
+                      fill="#f0b080"
+                      fontSize={10}
+                      textAnchor="middle"
+                      pointerEvents="none"
+                      data-obtrusive-ev=""
+                    >
+                      Ev {Math.round(r.ev)}
+                    </text>
+                  ))}
             </g>
           );
         })}

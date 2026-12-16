@@ -587,6 +587,28 @@ export function official3dIsoluxOverlaysForTaskAreas(
   return out;
 }
 
+/**
+ * 3D value labels for calculated obtrusive-light observer Ev (design assist, not CIE 150).
+ * Position = plan XY at storey elevation + observer height + illuminance lift.
+ */
+export function official3dObtrusiveObserverValueLabels(
+  results: ResultsV2 | null | undefined,
+  storeyId: string | null | undefined,
+  elevationM = 0
+): Official3dIsoluxLabel[] {
+  if (!results || !storeyId) return [];
+  const out: Official3dIsoluxLabel[] = [];
+  for (const row of results.obtrusiveObserversByStoreyId?.[storeyId] ?? []) {
+    if (!Number.isFinite(row.ev)) continue;
+    const z = elevationM + (Number.isFinite(row.heightM) ? row.heightM : 0) + ISOLUX_WORKPLANE_LIFT_M;
+    out.push({
+      text: `Ev ${Math.round(row.ev)}`,
+      position: planToThree(row.position.x, row.position.y, z),
+    });
+  }
+  return out;
+}
+
 export function official3dEscapeRouteValueLabels(
   results: ResultsV2 | null | undefined,
   storeyId: string | null | undefined,

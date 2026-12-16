@@ -958,13 +958,14 @@ export function BuildingScene3D({
           />
         )}
 
-        {showIsolines && results && (
+        {(showIsolines || showValueLabels) && results && (
           <Scene3dIsoluxOverlay
             scene={scene}
             rooms={rooms}
             results={results}
             elevationM={elev}
             showValueLabels={showValueLabels}
+            showIsolines={showIsolines}
             showWorkplane={showWorkplane}
           />
         )}
