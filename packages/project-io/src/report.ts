@@ -156,6 +156,7 @@ import { drawQrCode } from "./qr-code";
 import { evaluateEn12464 } from "./en12464";
 import { lightingStandardFromUi } from "./lighting-standards";
 import { officialDaylightSensorControlAssist } from "./official-lighting-sensors";
+import { officialFurnitureOf } from "./official-furniture";
 import {
   officialFullPdfIncludes,
   type OfficialFullPdfSectionId,
@@ -2191,6 +2192,70 @@ class ReportPdfBuilder {
       ];
       daCols[2]!.w += daW - daCols.reduce((s, c) => s + c.w, 0);
       y = this.drawOfficialTable(y, daCols, daylightAssistRows, this.chrome("calculationObjects"));
+    }
+
+    // Furniture / objects: inventory of placed boxes (no invented calculation).
+    const furnitureRows: string[][] = [];
+    for (const item of officialFurnitureOf(scene)) {
+      const room = scene.rooms.find((r) => r.id === item.roomId);
+      if (!room) continue;
+      const storey =
+        scene.storeys.find((st) => st.id === item.storeyId) ??
+        scene.storeys.find((st) => st.id === room.storeyId);
+      const kindLabel =
+        item.kind === "table"
+          ? reportText(lang, "Table", "桌子")
+          : item.kind === "chair"
+            ? reportText(lang, "Chair", "椅子")
+            : item.kind === "cabinet"
+              ? reportText(lang, "Cabinet", "櫃")
+              : reportText(lang, "Box", "方塊");
+      furnitureRows.push([
+        storey?.name ?? "",
+        room.name,
+        item.name,
+        kindLabel,
+        item.widthM.toFixed(2) + " × " + item.depthM.toFixed(2) + " × " + item.heightM.toFixed(2),
+        item.rotationDeg.toFixed(0),
+        formatReflectancePct(item.reflectance),
+        item.center.x.toFixed(2) + " / " + item.center.y.toFixed(2),
+      ]);
+    }
+    if (furnitureRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(
+        reportText(lang, "Furniture / objects", "家具／物件"),
+        MARGIN,
+        y
+      );
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        reportText(
+          lang,
+          "Placed furniture boxes in rooms included in this report. Simple boxes that can block direct light (and indirect light when interreflection is on). Listing only — not a furniture mesh or certified calculation.",
+          "本報告所含房間內已放置的家具方塊。簡單方塊可阻擋直接光（開啟互反射時亦可阻擋間接光）。只是清單，不是完整家具網格或認證計算。"
+        ),
+        this.chrome("calculationObjects")
+      );
+      y += 4;
+      const fuW = this.contentWidth();
+      const fuCols: OfficialPdfTableCol[] = [
+        { label: reportText(lang, "Storey", "樓層"), w: 18 },
+        { label: reportText(lang, "Room", "房間"), w: 24 },
+        { label: this.chrome("name"), w: 28 },
+        { label: reportText(lang, "Kind", "種類"), w: 16 },
+        { label: reportText(lang, "W × D × H m", "寬×深×高 m"), w: 28, align: "right" },
+        { label: reportText(lang, "Rot °", "旋轉 °"), w: 14, align: "right" },
+        { label: "ρ", w: 12, align: "right" },
+        { label: "X / Y m", w: 20, align: "right" },
+      ];
+      fuCols[2]!.w += fuW - fuCols.reduce((s, c) => s + c.w, 0);
+      y = this.drawOfficialTable(y, fuCols, furnitureRows, this.chrome("calculationObjects"));
     }
 
     this.finishPage(this.chrome("calculationObjects"));
