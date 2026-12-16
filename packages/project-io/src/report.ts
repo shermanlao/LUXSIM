@@ -161,6 +161,9 @@ import {
   officialActiveLightingSceneId,
   officialLightingScenesOf,
 } from "./official-lighting-scenes";
+import { officialWindowsOf, OFFICIAL_DEFAULT_WINDOW_TAU } from "./official-windows";
+import { officialDoorsOf } from "./official-doors";
+import { officialSkylightsOf, OFFICIAL_DEFAULT_SKYLIGHT_TAU } from "./official-skylights";
 import {
   officialFullPdfIncludes,
   type OfficialFullPdfSectionId,
@@ -2376,6 +2379,179 @@ class ReportPdfBuilder {
         sdCols[1]!.w += sdW - sdCols.reduce((s, c) => s + c.w, 0);
         y = this.drawOfficialTable(y, sdCols, sceneDimRows, this.chrome("calculationObjects"));
       }
+    }
+
+
+    // Windows / doors / skylights: inventory of stored openings (listing only).
+    const roomById = new Map(scene.rooms.map((r) => [r.id, r]));
+    const storeyById = new Map(scene.storeys.map((st) => [st.id, st]));
+    const windowRows: string[][] = [];
+    for (const w of officialWindowsOf(scene)) {
+      const storey = storeyById.get(w.storeyId);
+      let hostName = "—";
+      if (w.hostKind === "room") {
+        const room = roomById.get(w.hostId);
+        if (!room) continue;
+        hostName = room.name;
+      } else {
+        const hostStorey = storeyById.get(w.hostId) ?? storey;
+        hostName = hostStorey
+          ? reportText(lang, "Storey outline", "樓層外廓") + " / " + hostStorey.name
+          : reportText(lang, "Storey outline", "樓層外廓");
+      }
+      const tau = w.visibleLightTransmittance ?? OFFICIAL_DEFAULT_WINDOW_TAU;
+      const overhang =
+        typeof w.overhangDepthM === "number" && Number.isFinite(w.overhangDepthM) && w.overhangDepthM > 0
+          ? w.overhangDepthM.toFixed(2)
+          : "—";
+      const fins =
+        typeof w.finDepthM === "number" && Number.isFinite(w.finDepthM) && w.finDepthM > 0
+          ? w.finDepthM.toFixed(2)
+          : "—";
+      windowRows.push([
+        storey?.name ?? "",
+        hostName,
+        String(w.wallIndex + 1),
+        w.widthM.toFixed(2) + " × " + w.heightM.toFixed(2),
+        w.sillHeightM.toFixed(2),
+        tau.toFixed(2),
+        overhang,
+        fins,
+      ]);
+    }
+    if (windowRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(reportText(lang, "Windows", "窗"), MARGIN, y);
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        reportText(
+          lang,
+          "Stored official windows in this report’s scene. Listing only — daylight results stay in room pages when calculated.",
+          "本報告場景內已儲存的官方窗。只是清單 — 日光結果仍在已計算的房間頁。"
+        ),
+        this.chrome("calculationObjects")
+      );
+      y += 4;
+      const winW = this.contentWidth();
+      const winCols: OfficialPdfTableCol[] = [
+        { label: reportText(lang, "Storey", "樓層"), w: 18 },
+        { label: reportText(lang, "Host", "宿主"), w: 34 },
+        { label: reportText(lang, "Wall", "牆"), w: 12, align: "right" },
+        { label: reportText(lang, "W × H m", "寬×高 m"), w: 24, align: "right" },
+        { label: reportText(lang, "Sill m", "窗台 m"), w: 16, align: "right" },
+        { label: "τ", w: 12, align: "right" },
+        { label: reportText(lang, "Overhang m", "挑簷 m"), w: 20, align: "right" },
+        { label: reportText(lang, "Fins m", "側翼 m"), w: 16, align: "right" },
+      ];
+      winCols[1]!.w += winW - winCols.reduce((s, c) => s + c.w, 0);
+      y = this.drawOfficialTable(y, winCols, windowRows, this.chrome("calculationObjects"));
+    }
+
+    const doorRows: string[][] = [];
+    for (const d of officialDoorsOf(scene)) {
+      const storey = storeyById.get(d.storeyId);
+      let hostName = "—";
+      if (d.hostKind === "room") {
+        const room = roomById.get(d.hostId);
+        if (!room) continue;
+        hostName = room.name;
+      } else {
+        const hostStorey = storeyById.get(d.hostId) ?? storey;
+        hostName = hostStorey
+          ? reportText(lang, "Storey outline", "樓層外廓") + " / " + hostStorey.name
+          : reportText(lang, "Storey outline", "樓層外廓");
+      }
+      doorRows.push([
+        storey?.name ?? "",
+        hostName,
+        String(d.wallIndex + 1),
+        d.widthM.toFixed(2) + " × " + d.heightM.toFixed(2),
+        d.sillHeightM.toFixed(2),
+      ]);
+    }
+    if (doorRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(reportText(lang, "Doors", "門"), MARGIN, y);
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        reportText(
+          lang,
+          "Stored official doors in this report’s scene. Listing only — not a certified opening schedule.",
+          "本報告場景內已儲存的官方門。只是清單 — 非認證開口表。"
+        ),
+        this.chrome("calculationObjects")
+      );
+      y += 4;
+      const doorW = this.contentWidth();
+      const doorCols: OfficialPdfTableCol[] = [
+        { label: reportText(lang, "Storey", "樓層"), w: 22 },
+        { label: reportText(lang, "Host", "宿主"), w: 48 },
+        { label: reportText(lang, "Wall", "牆"), w: 14, align: "right" },
+        { label: reportText(lang, "W × H m", "寬×高 m"), w: 28, align: "right" },
+        { label: reportText(lang, "Threshold m", "門檻 m"), w: 24, align: "right" },
+      ];
+      doorCols[1]!.w += doorW - doorCols.reduce((s, c) => s + c.w, 0);
+      y = this.drawOfficialTable(y, doorCols, doorRows, this.chrome("calculationObjects"));
+    }
+
+    const skylightRows: string[][] = [];
+    for (const s of officialSkylightsOf(scene)) {
+      const room = roomById.get(s.roomId);
+      if (!room) continue;
+      const storey = storeyById.get(s.storeyId) ?? storeyById.get(room.storeyId);
+      const tau = s.visibleLightTransmittance ?? OFFICIAL_DEFAULT_SKYLIGHT_TAU;
+      const reveal =
+        typeof s.revealDepthM === "number" && Number.isFinite(s.revealDepthM) && s.revealDepthM > 0
+          ? s.revealDepthM.toFixed(2)
+          : "—";
+      skylightRows.push([
+        storey?.name ?? "",
+        room.name,
+        s.widthM.toFixed(2) + " × " + s.depthM.toFixed(2),
+        s.center.x.toFixed(2) + " / " + s.center.y.toFixed(2),
+        tau.toFixed(2),
+        reveal,
+      ]);
+    }
+    if (skylightRows.length) {
+      y += 6;
+      y = this.ensureY(y, 20, this.chrome("calculationObjects"));
+      this.doc.setFontSize(TYPE.body);
+      this.font("bold");
+      this.doc.text(reportText(lang, "Skylights", "天窗"), MARGIN, y);
+      this.font("normal");
+      y += 6;
+      y = this.drawWrappedParagraph(
+        y,
+        reportText(
+          lang,
+          "Stored official ceiling skylights in rooms in this report. Listing only — daylight results stay in room pages when calculated.",
+          "本報告房間內已儲存的官方天花天窗。只是清單 — 日光結果仍在已計算的房間頁。"
+        ),
+        this.chrome("calculationObjects")
+      );
+      y += 4;
+      const skyW = this.contentWidth();
+      const skyCols: OfficialPdfTableCol[] = [
+        { label: reportText(lang, "Storey", "樓層"), w: 22 },
+        { label: reportText(lang, "Room", "房間"), w: 36 },
+        { label: reportText(lang, "W × D m", "寬×深 m"), w: 28, align: "right" },
+        { label: "X / Y m", w: 28, align: "right" },
+        { label: "τ", w: 14, align: "right" },
+        { label: reportText(lang, "Reveal m", "遮簷 m"), w: 20, align: "right" },
+      ];
+      skyCols[1]!.w += skyW - skyCols.reduce((s, c) => s + c.w, 0);
+      y = this.drawOfficialTable(y, skyCols, skylightRows, this.chrome("calculationObjects"));
     }
 
     this.finishPage(this.chrome("calculationObjects"));
