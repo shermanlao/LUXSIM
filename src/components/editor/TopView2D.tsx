@@ -3082,6 +3082,28 @@ export function TopView2D({
                 strokeWidth={2}
                 pointerEvents="none"
               />
+              {showValueLabels &&
+                (results?.escapeRoutesByStoreyId?.[storeyId] ?? [])
+                  .filter((er) => er.escapeRouteId === route.id || er.id === route.id)
+                  .flatMap((er) =>
+                    (er.samples ?? []).map((sm, i) => {
+                      const sc = toScreen(sm.x, sm.y);
+                      return (
+                        <text
+                          key={"escape-lux-" + route.id + "-" + i}
+                          x={sc.x}
+                          y={sc.y - 4}
+                          fill="#f0d090"
+                          fontSize={10}
+                          textAnchor="middle"
+                          pointerEvents="none"
+                          data-escape-route-lux=""
+                        >
+                          {Math.round(sm.lux)}
+                        </text>
+                      );
+                    })
+                  )}
             </g>
           );
         })}
