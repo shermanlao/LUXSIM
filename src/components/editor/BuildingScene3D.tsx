@@ -14,7 +14,7 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
@@ -75,6 +75,134 @@ function ObtrusiveObserverMarker3D({
         </mesh>
       </group>
     </group>
+  );
+}
+
+type OpeningOutline = {
+  key: string;
+  kind: "window" | "door" | "skylight";
+  points: [number, number, number][];
+};
+
+const OPENING_OUTLINE_COLORS = { window: "#5cb8e6", door: "#c48a4a", skylight: "#7ec8a3" } as const;
+
+function ringSignedArea(ring: { x: number; y: number }[]): number {
+  let a = 0;
+  for (let i = 0; i < ring.length; i += 1) {
+    const p = ring[i]!;
+    const q = ring[(i + 1) % ring.length]!;
+    a += p.x * q.y - q.x * p.y;
+  }
+  return a / 2;
+}
+
+function dedupeRing(poly: { x: number; y: number }[]): { x: number; y: number }[] {
+  if (poly.length >= 2) {
+    const f = poly[0]!;
+    const l = poly[poly.length - 1]!;
+    if (Math.hypot(f.x - l.x, f.y - l.y) < 1e-9) return poly.slice(0, -1);
+  }
+  return poly;
+}
+
+/** Outward unit normal of host edge a->b (display only). */
+function outwardNormalOfEdge(
+  polygon: { x: number; y: number }[],
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+): { x: number; y: number } {
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const ux = (b.x - a.x) / len;
+  const uy = (b.y - a.y) / len;
+  const ccw = ringSignedArea(dedupeRing(polygon)) >= 0;
+  return ccw ? { x: uy, y: -ux } : { x: -uy, y: ux };
+}
+
+/**
+ * 3D opening outlines on the host wall faces (windows cyan, doors brown, like Top).
+ * Walls are not cut; the outline sits just outside the wall slab on both faces. Display only.
+ */
+function wallOpeningOutlines(
+  polygon: { x: number; y: number }[],
+  ends: { a: { x: number; y: number }; b: { x: number; y: number } } | null,
+  elev: number,
+  hostHeightM: number,
+  sillM: number,
+  heightM: number,
+  kind: "window" | "door",
+  key: string
+): OpeningOutline[] {
+  if (!ends) return [];
+  const h = Math.max(0.1, hostHeightM);
+  const sill = Math.max(0, Math.min(h, Number.isFinite(sillM) ? sillM : 0));
+  const top = Math.max(sill, Math.min(h, sill + (Number.isFinite(heightM) ? heightM : 0)));
+  if (!(top - sill > 1e-4)) return [];
+  const out = outwardNormalOfEdge(polygon, ends.a, ends.b);
+  // Slab outer face ~0.005 m inside the boundary, inner face ~0.025 m inside.
+  const offsets = [-0.002, 0.03];
+  return offsets.map((d, i) => {
+    const ax = ends.a.x - out.x * d;
+    const ay = ends.a.y - out.y * d;
+    const bx = ends.b.x - out.x * d;
+    const by = ends.b.y - out.y * d;
+    const pts: [number, number, number][] = [
+      planToThree(ax, ay, elev + sill),
+      planToThree(bx, by, elev + sill),
+      planToThree(bx, by, elev + top),
+      planToThree(ax, ay, elev + top),
+      planToThree(ax, ay, elev + sill),
+    ];
+    if (kind === "door") {
+      pts.push(planToThree(bx, by, elev + sill), planToThree(ax, ay, elev + top));
+    }
+    return { key: key + "-" + i, kind, points: pts };
+  });
+}
+
+/** Skylight outline just below and just above the room ceiling (green, like Top). Display only. */
+function skylightOutlines(
+  rect: { minX: number; minY: number; maxX: number; maxY: number },
+  elev: number,
+  roomHeightM: number,
+  key: string
+): OpeningOutline[] {
+  if (!(rect.maxX > rect.minX + 1e-6) || !(rect.maxY > rect.minY + 1e-6)) return [];
+  const ceil = elev + Math.max(0.1, roomHeightM);
+  return [-0.006, 0.006].map((dz, i) => {
+    const z = ceil + dz;
+    return {
+      key: key + "-" + i,
+      kind: "skylight" as const,
+      points: [
+        planToThree(rect.minX, rect.minY, z),
+        planToThree(rect.maxX, rect.minY, z),
+        planToThree(rect.maxX, rect.maxY, z),
+        planToThree(rect.minX, rect.maxY, z),
+        planToThree(rect.minX, rect.minY, z),
+      ],
+    };
+  });
+}
+
+function OpeningOutline3D({ outline }: { outline: OpeningOutline }) {
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    // lineSegments draws point pairs: connect consecutive outline points as segments.
+    const v = outline.points.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+    const pairs: THREE.Vector3[] = [];
+    for (let i = 0; i + 1 < v.length; i += 1) {
+      if (i === 4) continue; // index 4 repeats the start; door diagonal follows
+      pairs.push(v[i]!, v[i + 1]!);
+    }
+    if (outline.kind === "door" && v.length >= 7) pairs.push(v[5]!, v[6]!);
+    g.setFromPoints(pairs);
+    return g;
+  }, [outline.points]);
+  useLayoutEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <lineSegments geometry={geo} raycast={() => null} userData={{ officialOpeningOutline3d: outline.kind }}>
+      <lineBasicMaterial color={OPENING_OUTLINE_COLORS[outline.kind]} depthTest />
+    </lineSegments>
   );
 }
 
@@ -505,6 +633,36 @@ export function BuildingScene3D({
   });
   const elev = storey?.elevationM ?? 0;
   const outlineRing = isolateId ? null : officialStoreyOutlineRing(storey);
+  const openingOutlines3d: OpeningOutline[] = [];
+  for (const room of rooms) {
+    const roomH = Number.isFinite(room.heightM) ? room.heightM : 3;
+    for (const w of officialWindowsForHost(scene, "room", room.id)) {
+      openingOutlines3d.push(
+        ...wallOpeningOutlines(room.polygon, officialWindowPlanEnds(room.polygon, w), elev, roomH, w.sillHeightM, w.heightM, "window", "win3d-" + w.id)
+      );
+    }
+    for (const d of officialDoorsForHost(scene, "room", room.id)) {
+      openingOutlines3d.push(
+        ...wallOpeningOutlines(room.polygon, officialDoorPlanEnds(room.polygon, d), elev, roomH, d.sillHeightM, d.heightM, "door", "door3d-" + d.id)
+      );
+    }
+    for (const sk of officialSkylightsForRoom(scene, room.id)) {
+      openingOutlines3d.push(...skylightOutlines(officialSkylightPlanRect(sk), elev, roomH, "sky3d-" + sk.id));
+    }
+  }
+  if (!isolateId && outlineRing && storeyId) {
+    const contourH = Math.max(0.1, storey?.heightM ?? 3);
+    for (const w of officialWindowsForHost(scene, "storey", storeyId)) {
+      openingOutlines3d.push(
+        ...wallOpeningOutlines(outlineRing, officialWindowPlanEnds(outlineRing, w), elev, contourH, w.sillHeightM, w.heightM, "window", "win3d-" + w.id)
+      );
+    }
+    for (const d of officialDoorsForHost(scene, "storey", storeyId)) {
+      openingOutlines3d.push(
+        ...wallOpeningOutlines(outlineRing, officialDoorPlanEnds(outlineRing, d), elev, contourH, d.sillHeightM, d.heightM, "door", "door3d-" + d.id)
+      );
+    }
+  }
 
   const startView = useMemo(() => {
     if (isolateId) {
@@ -1160,6 +1318,9 @@ export function BuildingScene3D({
             </group>
           );
         })}
+        {openingOutlines3d.map((o) => (
+          <OpeningOutline3D key={o.key} outline={o} />
+        ))}
         {lightingSensors3d.map((sensor) => (
           <LightingSensorMarker3D
             key={"lightsensor-3d-" + sensor.id}
