@@ -9,6 +9,7 @@ import { officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf } from "./off
 import { officialFurnitureOf, officialFurniturePlanCorners } from "./official-furniture";
 import { officialOutdoorAreasOf } from "./official-outdoor-areas";
 import { officialRoadCarriagewayPolygon, officialRoadsOf } from "./official-roads";
+import { officialStoreyOutlineRing } from "./official-storey-outline";
 import { officialWindowsOf, officialWindowHostPolygon, officialWindowPlanEnds } from "./official-windows";
 import { officialDoorsOf } from "./official-doors";
 import { officialSkylightsOf, officialSkylightPlanRect } from "./official-skylights";
@@ -177,6 +178,7 @@ export function buildVerificationDxf(opts: {
 }
 
 export type CadPlanDxfResult = {
+  storeyOutlineCount: number;
   text: string;
   roomCount: number;
   fixtureCount: number;
@@ -215,6 +217,7 @@ export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
   push(0, "ENDSEC");
   push(0, "SECTION", 2, "TABLES");
   writeLayerTable(push, [
+    ["LUXSIM_STOREY", 7],
     ["LUXSIM_ROOMS", 8],
     ["LUXSIM_FIXTURES", 1],
     ["LUXSIM_FURNITURE", 4],
@@ -227,6 +230,14 @@ export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
   ]);
   push(0, "ENDSEC");
   push(0, "SECTION", 2, "ENTITIES");
+
+  let storeyOutlineCount = 0;
+  for (const storey of storeys) {
+    const ring = officialStoreyOutlineRing(storey);
+    if (!ring) continue;
+    polyline(push, "LUXSIM_STOREY", ring, true);
+    storeyOutlineCount += 1;
+  }
 
   for (const room of rooms) {
     if (room.polygon.length < 3) continue;
@@ -374,6 +385,7 @@ export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
   push(0, "ENDSEC", 0, "EOF");
   return {
     text: lines.join("\n"),
+    storeyOutlineCount,
     roomCount: rooms.filter((r) => r.polygon.length >= 3).length,
     fixtureCount: instances.length,
     furnitureCount: furniture.length,
