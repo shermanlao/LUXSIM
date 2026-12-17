@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import type { PerspectiveCamera } from "three";
+import type { OrthographicCamera, PerspectiveCamera } from "three";
 import { enforcePlanAlignedOrbit, type Camera3dView } from "@luxsim/project-io";
 import type { Persp3dFrustumQuery } from "@/lib/editor-calc-view";
 import {
@@ -129,10 +129,19 @@ export function OrbitViewBridge({
           if (!live) return null;
           const aspect =
             cam.aspect > 1e-6 && Number.isFinite(cam.aspect) ? cam.aspect : 1.5;
+          const ortho = (camera as unknown as OrthographicCamera).isOrthographicCamera
+            ? (camera as unknown as OrthographicCamera)
+            : null;
           return {
             position: live.position,
             target: live.target,
             fovDeg: cam.fov || 45,
+            ...(ortho
+              ? {
+                  orthoHalfHeight:
+                    Math.abs(ortho.top - ortho.bottom) / 2 / (ortho.zoom > 1e-6 ? ortho.zoom : 1),
+                }
+              : {}),
             aspect,
             near: cam.near > 0 ? cam.near : 0.05,
             far: cam.far > 0 ? cam.far : 800,
@@ -165,6 +174,17 @@ export function OrbitViewBridge({
             controls.update();
           } else {
             camera.lookAt(...aligned.target);
+          }
+          const orthoCam = camera as unknown as OrthographicCamera;
+          if (orthoCam.isOrthographicCamera) {
+            const d = Math.hypot(
+              aligned.position[0] - aligned.target[0],
+              aligned.position[1] - aligned.target[1],
+              aligned.position[2] - aligned.target[2]
+            );
+            const visibleH = 2 * Math.max(0.05, d) * Math.tan(((cam.fov || 45) * Math.PI) / 360);
+            orthoCam.zoom = Math.max(1e-4, gl.domElement.clientHeight / visibleH);
+            orthoCam.updateProjectionMatrix();
           }
           viewRef.current = {
             position: aligned.position,

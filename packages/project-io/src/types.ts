@@ -948,6 +948,8 @@ export interface ProjectSceneV2 {
     tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "addFurniture" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawAntiPanicArea" | "placeObtrusiveObserver" | "placeLightingSensor" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver" | "drawSportsArea";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
+    /** Orthographic projection in the 3D view. Omitted or false means the perspective camera. */
+    orthographic3d?: boolean;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
     camera3d?: Camera3dView | null;
     /** Greyscale or false-colour illuminance in the 3D view. Isolines is a legacy stored value and is treated as false colour plus the isolines overlay. */

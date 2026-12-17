@@ -32,6 +32,11 @@ export type Persp3dFrustumQuery = {
    * Room plan X maps to Three world X as `2 * mirrorPivotX - planX`.
    */
   mirrorPivotX: number;
+  /**
+   * Set when the 3D view uses the orthographic projection. Half of the visible
+   * world height at the view (width = half height x aspect). Parallel sides.
+   */
+  orthoHalfHeight?: number;
 };
 
 export type CalcViewQuery =
@@ -248,9 +253,13 @@ export function frustumGeometryFromOrbitCamera(frustum: Persp3dFrustumQuery): Fr
   const aspect = frustum.aspect > 1e-6 && Number.isFinite(frustum.aspect) ? frustum.aspect : 1.5;
   const near = Math.max(1e-4, frustum.near);
   const far = Math.max(near + 1e-3, frustum.far);
-  const nearH = Math.tan(fov / 2) * near;
+  const ortho =
+    typeof frustum.orthoHalfHeight === "number" &&
+    Number.isFinite(frustum.orthoHalfHeight) &&
+    frustum.orthoHalfHeight > 0;
+  const nearH = ortho ? (frustum.orthoHalfHeight as number) : Math.tan(fov / 2) * near;
   const nearW = nearH * aspect;
-  const farH = Math.tan(fov / 2) * far;
+  const farH = ortho ? nearH : Math.tan(fov / 2) * far;
   const farW = farH * aspect;
 
   const nearC = add(eye, scale(forward, near));

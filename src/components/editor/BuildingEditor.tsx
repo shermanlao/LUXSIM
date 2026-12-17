@@ -7697,6 +7697,24 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               : tx("Fullscreen / 全螢幕")}
           </button>
           )}
+          {viewMode === "persp3d" && (
+            <button
+              type="button"
+              className="btn btn-secondary !py-1.5 !px-3 !text-xs"
+              aria-pressed={scene.ui.orthographic3d === true}
+              title={tx("Switch the 3D view between perspective and orthographic projection / 在透視與正交投影之間切換 3D 視圖")}
+              onClick={() =>
+                patchSceneUi((sc) => ({
+                  ...sc,
+                  ui: { ...sc.ui, orthographic3d: sc.ui.orthographic3d === true ? undefined : true },
+                }))
+              }
+            >
+              {scene.ui.orthographic3d === true
+                ? tx("Orthographic / 正交")
+                : tx("Perspective / 透視")}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-secondary !py-1.5 !px-3 !text-xs editor-viewbar__fullscreen editor-viewbar__zoom-selection"
@@ -8307,6 +8325,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onViewReady={markOfficialViewReady}
           onFalseColorFieldReady={markScaleFieldReady}
           viewQueryApiRef={scene3dViewQueryApiRef}
+          orthographic={scene.ui.orthographic3d === true}
           selectedTiltedCalcSurfaceId={selectedTiltedCalcSurfaceId}
           onSelectTiltedCalcSurface={setSelectedTiltedCalcSurfaceId}
           selectedFurnitureId={selectedFurnitureId}

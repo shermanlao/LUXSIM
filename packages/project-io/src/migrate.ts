@@ -318,6 +318,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         planValueLabels: normalizePlanValueLabels(scene.ui?.planValueLabels),
         showWorkplane: scene.ui?.showWorkplane,
         showFixtures: scene.ui?.showFixtures,
+        ...(scene.ui?.orthographic3d === true ? { orthographic3d: true } : {}),
         ...(typeof scene.ui?.showFurniture === "boolean" ? { showFurniture: scene.ui.showFurniture } : {}),
         ...(typeof scene.ui?.showOpenings === "boolean" ? { showOpenings: scene.ui.showOpenings } : {}),
         ...(typeof scene.ui?.showCalcObjects === "boolean" ? { showCalcObjects: scene.ui.showCalcObjects } : {}),

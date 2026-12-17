@@ -5,10 +5,10 @@ import {
   type OfficialObjectVisibility,
 } from "@/lib/official-object-visibility";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Edges } from "@react-three/drei";
+import { OrbitControls, Edges, OrthographicCamera } from "@react-three/drei";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import type { PerspectiveCamera } from "three";
+import type { OrthographicCamera as OrthographicCameraImpl, PerspectiveCamera } from "three";
 import type { PhotometricData } from "@luxsim/photometry";
 import type {
   Camera3dView,
@@ -513,6 +513,61 @@ function WorkplanePlate({
   );
 }
 
+const ORTHO_FOV_DEG = 45;
+
+function orthoZoomForDistance(distance: number, viewportHeightPx: number): number {
+  const visibleH = 2 * Math.max(0.05, distance) * Math.tan((ORTHO_FOV_DEG * Math.PI) / 360);
+  return Math.max(1e-4, viewportHeightPx / visibleH);
+}
+
+/**
+ * Orthographic 3D: swaps in an orthographic camera that frames the same view as
+ * the perspective camera at the orbit distance. Orbit zoom changes camera.zoom,
+ * so the pose distance is rewritten from the zoom to keep the saved view scale.
+ */
+function OrthographicProjectionSync({
+  viewRef,
+}: {
+  viewRef: React.MutableRefObject<Camera3dView | null>;
+}) {
+  const { camera, size, controls } = useThree();
+  const ortho = camera as unknown as OrthographicCameraImpl;
+  const appliedSize = useRef("");
+  useLayoutEffect(() => {
+    if (!ortho.isOrthographicCamera) return;
+    const key = size.width + "x" + size.height;
+    if (appliedSize.current === key) return;
+    const c = controls as { target?: THREE.Vector3 } | null;
+    const target = c?.target;
+    const dist = target ? camera.position.distanceTo(target) : 10;
+    ortho.zoom = orthoZoomForDistance(dist, size.height);
+    ortho.near = 0.05;
+    ortho.far = 5000;
+    ortho.updateProjectionMatrix();
+    appliedSize.current = key;
+  }, [ortho, camera, size, controls]);
+  useFrame(() => {
+    if (!ortho.isOrthographicCamera || !appliedSize.current) return;
+    const c = controls as { target?: THREE.Vector3 } | null;
+    if (!c?.target) return;
+    const visibleH = size.height / (ortho.zoom > 1e-6 ? ortho.zoom : 1);
+    const want = visibleH / (2 * Math.tan((ORTHO_FOV_DEG * Math.PI) / 360));
+    const dir = camera.position.clone().sub(c.target);
+    const len = dir.length();
+    if (len < 1e-6 || Math.abs(len - want) < 1e-4) return;
+    dir.multiplyScalar(want / len);
+    camera.position.copy(c.target).add(dir);
+    const live = viewRef.current;
+    if (live) {
+      viewRef.current = {
+        position: [camera.position.x, camera.position.y, camera.position.z],
+        target: live.target,
+      };
+    }
+  });
+  return null;
+}
+
 function ViewportSync() {
   const { gl, camera, set } = useThree();
   useLayoutEffect(() => {
@@ -601,6 +656,7 @@ export function BuildingScene3D({
   onViewReady,
   onFalseColorFieldReady,
   readOnly = false,
+  orthographic = false,
   viewQueryApiRef,
   selectedTiltedCalcSurfaceId = null,
   onSelectTiltedCalcSurface,
@@ -639,6 +695,7 @@ export function BuildingScene3D({
   onFalseColorFieldReady?: () => void;
   readOnly?: boolean;
   /** Optional API for Calc current view — live camera frustum. */
+  orthographic?: boolean;
   viewQueryApiRef?: React.MutableRefObject<Scene3dViewQueryApi | null>;
   selectedTiltedCalcSurfaceId?: string | null;
   onSelectTiltedCalcSurface?: (id: string | null) => void;
@@ -842,8 +899,10 @@ export function BuildingScene3D({
     // Reframe when the isolated room or storey changes; orbit is then owned by OrbitViewBridge.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeyId, isolateId, elev]);
-  const startPosition = useRef(startView.position);
-  const startTarget = useRef(startView.target);
+  // Orthographic 3D: remounting the Canvas for a projection switch starts from the live orbit pose.
+  const projectionMountView = viewRef.current ?? startView;
+  const projectionStartPosition = projectionMountView.position;
+  const projectionStartTarget = projectionMountView.target;
 
   return (
     <div
@@ -868,8 +927,9 @@ export function BuildingScene3D({
       }}
     >
       <Canvas
+        key={orthographic ? "ortho" : "persp"}
         camera={{
-          position: startPosition.current,
+          position: projectionStartPosition,
           fov: 45,
         }}
         frameloop={active ? "always" : "never"}
@@ -877,6 +937,12 @@ export function BuildingScene3D({
         style={{ position: "absolute", inset: 0, touchAction: "none" }}
         resize={{ debounce: 0 }}
       >
+        {orthographic && (
+          <OrthographicCamera makeDefault position={projectionStartPosition} near={0.05} far={5000} />
+        )}
+        {orthographic && (
+          <OrthographicProjectionSync viewRef={viewRef} />
+        )}
         <ViewReadySignal
           active={active}
           generation={viewReadyGeneration}
@@ -1563,7 +1629,7 @@ export function BuildingScene3D({
 
         <OrbitControls
           makeDefault
-          target={startTarget.current}
+          target={projectionStartTarget}
           minPolarAngle={0.2}
           maxPolarAngle={Math.PI / 2 - 0.05}
           minDistance={0.05}
