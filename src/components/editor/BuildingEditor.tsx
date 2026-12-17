@@ -587,6 +587,7 @@ import {
   emptyCrossProjectClipboard,
   fixtureToCrossProjectClip,
   furnitureToCrossProjectClip,
+  roomToCrossProjectClip,
   loadCrossProjectClipboard,
   pasteCrossProjectClipboard,
   saveCrossProjectClipboard,
@@ -7744,7 +7745,12 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       const furn = (scene.furniture ?? []).find((f) => f.id === selectedFurnitureId);
       if (furn) clip.furniture.push(furnitureToCrossProjectClip(furn));
     }
-    if (!clip.fixtures.length && !clip.furniture.length) return null;
+    // Room copy only when no fixture/furniture is selected: the active room and its nested objects.
+    if (!clip.fixtures.length && !clip.furniture.length && scene.ui.activeRoomId) {
+      const room = scene.rooms.find((r) => r.id === scene.ui.activeRoomId);
+      if (room) clip.rooms.push(roomToCrossProjectClip(scene, room));
+    }
+    if (!clip.fixtures.length && !clip.furniture.length && !clip.rooms.length) return null;
     return clip;
   }
 
@@ -7754,21 +7760,21 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (!clip) {
       setStatus(
         tx(
-          "Select a lighting fixture or furniture object first. / 請先選取燈具或家具。"
+          "Select a lighting fixture, furniture object, or active room first. / 請先選取燈具、家具，或目前房間。"
         )
       );
       return;
     }
     saveCrossProjectClipboard(clip);
     setCrossProjectClipCount(crossProjectClipboardCount(clip));
-    const n = clip.fixtures.length + clip.furniture.length;
+    const n = clip.fixtures.length + clip.furniture.length + clip.rooms.length;
     setStatus(
       tx(
         "Copied " +
           n +
-          " object(s) for other projects (fixtures and furniture only). / 已複製 " +
+          " item(s) for other projects (fixture, furniture, and/or room). / 已複製 " +
           n +
-          " 個物件到其他專案用剪貼簿（僅燈具與家具）。"
+          " 項到其他專案用剪貼簿（燈具、家具及／或房間）。"
       )
     );
   }
@@ -7779,14 +7785,14 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (!clip || crossProjectClipboardCount(clip) === 0) {
       setStatus(
         tx(
-          "Nothing to paste. Copy a fixture or furniture in another project first. / 沒有可貼上的內容。請先在另一個專案複製燈具或家具。"
+          "Nothing to paste. Copy a fixture, furniture, or room in another project first. / 沒有可貼上的內容。請先在另一個專案複製燈具、家具或房間。"
         )
       );
       return;
     }
     const known = new Set(library.map((l) => l.id));
     const out = pasteCrossProjectClipboard(scene, results, clip, known);
-    const pasted = out.pastedFixtures + out.pastedFurniture;
+    const pasted = out.pastedFixtures + out.pastedFurniture + out.pastedRooms;
     if (pasted === 0) {
       const parts: string[] = [];
       if (out.skippedMissingLuminaire)
@@ -7816,6 +7822,15 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               " 件家具無法放置"
           )
         );
+      if (out.skippedRooms)
+        parts.push(
+          tx(
+            out.skippedRooms +
+              " room(s) had an invalid polygon / " +
+              out.skippedRooms +
+              " 個房間輪廓無效"
+          )
+        );
       setStatus(parts.join("; ") || tx("Paste failed. / 貼上失敗。"));
       return;
     }
@@ -7825,22 +7840,33 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     for (const f of clip.fixtures) {
       if (known.has(f.luminaireId)) void ensurePhotometry(f.luminaireId);
     }
+    for (const room of clip.rooms ?? []) {
+      for (const f of room.fixtures) {
+        if (known.has(f.luminaireId)) void ensurePhotometry(f.luminaireId);
+      }
+    }
     const skip =
-      out.skippedMissingLuminaire + out.skippedNoRoom + out.skippedFurniture;
+      out.skippedMissingLuminaire +
+      out.skippedNoRoom +
+      out.skippedFurniture +
+      out.skippedRooms;
     setStatus(
       tx(
         "Pasted " +
           pasted +
-          " object(s) from other projects" +
-          (skip ? " (" + skip + " skipped)" : "") +
+          " item(s) from other projects" +
+          (out.pastedRooms ? " (" + out.pastedRooms + " room(s))" : "") +
+          (skip ? "; " + skip + " skipped" : "") +
           ". / 已從其他專案貼上 " +
           pasted +
-          " 個物件" +
-          (skip ? "（略過 " + skip + " 個）" : "") +
+          " 項" +
+          (out.pastedRooms ? "（其中 " + out.pastedRooms + " 個房間）" : "") +
+          (skip ? "；略過 " + skip + " 項" : "") +
           "。"
       )
     );
   }
+
 
   function fitSectionBoxToActiveStorey(): OfficialSectionBox3d | null {
     const bounds = storeyWorldBounds(scene, scene.ui.activeStoreyId);
@@ -8784,8 +8810,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               <button
                 type="button"
                 className="btn btn-secondary !text-xs"
-                disabled={!selectedId && !selectedFurnitureId}
-                title={tx("Copy the selected fixture or furniture for paste in another project (Ctrl+Shift+C) / 複製所選燈具或家具，以便在另一專案貼上（Ctrl+Shift+C）")}
+                disabled={!selectedId && !selectedFurnitureId && !scene.ui.activeRoomId}
+                title={tx("Copy the selected fixture or furniture, or the active room with its nested objects, for paste in another project (Ctrl+Shift+C) / 複製所選燈具或家具，或目前房間及其內嵌物件，以便在另一專案貼上（Ctrl+Shift+C）")}
                 onClick={() => copySelectionForOtherProjects()}
               >
                 {tx("Copy for other projects / 複製到其他專案")}
@@ -8794,7 +8820,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 type="button"
                 className="btn btn-secondary !text-xs"
                 disabled={crossProjectClipCount < 1}
-                title={tx("Paste fixtures or furniture copied from another project (Ctrl+Shift+V) / 貼上從另一專案複製的燈具或家具（Ctrl+Shift+V）")}
+                title={tx("Paste fixtures, furniture, or rooms copied from another project (Ctrl+Shift+V) / 貼上從另一專案複製的燈具、家具或房間（Ctrl+Shift+V）")}
                 onClick={() => pasteFromOtherProjects()}
               >
                 {tx("Paste from other projects / 從其他專案貼上")}

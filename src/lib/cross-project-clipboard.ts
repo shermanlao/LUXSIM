@@ -1,12 +1,37 @@
 import {
   findRoomAt,
   officialAddFurnitureAt,
+  officialAntiPanicAreasOf,
+  officialCalcSurfacesOf,
+  officialDoorsOf,
+  officialEscapeRoutesOf,
   officialFurnitureKindOf,
+  officialFurnitureOf,
+  officialLightingSensorsForRoom,
+  officialSkylightsOf,
+  officialTaskAreasOf,
+  officialTiltedCalcSurfacesOf,
+  officialVerticalCalcSurfacesOf,
+  officialWindowsOf,
+  validateStretchedRoomPolygon,
   type FixtureInstance,
+  type OfficialAntiPanicArea,
+  type OfficialCalcSurface,
+  type OfficialDoor,
+  type OfficialEscapeRoute,
   type OfficialFurniture,
   type OfficialFurnitureKind,
+  type OfficialLightingSensor,
+  type OfficialSkylight,
+  type OfficialTaskArea,
+  type OfficialTiltedCalcSurface,
+  type OfficialUgrUserObserver,
+  type OfficialVerticalCalcSurface,
+  type OfficialWindow,
   type ProjectSceneV2,
   type ResultsV2,
+  type RoomV2,
+  type Vec2,
 } from "@luxsim/project-io";
 import { clearResultsForRooms, newInstanceId } from "@/lib/write-instances";
 import { normalizeRotationDeg } from "@/lib/fixture-rotation";
@@ -36,25 +61,49 @@ export type CrossProjectFurnitureClip = {
   reflectance: number;
 };
 
+export type CrossProjectRoomClip = {
+  name: string;
+  polygon: Vec2[];
+  heightM: number;
+  workplaneHeightM: number;
+  reflectance: RoomV2["reflectance"];
+  calc: RoomV2["calc"];
+  energy?: RoomV2["energy"];
+  fixtures: CrossProjectFixtureClip[];
+  furniture: CrossProjectFurnitureClip[];
+  windows: OfficialWindow[];
+  doors: OfficialDoor[];
+  skylights: OfficialSkylight[];
+  taskAreas: OfficialTaskArea[];
+  calcSurfaces: OfficialCalcSurface[];
+  verticalCalcSurfaces: OfficialVerticalCalcSurface[];
+  tiltedCalcSurfaces: OfficialTiltedCalcSurface[];
+  escapeRoutes: OfficialEscapeRoute[];
+  antiPanicAreas: OfficialAntiPanicArea[];
+  lightingSensors: OfficialLightingSensor[];
+};
+
 export type CrossProjectClipboard = {
-  version: 1;
+  version: 1 | 2;
   kind: "luxsim-cross-project-objects";
   fixtures: CrossProjectFixtureClip[];
   furniture: CrossProjectFurnitureClip[];
+  rooms: CrossProjectRoomClip[];
 };
 
 export function emptyCrossProjectClipboard(): CrossProjectClipboard {
   return {
-    version: 1,
+    version: 2,
     kind: "luxsim-cross-project-objects",
     fixtures: [],
     furniture: [],
+    rooms: [],
   };
 }
 
 export function crossProjectClipboardCount(clip: CrossProjectClipboard | null): number {
   if (!clip) return 0;
-  return clip.fixtures.length + clip.furniture.length;
+  return clip.fixtures.length + clip.furniture.length + clip.rooms.length;
 }
 
 function asFiniteNumber(v: unknown): number | null {
@@ -62,72 +111,160 @@ function asFiniteNumber(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function cloneVec2(p: Vec2): Vec2 {
+  return { x: p.x, y: p.y };
+}
+
+function parseFixtureClip(row: unknown): CrossProjectFixtureClip | null {
+  if (!row || typeof row !== "object") return null;
+  const r = row as Record<string, unknown>;
+  if (typeof r.luminaireId !== "string" || !r.luminaireId) return null;
+  if (typeof r.name !== "string") return null;
+  const pos = r.position as Record<string, unknown> | undefined;
+  const x = asFiniteNumber(pos?.x);
+  const y = asFiniteNumber(pos?.y);
+  const z = asFiniteNumber(pos?.z);
+  if (x == null || y == null || z == null) return null;
+  const rotationDeg = asFiniteNumber(r.rotationDeg) ?? 0;
+  const clip: CrossProjectFixtureClip = {
+    luminaireId: r.luminaireId,
+    name: r.name,
+    position: { x, y, z },
+    rotationDeg: normalizeRotationDeg(rotationDeg),
+  };
+  if (r.emergencyMode === "normal" || r.emergencyMode === "emergency" || r.emergencyMode === "both") {
+    clip.emergencyMode = r.emergencyMode;
+  }
+  const eff = asFiniteNumber(r.emergencyFluxFactor);
+  if (eff != null) clip.emergencyFluxFactor = eff;
+  const tilt = asFiniteNumber(r.aimTiltDeg);
+  if (tilt != null) clip.aimTiltDeg = tilt;
+  if (
+    r.controlRole === "normal" ||
+    r.controlRole === "daylightControlled" ||
+    r.controlRole === "alwaysOn" ||
+    r.controlRole === "alwaysOff"
+  ) {
+    clip.controlRole = r.controlRole;
+  }
+  return clip;
+}
+
+function parseFurnitureClip(row: unknown): CrossProjectFurnitureClip | null {
+  if (!row || typeof row !== "object") return null;
+  const r = row as Record<string, unknown>;
+  if (typeof r.name !== "string") return null;
+  const center = r.center as Record<string, unknown> | undefined;
+  const cx = asFiniteNumber(center?.x);
+  const cy = asFiniteNumber(center?.y);
+  const widthM = asFiniteNumber(r.widthM);
+  const depthM = asFiniteNumber(r.depthM);
+  const heightM = asFiniteNumber(r.heightM);
+  if (cx == null || cy == null || widthM == null || depthM == null || heightM == null) return null;
+  return {
+    name: r.name,
+    kind: officialFurnitureKindOf(r.kind),
+    center: { x: cx, y: cy },
+    widthM,
+    depthM,
+    heightM,
+    rotationDeg: asFiniteNumber(r.rotationDeg) ?? 0,
+    reflectance: asFiniteNumber(r.reflectance) ?? 0.5,
+  };
+}
+
+function parsePolygon(raw: unknown): Vec2[] | null {
+  if (!Array.isArray(raw) || raw.length < 3) return null;
+  const out: Vec2[] = [];
+  for (const p of raw) {
+    if (!p || typeof p !== "object") return null;
+    const x = asFiniteNumber((p as Record<string, unknown>).x);
+    const y = asFiniteNumber((p as Record<string, unknown>).y);
+    if (x == null || y == null) return null;
+    out.push({ x, y });
+  }
+  return out;
+}
+
+function parseRoomClip(row: unknown): CrossProjectRoomClip | null {
+  if (!row || typeof row !== "object") return null;
+  const r = row as Record<string, unknown>;
+  if (typeof r.name !== "string") return null;
+  const polygon = parsePolygon(r.polygon);
+  if (!polygon) return null;
+  const heightM = asFiniteNumber(r.heightM);
+  const workplaneHeightM = asFiniteNumber(r.workplaneHeightM);
+  if (heightM == null || workplaneHeightM == null) return null;
+  const refl = r.reflectance as Record<string, unknown> | undefined;
+  const floor = asFiniteNumber(refl?.floor);
+  const ceiling = asFiniteNumber(refl?.ceiling);
+  const walls = asFiniteNumber(refl?.walls);
+  if (floor == null || ceiling == null || walls == null) return null;
+  if (!r.calc || typeof r.calc !== "object") return null;
+  const fixtures = (Array.isArray(r.fixtures) ? r.fixtures : [])
+    .map(parseFixtureClip)
+    .filter((x): x is CrossProjectFixtureClip => !!x);
+  const furniture = (Array.isArray(r.furniture) ? r.furniture : [])
+    .map(parseFurnitureClip)
+    .filter((x): x is CrossProjectFurnitureClip => !!x);
+  return {
+    name: r.name,
+    polygon,
+    heightM,
+    workplaneHeightM,
+    reflectance: { floor, ceiling, walls },
+    calc: structuredClone(r.calc) as RoomV2["calc"],
+    ...(r.energy && typeof r.energy === "object"
+      ? { energy: structuredClone(r.energy) as RoomV2["energy"] }
+      : {}),
+    fixtures,
+    furniture,
+    windows: Array.isArray(r.windows) ? (structuredClone(r.windows) as OfficialWindow[]) : [],
+    doors: Array.isArray(r.doors) ? (structuredClone(r.doors) as OfficialDoor[]) : [],
+    skylights: Array.isArray(r.skylights) ? (structuredClone(r.skylights) as OfficialSkylight[]) : [],
+    taskAreas: Array.isArray(r.taskAreas) ? (structuredClone(r.taskAreas) as OfficialTaskArea[]) : [],
+    calcSurfaces: Array.isArray(r.calcSurfaces)
+      ? (structuredClone(r.calcSurfaces) as OfficialCalcSurface[])
+      : [],
+    verticalCalcSurfaces: Array.isArray(r.verticalCalcSurfaces)
+      ? (structuredClone(r.verticalCalcSurfaces) as OfficialVerticalCalcSurface[])
+      : [],
+    tiltedCalcSurfaces: Array.isArray(r.tiltedCalcSurfaces)
+      ? (structuredClone(r.tiltedCalcSurfaces) as OfficialTiltedCalcSurface[])
+      : [],
+    escapeRoutes: Array.isArray(r.escapeRoutes)
+      ? (structuredClone(r.escapeRoutes) as OfficialEscapeRoute[])
+      : [],
+    antiPanicAreas: Array.isArray(r.antiPanicAreas)
+      ? (structuredClone(r.antiPanicAreas) as OfficialAntiPanicArea[])
+      : [],
+    lightingSensors: Array.isArray(r.lightingSensors)
+      ? (structuredClone(r.lightingSensors) as OfficialLightingSensor[])
+      : [],
+  };
+}
+
 export function parseCrossProjectClipboard(raw: unknown): CrossProjectClipboard | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  if (o.version !== 1 || o.kind !== "luxsim-cross-project-objects") return null;
-  const fixturesIn = Array.isArray(o.fixtures) ? o.fixtures : [];
-  const furnitureIn = Array.isArray(o.furniture) ? o.furniture : [];
-  const fixtures: CrossProjectFixtureClip[] = [];
-  for (const row of fixturesIn) {
-    if (!row || typeof row !== "object") continue;
-    const r = row as Record<string, unknown>;
-    if (typeof r.luminaireId !== "string" || !r.luminaireId) continue;
-    if (typeof r.name !== "string") continue;
-    const pos = r.position as Record<string, unknown> | undefined;
-    const x = asFiniteNumber(pos?.x);
-    const y = asFiniteNumber(pos?.y);
-    const z = asFiniteNumber(pos?.z);
-    if (x == null || y == null || z == null) continue;
-    const rotationDeg = asFiniteNumber(r.rotationDeg) ?? 0;
-    const clip: CrossProjectFixtureClip = {
-      luminaireId: r.luminaireId,
-      name: r.name,
-      position: { x, y, z },
-      rotationDeg: normalizeRotationDeg(rotationDeg),
-    };
-    if (r.emergencyMode === "normal" || r.emergencyMode === "emergency" || r.emergencyMode === "both") {
-      clip.emergencyMode = r.emergencyMode;
-    }
-    const eff = asFiniteNumber(r.emergencyFluxFactor);
-    if (eff != null) clip.emergencyFluxFactor = eff;
-    const tilt = asFiniteNumber(r.aimTiltDeg);
-    if (tilt != null) clip.aimTiltDeg = tilt;
-    if (
-      r.controlRole === "normal" ||
-      r.controlRole === "daylightControlled" ||
-      r.controlRole === "alwaysOn" ||
-      r.controlRole === "alwaysOff"
-    ) {
-      clip.controlRole = r.controlRole;
-    }
-    fixtures.push(clip);
-  }
-  const furniture: CrossProjectFurnitureClip[] = [];
-  for (const row of furnitureIn) {
-    if (!row || typeof row !== "object") continue;
-    const r = row as Record<string, unknown>;
-    if (typeof r.name !== "string") continue;
-    const center = r.center as Record<string, unknown> | undefined;
-    const cx = asFiniteNumber(center?.x);
-    const cy = asFiniteNumber(center?.y);
-    const widthM = asFiniteNumber(r.widthM);
-    const depthM = asFiniteNumber(r.depthM);
-    const heightM = asFiniteNumber(r.heightM);
-    if (cx == null || cy == null || widthM == null || depthM == null || heightM == null) continue;
-    furniture.push({
-      name: r.name,
-      kind: officialFurnitureKindOf(r.kind),
-      center: { x: cx, y: cy },
-      widthM,
-      depthM,
-      heightM,
-      rotationDeg: asFiniteNumber(r.rotationDeg) ?? 0,
-      reflectance: asFiniteNumber(r.reflectance) ?? 0.5,
-    });
-  }
-  if (!fixtures.length && !furniture.length) return null;
-  return { version: 1, kind: "luxsim-cross-project-objects", fixtures, furniture };
+  if ((o.version !== 1 && o.version !== 2) || o.kind !== "luxsim-cross-project-objects") return null;
+  const fixtures = (Array.isArray(o.fixtures) ? o.fixtures : [])
+    .map(parseFixtureClip)
+    .filter((x): x is CrossProjectFixtureClip => !!x);
+  const furniture = (Array.isArray(o.furniture) ? o.furniture : [])
+    .map(parseFurnitureClip)
+    .filter((x): x is CrossProjectFurnitureClip => !!x);
+  const rooms = (Array.isArray(o.rooms) ? o.rooms : [])
+    .map(parseRoomClip)
+    .filter((x): x is CrossProjectRoomClip => !!x);
+  if (!fixtures.length && !furniture.length && !rooms.length) return null;
+  return {
+    version: o.version === 2 ? 2 : 1,
+    kind: "luxsim-cross-project-objects",
+    fixtures,
+    furniture,
+    rooms,
+  };
 }
 
 export function loadCrossProjectClipboard(): CrossProjectClipboard | null {
@@ -185,40 +322,118 @@ export function furnitureToCrossProjectClip(f: OfficialFurniture): CrossProjectF
   };
 }
 
+export function roomToCrossProjectClip(scene: ProjectSceneV2, room: RoomV2): CrossProjectRoomClip {
+  const roomId = room.id;
+  const ugrObservers: OfficialUgrUserObserver[] = (room.calc.ugrUserObservers ?? []).map((o) => ({
+    ...o,
+    id: "", // remapped on paste
+  }));
+  const calc: RoomV2["calc"] = {
+    ...room.calc,
+    mfBreakdown: room.calc.mfBreakdown ? { ...room.calc.mfBreakdown } : undefined,
+    ugrUserObservers: ugrObservers.length ? ugrObservers : undefined,
+  };
+  return {
+    name: room.name,
+    polygon: room.polygon.map(cloneVec2),
+    heightM: room.heightM,
+    workplaneHeightM: room.workplaneHeightM,
+    reflectance: { ...room.reflectance },
+    calc,
+    ...(room.energy ? { energy: { ...room.energy } } : {}),
+    fixtures: scene.instances
+      .filter((i) => i.roomId === roomId)
+      .map(fixtureToCrossProjectClip),
+    furniture: officialFurnitureOf(scene)
+      .filter((f) => f.roomId === roomId)
+      .map(furnitureToCrossProjectClip),
+    windows: officialWindowsOf(scene)
+      .filter((w) => w.hostKind === "room" && w.hostId === roomId)
+      .map((w) => ({ ...w })),
+    doors: officialDoorsOf(scene)
+      .filter((d) => d.hostKind === "room" && d.hostId === roomId)
+      .map((d) => ({ ...d })),
+    skylights: officialSkylightsOf(scene)
+      .filter((s) => s.roomId === roomId)
+      .map((s) => ({ ...s })),
+    taskAreas: officialTaskAreasOf(scene)
+      .filter((t) => t.roomId === roomId)
+      .map((t) => ({ ...t, polygon: t.polygon.map(cloneVec2) })),
+    calcSurfaces: officialCalcSurfacesOf(scene)
+      .filter((c) => c.roomId === roomId)
+      .map((c) => ({ ...c, polygon: c.polygon.map(cloneVec2) })),
+    verticalCalcSurfaces: officialVerticalCalcSurfacesOf(scene)
+      .filter((c) => c.roomId === roomId)
+      .map((c) => ({ ...c, polyline: c.polyline.map(cloneVec2) })),
+    tiltedCalcSurfaces: officialTiltedCalcSurfacesOf(scene)
+      .filter((c) => c.roomId === roomId)
+      .map((c) => ({ ...c, polygon: c.polygon.map(cloneVec2) })),
+    escapeRoutes: officialEscapeRoutesOf(scene)
+      .filter((e) => e.roomId === roomId)
+      .map((e) => ({ ...e, centreLine: e.centreLine.map(cloneVec2) })),
+    antiPanicAreas: officialAntiPanicAreasOf(scene)
+      .filter((a) => a.roomId === roomId)
+      .map((a) => ({ ...a, polygon: a.polygon.map(cloneVec2) })),
+    lightingSensors: officialLightingSensorsForRoom(scene, roomId).map((s) => ({
+      ...s,
+      position: cloneVec2(s.position),
+    })),
+  };
+}
+
+function fixtureClipToInstance(
+  f: CrossProjectFixtureClip,
+  storeyId: string,
+  roomId: string
+): FixtureInstance {
+  return {
+    instanceId: newInstanceId(),
+    luminaireId: f.luminaireId,
+    storeyId,
+    roomId,
+    name: f.name,
+    position: { ...f.position },
+    rotationDeg: normalizeRotationDeg(f.rotationDeg),
+    ...(f.emergencyMode ? { emergencyMode: f.emergencyMode } : {}),
+    ...(typeof f.emergencyFluxFactor === "number"
+      ? { emergencyFluxFactor: f.emergencyFluxFactor }
+      : {}),
+    ...(typeof f.aimTiltDeg === "number" ? { aimTiltDeg: f.aimTiltDeg } : {}),
+    ...(f.controlRole ? { controlRole: f.controlRole } : {}),
+  };
+}
+
 export type PasteCrossProjectResult = {
   scene: ProjectSceneV2;
   results: ResultsV2;
   pastedFixtures: number;
   pastedFurniture: number;
+  pastedRooms: number;
   skippedMissingLuminaire: number;
   skippedNoRoom: number;
   skippedFurniture: number;
+  skippedRooms: number;
 };
 
-/**
- * Paste clipboard objects onto the active storey. New ids only; does not remove or
- * replace existing objects. Fixtures need a room under their plan point and a
- * luminaire id present in knownLibraryIds. Furniture uses the same room-footprint
- * checks as Add furniture.
- */
-export function pasteCrossProjectClipboard(
+function pasteStandaloneFixtures(
   scene: ProjectSceneV2,
-  results: ResultsV2,
-  clip: CrossProjectClipboard,
-  knownLibraryIds: ReadonlySet<string>
-): PasteCrossProjectResult {
-  const storeyId = scene.ui.activeStoreyId;
+  clipFixtures: CrossProjectFixtureClip[],
+  storeyId: string,
+  knownLibraryIds: ReadonlySet<string>,
+  libraryIds: Set<string>,
+  affectedRooms: Set<string>
+): {
+  scene: ProjectSceneV2;
+  pasted: number;
+  skippedMissingLuminaire: number;
+  skippedNoRoom: number;
+} {
   let nextScene = scene;
-  const affectedRooms = new Set<string>();
-  let pastedFixtures = 0;
-  let pastedFurniture = 0;
+  let pasted = 0;
   let skippedMissingLuminaire = 0;
   let skippedNoRoom = 0;
-  let skippedFurniture = 0;
-  const libraryIds = new Set(nextScene.fixtureLibraryIds);
-
-  const addedFixtures: FixtureInstance[] = [];
-  for (const f of clip.fixtures) {
+  const added: FixtureInstance[] = [];
+  for (const f of clipFixtures) {
     if (!knownLibraryIds.has(f.luminaireId)) {
       skippedMissingLuminaire += 1;
       continue;
@@ -233,38 +448,33 @@ export function pasteCrossProjectClipboard(
     }
     libraryIds.add(f.luminaireId);
     affectedRooms.add(room.id);
-    const inst: FixtureInstance = {
-      instanceId: newInstanceId(),
-      luminaireId: f.luminaireId,
-      storeyId,
-      roomId: room.id,
-      name: f.name,
-      position: { ...f.position },
-      rotationDeg: normalizeRotationDeg(f.rotationDeg),
-      ...(f.emergencyMode ? { emergencyMode: f.emergencyMode } : {}),
-      ...(typeof f.emergencyFluxFactor === "number"
-        ? { emergencyFluxFactor: f.emergencyFluxFactor }
-        : {}),
-      ...(typeof f.aimTiltDeg === "number" ? { aimTiltDeg: f.aimTiltDeg } : {}),
-      ...(f.controlRole ? { controlRole: f.controlRole } : {}),
-    };
-    addedFixtures.push(inst);
-    pastedFixtures += 1;
+    added.push(fixtureClipToInstance(f, storeyId, room.id));
+    pasted += 1;
   }
-
-  if (addedFixtures.length) {
+  if (added.length) {
     nextScene = {
       ...nextScene,
-      instances: [...nextScene.instances, ...addedFixtures],
+      instances: [...nextScene.instances, ...added],
       fixtureLibraryIds: [...libraryIds],
       ui: {
         ...nextScene.ui,
-        activeRoomId: addedFixtures[addedFixtures.length - 1]!.roomId,
+        activeRoomId: added[added.length - 1]!.roomId,
       },
     };
   }
+  return { scene: nextScene, pasted, skippedMissingLuminaire, skippedNoRoom };
+}
 
-  for (const furn of clip.furniture) {
+function pasteStandaloneFurniture(
+  scene: ProjectSceneV2,
+  items: CrossProjectFurnitureClip[],
+  storeyId: string,
+  affectedRooms: Set<string>
+): { scene: ProjectSceneV2; pasted: number; skipped: number } {
+  let nextScene = scene;
+  let pasted = 0;
+  let skipped = 0;
+  for (const furn of items) {
     const added = officialAddFurnitureAt(nextScene, {
       id: prefixedId("furn"),
       storeyId,
@@ -278,12 +488,264 @@ export function pasteCrossProjectClipboard(
       reflectance: furn.reflectance,
     });
     if (!added.ok) {
-      skippedFurniture += 1;
+      skipped += 1;
       continue;
     }
     nextScene = added.scene;
     affectedRooms.add(added.furniture.roomId);
-    pastedFurniture += 1;
+    pasted += 1;
+  }
+  return { scene: nextScene, pasted, skipped };
+}
+
+function pasteRoomClip(
+  scene: ProjectSceneV2,
+  roomClip: CrossProjectRoomClip,
+  storeyId: string,
+  knownLibraryIds: ReadonlySet<string>,
+  libraryIds: Set<string>,
+  affectedRooms: Set<string>
+): {
+  scene: ProjectSceneV2;
+  ok: boolean;
+  skippedMissingLuminaire: number;
+  pastedFurniture: number;
+} {
+  const geom = validateStretchedRoomPolygon(roomClip.polygon);
+  if (!geom.ok) {
+    return { scene, ok: false, skippedMissingLuminaire: 0, pastedFurniture: 0 };
+  }
+  const newRoomId = prefixedId("room");
+  const ugrUserObservers = (roomClip.calc.ugrUserObservers ?? []).map((o) => ({
+    ...o,
+    id: prefixedId("ugr"),
+  }));
+  const room: RoomV2 = {
+    id: newRoomId,
+    storeyId,
+    name: roomClip.name,
+    polygon: roomClip.polygon.map(cloneVec2),
+    heightM: roomClip.heightM,
+    workplaneHeightM: roomClip.workplaneHeightM,
+    reflectance: { ...roomClip.reflectance },
+    calc: {
+      ...roomClip.calc,
+      mfBreakdown: roomClip.calc.mfBreakdown
+        ? { ...roomClip.calc.mfBreakdown }
+        : undefined,
+      ugrUserObservers: ugrUserObservers.length ? ugrUserObservers : undefined,
+    },
+    ...(roomClip.energy ? { energy: { ...roomClip.energy } } : {}),
+  };
+
+  let nextScene: ProjectSceneV2 = {
+    ...scene,
+    rooms: [...scene.rooms, room],
+    ui: { ...scene.ui, activeRoomId: newRoomId },
+  };
+  affectedRooms.add(newRoomId);
+
+  let skippedMissingLuminaire = 0;
+  const addedFixtures: FixtureInstance[] = [];
+  for (const f of roomClip.fixtures) {
+    if (!knownLibraryIds.has(f.luminaireId)) {
+      skippedMissingLuminaire += 1;
+      continue;
+    }
+    libraryIds.add(f.luminaireId);
+    addedFixtures.push(fixtureClipToInstance(f, storeyId, newRoomId));
+  }
+  if (addedFixtures.length) {
+    nextScene = {
+      ...nextScene,
+      instances: [...nextScene.instances, ...addedFixtures],
+      fixtureLibraryIds: [...libraryIds],
+    };
+  }
+
+  let pastedFurniture = 0;
+  for (const furn of roomClip.furniture) {
+    const added = officialAddFurnitureAt(nextScene, {
+      id: prefixedId("furn"),
+      storeyId,
+      point: furn.center,
+      preferRoomId: newRoomId,
+      kind: furn.kind,
+      name: furn.name,
+      widthM: furn.widthM,
+      depthM: furn.depthM,
+      heightM: furn.heightM,
+      rotationDeg: furn.rotationDeg,
+      reflectance: furn.reflectance,
+    });
+    if (added.ok) {
+      nextScene = added.scene;
+      pastedFurniture += 1;
+    }
+  }
+
+  const windows = roomClip.windows.map((w) => ({
+    ...w,
+    id: prefixedId("win"),
+    storeyId,
+    hostKind: "room" as const,
+    hostId: newRoomId,
+  }));
+  const doors = roomClip.doors.map((d) => ({
+    ...d,
+    id: prefixedId("door"),
+    storeyId,
+    hostKind: "room" as const,
+    hostId: newRoomId,
+  }));
+  const skylights = roomClip.skylights.map((s) => ({
+    ...s,
+    id: prefixedId("skylight"),
+    storeyId,
+    roomId: newRoomId,
+  }));
+  const taskAreas = roomClip.taskAreas.map((t) => ({
+    ...t,
+    id: prefixedId("task"),
+    storeyId,
+    roomId: newRoomId,
+    polygon: t.polygon.map(cloneVec2),
+  }));
+  const calcSurfaces = roomClip.calcSurfaces.map((c) => ({
+    ...c,
+    id: prefixedId("calc"),
+    storeyId,
+    roomId: newRoomId,
+    polygon: c.polygon.map(cloneVec2),
+  }));
+  const verticalCalcSurfaces = roomClip.verticalCalcSurfaces.map((c) => ({
+    ...c,
+    id: prefixedId("vcalc"),
+    storeyId,
+    roomId: newRoomId,
+    polyline: c.polyline.map(cloneVec2),
+  }));
+  const tiltedCalcSurfaces = roomClip.tiltedCalcSurfaces.map((c) => ({
+    ...c,
+    id: prefixedId("tcalc"),
+    storeyId,
+    roomId: newRoomId,
+    polygon: c.polygon.map(cloneVec2),
+  }));
+  const escapeRoutes = roomClip.escapeRoutes.map((e) => ({
+    ...e,
+    id: prefixedId("escape"),
+    storeyId,
+    roomId: newRoomId,
+    centreLine: e.centreLine.map(cloneVec2),
+  }));
+  const antiPanicAreas = roomClip.antiPanicAreas.map((a) => ({
+    ...a,
+    id: prefixedId("panic"),
+    storeyId,
+    roomId: newRoomId,
+    polygon: a.polygon.map(cloneVec2),
+  }));
+  const lightingSensors = roomClip.lightingSensors.map((s) => ({
+    ...s,
+    id: prefixedId("sensor"),
+    roomId: newRoomId,
+    position: cloneVec2(s.position),
+  }));
+
+  nextScene = {
+    ...nextScene,
+    windows: [...officialWindowsOf(nextScene), ...windows],
+    doors: [...officialDoorsOf(nextScene), ...doors],
+    skylights: [...officialSkylightsOf(nextScene), ...skylights],
+    taskAreas: [...officialTaskAreasOf(nextScene), ...taskAreas],
+    calcSurfaces: [...officialCalcSurfacesOf(nextScene), ...calcSurfaces],
+    verticalCalcSurfaces: [
+      ...officialVerticalCalcSurfacesOf(nextScene),
+      ...verticalCalcSurfaces,
+    ],
+    tiltedCalcSurfaces: [
+      ...officialTiltedCalcSurfacesOf(nextScene),
+      ...tiltedCalcSurfaces,
+    ],
+    escapeRoutes: [...officialEscapeRoutesOf(nextScene), ...escapeRoutes],
+    antiPanicAreas: [...officialAntiPanicAreasOf(nextScene), ...antiPanicAreas],
+    lightingSensors: [
+      ...(Array.isArray(nextScene.lightingSensors) ? nextScene.lightingSensors : []),
+      ...lightingSensors,
+    ],
+    fixtureLibraryIds: [...libraryIds],
+  };
+
+  return { scene: nextScene, ok: true, skippedMissingLuminaire, pastedFurniture };
+}
+
+/**
+ * Paste clipboard objects onto the active storey. New ids only; does not remove or
+ * replace existing objects. Standalone fixtures need a room under their plan point
+ * and a luminaire id in knownLibraryIds. Rooms are validated as simple polygons
+ * and bring nested room objects with remapped ids.
+ */
+export function pasteCrossProjectClipboard(
+  scene: ProjectSceneV2,
+  results: ResultsV2,
+  clip: CrossProjectClipboard,
+  knownLibraryIds: ReadonlySet<string>
+): PasteCrossProjectResult {
+  const storeyId = scene.ui.activeStoreyId;
+  let nextScene = scene;
+  const affectedRooms = new Set<string>();
+  const libraryIds = new Set(nextScene.fixtureLibraryIds);
+  let pastedFixtures = 0;
+  let pastedFurniture = 0;
+  let pastedRooms = 0;
+  let skippedMissingLuminaire = 0;
+  let skippedNoRoom = 0;
+  let skippedFurniture = 0;
+  let skippedRooms = 0;
+
+  const fx = pasteStandaloneFixtures(
+    nextScene,
+    clip.fixtures,
+    storeyId,
+    knownLibraryIds,
+    libraryIds,
+    affectedRooms
+  );
+  nextScene = fx.scene;
+  pastedFixtures += fx.pasted;
+  skippedMissingLuminaire += fx.skippedMissingLuminaire;
+  skippedNoRoom += fx.skippedNoRoom;
+
+  const furn = pasteStandaloneFurniture(
+    nextScene,
+    clip.furniture,
+    storeyId,
+    affectedRooms
+  );
+  nextScene = furn.scene;
+  pastedFurniture += furn.pasted;
+  skippedFurniture += furn.skipped;
+
+  for (const roomClip of clip.rooms ?? []) {
+    const out = pasteRoomClip(
+      nextScene,
+      roomClip,
+      storeyId,
+      knownLibraryIds,
+      libraryIds,
+      affectedRooms
+    );
+    if (!out.ok) {
+      skippedRooms += 1;
+      continue;
+    }
+    nextScene = out.scene;
+    pastedRooms += 1;
+    skippedMissingLuminaire += out.skippedMissingLuminaire;
+    const nestedOk = roomClip.fixtures.length - out.skippedMissingLuminaire;
+    if (nestedOk > 0) pastedFixtures += nestedOk;
+    pastedFurniture += out.pastedFurniture;
   }
 
   const nextResults =
@@ -296,8 +758,10 @@ export function pasteCrossProjectClipboard(
     results: nextResults,
     pastedFixtures,
     pastedFurniture,
+    pastedRooms,
     skippedMissingLuminaire,
     skippedNoRoom,
     skippedFurniture,
+    skippedRooms,
   };
 }
