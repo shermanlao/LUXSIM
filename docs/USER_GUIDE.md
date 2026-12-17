@@ -378,7 +378,11 @@ In the **Construction** tools, choose **Add door**. You can first set width, hei
 
 編輯器頂列有 **Undo** 與 **Redo** 按鈕，可在撤銷後重新套用剛還原的步驟。沒有可撤銷或重做的步驟時，對應按鈕會停用。鍵盤快捷鍵仍然可用：**Ctrl+Z**（Mac 為 **Cmd+Z**）撤銷，**Ctrl+Y** 或 **Ctrl+Shift+Z** 重做；不在文字欄位時，**Ctrl+X** 也可撤銷。唯讀檢視不會顯示這些按鈕。
 
+頂列在 **Redo** 與 **Save** 之間另有 **Repeat last tool／重複上一個工具** 按鈕。它會再次啟動上一次使用的繪圖或放置工具（例如 **Draw room**、**Add window**、**Draw calculation surface** 或 **Place UGR observer**），不必再從面板尋找該工具。返回 **Select** 之後，若沒有在文字欄位輸入、焦點不在按鈕或連結上、也沒有開啟對話框，按 **Enter** 也會做同樣的事；正在繪製多邊形時，**Enter** 仍然只用來完成該繪製。尚未使用過任何繪圖或放置工具時，按鈕會停用；若該工具目前無法啟動（例如尚未校準比例），會沿用該工具原本的提示。此按鈕只重新啟動工具，不會重做上一次的編輯動作，也不會記住任何新設定。唯讀檢視不會顯示此按鈕。
+
 The editor top bar has **Undo** and **Redo** buttons, so you can redo a step after an undo mistake. Each button is disabled when that action is not available. The keyboard shortcuts still work: **Ctrl+Z** (**Cmd+Z** on a Mac) undoes, and **Ctrl+Y** or **Ctrl+Shift+Z** redoes. **Ctrl+X** also undoes when you are not typing in a field. The buttons are hidden in view-only.
+Between **Redo** and **Save**, the top bar also has a **Repeat last tool** button (shown as **重複上一個工具** when the interface is in Chinese). It starts the last drawing or placement tool you used again (for example **Draw room**, **Add window**, **Draw calculation surface**, or **Place UGR observer**), so you do not have to find that tool in a panel again. After you return to **Select**, pressing **Enter** does the same when you are not typing in a field, focus is not on a button or link, and no dialog is open. While a polygon is being drawn, **Enter** still only finishes that drawing. The button is disabled until a drawing or placement tool has been used. If that tool cannot start now (for example the plan scale is not calibrated), its usual message is shown. The button only restarts the tool; it does not redo the last edit and does not remember any new settings. The button is hidden in view-only.
+
 
 ## 樓層標高與層高 / Storey elevation and height
 

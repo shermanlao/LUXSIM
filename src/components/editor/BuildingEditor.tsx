@@ -903,6 +903,9 @@ export function BuildingEditor({
   const [calculating, setCalculating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(null);
+  const [lastEditorTool, setLastEditorTool] = useState<ProjectSceneV2["ui"]["tool"] | null>(null);
+  const lastEditorToolRef = useRef<ProjectSceneV2["ui"]["tool"] | null>(null);
+  const repeatLastToolRef = useRef<() => void>(() => {});
   const pendingFixtureApplyRef = useRef<(() => void) | null>(null);
   const [saveReminderOpen, setSaveReminderOpen] = useState(false);
   const [buildModelFirstOpen, setBuildModelFirstOpen] = useState(false);
@@ -2043,6 +2046,10 @@ export function BuildingEditor({
     if (filletAllPick.active && tool !== "select") {
       setFilletAllPick(EMPTY_ROOM_FILLET_ALL_PICK);
     }
+    if (tool !== "select") {
+      lastEditorToolRef.current = tool;
+      setLastEditorTool(tool);
+    }
     patchSceneUi((s) => ({ ...s, ui: { ...s.ui, tool } }));
     if (tool === "addWindow") setStatus(ADD_WINDOW_HINT_STATUS);
     if (tool === "addDoor") setStatus(ADD_DOOR_HINT_STATUS);
@@ -2160,6 +2167,40 @@ export function BuildingEditor({
       }
     }
   }
+
+  function repeatLastEditorTool() {
+    if (readOnly) return;
+    const last = lastEditorToolRef.current;
+    if (!last) {
+      setStatus(
+        tx(
+          "No drawing or placement tool has been used yet. / 尚未使用過繪圖或放置工具。"
+        )
+      );
+      return;
+    }
+    selectEditorTool(last);
+  }
+  repeatLastToolRef.current = repeatLastEditorTool;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.defaultPrevented) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (readOnly || isTypingField(e.target)) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target && typeof target.tagName === "string" ? target.tagName : "";
+      if (tag === "BUTTON" || tag === "A" || tag === "SUMMARY") return;
+      if (scene.ui.tool !== "select" || !lastEditorToolRef.current) return;
+      if (pendingDiscard != null) return;
+      if (typeof document !== "undefined" && document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      e.preventDefault();
+      repeatLastToolRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [readOnly, scene.ui.tool, pendingDiscard]);
+
 
   function windowPlaceDims() {
     return {
@@ -8352,6 +8393,15 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             onClick={redoEdit}
           >
             {tx("Redo / 重做")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs"
+            disabled={!lastEditorTool}
+            title={tx("Start the last drawing or placement tool again (Enter when the Select tool is active) / 再次啟動上一次的繪圖或放置工具（選取工具啟用時按 Enter）")}
+            onClick={() => repeatLastToolRef.current()}
+          >
+            {tx("Repeat last tool / 重複上一個工具")}
           </button>
           <button type="button" className="btn btn-secondary !text-xs" disabled={saving} onClick={() => void save()}>
             {saving ? tx("Saving… / 正在儲存…") : tx("Save / 儲存")}
