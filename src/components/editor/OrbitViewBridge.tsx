@@ -127,11 +127,18 @@ export function OrbitViewBridge({
       viewQueryApiRef.current = {
         getFrustumQuery: () => {
           if (!live) return null;
-          const aspect =
-            cam.aspect > 1e-6 && Number.isFinite(cam.aspect) ? cam.aspect : 1.5;
           const ortho = (camera as unknown as OrthographicCamera).isOrthographicCamera
             ? (camera as unknown as OrthographicCamera)
             : null;
+          const canvasAspect =
+            gl.domElement.clientWidth > 2 && gl.domElement.clientHeight > 2
+              ? gl.domElement.clientWidth / gl.domElement.clientHeight
+              : 1.5;
+          const aspect = ortho
+            ? canvasAspect
+            : cam.aspect > 1e-6 && Number.isFinite(cam.aspect)
+              ? cam.aspect
+              : canvasAspect;
           return {
             position: live.position,
             target: live.target,
@@ -156,8 +163,12 @@ export function OrbitViewBridge({
               ? [controls.target.x, controls.target.y, controls.target.z]
               : [camera.position.x, camera.position.y - 1, camera.position.z],
           };
+          const canvasAspect =
+            gl.domElement.clientWidth > 2 && gl.domElement.clientHeight > 2
+              ? gl.domElement.clientWidth / gl.domElement.clientHeight
+              : 1.5;
           const aspect =
-            cam.aspect > 1e-6 && Number.isFinite(cam.aspect) ? cam.aspect : 1.5;
+            cam.aspect > 1e-6 && Number.isFinite(cam.aspect) ? cam.aspect : canvasAspect;
           const next = orbitPoseForSelection(bounds, live, {
             mirrorPivotX: pivotRef.current,
             elev,
