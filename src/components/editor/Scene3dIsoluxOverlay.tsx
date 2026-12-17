@@ -113,6 +113,8 @@ export function Scene3dIsoluxOverlay({
   showValueLabels,
   showIsolines = true,
   showWorkplane = true,
+  showCalcObjects = true,
+  showSensorsObservers = true,
 }: {
   scene: ProjectSceneV2;
   rooms: RoomV2[];
@@ -122,6 +124,10 @@ export function Scene3dIsoluxOverlay({
   /** When false, contours/contour labels are omitted (value labels may still show). */
   showIsolines?: boolean;
   showWorkplane?: boolean;
+  /** Show / hide objects: calculation-object isolines and value labels (incl. escape-route labels). */
+  showCalcObjects?: boolean;
+  /** Show / hide objects: obtrusive-observer value labels. */
+  showSensorsObservers?: boolean;
 }) {
   const isolineSettings = isolineSettingsFromUi(scene.ui);
   const storeyId = rooms[0]?.storeyId ?? scene.ui.activeStoreyId ?? null;
@@ -131,6 +137,11 @@ export function Scene3dIsoluxOverlay({
         showWorkplane,
         isolineSettings,
       });
+      if (!showCalcObjects) {
+        return roomOverlays
+          .concat(official3dIsoluxOverlaysForCeilings(results, rooms, elevationM, { isolineSettings }))
+          .concat(official3dIsoluxOverlaysForWallSurfaces(results, rooms, elevationM, { isolineSettings }));
+      }
       const outdoorOverlays = official3dIsoluxOverlaysForOutdoorAreas(results, storeyId, elevationM, {
         isolineSettings,
       });
@@ -163,15 +174,15 @@ export function Scene3dIsoluxOverlay({
       });
       return roomOverlays.concat(outdoorOverlays, roadOverlays, sportsOverlays, antiPanicOverlays, taskOverlays, calcSurfaceOverlays, ceilingOverlays, tiltedOverlays, verticalOverlays, wallOverlays);
     },
-    [rooms, results, elevationM, scene.instances, showWorkplane, isolineSettings.mode, isolineSettings.levels, storeyId]
+    [rooms, results, elevationM, scene.instances, showWorkplane, isolineSettings.mode, isolineSettings.levels, storeyId, showCalcObjects]
   );
   const escapeValueLabels = useMemo(
-    () => (showValueLabels ? official3dEscapeRouteValueLabels(results, storeyId, elevationM) : []),
-    [showValueLabels, results, storeyId, elevationM]
+    () => (showValueLabels && showCalcObjects ? official3dEscapeRouteValueLabels(results, storeyId, elevationM) : []),
+    [showValueLabels, results, storeyId, elevationM, showCalcObjects]
   );
   const obtrusiveValueLabels = useMemo(
-    () => (showValueLabels ? official3dObtrusiveObserverValueLabels(results, storeyId, elevationM) : []),
-    [showValueLabels, results, storeyId, elevationM]
+    () => (showValueLabels && showSensorsObservers ? official3dObtrusiveObserverValueLabels(results, storeyId, elevationM) : []),
+    [showValueLabels, results, storeyId, elevationM, showSensorsObservers]
   );
   if (overlays.length === 0 && escapeValueLabels.length === 0 && obtrusiveValueLabels.length === 0) return null;
   return (

@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  OFFICIAL_OBJECT_VISIBILITY_ALL_SHOWN,
+  type OfficialObjectVisibility,
+} from "@/lib/official-object-visibility";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Edges } from "@react-three/drei";
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -591,6 +595,7 @@ export function BuildingScene3D({
   showIsolines = false,
   showWorkplane = true,
   showFixtures = true,
+  objectVisibility = OFFICIAL_OBJECT_VISIBILITY_ALL_SHOWN,
   active = true,
   viewReadyGeneration = 0,
   onViewReady,
@@ -623,6 +628,8 @@ export function BuildingScene3D({
   showWorkplane?: boolean;
   /** When false, hide lighting fixture meshes and do not let them take hits. Default shown. */
   showFixtures?: boolean;
+  /** Show / hide object categories (furniture, openings, calculation objects, sensors and observers). Default all shown. */
+  objectVisibility?: OfficialObjectVisibility;
   /** When false, keep the WebGL tree mounted but pause rendering and input. */
   active?: boolean;
   /** Bumped each time the 3D view is shown so onViewReady can fire again. */
@@ -949,7 +956,7 @@ export function BuildingScene3D({
             );
           })}
 
-        {showIlluminanceField &&
+        {objectVisibility.calcObjects && showIlluminanceField &&
           (display3d === "falsecolor" || display3d === "greyscale") &&
           results &&
           (results.outdoorAreasByStoreyId?.[storeyId ?? ""] ?? []).map((oa) => {
@@ -1010,7 +1017,7 @@ export function BuildingScene3D({
             );
           })}
 
-        {showIlluminanceField &&
+        {objectVisibility.calcObjects && showIlluminanceField &&
           (display3d === "falsecolor" || display3d === "greyscale") &&
           results &&
           (results.roadsByStoreyId?.[storeyId ?? ""] ?? []).map((rr) => {
@@ -1071,7 +1078,7 @@ export function BuildingScene3D({
             );
           })}
 
-        {showIlluminanceField &&
+        {objectVisibility.calcObjects && showIlluminanceField &&
           (display3d === "falsecolor" || display3d === "greyscale") &&
           results &&
           (results.antiPanicAreasByStoreyId?.[storeyId ?? ""] ?? []).map((ap) => {
@@ -1132,7 +1139,7 @@ export function BuildingScene3D({
             );
           })}
 
-        {showIlluminanceField &&
+        {objectVisibility.calcObjects && showIlluminanceField &&
           (display3d === "falsecolor" || display3d === "greyscale") &&
           results &&
           (results.sportsAreasByStoreyId?.[storeyId ?? ""] ?? []).map((sr) => {
@@ -1194,7 +1201,7 @@ export function BuildingScene3D({
             );
           })}
 
-        {showIlluminanceField &&
+        {objectVisibility.calcObjects && showIlluminanceField &&
           (display3d === "falsecolor" || display3d === "greyscale") &&
           results &&
           rooms.flatMap((room) =>
@@ -1258,7 +1265,7 @@ export function BuildingScene3D({
             })
           )}
 
-        {showIlluminanceField &&
+        {objectVisibility.calcObjects && showIlluminanceField &&
           (display3d === "falsecolor" || display3d === "greyscale") &&
           results &&
           rooms.flatMap((room) =>
@@ -1322,7 +1329,7 @@ export function BuildingScene3D({
             })
           )}
 
-        {showIlluminanceField &&
+        {objectVisibility.calcObjects && showIlluminanceField &&
           (display3d === "falsecolor" || display3d === "greyscale") &&
           results &&
           (() => {
@@ -1422,7 +1429,7 @@ export function BuildingScene3D({
             );
           })}
 
-        {tiltedSurfaces.length > 0 && (
+        {objectVisibility.calcObjects && tiltedSurfaces.length > 0 && (
           <TiltedCalcSurfaces3D
             surfaces={tiltedSurfaces}
             resultsByRoomId={results?.tiltedCalcSurfacesByRoomId}
@@ -1447,6 +1454,8 @@ export function BuildingScene3D({
             showValueLabels={showValueLabels}
             showIsolines={showIsolines}
             showWorkplane={showWorkplane}
+            showCalcObjects={objectVisibility.calcObjects}
+            showSensorsObservers={objectVisibility.sensorsObservers}
           />
         )}
 
@@ -1481,16 +1490,16 @@ export function BuildingScene3D({
             </group>
           );
         })}
-        {areaOutlines3d.map((l) => (
+        {(objectVisibility.calcObjects ? areaOutlines3d : []).map((l) => (
           <AreaOutline3D key={l.key} line={l} />
         ))}
-        {escapeRouteLines3d.map((l) => (
+        {(objectVisibility.calcObjects ? escapeRouteLines3d : []).map((l) => (
           <EscapeRouteOutline3D key={l.key} line={l} />
         ))}
-        {openingOutlines3d.map((o) => (
+        {(objectVisibility.openings ? openingOutlines3d : []).map((o) => (
           <OpeningOutline3D key={o.key} outline={o} />
         ))}
-        {lightingSensors3d.map((sensor) => (
+        {(objectVisibility.sensorsObservers ? lightingSensors3d : []).map((sensor) => (
           <LightingSensorMarker3D
             key={"lightsensor-3d-" + sensor.id}
             x={sensor.position.x}
@@ -1500,7 +1509,7 @@ export function BuildingScene3D({
             coverageRadiusM={sensor.coverageRadiusM ?? 3}
           />
         ))}
-        {ugrUserObservers3d.map((obs) => (
+        {(objectVisibility.sensorsObservers ? ugrUserObservers3d : []).map((obs) => (
           <UgrUserObserverMarker3D
             key={"ugr-user-3d-" + obs.id}
             x={obs.x}
@@ -1509,7 +1518,7 @@ export function BuildingScene3D({
             facingDeg={obs.facingDeg}
           />
         ))}
-        {obtrusiveObservers3d.map((obs) => (
+        {(objectVisibility.sensorsObservers ? obtrusiveObservers3d : []).map((obs) => (
           <ObtrusiveObserverMarker3D
             key={"obtrusive-3d-" + obs.id}
             x={obs.position.x}
@@ -1518,7 +1527,7 @@ export function BuildingScene3D({
             facingDeg={obs.facingDeg}
           />
         ))}
-        {furnitureItems.map((item) => {
+        {(objectVisibility.furniture ? furnitureItems : []).map((item) => {
           const selected = item.id === selectedFurnitureId;
           const color = selected ? "#e8c27a" : "#b08968";
           return (

@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  OFFICIAL_OBJECT_VISIBILITY_ALL_SHOWN,
+  type OfficialObjectVisibility,
+} from "@/lib/official-object-visibility";
 import { useEffect, useRef, useState } from "react";
 import type { FixtureInstance, ProjectSceneV2 } from "@luxsim/project-io";
 import {
@@ -74,6 +78,8 @@ type Props = {
   readOnly?: boolean;
   /** When false, hide lighting fixture symbols and do not let them take hits. Default shown. */
   showFixtures?: boolean;
+  /** Show / hide object categories (furniture, openings, calculation objects, sensors and observers). Default all shown. */
+  objectVisibility?: OfficialObjectVisibility;
   /** Optional API for Calc current view — visible elevation range after pan/zoom. */
   viewQueryApiRef?: React.MutableRefObject<ElevationViewQueryApi | null>;
 };
@@ -90,6 +96,7 @@ export function ElevationView2D({
   photometry,
   readOnly = false,
   showFixtures = true,
+  objectVisibility = OFFICIAL_OBJECT_VISIBILITY_ALL_SHOWN,
   viewQueryApiRef,
 }: Props) {
   const { tx } = useLocalizedText();
@@ -273,7 +280,7 @@ export function ElevationView2D({
         })}
         {/* Stored openings / sensors / observers / escape routes projected onto this storey elevation. Display only. */}
         <g data-elevation-projected="" pointerEvents="none">
-          {[
+          {objectVisibility.openings && ([
             ...officialWindowsOf(scene)
               .filter((w) => w.storeyId === storeyId)
               .map((w) => ({ id: w.id, host: w, ends: (() => { const poly = officialWindowHostPolygon(scene, w); return poly ? officialWindowPlanEnds(poly, w) : null; })(), sill: w.sillHeightM, h: w.heightM, kind: "window" as const })),
@@ -314,8 +321,8 @@ export function ElevationView2D({
                 )}
               </g>
             );
-          })}
-          {officialSkylightsOf(scene)
+          }))}
+          {objectVisibility.openings && (officialSkylightsOf(scene)
             .filter((sk) => sk.storeyId === storeyId)
             .map((sk) => {
               const room = scene.rooms.find((r) => r.id === sk.roomId);
@@ -338,8 +345,8 @@ export function ElevationView2D({
                   strokeWidth={3}
                 />
               );
-            })}
-          {officialLightingSensorsOf(scene).map((sensor) => {
+            }))}
+          {objectVisibility.sensorsObservers && (officialLightingSensorsOf(scene).map((sensor) => {
             const room = scene.rooms.find((r) => r.id === sensor.roomId);
             if (!room || room.storeyId !== storeyId) return null;
             const a = mode === "front" ? sensor.position.x : sensor.position.y;
@@ -347,24 +354,24 @@ export function ElevationView2D({
             const c = toScreen(a, z);
             const color = sensor.kind === "daylight" ? "#4696d2" : "#64b45a";
             return <circle key={"elev-sensor-" + sensor.id} data-elevation-sensor={sensor.kind} cx={c.x} cy={c.y} r={4.5} fill={color} stroke="#0f1c24" strokeWidth={0.8} />;
-          })}
-          {rooms.flatMap((room) =>
+          }))}
+          {objectVisibility.sensorsObservers && (rooms.flatMap((room) =>
             officialUgrUserObserversOf(room).map((obs) => {
               const a = mode === "front" ? obs.x : obs.y;
               const z = elev + (Number.isFinite(obs.heightM) ? obs.heightM : 1.2);
               const c = toScreen(a, z);
               return <circle key={"elev-ugr-" + obs.id} data-elevation-ugr="" cx={c.x} cy={c.y} r={4.5} fill="#1f6f8b" stroke="#9fd0e0" strokeWidth={1} />;
             })
-          )}
-          {officialObtrusiveObserversOf(scene)
+          ))}
+          {objectVisibility.sensorsObservers && (officialObtrusiveObserversOf(scene)
             .filter((o) => o.storeyId === storeyId)
             .map((o) => {
               const a = mode === "front" ? o.position.x : o.position.y;
               const z = elev + (Number.isFinite(o.heightM) ? o.heightM : 0);
               const c = toScreen(a, z);
               return <circle key={"elev-obtr-" + o.id} data-elevation-obtrusive="" cx={c.x} cy={c.y} r={4.5} fill="#b45a3c" stroke="#f0c0a8" strokeWidth={1} />;
-            })}
-          {officialEscapeRoutesOf(scene)
+            }))}
+          {objectVisibility.calcObjects && (officialEscapeRoutesOf(scene)
             .filter((r) => r.storeyId === storeyId && r.centreLine.length >= 2)
             .map((r) => {
               const pts = r.centreLine
@@ -374,8 +381,8 @@ export function ElevationView2D({
                 })
                 .join(" ");
               return <polyline key={"elev-escape-" + r.id} data-elevation-escape="" points={pts} fill="none" stroke="#c09040" strokeWidth={2.2} />;
-            })}
-          {officialVerticalCalcSurfacesOf(scene)
+            }))}
+          {objectVisibility.calcObjects && (officialVerticalCalcSurfacesOf(scene)
             .filter((vs) => vs.storeyId === storeyId && vs.polyline.length >= 2)
             .flatMap((vs) => {
               const bot = elev + (Number.isFinite(vs.bottomM) ? vs.bottomM : 0);
@@ -405,8 +412,8 @@ export function ElevationView2D({
                 );
               }
               return out;
-            })}
-          {officialTiltedCalcSurfacesOf(scene)
+            }))}
+          {objectVisibility.calcObjects && (officialTiltedCalcSurfacesOf(scene)
             .filter((ts) => ts.storeyId === storeyId && ts.polygon.length >= 3)
             .map((ts) => {
               const c = officialTiltedCalcSurfaceCentroid(ts.polygon);
@@ -429,8 +436,8 @@ export function ElevationView2D({
                   strokeDasharray="6 3"
                 />
               );
-            })}
-          {officialFurnitureOnStorey(scene, storeyId ?? "").map((f) => {
+            }))}
+          {objectVisibility.furniture && (officialFurnitureOnStorey(scene, storeyId ?? "").map((f) => {
             const corners = officialFurniturePlanCorners(f);
             if (corners.length < 3) return null;
             const vals = corners.map((c) => (mode === "front" ? c.x : c.y));
@@ -451,8 +458,8 @@ export function ElevationView2D({
                 strokeWidth={1.4}
               />
             );
-          })}
-          {(() => {
+          }))}
+          {objectVisibility.calcObjects && ((() => {
             // Horizontal stored areas project onto an elevation as a horizontal segment at their
             // calculation height, spanning the area's extent along this view's axis.
             const segs: { key: string; kind: string; a0: number; a1: number; z: number; color: string }[] = [];
@@ -510,7 +517,7 @@ export function ElevationView2D({
                 />
               );
             });
-          })()}
+          })())}
         </g>
         {showFixtures && instances.map((inst) => {
           const a = mode === "front" ? inst.position.x : inst.position.y;

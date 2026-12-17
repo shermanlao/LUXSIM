@@ -631,6 +631,13 @@ import {
 } from "@luxsim/project-io";
 import { showWorkplaneFromUi } from "@/lib/workplane-display";
 import { showFixturesFromUi } from "@/lib/fixtures-display";
+import {
+  officialEffectiveObjectVisibility,
+  officialObjectVisibilityFromUi,
+  officialObjectVisibilityUiKey,
+  type OfficialObjectVisibilityCategory,
+} from "@/lib/official-object-visibility";
+import { ObjectVisibilityToggles } from "@/components/editor/ObjectVisibilityToggles";
 import { webglCaptureAvailable } from "@/lib/render-scene-3d";
 import { TopView2D } from "./TopView2D";
 import { PlanLayerPanel } from "./PlanLayerPanel";
@@ -7098,6 +7105,25 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   const display3d: Display3dMode = defaultDisplay3d(results, scene.ui.display3d);
   const showWorkplane = showWorkplaneFromUi(scene.ui);
   const showFixtures = showFixturesFromUi(scene.ui);
+  // Show / hide objects: stored choice (checkboxes) and effective display (a placement tool shows its category).
+  const storedObjectVisibility = officialObjectVisibilityFromUi(scene.ui);
+  const objectVisibility = officialEffectiveObjectVisibility(scene.ui);
+  function setObjectCategoryShown(category: OfficialObjectVisibilityCategory, show: boolean) {
+    const key = officialObjectVisibilityUiKey(category);
+    patchSceneUi((s) => ({ ...s, ui: { ...s.ui, [key]: show } }));
+  }
+  function showAllObjectCategories() {
+    patchSceneUi((s) => ({
+      ...s,
+      ui: {
+        ...s.ui,
+        showFurniture: true,
+        showOpenings: true,
+        showCalcObjects: true,
+        showSensorsObservers: true,
+      },
+    }));
+  }
   const planShowFalseColor = planShowFalseColorFromUi(scene.ui);
   const planShowIsolines = planShowIsolinesFromUi(scene.ui);
   const planValueLabels = scene.ui.planValueLabels === true;
@@ -7583,8 +7609,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               }
               open={viewPopover}
               onOpenChange={setViewPopover}
-              displayContent={
-                viewMode === "persp3d" ? (
+              displayContent={<>
+                {viewMode === "persp3d" ? (
                   <Display3dToggle
                     value={display3d}
                     onChange={(mode) =>
@@ -7674,8 +7700,13 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                     enabled={planIsoluxControls.enabled}
                     reason={planIsoluxControls.reason}
                   />
-                )
-              }
+                )}
+                <ObjectVisibilityToggles
+                  visibility={storedObjectVisibility}
+                  onChange={setObjectCategoryShown}
+                  onShowAll={showAllObjectCategories}
+                />
+              </>}
               snapContent={
                 <div className="flex flex-col gap-2">
                   <GridSnapControl
@@ -7750,6 +7781,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           showIsolines={planShowIsolines}
           showValueLabels={planValueLabels}
           showFixtures={showFixtures}
+          objectVisibility={objectVisibility}
           falseColorScale={scale}
           onFalseColorFieldReady={markScaleFieldReady}
           underlayUrl={underlayUrl}
@@ -8068,6 +8100,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           readOnly={readOnly}
           scene={scene}
           showFixtures={showFixtures}
+          objectVisibility={objectVisibility}
           mode="front"
           selectedId={selectedId}
           onSelect={setSelectedId}
@@ -8096,6 +8129,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           readOnly={readOnly}
           scene={scene}
           showFixtures={showFixtures}
+          objectVisibility={objectVisibility}
           mode="side"
           selectedId={selectedId}
           onSelect={setSelectedId}
@@ -8150,6 +8184,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           showIsolines={planShowIsolines}
           showWorkplane={showWorkplane}
           showFixtures={showFixtures}
+          objectVisibility={objectVisibility}
           active={scene3dActive}
           viewReadyGeneration={scene3dReadyGeneration}
           onViewReady={markOfficialViewReady}

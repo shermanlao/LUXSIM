@@ -964,6 +964,14 @@ export interface ProjectSceneV2 {
     showWorkplane?: boolean;
     /** Show lighting fixture symbols on Top, Front, Side, and 3D (default shown). */
     showFixtures?: boolean;
+    /** Show furniture / objects on Top, Front, Side, and 3D (default shown). Display only. */
+    showFurniture?: boolean;
+    /** Show windows, doors, and skylights on Top, Front, Side, and 3D (default shown). Display only. */
+    showOpenings?: boolean;
+    /** Show calculation objects (task, outdoor, road, sports, anti-panic areas, escape routes, calc surfaces) in the views (default shown). Display only. */
+    showCalcObjects?: boolean;
+    /** Show lighting sensors and UGR / obtrusive observers in the views (default shown). Display only. */
+    showSensorsObservers?: boolean;
     /**
      * Lighting standard applied to this project's Calculation assist.
      * Omitted on older projects, treated as EN 12464-1:2021.

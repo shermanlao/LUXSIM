@@ -2,6 +2,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useViewElementSize } from "@/lib/use-view-element-size";
+import {
+  OFFICIAL_OBJECT_VISIBILITY_ALL_SHOWN,
+  type OfficialObjectVisibility,
+} from "@/lib/official-object-visibility";
 import { useLocalizedText } from "@/components/AppLangProvider";
 import { officialPlanToolPair } from "@/lib/official-plan-chrome-lang";
 import { usePlanPointerNav } from "./usePlanPointerNav";
@@ -250,6 +254,8 @@ type Props = {
   onFalseColorFieldReady?: () => void;
   /** When false, hide lighting fixture symbols and do not let them take hits. Default shown. */
   showFixtures?: boolean;
+  /** Show / hide object categories (furniture, openings, calculation objects, sensors and observers). Default all shown. */
+  objectVisibility?: OfficialObjectVisibility;
   /** View-only: select is allowed, edit handles and moves are not. */
   readOnly?: boolean;
   /** When false, keep the plan mounted but ignore window shortcuts and pointer input. */
@@ -414,6 +420,7 @@ export function TopView2D({
   showIsolines = false,
   showValueLabels = false,
   showFixtures = true,
+  objectVisibility = OFFICIAL_OBJECT_VISIBILITY_ALL_SHOWN,
   falseColorScale,
   onFalseColorFieldReady,
   readOnly = false,
@@ -1918,7 +1925,7 @@ export function TopView2D({
       clipPolygon: room.polygon.map((p) => ({ x: p.x, y: p.y })),
     }));
     // Outdoor false colour: same official scale mapping as rooms.
-    const outdoorResults = results.outdoorAreasByStoreyId?.[storeyId] ?? [];
+    const outdoorResults = (objectVisibility.calcObjects ? results.outdoorAreasByStoreyId?.[storeyId] ?? [] : []);
     for (const oa of outdoorResults) {
       const fakeRoom = {
         id: oa.id,
@@ -1977,7 +1984,7 @@ export function TopView2D({
     }
 
     // Road false colour: same official scale as rooms / outdoor.
-    const roadResults = results.roadsByStoreyId?.[storeyId] ?? [];
+    const roadResults = (objectVisibility.calcObjects ? results.roadsByStoreyId?.[storeyId] ?? [] : []);
     for (const rr of roadResults) {
       const fakeRoom = {
         id: rr.id,
@@ -2036,7 +2043,7 @@ export function TopView2D({
     }
 
     // Sports-area false colour: stored direct horizontal grid, same official scale as rooms / outdoor / roads.
-    const sportsResults = results.sportsAreasByStoreyId?.[storeyId] ?? [];
+    const sportsResults = (objectVisibility.calcObjects ? results.sportsAreasByStoreyId?.[storeyId] ?? [] : []);
     for (const sr of sportsResults) {
       if (!sr.grid || !Array.isArray(sr.grid.lux) || !(sr.grid.nx > 0) || !(sr.grid.ny > 0)) continue;
       const fakeRoom = {
@@ -2097,7 +2104,7 @@ export function TopView2D({
 
 
     // Anti-panic area false colour: emergency direct floor grid, same official scale as rooms / outdoor / roads / sports.
-    const antiPanicResults = results.antiPanicAreasByStoreyId?.[storeyId] ?? [];
+    const antiPanicResults = (objectVisibility.calcObjects ? results.antiPanicAreasByStoreyId?.[storeyId] ?? [] : []);
     for (const ap of antiPanicResults) {
       if (!ap.grid || !Array.isArray(ap.grid.lux) || !(ap.grid.nx > 0) || !(ap.grid.ny > 0)) continue;
       const fakeRoom = {
@@ -2158,7 +2165,7 @@ export function TopView2D({
 
     // Task-area false colour: same official scale as rooms / outdoor / roads / sports / anti-panic; height = room workplane.
     for (const room of rooms) {
-      const taskResults = results.taskAreasByRoomId?.[room.id] ?? [];
+      const taskResults = (objectVisibility.calcObjects ? results.taskAreasByRoomId?.[room.id] ?? [] : []);
       for (const ta of taskResults) {
         if (!ta.grid || !Array.isArray(ta.grid.lux) || !(ta.grid.nx > 0) || !(ta.grid.ny > 0)) continue;
         const wp = Number.isFinite(ta.workplaneHeightM) ? ta.workplaneHeightM : ta.grid.z;
@@ -2221,7 +2228,7 @@ export function TopView2D({
 
     // Horizontal calculation-surface false colour: same official scale; height = surface heightM.
     for (const room of rooms) {
-      const calcSurfaceResults = results.calcSurfacesByRoomId?.[room.id] ?? [];
+      const calcSurfaceResults = (objectVisibility.calcObjects ? results.calcSurfacesByRoomId?.[room.id] ?? [] : []);
       for (const cs of calcSurfaceResults) {
         if (!cs.grid || !Array.isArray(cs.grid.lux) || !(cs.grid.nx > 0) || !(cs.grid.ny > 0)) continue;
         const hp = Number.isFinite(cs.heightM) ? cs.heightM : cs.grid.z;
@@ -2301,6 +2308,7 @@ export function TopView2D({
     results?.antiPanicAreasByStoreyId,
     results?.taskAreasByRoomId,
     results?.calcSurfacesByRoomId,
+    objectVisibility.calcObjects,
   ]);
 
   const roomFillLayers = useMemo(() => {
@@ -3068,7 +3076,7 @@ export function TopView2D({
         )}
 
 
-        {storeyTaskAreas
+        {objectVisibility.calcObjects && (storeyTaskAreas
           .filter((task) => surfaceOutlineRoomIds.has(task.roomId))
           .map((task) => {
           const selected = task.id === selectedTaskAreaId;
@@ -3105,9 +3113,9 @@ export function TopView2D({
               }}
             />
           );
-        })}
+        }))}
 
-        {storeyOutdoorAreas.map((area) => {
+        {objectVisibility.calcObjects && (storeyOutdoorAreas.map((area) => {
           const selected = area.id === selectedOutdoorAreaId;
           const pts = area.polygon
             .map((p) => {
@@ -3141,9 +3149,9 @@ export function TopView2D({
               }}
             />
           );
-        })}
+        }))}
 
-        {storeyRoads.map((road) => {
+        {objectVisibility.calcObjects && (storeyRoads.map((road) => {
           const selected = road.id === selectedRoadId;
           const poly = officialRoadCarriagewayPolygon(road);
           const pts = poly
@@ -3209,9 +3217,9 @@ export function TopView2D({
               })}
             </g>
           );
-        })}
+        }))}
 
-        {storeyEscapeRoutes.map((route) => {
+        {objectVisibility.calcObjects && (storeyEscapeRoutes.map((route) => {
           const selected = route.id === selectedEscapeRouteId;
           const poly = officialEscapeRouteOutlinePolygon(route);
           const pts = poly
@@ -3280,9 +3288,9 @@ export function TopView2D({
                   )}
             </g>
           );
-        })}
+        }))}
 
-        {storeyAntiPanicAreas
+        {objectVisibility.calcObjects && (storeyAntiPanicAreas
           .filter((area) => surfaceOutlineRoomIds.has(area.roomId))
           .map((area) => {
           const selected = area.id === selectedAntiPanicAreaId;
@@ -3321,9 +3329,9 @@ export function TopView2D({
               }}
             />
           );
-        })}
+        }))}
 
-        {storeyObtrusiveObservers.map((obs) => {
+        {objectVisibility.sensorsObservers && (storeyObtrusiveObservers.map((obs) => {
           const selected = obs.id === selectedObtrusiveObserverId;
           const s = toScreen(obs.position.x, obs.position.y);
           return (
@@ -3427,9 +3435,9 @@ export function TopView2D({
                   ))}
             </g>
           );
-        })}
+        }))}
 
-        {lightingSensors
+        {objectVisibility.sensorsObservers && (lightingSensors
           .filter((s) => rooms.some((r) => r.id === s.roomId))
           .map((sensor) => {
             const selected = sensor.id === selectedLightingSensorId;
@@ -3484,9 +3492,9 @@ export function TopView2D({
                 />
               </g>
             );
-          })}
+          }))}
 
-        {sportsAreas
+        {objectVisibility.calcObjects && (sportsAreas
           .filter((a) => a.storeyId === storeyId)
           .map((area) => {
             const selected = area.id === selectedSportsAreaId;
@@ -3515,10 +3523,10 @@ export function TopView2D({
                 }}
               />
             );
-          })}
+          }))}
 
 
-        {storeyCalcSurfaces
+        {objectVisibility.calcObjects && (storeyCalcSurfaces
           .filter((surface) => surfaceOutlineRoomIds.has(surface.roomId))
           .map((surface) => {
           const selected = surface.id === selectedCalcSurfaceId;
@@ -3561,10 +3569,10 @@ export function TopView2D({
               }}
             />
           );
-        })}
+        }))}
 
 
-        {storeyTiltedCalcSurfaces
+        {objectVisibility.calcObjects && (storeyTiltedCalcSurfaces
           .filter((surface) => surfaceOutlineRoomIds.has(surface.roomId))
           .map((surface) => {
           const selected = surface.id === selectedTiltedCalcSurfaceId;
@@ -3608,9 +3616,9 @@ export function TopView2D({
               }}
             />
           );
-        })}
+        }))}
 
-        {storeyUgrUserObservers.map(({ roomId, observer }) => {
+        {objectVisibility.sensorsObservers && (storeyUgrUserObservers.map(({ roomId, observer }) => {
           const selected = observer.id === selectedUgrUserObserverId;
           const screen = toScreen(observer.x, observer.y);
           return (
@@ -3665,9 +3673,9 @@ export function TopView2D({
               />
             </g>
           );
-        })}
+        }))}
 
-        {storeyVerticalCalcSurfaces
+        {objectVisibility.calcObjects && (storeyVerticalCalcSurfaces
           .filter((surface) => surfaceOutlineRoomIds.has(surface.roomId))
           .map((surface) => {
           const selected = surface.id === selectedVerticalCalcSurfaceId;
@@ -3710,9 +3718,9 @@ export function TopView2D({
               }}
             />
           );
-        })}
+        }))}
 
-        {storeySkylights.map((skylightItem) => {
+        {objectVisibility.openings && (storeySkylights.map((skylightItem) => {
           const rect = officialSkylightPlanRect(skylightItem);
           const selected = skylightItem.id === selectedSkylightId;
           const stroke = selected ? "#e8c27a" : "#7ec8a3";
@@ -3787,10 +3795,10 @@ export function TopView2D({
               ) : null}
             </g>
           );
-        })}
+        }))}
 
 
-        {storeyFurniture.map((furnitureItem) => {
+        {objectVisibility.furniture && (storeyFurniture.map((furnitureItem) => {
           const corners = officialFurniturePlanCorners(furnitureItem);
           const selected = furnitureItem.id === selectedFurnitureId;
           const stroke = selected ? "#e8c27a" : "#c4a574";
@@ -3871,9 +3879,9 @@ export function TopView2D({
               </text>
             </g>
           );
-        })}
+        }))}
 
-        {storeyWindows.map((windowItem) => {
+        {objectVisibility.openings && (storeyWindows.map((windowItem) => {
           const polygon = officialWindowHostPolygon(scene, windowItem);
           if (!polygon) return null;
           const ends = officialWindowPlanEnds(polygon, windowItem);
@@ -4003,9 +4011,9 @@ export function TopView2D({
               })()}
             </g>
           );
-        })}
+        }))}
 
-        {storeyDoors.map((doorItem) => {
+        {objectVisibility.openings && (storeyDoors.map((doorItem) => {
           const polygon = officialWindowHostPolygon(scene, doorItem);
           if (!polygon) return null;
           const ends = officialDoorPlanEnds(polygon, doorItem);
@@ -4091,7 +4099,7 @@ export function TopView2D({
               />
             </g>
           );
-        })}
+        }))}
 
         {draft.length > 0 && (() => {
           const end = preview ?? draft[draft.length - 1]!;
