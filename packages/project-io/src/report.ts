@@ -1603,7 +1603,7 @@ class ReportPdfBuilder {
         { label: "Emin", w: 16, align: "right" },
         { label: "Emax", w: 16, align: "right" },
         { label: "Uo", w: 14, align: "right" },
-        { label: this.chrome("assist"), w: 22, align: "right" },
+        { label: this.chrome("assist"), w: 28, align: "right" },
       ];
       taskCols[0]!.w += taskW - taskCols.reduce((s, c) => s + c.w, 0);
       const taskRows: string[][] = [];
@@ -1617,7 +1617,11 @@ class ReportPdfBuilder {
             formatLux(t.summary.emin),
             formatLux(t.summary.emax),
             t.summary.uo.toFixed(2),
-            a?.applied ? (a.pass ? "Pass" : "Fail") : "—",
+            a?.applied
+              ? a.pass
+                ? reportText(lang, "Pass", "輔助通過")
+                : reportText(lang, "Fail", "輔助未達")
+              : "—",
           ]);
         }
       }
@@ -1643,7 +1647,7 @@ class ReportPdfBuilder {
         { label: "Emin", w: 16, align: "right" },
         { label: "Emax", w: 16, align: "right" },
         { label: "Uo", w: 14, align: "right" },
-        { label: this.chrome("assist"), w: 22, align: "right" },
+        { label: this.chrome("assist"), w: 28, align: "right" },
       ];
       surfCols[0]!.w += surfW - surfCols.reduce((s, c) => s + c.w, 0);
       const surfRows: string[][] = [];
@@ -1657,7 +1661,11 @@ class ReportPdfBuilder {
             formatLux(s.summary.emin),
             formatLux(s.summary.emax),
             s.summary.uo.toFixed(2),
-            a?.applied ? (a.pass ? "Pass" : "Fail") : "—",
+            a?.applied
+              ? a.pass
+                ? reportText(lang, "Pass", "輔助通過")
+                : reportText(lang, "Fail", "輔助未達")
+              : "—",
           ]);
         }
       }
@@ -3008,7 +3016,7 @@ class ReportPdfBuilder {
         { label: "Emin", w: 22, align: "right" },
         { label: "Emax", w: 22, align: "right" },
         { label: "Uo", w: 18, align: "right" },
-        { label: this.chrome("assist"), w: 22, align: "right" },
+        { label: this.chrome("assist"), w: 28, align: "right" },
       ];
       taskCols[0]!.w += taskW - taskCols.reduce((s, c) => s + c.w, 0);
       const taskRows = taskAreas.map((t) => {
@@ -3019,7 +3027,11 @@ class ReportPdfBuilder {
           formatLux(t.summary.emin),
           formatLux(t.summary.emax),
           t.summary.uo.toFixed(2),
-          a?.applied ? (a.pass ? "Pass" : "Fail") : "—",
+          a?.applied
+              ? a.pass
+                ? reportText(lang, "Pass", "輔助通過")
+                : reportText(lang, "Fail", "輔助未達")
+              : "—",
         ];
       });
       y = this.drawOfficialTable(y, taskCols, taskRows, this.chrome("summaryResults"), ctx);
@@ -3040,7 +3052,7 @@ class ReportPdfBuilder {
         { label: "Emin", w: 18, align: "right" },
         { label: "Emax", w: 18, align: "right" },
         { label: "Uo", w: 16, align: "right" },
-        { label: this.chrome("assist"), w: 22, align: "right" },
+        { label: this.chrome("assist"), w: 28, align: "right" },
       ];
       surfCols[0]!.w += surfW - surfCols.reduce((s, c) => s + c.w, 0);
       const surfRows = calcSurfaces.map((s) => {
@@ -3052,7 +3064,11 @@ class ReportPdfBuilder {
           formatLux(s.summary.emin),
           formatLux(s.summary.emax),
           s.summary.uo.toFixed(2),
-          a?.applied ? (a.pass ? "Pass" : "Fail") : "—",
+          a?.applied
+              ? a.pass
+                ? reportText(lang, "Pass", "輔助通過")
+                : reportText(lang, "Fail", "輔助未達")
+              : "—",
         ];
       });
       y = this.drawOfficialTable(y, surfCols, surfRows, this.chrome("summaryResults"), ctx);
