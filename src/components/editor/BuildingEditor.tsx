@@ -1633,7 +1633,7 @@ export function BuildingEditor({
     const suggested = (name.replace(/[^\w\-]+/g, "_") || "luxsim-project") + "-admin-trial.evo";
     const picked = await officialPickSaveDestination({
       suggestedName: suggested,
-      types: [{ description: "DIALux evo project", accept: { "application/octet-stream": [".evo"] } }],
+      types: [{ description: ".evo project", accept: { "application/octet-stream": [".evo"] } }],
     });
     if (picked.kind === "cancelled") return;
     await officialWait.run(OFFICIAL_WAIT_COPY.savingProjectFile, async () => {
@@ -1672,7 +1672,7 @@ export function BuildingEditor({
       const blob = new Blob([bytes], { type: "application/octet-stream" });
       const result = await officialSaveBlob(blob, {
         suggestedName: suggested,
-        types: [{ description: "DIALux evo project", accept: { "application/octet-stream": [".evo"] } }],
+        types: [{ description: ".evo project", accept: { "application/octet-stream": [".evo"] } }],
         destination: picked.destination,
       });
       if (result === "cancelled") return;
@@ -1704,9 +1704,9 @@ export function BuildingEditor({
       setStatus(
         "Exported admin .evo trial" +
           metaNote +
-          " (single rectangular room). Not verified in DIALux. / 已匯出管理員 .evo 試用" +
+          " (single rectangular room). Not yet opened for verification. / 已匯出管理員 .evo 試用" +
           metaNote +
-          "（單一矩形房間）。未在 DIALux 開啟核實。"
+          "（單一矩形房間）。尚未開啟核實。"
       );
     });
   }
@@ -9125,7 +9125,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   {tx("Export .evo (admin trial) / 匯出 .evo（管理員試用）")}
                 </button>
                 <p className="text-[10px] text-[var(--muted)]">
-                  {tx("Site-admin only. One storey and one axis-aligned rectangular room; luminaires as a grid. Uses a local evo-builder helper and a bundled template. Not verified in DIALux. / 只限網站管理員。單層、單一軸對齊矩形房間；燈具以網格排列。使用本機 evo-builder 輔助程式與內建範本。未在 DIALux 開啟核實。")}
+                  {tx("Site-admin only. One storey and one axis-aligned rectangular room; luminaires as a grid. Uses a local evo-builder helper and a bundled template. Not yet opened for verification. / 只限網站管理員。單層、單一軸對齊矩形房間；燈具以網格排列。使用本機 evo-builder 輔助程式與內建範本。尚未開啟核實。")}
                 </p>
               </>
             )}
