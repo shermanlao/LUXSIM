@@ -9,6 +9,18 @@ import { officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf } from "./off
 import { officialFurnitureOf, officialFurniturePlanCorners } from "./official-furniture";
 import { officialOutdoorAreasOf } from "./official-outdoor-areas";
 import { officialRoadCarriagewayPolygon, officialRoadsOf } from "./official-roads";
+import { officialWindowsOf, officialWindowHostPolygon, officialWindowPlanEnds } from "./official-windows";
+import { officialDoorsOf } from "./official-doors";
+import { officialSkylightsOf, officialSkylightPlanRect } from "./official-skylights";
+import { officialTaskAreasOf } from "./official-task-areas";
+import { officialCalcSurfacesOf } from "./official-calc-surfaces";
+import { officialVerticalCalcSurfacesOf } from "./official-vertical-calc-surfaces";
+import { officialTiltedCalcSurfacesOf } from "./official-tilted-calc-surfaces";
+import { officialAntiPanicAreasOf } from "./official-anti-panic-areas";
+import { officialSportsAreasOf } from "./official-sports-areas";
+import { officialLightingSensorsOf } from "./official-lighting-sensors";
+import { officialObtrusiveObserversOf } from "./official-obtrusive";
+import { officialUgrUserObserversOf } from "./official-ugr-user-observers";
 
 type PushFn = (...parts: (string | number)[]) => void;
 
@@ -172,12 +184,18 @@ export type CadPlanDxfResult = {
   outdoorCount: number;
   roadCount: number;
   escapeCount: number;
+  openingCount: number;
+  calcObjectCount: number;
+  sensorObserverCount: number;
 };
 
 /**
  * Building / storey plan as ASCII DXF (metres). Rooms, room names, fixtures,
  * furniture footprints, outdoor areas, roads, and escape routes go on named
- * layers. This is separate from the verification-pack geometry.dxf.
+ * layers, together with windows, doors, and skylights (LUXSIM_OPENINGS),
+ * calculation objects (LUXSIM_CALC_OBJECTS: task, anti-panic, and sports areas,
+ * horizontal, vertical, and tilted calculation surfaces), and lighting sensors
+ * and UGR / obtrusive observers (LUXSIM_SENSORS). This is separate from the verification-pack geometry.dxf.
  * DWG write is not available from the project libraries.
  */
 export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
@@ -203,6 +221,9 @@ export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
     ["LUXSIM_OUTDOOR", 3],
     ["LUXSIM_ROADS", 5],
     ["LUXSIM_ESCAPE", 6],
+    ["LUXSIM_OPENINGS", 2],
+    ["LUXSIM_CALC_OBJECTS", 30],
+    ["LUXSIM_SENSORS", 140],
   ]);
   push(0, "ENDSEC");
   push(0, "SECTION", 2, "ENTITIES");
@@ -278,6 +299,78 @@ export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
     textAt(push, "LUXSIM_ESCAPE", label.x, label.y, 0.15, route.name);
   }
 
+  // Windows and doors: opening segment along the host wall, as drawn on Top.
+  let openingCount = 0;
+  for (const w of officialWindowsOf(scene)) {
+    const polygon = officialWindowHostPolygon(scene, w);
+    const ends = polygon ? officialWindowPlanEnds(polygon, w) : null;
+    if (!ends) continue;
+    line(push, "LUXSIM_OPENINGS", ends.a, ends.b);
+    openingCount += 1;
+  }
+  for (const d of officialDoorsOf(scene)) {
+    const polygon = officialWindowHostPolygon(scene, d);
+    const ends = polygon ? officialWindowPlanEnds(polygon, d) : null;
+    if (!ends) continue;
+    line(push, "LUXSIM_OPENINGS", ends.a, ends.b);
+    openingCount += 1;
+  }
+  for (const sk of officialSkylightsOf(scene)) {
+    const r = officialSkylightPlanRect(sk);
+    polyline(
+      push,
+      "LUXSIM_OPENINGS",
+      [
+        { x: r.minX, y: r.minY },
+        { x: r.maxX, y: r.minY },
+        { x: r.maxX, y: r.maxY },
+        { x: r.minX, y: r.maxY },
+      ],
+      true
+    );
+    openingCount += 1;
+  }
+
+  // Calculation objects: plan outlines and names.
+  let calcObjectCount = 0;
+  const areaObjects: { polygon: Vec2[]; name: string }[] = [
+    ...officialTaskAreasOf(scene),
+    ...officialCalcSurfacesOf(scene),
+    ...officialTiltedCalcSurfacesOf(scene),
+    ...officialAntiPanicAreasOf(scene),
+    ...officialSportsAreasOf(scene),
+  ];
+  for (const area of areaObjects) {
+    if (area.polygon.length < 3) continue;
+    polyline(push, "LUXSIM_CALC_OBJECTS", area.polygon, true);
+    const label = polygonLabelPoint(area.polygon);
+    textAt(push, "LUXSIM_CALC_OBJECTS", label.x, label.y, 0.15, area.name);
+    calcObjectCount += 1;
+  }
+  for (const vs of officialVerticalCalcSurfacesOf(scene)) {
+    if (!vs.polyline || vs.polyline.length < 2) continue;
+    polyline(push, "LUXSIM_CALC_OBJECTS", vs.polyline, false);
+    const mid = vs.polyline[Math.floor((vs.polyline.length - 1) / 2)]!;
+    textAt(push, "LUXSIM_CALC_OBJECTS", mid.x, mid.y, 0.15, vs.name);
+    calcObjectCount += 1;
+  }
+
+  // Lighting sensors and observers: small plan markers with names.
+  let sensorObserverCount = 0;
+  const markers: { position: Vec2; name: string }[] = [
+    ...officialLightingSensorsOf(scene),
+    ...officialObtrusiveObserversOf(scene),
+    ...rooms.flatMap((room) =>
+      officialUgrUserObserversOf(room).map((o) => ({ position: { x: o.x, y: o.y }, name: o.name }))
+    ),
+  ];
+  for (const m of markers) {
+    if (!Number.isFinite(m.position?.x) || !Number.isFinite(m.position?.y)) continue;
+    push(0, "CIRCLE", 8, "LUXSIM_SENSORS", 10, m.position.x, 20, m.position.y, 30, 0, 40, 0.12);
+    textAt(push, "LUXSIM_SENSORS", m.position.x + 0.18, m.position.y, 0.12, m.name);
+    sensorObserverCount += 1;
+  }
+
   push(0, "ENDSEC", 0, "EOF");
   return {
     text: lines.join("\n"),
@@ -287,5 +380,8 @@ export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
     outdoorCount: outdoorAreas.length,
     roadCount: roads.length,
     escapeCount: escapeRoutes.length,
+    openingCount,
+    calcObjectCount,
+    sensorObserverCount,
   };
 }
