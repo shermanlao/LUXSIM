@@ -566,6 +566,7 @@ import {
   updateOfficialSelectionOrder,
   type OfficialSelectionIds,
   type OfficialSelectionRef,
+  officialSelectionCount,
 } from "@/lib/official-zoom-selection";
 import {
   createUndoStack,
@@ -13522,6 +13523,11 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
         {assets.length > 0 && (
           <span className="ml-3 opacity-70">{tx("Assets: / 資產：")} {assets.map((a) => a.fileName).join(", ")}</span>
         )}
+        <span className="cad-status-bar__selection-count ml-auto pl-3 shrink-0" data-selection-count="">
+          {tx(
+            `Selected: ${officialSelectionCount(scene, zoomSelectionOrderRef.current)} / 已選取：${officialSelectionCount(scene, zoomSelectionOrderRef.current)}`
+          )}
+        </span>
       </div>
       )}
       <BuildModelFirstDialog

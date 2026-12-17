@@ -1264,6 +1264,8 @@ body:has(.cad-editor-root) header nav {
 }
 
 .cad-status-bar {
+  display: flex;
+  align-items: center;
   padding: 0.25rem 0.65rem;
   font-size: 0.72rem;
   color: #8fa3ad;

@@ -454,3 +454,19 @@ export function orbitPoseForSelection(
     target,
   };
 }
+
+/**
+ * Status-bar selection count: how many selected objects still exist.
+ * Uses the same newest-first selection list as Zoom to selection, so a
+ * selected room plus a selected fixture counts as 2.
+ */
+export function officialSelectionCount(
+  scene: ProjectSceneV2,
+  order: readonly OfficialSelectionRef[]
+): number {
+  let n = 0;
+  for (const ref of order) {
+    if (officialSelectionBounds(scene, ref)) n += 1;
+  }
+  return n;
+}
