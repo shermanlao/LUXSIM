@@ -582,6 +582,16 @@ import {
   formatShortcutBinding,
   type EditorShortcutSettings,
 } from "@/lib/editor-shortcut-settings";
+import {
+  crossProjectClipboardCount,
+  emptyCrossProjectClipboard,
+  fixtureToCrossProjectClip,
+  furnitureToCrossProjectClip,
+  loadCrossProjectClipboard,
+  pasteCrossProjectClipboard,
+  saveCrossProjectClipboard,
+  type CrossProjectClipboard,
+} from "@/lib/cross-project-clipboard";
 import { FalseColorLegend } from "./FalseColorLegend";
 import { useFalseColorScaleTemplates } from "./useFalseColorScaleTemplates";
 import { templateScaleFromRecord } from "@/lib/false-color-scale-templates";
@@ -979,6 +989,21 @@ export function BuildingEditor({
   const [viewPopover, setViewPopover] = useState<EditorViewPopoverKind>(null);
   const [sectionBoxPopoverOpen, setSectionBoxPopoverOpen] = useState(false);
   const [shortcutSettingsOpen, setShortcutSettingsOpen] = useState(false);
+  const [crossProjectClipCount, setCrossProjectClipCount] = useState(0);
+  useEffect(() => {
+    const refresh = () => setCrossProjectClipCount(crossProjectClipboardCount(loadCrossProjectClipboard()));
+    refresh();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key && e.key !== "luxsim.crossProjectClipboard.v1") return;
+      refresh();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
   const [editorShortcuts, setEditorShortcuts] = useState<EditorShortcutSettings>(() =>
     loadEditorShortcutSettings()
   );
@@ -7228,6 +7253,28 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     );
   }
   zoomToSelectionRef.current = zoomToSelection;
+  const copySelectionForOtherProjectsRef = useRef(() => {});
+  const pasteFromOtherProjectsRef = useRef(() => {});
+  copySelectionForOtherProjectsRef.current = copySelectionForOtherProjects;
+  pasteFromOtherProjectsRef.current = pasteFromOtherProjects;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.shiftKey || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (isTypingField(e.target)) return;
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (key === "c") {
+        e.preventDefault();
+        copySelectionForOtherProjectsRef.current();
+        return;
+      }
+      if (key === "v") {
+        e.preventDefault();
+        pasteFromOtherProjectsRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -7686,6 +7733,114 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       ui: uiAfterMobileReviewSelection(s.ui, s.rooms, scope, id),
     }));
   };
+
+  function buildCrossProjectClipboardFromSelection(): CrossProjectClipboard | null {
+    const clip = emptyCrossProjectClipboard();
+    if (selectedId) {
+      const inst = scene.instances.find((i) => i.instanceId === selectedId);
+      if (inst) clip.fixtures.push(fixtureToCrossProjectClip(inst));
+    }
+    if (selectedFurnitureId) {
+      const furn = (scene.furniture ?? []).find((f) => f.id === selectedFurnitureId);
+      if (furn) clip.furniture.push(furnitureToCrossProjectClip(furn));
+    }
+    if (!clip.fixtures.length && !clip.furniture.length) return null;
+    return clip;
+  }
+
+  function copySelectionForOtherProjects() {
+    if (readOnly) return;
+    const clip = buildCrossProjectClipboardFromSelection();
+    if (!clip) {
+      setStatus(
+        tx(
+          "Select a lighting fixture or furniture object first. / 請先選取燈具或家具。"
+        )
+      );
+      return;
+    }
+    saveCrossProjectClipboard(clip);
+    setCrossProjectClipCount(crossProjectClipboardCount(clip));
+    const n = clip.fixtures.length + clip.furniture.length;
+    setStatus(
+      tx(
+        "Copied " +
+          n +
+          " object(s) for other projects (fixtures and furniture only). / 已複製 " +
+          n +
+          " 個物件到其他專案用剪貼簿（僅燈具與家具）。"
+      )
+    );
+  }
+
+  function pasteFromOtherProjects() {
+    if (readOnly) return;
+    const clip = loadCrossProjectClipboard();
+    if (!clip || crossProjectClipboardCount(clip) === 0) {
+      setStatus(
+        tx(
+          "Nothing to paste. Copy a fixture or furniture in another project first. / 沒有可貼上的內容。請先在另一個專案複製燈具或家具。"
+        )
+      );
+      return;
+    }
+    const known = new Set(library.map((l) => l.id));
+    const out = pasteCrossProjectClipboard(scene, results, clip, known);
+    const pasted = out.pastedFixtures + out.pastedFurniture;
+    if (pasted === 0) {
+      const parts: string[] = [];
+      if (out.skippedMissingLuminaire)
+        parts.push(
+          tx(
+            out.skippedMissingLuminaire +
+              " fixture(s) need a library luminaire missing here / " +
+              out.skippedMissingLuminaire +
+              " 個燈具在此專案燈具庫找不到"
+          )
+        );
+      if (out.skippedNoRoom)
+        parts.push(
+          tx(
+            out.skippedNoRoom +
+              " fixture(s) have no room under their plan point on this storey / " +
+              out.skippedNoRoom +
+              " 個燈具在此樓層平面位置下沒有房間"
+          )
+        );
+      if (out.skippedFurniture)
+        parts.push(
+          tx(
+            out.skippedFurniture +
+              " furniture object(s) could not be placed / " +
+              out.skippedFurniture +
+              " 件家具無法放置"
+          )
+        );
+      setStatus(parts.join("; ") || tx("Paste failed. / 貼上失敗。"));
+      return;
+    }
+    recordUndoFromLatest();
+    setScene(out.scene);
+    setResults(out.results);
+    for (const f of clip.fixtures) {
+      if (known.has(f.luminaireId)) void ensurePhotometry(f.luminaireId);
+    }
+    const skip =
+      out.skippedMissingLuminaire + out.skippedNoRoom + out.skippedFurniture;
+    setStatus(
+      tx(
+        "Pasted " +
+          pasted +
+          " object(s) from other projects" +
+          (skip ? " (" + skip + " skipped)" : "") +
+          ". / 已從其他專案貼上 " +
+          pasted +
+          " 個物件" +
+          (skip ? "（略過 " + skip + " 個）" : "") +
+          "。"
+      )
+    );
+  }
 
   function fitSectionBoxToActiveStorey(): OfficialSectionBox3d | null {
     const bounds = storeyWorldBounds(scene, scene.ui.activeStoreyId);
@@ -8624,6 +8779,28 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           >
             {tx("Shortcuts / 快捷鍵")}
           </button>
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary !text-xs"
+                disabled={!selectedId && !selectedFurnitureId}
+                title={tx("Copy the selected fixture or furniture for paste in another project (Ctrl+Shift+C) / 複製所選燈具或家具，以便在另一專案貼上（Ctrl+Shift+C）")}
+                onClick={() => copySelectionForOtherProjects()}
+              >
+                {tx("Copy for other projects / 複製到其他專案")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary !text-xs"
+                disabled={crossProjectClipCount < 1}
+                title={tx("Paste fixtures or furniture copied from another project (Ctrl+Shift+V) / 貼上從另一專案複製的燈具或家具（Ctrl+Shift+V）")}
+                onClick={() => pasteFromOtherProjects()}
+              >
+                {tx("Paste from other projects / 從其他專案貼上")}
+              </button>
+            </>
+          )}
           {!readOnly && (
             <>
           <button
