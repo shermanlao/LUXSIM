@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { flushSync } from "react-dom";
+import { useSession } from "next-auth/react";
 import type { PhotometricData } from "@luxsim/photometry";
 import {
   defaultDisplay3d,
@@ -858,6 +859,8 @@ export function BuildingEditor({
   holdServerPersist = false,
 }: Props) {
   const { lang, tx } = useLocalizedText();
+  const { data: session } = useSession();
+  const isSiteAdmin = Boolean(session?.user?.isSiteAdmin);
   const mobileReviewViewport = useMobileReviewLayout();
   const mobileReview = readOnly && mobileReviewViewport;
   const [name, setName] = useState(initialName);
@@ -1617,6 +1620,93 @@ export function BuildingEditor({
       setStatus(
         "Exported CAD DWG " + sig + " (" + (counts.length ? counts.join(", ") : "empty plan") +
           ") / 已匯出 CAD DWG " + sig + "（" + (countsZh.length ? countsZh.join("、") : "空白平面") + "）"
+      );
+    });
+  }
+
+
+  async function exportOfficialEvoAdminTrial() {
+    if (!isSiteAdmin) {
+      setStatus("Admin .evo trial export is only available to site administrators. / 管理員 .evo 試用匯出只供網站管理員使用。");
+      return;
+    }
+    const suggested = (name.replace(/[^\w\-]+/g, "_") || "luxsim-project") + "-admin-trial.evo";
+    const picked = await officialPickSaveDestination({
+      suggestedName: suggested,
+      types: [{ description: "DIALux evo project", accept: { "application/octet-stream": [".evo"] } }],
+    });
+    if (picked.kind === "cancelled") return;
+    await officialWait.run(OFFICIAL_WAIT_COPY.savingProjectFile, async () => {
+      let response: Response;
+      try {
+        response = await fetch("/api/export/evo-admin-trial", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, scene: sceneWithView(scene) }),
+        });
+      } catch {
+        setStatus(
+          "Admin .evo trial export failed: the server could not be reached. / 管理員 .evo 試用匯出失敗：無法連接伺服器。"
+        );
+        return;
+      }
+      if (!response.ok) {
+        let message =
+          "Admin .evo trial export failed. / 管理員 .evo 試用匯出失敗。";
+        try {
+          const data = (await response.json()) as { error?: string };
+          if (data?.error) message = data.error;
+        } catch {
+          // keep default
+        }
+        setStatus(message);
+        return;
+      }
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+        setStatus(
+          "Admin .evo trial export failed: the server did not return an .evo file. / 管理員 .evo 試用匯出失敗：伺服器沒有傳回 .evo 檔案。"
+        );
+        return;
+      }
+      const blob = new Blob([bytes], { type: "application/octet-stream" });
+      const result = await officialSaveBlob(blob, {
+        suggestedName: suggested,
+        types: [{ description: "DIALux evo project", accept: { "application/octet-stream": [".evo"] } }],
+        destination: picked.destination,
+      });
+      if (result === "cancelled") return;
+      let metaNote = "";
+      const metaHeader = response.headers.get("X-LUXSIM-Evo-Admin-Trial");
+      if (metaHeader) {
+        try {
+          const meta = JSON.parse(metaHeader) as {
+            lengthM?: number;
+            widthM?: number;
+            gridNx?: number;
+            gridNy?: number;
+          };
+          if (meta.lengthM && meta.widthM && meta.gridNx && meta.gridNy) {
+            metaNote =
+              " " +
+              meta.lengthM.toFixed(2) +
+              "×" +
+              meta.widthM.toFixed(2) +
+              " m, grid " +
+              meta.gridNx +
+              "×" +
+              meta.gridNy;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      setStatus(
+        "Exported admin .evo trial" +
+          metaNote +
+          " (single rectangular room). Not verified in DIALux. / 已匯出管理員 .evo 試用" +
+          metaNote +
+          "（單一矩形房間）。未在 DIALux 開啟核實。"
       );
     });
   }
@@ -9023,6 +9113,22 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             <p className="text-[10px] text-[var(--muted)]">
               {tx("Same building plan as the DXF export, written as a real AutoCAD 2000 DWG (AC1015) on the server with LibreDWG. If the server has no DWG converter, the export stops with a message and no file is downloaded. / 與 DXF 匯出相同的建築平面，由伺服器以 LibreDWG 寫成真正的 AutoCAD 2000 DWG（AC1015）。如伺服器沒有 DWG 轉換程式，匯出會停止並顯示訊息，不會下載任何檔案。")}
             </p>
+            {isSiteAdmin && !readOnly && !embed && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary w-full"
+                  data-export-evo-admin-trial=""
+                  disabled={officialWait.waiting}
+                  onClick={() => void exportOfficialEvoAdminTrial()}
+                >
+                  {tx("Export .evo (admin trial) / 匯出 .evo（管理員試用）")}
+                </button>
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx("Site-admin only. One storey and one axis-aligned rectangular room; luminaires as a grid. Uses a local evo-builder helper and a bundled template. Not verified in DIALux. / 只限網站管理員。單層、單一軸對齊矩形房間；燈具以網格排列。使用本機 evo-builder 輔助程式與內建範本。未在 DIALux 開啟核實。")}
+                </p>
+              </>
+            )}
 
             {!readOnly && (
               <>
