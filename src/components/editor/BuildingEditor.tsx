@@ -575,6 +575,13 @@ import {
   editorUndoKeyAction,
   isTypingField,
 } from "@/lib/editor-undo";
+import {
+  loadEditorShortcutSettings,
+  saveEditorShortcutSettings,
+  shortcutBindingMatches,
+  formatShortcutBinding,
+  type EditorShortcutSettings,
+} from "@/lib/editor-shortcut-settings";
 import { FalseColorLegend } from "./FalseColorLegend";
 import { useFalseColorScaleTemplates } from "./useFalseColorScaleTemplates";
 import { templateScaleFromRecord } from "@/lib/false-color-scale-templates";
@@ -613,6 +620,7 @@ import {
   type EditorViewPopoverKind,
 } from "./EditorDisplaySnapButtons";
 import { SectionBox3dSizePanel } from "./SectionBox3dSizePanel";
+import { EditorShortcutSettingsDialog } from "./EditorShortcutSettingsDialog";
 import {
   officialPolarTrackingEnabled,
   officialPolarTrackingIncrementDeg,
@@ -970,6 +978,12 @@ export function BuildingEditor({
   const [drawingDraftCornerCount, setDrawingDraftCornerCount] = useState(0);
   const [viewPopover, setViewPopover] = useState<EditorViewPopoverKind>(null);
   const [sectionBoxPopoverOpen, setSectionBoxPopoverOpen] = useState(false);
+  const [shortcutSettingsOpen, setShortcutSettingsOpen] = useState(false);
+  const [editorShortcuts, setEditorShortcuts] = useState<EditorShortcutSettings>(() =>
+    loadEditorShortcutSettings()
+  );
+  const editorShortcutsRef = useRef(editorShortcuts);
+  editorShortcutsRef.current = editorShortcuts;
   const [moreRoomToolsOpen, setMoreRoomToolsOpen] = useState(false);
   const [calcPropsOpen, setCalcPropsOpen] = useState<string | null>(null);
   const [scheduleRows, setScheduleRows] = useState<ScheduleImportRow[]>([]);
@@ -2265,9 +2279,9 @@ export function BuildingEditor({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || e.defaultPrevented) return;
-      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.defaultPrevented) return;
       if (readOnly || isTypingField(e.target)) return;
+      if (!shortcutBindingMatches(e, editorShortcutsRef.current.repeatLastTool)) return;
       const target = e.target as HTMLElement | null;
       const tag = target && typeof target.tagName === "string" ? target.tagName : "";
       if (tag === "BUTTON" || tag === "A" || tag === "SUMMARY") return;
@@ -2275,10 +2289,11 @@ export function BuildingEditor({
       if (pendingDiscard != null) return;
       if (typeof document !== "undefined" && document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
       e.preventDefault();
+      e.stopImmediatePropagation();
       repeatLastToolRef.current();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [readOnly, scene.ui.tool, pendingDiscard]);
 
 
@@ -7216,14 +7231,14 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key !== "F" && e.key !== "f") return;
       if (isTypingField(e.target)) return;
+      if (!shortcutBindingMatches(e, editorShortcutsRef.current.zoomToSelection)) return;
       e.preventDefault();
+      e.stopImmediatePropagation();
       zoomToSelectionRef.current();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
   const display3d: Display3dMode = defaultDisplay3d(results, scene.ui.display3d);
@@ -7830,7 +7845,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             disabled={!zoomSelectionTarget}
             title={
               zoomSelectionTarget
-                ? tx("Fit this view to the selected object (Shift+F) / 將此視圖對準所選物件（Shift+F）")
+                ? tx("Fit this view to the selected object / 將此視圖對準所選物件") + " (" + formatShortcutBinding(editorShortcuts.zoomToSelection) + ")"
                 : tx("Select a room, fixture, furniture, or calculation object first / 請先選取房間、燈具、家具或計算物件")
             }
             onClick={() => zoomToSelection()}
@@ -8599,11 +8614,23 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           >
             {tx("Redo / 重做")}
           </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="btn btn-secondary !text-xs"
+            title={tx("Change or review editor keyboard shortcuts / 更改或查看編輯器鍵盤快捷鍵")}
+            onClick={() => setShortcutSettingsOpen(true)}
+          >
+            {tx("Shortcuts / 快捷鍵")}
+          </button>
+          {!readOnly && (
+            <>
           <button
             type="button"
             className="btn btn-secondary !text-xs"
             disabled={!lastEditorTool}
-            title={tx("Start the last drawing or placement tool again (Enter when the Select tool is active) / 再次啟動上一次的繪圖或放置工具（選取工具啟用時按 Enter）")}
+            title={tx("Start the last drawing or placement tool again when the Select tool is active / 選取工具啟用時再次啟動上一次的繪圖或放置工具") + " (" + formatShortcutBinding(editorShortcuts.repeatLastTool) + ")"}
             onClick={() => repeatLastToolRef.current()}
           >
             {tx("Repeat last tool / 重複上一個工具")}
@@ -13945,7 +13972,19 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           !planDiscardResults(results, pendingDiscard.scope, scene.ui.activeRoomId).ok
         }
       />
-      <SaveReminderDialog
+            <EditorShortcutSettingsDialog
+        open={shortcutSettingsOpen}
+        settings={editorShortcuts}
+        onClose={() => setShortcutSettingsOpen(false)}
+        onSave={(next) => {
+          setEditorShortcuts(next);
+          saveEditorShortcutSettings(next);
+          setStatus(
+            tx("Keyboard shortcuts saved in this browser. / 已在此瀏覽器儲存鍵盤快捷鍵。")
+          );
+        }}
+      />
+<SaveReminderDialog
         open={saveReminderOpen}
         saving={saving}
         onSave={saveFromReminder}
