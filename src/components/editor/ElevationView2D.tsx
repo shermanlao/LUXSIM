@@ -42,12 +42,18 @@ import {
   planViewTransform,
 } from "@/lib/plan-zoom";
 import {
+  elevationPlanZoomForSelection,
+  type OfficialSelectionBounds,
+} from "@/lib/official-zoom-selection";
+import {
   visibleElevationRangeFromScreen,
   type ElevationRange,
 } from "@/lib/editor-calc-view";
 
 export type ElevationViewQueryApi = {
   getVisibleRange: () => ElevationRange | null;
+  /** Zoom to selection: fit the elevation to a world box. Returns false if the view is not ready. */
+  fitWorldBox?: (bounds: OfficialSelectionBounds) => boolean;
 };
 import {
   OFFICIAL_PLAN_FIT_MARGIN,
@@ -183,6 +189,25 @@ export function ElevationView2D({
           viewW,
           viewH,
         });
+      },
+      fitWorldBox: (bounds) => {
+        const next = elevationPlanZoomForSelection(bounds, {
+          mode,
+          minA,
+          elev,
+          storeyHeightM: height,
+          padM,
+          fitOx,
+          fitOy,
+          fitScale,
+          viewW,
+          viewH,
+        });
+        if (!next) return false;
+        liveViewRef.current = next;
+        committedViewRef.current = next;
+        setPlanView(next);
+        return true;
       },
     };
     return () => {

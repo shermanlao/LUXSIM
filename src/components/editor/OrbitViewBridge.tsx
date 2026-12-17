@@ -6,11 +6,18 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { PerspectiveCamera } from "three";
 import { enforcePlanAlignedOrbit, type Camera3dView } from "@luxsim/project-io";
 import type { Persp3dFrustumQuery } from "@/lib/editor-calc-view";
+import {
+  orbitPoseForSelection,
+  type OrbitPose,
+  type OfficialSelectionBounds,
+} from "@/lib/official-zoom-selection";
 
 export type { Camera3dView };
 
 export type Scene3dViewQueryApi = {
   getFrustumQuery: () => Persp3dFrustumQuery | null;
+  /** Zoom to selection: keep the orbit direction and frame a world box. */
+  fitWorldBox?: (bounds: OfficialSelectionBounds, elev: number) => boolean;
 };
 
 function sameView(a: Camera3dView, b: Camera3dView): boolean {
@@ -131,6 +138,39 @@ export function OrbitViewBridge({
             far: cam.far > 0 ? cam.far : 800,
             mirrorPivotX: pivotRef.current,
           };
+        },
+        fitWorldBox: (bounds, elev) => {
+          const cam = camera as PerspectiveCamera;
+          const live: OrbitPose = viewRef.current ?? {
+            position: [camera.position.x, camera.position.y, camera.position.z],
+            target: controls
+              ? [controls.target.x, controls.target.y, controls.target.z]
+              : [camera.position.x, camera.position.y - 1, camera.position.z],
+          };
+          const aspect =
+            cam.aspect > 1e-6 && Number.isFinite(cam.aspect) ? cam.aspect : 1.5;
+          const next = orbitPoseForSelection(bounds, live, {
+            mirrorPivotX: pivotRef.current,
+            elev,
+            fovDeg: cam.fov || 45,
+            aspect,
+          });
+          if (!next) return false;
+          const aligned = enforcePlanAlignedOrbit(next);
+          camera.position.set(...aligned.position);
+          camera.up.set(0, 1, 0);
+          camera.updateProjectionMatrix();
+          if (controls) {
+            controls.target.set(...aligned.target);
+            controls.update();
+          } else {
+            camera.lookAt(...aligned.target);
+          }
+          viewRef.current = {
+            position: aligned.position,
+            target: aligned.target,
+          };
+          return true;
         },
       };
     }

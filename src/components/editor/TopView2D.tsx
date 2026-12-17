@@ -146,12 +146,18 @@ import {
   type PlanWorldAnchor,
 } from "@/lib/plan-zoom";
 import {
+  topPlanZoomForSelection,
+  type OfficialSelectionBounds,
+} from "@/lib/official-zoom-selection";
+import {
   visibleWorldAabbFromPlanScreen,
   type PlanAabb,
 } from "@/lib/editor-calc-view";
 
 export type TopViewQueryApi = {
   getVisibleWorldAabb: () => PlanAabb | null;
+  /** Zoom to selection: fit the plan to a world box. Returns false if the view is not ready. */
+  fitWorldBox?: (bounds: OfficialSelectionBounds) => boolean;
 };
 import { officialPlanIsoluxModels } from "@/lib/plan-falsecolor-layer";
 import { paintStaticPlanLayer, PLAN_DXF_STROKE } from "@/lib/plan-static-raster";
@@ -766,6 +772,21 @@ export function TopView2D({
         const live = planViewTransform(fitOx, fitOy, fitScale, viewW, viewH, liveViewRef.current);
         if (!(live.scale > 0) || !(viewW > 0) || !(viewH > 0)) return null;
         return visibleWorldAabbFromPlanScreen(world, live, viewW, viewH);
+      },
+      fitWorldBox: (bounds) => {
+        const next = topPlanZoomForSelection(bounds, {
+          world,
+          fitOx,
+          fitOy,
+          fitScale,
+          viewW,
+          viewH,
+        });
+        if (!next) return false;
+        liveViewRef.current = next;
+        committedViewRef.current = next;
+        setPlanView(next);
+        return true;
       },
     };
     return () => {

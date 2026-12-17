@@ -562,6 +562,12 @@ import type { TopViewQueryApi } from "@/components/editor/TopView2D";
 import type { ElevationViewQueryApi } from "@/components/editor/ElevationView2D";
 import type { Scene3dViewQueryApi } from "@/components/editor/OrbitViewBridge";
 import {
+  officialZoomSelectionTarget,
+  updateOfficialSelectionOrder,
+  type OfficialSelectionIds,
+  type OfficialSelectionRef,
+} from "@/lib/official-zoom-selection";
+import {
   createUndoStack,
   editorUndoKeyAction,
   isTypingField,
@@ -1082,6 +1088,35 @@ export function BuildingEditor({
     ? officialSportsAreasForStorey(scene, activeStorey.id)
     : [];
   const selectedSportsArea = sportsAreas.find((a) => a.id === selectedSportsAreaId) ?? null;
+  // Zoom to selection: remember which selection the user made last.
+  const zoomSelectionIds: OfficialSelectionIds = {
+    fixture: selectedId,
+    window: selectedWindowId,
+    door: selectedDoorId,
+    skylight: selectedSkylightId,
+    furniture: selectedFurnitureId,
+    taskArea: selectedTaskAreaId,
+    outdoorArea: selectedOutdoorAreaId,
+    road: selectedRoadId,
+    escapeRoute: selectedEscapeRouteId,
+    antiPanicArea: selectedAntiPanicAreaId,
+    sportsArea: selectedSportsAreaId,
+    calcSurface: selectedCalcSurfaceId,
+    verticalCalcSurface: selectedVerticalCalcSurfaceId,
+    tiltedCalcSurface: selectedTiltedCalcSurfaceId,
+    ugrObserver: selectedUgrUserObserverId,
+    obtrusiveObserver: selectedObtrusiveObserverId,
+    lightingSensor: selectedLightingSensorId,
+    room: scene.ui.activeRoomId ?? null,
+  };
+  const zoomSelectionOrderRef = useRef<readonly OfficialSelectionRef[]>([]);
+  const zoomSelectionPrevRef = useRef<OfficialSelectionIds | null>(null);
+  zoomSelectionOrderRef.current = updateOfficialSelectionOrder(
+    zoomSelectionOrderRef.current,
+    zoomSelectionPrevRef.current,
+    zoomSelectionIds
+  );
+  zoomSelectionPrevRef.current = zoomSelectionIds;
   const energySettings = officialEnergyOf(scene);
   const hoursSplit = officialOperatingHoursSplit(energySettings);
   const parasiticInfo = officialParasiticEnergy(energySettings, 0);
@@ -6963,6 +6998,54 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   }, []);
 
 
+  const zoomSelectionTarget = officialZoomSelectionTarget(
+    scene,
+    zoomSelectionOrderRef.current,
+    scene.ui.activeStoreyId
+  );
+  const zoomToSelectionRef = useRef<() => void>(() => {});
+  function zoomToSelection() {
+    const target = officialZoomSelectionTarget(
+      scene,
+      zoomSelectionOrderRef.current,
+      scene.ui.activeStoreyId
+    );
+    if (!target) {
+      setStatus(
+        "Zoom to selection: select a room, fixture, furniture, or calculation object first. / 縮放到所選物件：請先選取房間、燈具、家具或計算物件。"
+      );
+      return;
+    }
+    const mode = scene.ui.viewMode === "bottom" ? "top" : scene.ui.viewMode;
+    let ok = false;
+    if (mode === "top") ok = topViewQueryApiRef.current?.fitWorldBox?.(target) ?? false;
+    else if (mode === "front" || mode === "side")
+      ok = elevViewQueryApiRef.current?.fitWorldBox?.(target) ?? false;
+    else if (mode === "persp3d") {
+      const elev =
+        scene.storeys.find((st) => st.id === scene.ui.activeStoreyId)?.elevationM ?? 0;
+      ok = scene3dViewQueryApiRef.current?.fitWorldBox?.(target, elev) ?? false;
+    }
+    setStatus(
+      ok
+        ? "Zoomed to selection. / 已縮放到所選物件。"
+        : "Zoom to selection: this view is not ready yet. / 縮放到所選物件：此視圖尚未準備好。"
+    );
+  }
+  zoomToSelectionRef.current = zoomToSelection;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== "F" && e.key !== "f") return;
+      if (isTypingField(e.target)) return;
+      e.preventDefault();
+      zoomToSelectionRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const display3d: Display3dMode = defaultDisplay3d(results, scene.ui.display3d);
   const showWorkplane = showWorkplaneFromUi(scene.ui);
   const showFixtures = showFixturesFromUi(scene.ui);
@@ -7422,6 +7505,20 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               : tx("Fullscreen / 全螢幕")}
           </button>
           )}
+          <button
+            type="button"
+            className="btn btn-secondary !py-1.5 !px-3 !text-xs editor-viewbar__fullscreen editor-viewbar__zoom-selection"
+            data-zoom-selection=""
+            disabled={!zoomSelectionTarget}
+            title={
+              zoomSelectionTarget
+                ? tx("Fit this view to the selected object (Shift+F) / 將此視圖對準所選物件（Shift+F）")
+                : tx("Select a room, fixture, furniture, or calculation object first / 請先選取房間、燈具、家具或計算物件")
+            }
+            onClick={() => zoomToSelection()}
+          >
+            {tx("Zoom to selection / 縮放到所選物件")}
+          </button>
           {!mobileReview && (
             <EditorDisplaySnapButtons
               showDisplay={viewMode === "top" || viewMode === "persp3d"}
