@@ -789,12 +789,21 @@ export function EditorResultsStrip({
         )}
         {(taskAreaResults ?? []).map((t) => {
           const selected = selectedTaskAreaId != null && t.taskAreaId === selectedTaskAreaId;
+          const a = t.assistCheck;
+          const assist = a?.applied
+            ? a.pass
+              ? ` · assist Em/Uo pass / 輔助 Em／Uo 通過`
+              : ` · assist Em/Uo fail / 輔助 Em／Uo 未達`
+            : "";
+          const assistSub = a?.applied
+            ? ` · Maint. ${a.maintainedEave.toFixed(0)} lx · target Em ${a.targetEm.toFixed(0)} · Uo ${a.maintainedUo.toFixed(2)}/${a.targetUo.toFixed(2)} · design assist, not certified / 設計輔助，非認證`
+            : "";
           return (
             <Metric
               key={t.id}
               label={`${selected ? "★ " : ""}${tx("Task area / 作業區")} · ${t.name}`}
               value={`${t.summary.eave.toFixed(0)} lx`}
-              sub={`Emin ${t.summary.emin.toFixed(0)} · Emax ${t.summary.emax.toFixed(0)} · Uo ${t.summary.uo.toFixed(2)}`}
+              sub={`Emin ${t.summary.emin.toFixed(0)} · Emax ${t.summary.emax.toFixed(0)} · Uo ${t.summary.uo.toFixed(2)}${assist}${assistSub}`}
             />
           );
         })}
@@ -904,12 +913,21 @@ export function EditorResultsStrip({
 {(calcSurfaceResults ?? []).map((s) => {
           const selected =
             selectedCalcSurfaceId != null && s.calcSurfaceId === selectedCalcSurfaceId;
+          const a = s.assistCheck;
+          const assist = a?.applied
+            ? a.pass
+              ? ` · assist Em/Uo pass / 輔助 Em／Uo 通過`
+              : ` · assist Em/Uo fail / 輔助 Em／Uo 未達`
+            : "";
+          const assistSub = a?.applied
+            ? ` · Maint. ${a.maintainedEave.toFixed(0)} lx · target Em ${a.targetEm.toFixed(0)} · Uo ${a.maintainedUo.toFixed(2)}/${a.targetUo.toFixed(2)} · design assist, not certified / 設計輔助，非認證`
+            : "";
           return (
             <Metric
               key={s.id}
               label={`${selected ? "★ " : ""}${tx("Calculation surface / 計算面")} · ${s.name}`}
               value={`${s.summary.eave.toFixed(0)} lx`}
-              sub={`${s.heightM.toFixed(2)} m · Emin ${s.summary.emin.toFixed(0)} · Emax ${s.summary.emax.toFixed(0)} · Uo ${s.summary.uo.toFixed(2)}`}
+              sub={`${s.heightM.toFixed(2)} m · Emin ${s.summary.emin.toFixed(0)} · Emax ${s.summary.emax.toFixed(0)} · Uo ${s.summary.uo.toFixed(2)}${assist}${assistSub}`}
             />
           );
         })}

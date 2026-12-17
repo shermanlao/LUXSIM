@@ -93,10 +93,11 @@ export {
   EN12464_TEMPLATES,
   enAssistPendingStatus,
   evaluateEn12464,
+  evaluatePlaneAssist,
   getEn12464Template,
   getAssistTemplate,
 } from "./en12464";
-export type { En12464Template, En12464Check, En12464ZoneCheck, LightingAssistTemplate } from "./en12464";
+export type { En12464Template, En12464Check, En12464ZoneCheck, LightingAssistTemplate, PlaneAssistCheck } from "./en12464";
 export {
   DEFAULT_LIGHTING_STANDARD_ID,
   LIGHTING_STANDARD_IDS,

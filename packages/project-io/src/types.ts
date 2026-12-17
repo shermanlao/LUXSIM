@@ -1102,6 +1102,24 @@ export interface TaskAreaResult {
     uo: number;
     areaM2: number;
   };
+  /**
+   * Design-assist Em / Uo vs the host room lighting-standard template (maintained).
+   * Omitted when the room has no template, or on results calculated before this field.
+   * Not certification.
+   */
+  assistCheck?: {
+    applied: boolean;
+    templateId: string;
+    templateLabel: string;
+    maintenanceFactor: number;
+    targetEm: number;
+    targetUo: number;
+    maintainedEave: number;
+    maintainedUo: number;
+    emPass: boolean;
+    uoPass: boolean;
+    pass: boolean;
+  };
 }
 
 /** Horizontal outdoor-area calculation result (direct only, no enclosure). */
@@ -1295,6 +1313,24 @@ export interface CalcSurfaceResult {
     emax: number;
     uo: number;
     areaM2: number;
+  };
+  /**
+   * Design-assist Em / Uo vs the host room lighting-standard template (maintained).
+   * Same rule as task areas for horizontal floor-like planes. Omitted when the room
+   * has no template, or on older results. Not certification.
+   */
+  assistCheck?: {
+    applied: boolean;
+    templateId: string;
+    templateLabel: string;
+    maintenanceFactor: number;
+    targetEm: number;
+    targetUo: number;
+    maintainedEave: number;
+    maintainedUo: number;
+    emPass: boolean;
+    uoPass: boolean;
+    pass: boolean;
   };
 }
 

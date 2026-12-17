@@ -158,6 +158,68 @@ export function evaluateEn12464(input: En12464EvaluateInput): En12464Check | nul
   };
 }
 
+
+/** Plane Em/Uo assist vs a room lighting-standard template (task areas / horizontal calc surfaces). */
+export type PlaneAssistCheck = {
+  applied: boolean;
+  templateId: string;
+  templateLabel: string;
+  maintenanceFactor: number;
+  targetEm: number;
+  targetUo: number;
+  maintainedEave: number;
+  maintainedUo: number;
+  emPass: boolean;
+  uoPass: boolean;
+  /** Both Em and Uo must pass. */
+  pass: boolean;
+};
+
+export type PlaneAssistEvaluateInput = {
+  templateId: string | undefined | null;
+  standardId?: string | null;
+  maintenanceFactor?: number | null;
+  mfBreakdown?: Partial<MfBreakdown> | null;
+  summary: { eave: number; emin: number; uo: number };
+};
+
+/**
+ * Design-assist Em / Uo check for a horizontal calculation plane that uses the
+ * host room's lighting-standard template. Not certification. Returns null when
+ * the room has no template (same as evaluateEn12464).
+ */
+export function evaluatePlaneAssist(input: PlaneAssistEvaluateInput): PlaneAssistCheck | null {
+  const template = getAssistTemplate(input.standardId, input.templateId);
+  if (!template) return null;
+
+  const { mf } = resolveMaintenanceFactor({
+    maintenanceFactor: input.maintenanceFactor,
+    mfBreakdown: input.mfBreakdown,
+  });
+
+  const eave = input.summary.eave;
+  const emin = input.summary.emin;
+  const maintainedEave = eave * mf;
+  const maintainedEmin = emin * mf;
+  const maintainedUo = eave > 1e-6 ? maintainedEmin / maintainedEave : input.summary.uo;
+  const emPass = maintainedEave >= template.em - 1e-6;
+  const uoPass = maintainedUo >= template.uo - 1e-6;
+
+  return {
+    applied: true,
+    templateId: template.id,
+    templateLabel: template.label,
+    maintenanceFactor: mf,
+    targetEm: template.em,
+    targetUo: template.uo,
+    maintainedEave,
+    maintainedUo,
+    emPass,
+    uoPass,
+    pass: emPass && uoPass,
+  };
+}
+
 /**
  * Status after the em-dash in the editor EN assist PassRow when pass is null.
  * Keeps "no target in this template" distinct from "target defined, not evaluated".

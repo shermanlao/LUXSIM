@@ -13,6 +13,8 @@ import type { PhotometricData } from "../../photometry/src/types";
 import type { CalcResults } from "../../solver/src/types";
 import { calculate } from "../../solver/src/calculate";
 import { roomToCalcOptions } from "./room-adapter";
+import { evaluatePlaneAssist } from "./en12464";
+import { lightingStandardFromUi } from "./lighting-standards";
 import { officialCalcSurfacesForRoom } from "./official-calc-surfaces";
 import { clipResultsToTaskPolygon } from "./task-area-calc";
 import type {
@@ -35,6 +37,8 @@ export interface CalculateCalcSurfacesInput {
   furniture?: import("./types").OfficialFurniture[] | null;
   /** Optional solver hook (tests / client). Defaults to packages/solver calculate. */
   runSolver?: (opts: ReturnType<typeof roomToCalcOptions>) => CalcResults | Promise<CalcResults>;
+  /** Project lighting standard id for plane assist. */
+  standardId?: string | null;
 }
 
 /**
@@ -57,8 +61,23 @@ export function calcSurfaceAsCalcRoom(
 export function calcSurfaceResultFromCalc(
   room: RoomV2,
   surface: OfficialCalcSurface,
-  calc: CalcResults
+  calc: CalcResults,
+  standardId?: string | null
 ): CalcSurfaceResult {
+  const summary = {
+    eave: calc.summary.eave,
+    emin: calc.summary.emin,
+    emax: calc.summary.emax,
+    uo: calc.summary.uo,
+    areaM2: calc.summary.areaM2,
+  };
+  const assistCheck = evaluatePlaneAssist({
+    templateId: room.calc.en12464TemplateId,
+    standardId,
+    maintenanceFactor: room.calc.maintenanceFactor,
+    mfBreakdown: room.calc.mfBreakdown,
+    summary,
+  });
   return {
     id: `${room.id}-calcSurface-${surface.id}`,
     roomId: room.id,
@@ -77,20 +96,15 @@ export function calcSurfaceResultFromCalc(
       z: calc.grid.z,
       lux: calc.grid.lux.slice(),
     },
-    summary: {
-      eave: calc.summary.eave,
-      emin: calc.summary.emin,
-      emax: calc.summary.emax,
-      uo: calc.summary.uo,
-      areaM2: calc.summary.areaM2,
-    },
+    summary,
+    ...(assistCheck ? { assistCheck } : {}),
   };
 }
 
 export async function calculateRoomCalcSurfaces(
   input: CalculateCalcSurfacesInput
 ): Promise<CalcSurfaceResult[]> {
-  const { room, surfaces, instances, photometry, wattsById, energy, furniture } = input;
+  const { room, surfaces, instances, photometry, wattsById, energy, furniture, standardId } = input;
   if (!surfaces.length) return [];
   const runSolver = input.runSolver ?? ((opts) => calculate(opts));
   const roomInstances = instances.filter((i) => i.roomId === room.id);
@@ -117,7 +131,7 @@ export async function calculateRoomCalcSurfaces(
     if (!opts.luminaires.length) continue;
     let calc = await Promise.resolve(runSolver(opts));
     calc = clipResultsToTaskPolygon(surfaceRoom, calc);
-    out.push(calcSurfaceResultFromCalc(room, surface, calc));
+    out.push(calcSurfaceResultFromCalc(room, surface, calc, standardId));
   }
   return out;
 }
@@ -141,5 +155,6 @@ export async function calculateSceneRoomCalcSurfaces(
     energy,
     furniture: scene.furniture ?? [],
     runSolver,
+    standardId: lightingStandardFromUi(scene.ui),
   });
 }

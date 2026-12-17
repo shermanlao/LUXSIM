@@ -1597,17 +1597,19 @@ class ReportPdfBuilder {
       y += 8;
       const taskW = this.contentWidth();
       const taskCols: OfficialPdfTableCol[] = [
-        { label: this.chrome("name"), w: 70 },
-        { label: this.chrome("workplane"), w: 22, align: "right" },
-        { label: "Eavg", w: 18, align: "right" },
-        { label: "Emin", w: 18, align: "right" },
-        { label: "Emax", w: 18, align: "right" },
-        { label: "Uo", w: 16, align: "right" },
+        { label: this.chrome("name"), w: 55 },
+        { label: this.chrome("workplane"), w: 20, align: "right" },
+        { label: "Eavg", w: 16, align: "right" },
+        { label: "Emin", w: 16, align: "right" },
+        { label: "Emax", w: 16, align: "right" },
+        { label: "Uo", w: 14, align: "right" },
+        { label: this.chrome("assist"), w: 22, align: "right" },
       ];
       taskCols[0]!.w += taskW - taskCols.reduce((s, c) => s + c.w, 0);
       const taskRows: string[][] = [];
       for (const room of scene.rooms) {
         for (const t of results.taskAreasByRoomId?.[room.id] ?? []) {
+          const a = t.assistCheck;
           taskRows.push([
             t.name,
             `${t.workplaneHeightM.toFixed(2)} m`,
@@ -1615,6 +1617,7 @@ class ReportPdfBuilder {
             formatLux(t.summary.emin),
             formatLux(t.summary.emax),
             t.summary.uo.toFixed(2),
+            a?.applied ? (a.pass ? "Pass" : "Fail") : "—",
           ]);
         }
       }
@@ -1634,17 +1637,19 @@ class ReportPdfBuilder {
       y += 8;
       const surfW = this.contentWidth();
       const surfCols: OfficialPdfTableCol[] = [
-        { label: this.chrome("name"), w: 70 },
-        { label: this.chrome("height"), w: 22, align: "right" },
-        { label: "Eavg", w: 18, align: "right" },
-        { label: "Emin", w: 18, align: "right" },
-        { label: "Emax", w: 18, align: "right" },
-        { label: "Uo", w: 16, align: "right" },
+        { label: this.chrome("name"), w: 55 },
+        { label: this.chrome("height"), w: 20, align: "right" },
+        { label: "Eavg", w: 16, align: "right" },
+        { label: "Emin", w: 16, align: "right" },
+        { label: "Emax", w: 16, align: "right" },
+        { label: "Uo", w: 14, align: "right" },
+        { label: this.chrome("assist"), w: 22, align: "right" },
       ];
       surfCols[0]!.w += surfW - surfCols.reduce((s, c) => s + c.w, 0);
       const surfRows: string[][] = [];
       for (const room of scene.rooms) {
         for (const s of results.calcSurfacesByRoomId?.[room.id] ?? []) {
+          const a = s.assistCheck;
           surfRows.push([
             s.name,
             `${s.heightM.toFixed(2)} m`,
@@ -1652,6 +1657,7 @@ class ReportPdfBuilder {
             formatLux(s.summary.emin),
             formatLux(s.summary.emax),
             s.summary.uo.toFixed(2),
+            a?.applied ? (a.pass ? "Pass" : "Fail") : "—",
           ]);
         }
       }
@@ -2997,20 +3003,25 @@ class ReportPdfBuilder {
       y += 6;
       const taskW = this.contentWidth();
       const taskCols: OfficialPdfTableCol[] = [
-        { label: this.chrome("name"), w: 70 },
-        { label: "Eavg", w: 25, align: "right" },
-        { label: "Emin", w: 25, align: "right" },
-        { label: "Emax", w: 25, align: "right" },
-        { label: "Uo", w: 25, align: "right" },
+        { label: this.chrome("name"), w: 55 },
+        { label: "Eavg", w: 22, align: "right" },
+        { label: "Emin", w: 22, align: "right" },
+        { label: "Emax", w: 22, align: "right" },
+        { label: "Uo", w: 18, align: "right" },
+        { label: this.chrome("assist"), w: 22, align: "right" },
       ];
       taskCols[0]!.w += taskW - taskCols.reduce((s, c) => s + c.w, 0);
-      const taskRows = taskAreas.map((t) => [
-        t.name,
-        formatLux(t.summary.eave),
-        formatLux(t.summary.emin),
-        formatLux(t.summary.emax),
-        t.summary.uo.toFixed(2),
-      ]);
+      const taskRows = taskAreas.map((t) => {
+        const a = t.assistCheck;
+        return [
+          t.name,
+          formatLux(t.summary.eave),
+          formatLux(t.summary.emin),
+          formatLux(t.summary.emax),
+          t.summary.uo.toFixed(2),
+          a?.applied ? (a.pass ? "Pass" : "Fail") : "—",
+        ];
+      });
       y = this.drawOfficialTable(y, taskCols, taskRows, this.chrome("summaryResults"), ctx);
       y += 4;
     }
@@ -3023,22 +3034,27 @@ class ReportPdfBuilder {
       y += 6;
       const surfW = this.contentWidth();
       const surfCols: OfficialPdfTableCol[] = [
-        { label: this.chrome("name"), w: 55 },
-        { label: this.chrome("height"), w: 20, align: "right" },
-        { label: "Eavg", w: 22, align: "right" },
-        { label: "Emin", w: 22, align: "right" },
-        { label: "Emax", w: 22, align: "right" },
-        { label: "Uo", w: 19, align: "right" },
+        { label: this.chrome("name"), w: 45 },
+        { label: this.chrome("height"), w: 18, align: "right" },
+        { label: "Eavg", w: 18, align: "right" },
+        { label: "Emin", w: 18, align: "right" },
+        { label: "Emax", w: 18, align: "right" },
+        { label: "Uo", w: 16, align: "right" },
+        { label: this.chrome("assist"), w: 22, align: "right" },
       ];
       surfCols[0]!.w += surfW - surfCols.reduce((s, c) => s + c.w, 0);
-      const surfRows = calcSurfaces.map((s) => [
-        s.name,
-        `${s.heightM.toFixed(2)} m`,
-        formatLux(s.summary.eave),
-        formatLux(s.summary.emin),
-        formatLux(s.summary.emax),
-        s.summary.uo.toFixed(2),
-      ]);
+      const surfRows = calcSurfaces.map((s) => {
+        const a = s.assistCheck;
+        return [
+          s.name,
+          `${s.heightM.toFixed(2)} m`,
+          formatLux(s.summary.eave),
+          formatLux(s.summary.emin),
+          formatLux(s.summary.emax),
+          s.summary.uo.toFixed(2),
+          a?.applied ? (a.pass ? "Pass" : "Fail") : "—",
+        ];
+      });
       y = this.drawOfficialTable(y, surfCols, surfRows, this.chrome("summaryResults"), ctx);
       y += 4;
     }

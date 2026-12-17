@@ -100,6 +100,7 @@ export const REPORT_CHROME = {
   summaryResults: ["Summary — Results", "摘要 — 結果"],
   workingPlane: ["Working plane", "工作面"],
   workplane: ["Workplane", "工作面"],
+  assist: ["Assist Em/Uo", "輔助 Em／Uo"],
   type: ["Type", "類型"],
   height: ["Height", "高度"],
   wallZone: ["Wall zone", "牆區"],
