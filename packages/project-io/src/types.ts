@@ -51,6 +51,16 @@ export interface IsolinePreset {
 }
 
 /** Three.js orbit camera pose (y-up) for persp3d restore */
+/** Axis-aligned section box in plan metres (X/Y) and world height metres (Z). */
+export interface OfficialSectionBox3d {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+}
+
 export interface Camera3dView {
   position: [number, number, number];
   target: [number, number, number];
@@ -950,6 +960,10 @@ export interface ProjectSceneV2 {
     workflowMode?: EditorWorkflowMode;
     /** Orthographic projection in the 3D view. Omitted or false means the perspective camera. */
     orthographic3d?: boolean;
+    /** When true, the 3D view clips to sectionBox3d. Omitted or false means no clip. */
+    sectionBox3dEnabled?: boolean;
+    /** Axis-aligned section box for the 3D view (plan XY, world height Z). */
+    sectionBox3d?: OfficialSectionBox3d | null;
     /** Last 3D orbit pose; restored when opening / switching back to 3D */
     camera3d?: Camera3dView | null;
     /** Greyscale or false-colour illuminance in the 3D view. Isolines is a legacy stored value and is treated as false colour plus the isolines overlay. */

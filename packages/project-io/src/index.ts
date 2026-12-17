@@ -19,6 +19,7 @@ export type {
   IsolineLevelsMode,
   IsolinePreset,
   Camera3dView,
+  OfficialSectionBox3d,
   DxfEntity,
   OfficialDxfLayer,
   AnyScene,
@@ -954,7 +955,11 @@ export {
   editorOverviewCamera,
   editorRoomCamera,
   resolveEditorCamera,
+  storeyWorldBounds,
 } from "./scene-3d";
+
+export type { StoreyWorldBounds } from "./scene-3d";
+
 
 export { aggregateStoreyResults } from "./storey-results";
 export type { StoreyResultsAggregate } from "./storey-results";

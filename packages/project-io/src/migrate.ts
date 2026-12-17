@@ -292,6 +292,18 @@ function normalizeEditorTool(raw: unknown): ProjectSceneV2["ui"]["tool"] {
   return "select";
 }
 
+function normalizeSectionBox3d(
+  box: unknown
+): ProjectSceneV2["ui"]["sectionBox3d"] {
+  if (!box || typeof box !== "object") return undefined;
+  const b = box as Record<string, unknown>;
+  const nums = [b.minX, b.maxX, b.minY, b.maxY, b.minZ, b.maxZ].map(Number);
+  if (nums.some((n) => !Number.isFinite(n))) return undefined;
+  const [minX, maxX, minY, maxY, minZ, maxZ] = nums;
+  if (!(maxX > minX) || !(maxY > minY) || !(maxZ > minZ)) return undefined;
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
 export function normalizeScene(scene: unknown): ProjectSceneV2 {
   if (isSceneV2(scene)) {
     const next: ProjectSceneV2 = {
@@ -319,6 +331,10 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         showWorkplane: scene.ui?.showWorkplane,
         showFixtures: scene.ui?.showFixtures,
         ...(scene.ui?.orthographic3d === true ? { orthographic3d: true } : {}),
+        ...(scene.ui?.sectionBox3dEnabled === true ? { sectionBox3dEnabled: true } : {}),
+        ...(normalizeSectionBox3d(scene.ui?.sectionBox3d)
+          ? { sectionBox3d: normalizeSectionBox3d(scene.ui?.sectionBox3d) }
+          : {}),
         ...(typeof scene.ui?.showFurniture === "boolean" ? { showFurniture: scene.ui.showFurniture } : {}),
         ...(typeof scene.ui?.showOpenings === "boolean" ? { showOpenings: scene.ui.showOpenings } : {}),
         ...(typeof scene.ui?.showCalcObjects === "boolean" ? { showCalcObjects: scene.ui.showCalcObjects } : {}),

@@ -360,9 +360,11 @@ import {
   buildCadPlanDxf,
   roomAreaM2,
   roomBounds,
+  storeyWorldBounds,
   underlayWorldSize,
   collectReferencedAssetIds,
   type Camera3dView,
+  type OfficialSectionBox3d,
   type Display3dMode,
   type DxfEntity,
   type OfficialDxfTextLabel,
@@ -610,6 +612,7 @@ import {
   EditorDisplaySnapButtons,
   type EditorViewPopoverKind,
 } from "./EditorDisplaySnapButtons";
+import { SectionBox3dSizePanel } from "./SectionBox3dSizePanel";
 import {
   officialPolarTrackingEnabled,
   officialPolarTrackingIncrementDeg,
@@ -966,6 +969,7 @@ export function BuildingEditor({
   const [wallCurveBulgeSide, setWallCurveBulgeSide] = useState<1 | -1>(1);
   const [drawingDraftCornerCount, setDrawingDraftCornerCount] = useState(0);
   const [viewPopover, setViewPopover] = useState<EditorViewPopoverKind>(null);
+  const [sectionBoxPopoverOpen, setSectionBoxPopoverOpen] = useState(false);
   const [moreRoomToolsOpen, setMoreRoomToolsOpen] = useState(false);
   const [calcPropsOpen, setCalcPropsOpen] = useState<string | null>(null);
   const [scheduleRows, setScheduleRows] = useState<ScheduleImportRow[]>([]);
@@ -7125,6 +7129,9 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   };
 
   const viewMode = scene.ui.viewMode === "bottom" ? "top" : scene.ui.viewMode;
+  useEffect(() => {
+    if (viewMode !== "persp3d") setSectionBoxPopoverOpen(false);
+  }, [viewMode]);
 
   const viewTabs: { mode: ViewMode; label: string; icon: ReactElement }[] = [
     { mode: "top", label: tx("Top / 俯視"), icon: <IconViewTop /> },
@@ -7665,6 +7672,50 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     }));
   };
 
+  function fitSectionBoxToActiveStorey(): OfficialSectionBox3d | null {
+    const bounds = storeyWorldBounds(scene, scene.ui.activeStoreyId);
+    if (!bounds) return null;
+    const pad = 0.05;
+    return {
+      minX: bounds.minX - pad,
+      maxX: bounds.maxX + pad,
+      minY: bounds.minY - pad,
+      maxY: bounds.maxY + pad,
+      minZ: bounds.minZ - pad,
+      maxZ: bounds.maxZ + pad,
+    };
+  }
+
+  function toggleSectionBox3d() {
+    if (readOnly) return;
+    patchSceneUi((sc) => {
+      const on = sc.ui.sectionBox3dEnabled === true;
+      if (on) {
+        setSectionBoxPopoverOpen(false);
+        return {
+          ...sc,
+          ui: { ...sc.ui, sectionBox3dEnabled: undefined },
+        };
+      }
+      const box = sc.ui.sectionBox3d ?? fitSectionBoxToActiveStorey();
+      if (!box) {
+        setStatus(
+          tx("Add a room or storey outline before using the section box. / 請先加入房間或樓層輪廓，再使用剖切盒。")
+        );
+        return sc;
+      }
+      setSectionBoxPopoverOpen(true);
+      return {
+        ...sc,
+        ui: {
+          ...sc.ui,
+          sectionBox3dEnabled: true,
+          sectionBox3d: box,
+        },
+      };
+    });
+  }
+
   const viewport = (
     <div
       className={
@@ -7673,6 +7724,39 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           : "panel relative overflow-hidden flex-1 min-h-0 bg-[#0a1218] border-[#2a3842] flex flex-col"
       }
     >
+      {viewMode === "persp3d" &&
+        sectionBoxPopoverOpen &&
+        scene.ui.sectionBox3dEnabled === true &&
+        scene.ui.sectionBox3d && (
+          <div
+            className="absolute z-20 top-12 left-2 panel p-2 border border-[#2a3842] bg-[#0f1a22]/95 shadow-lg"
+            data-section-box-popover=""
+          >
+            <SectionBox3dSizePanel
+              box={scene.ui.sectionBox3d}
+              readOnly={readOnly}
+              onFit={() => {
+                const box = fitSectionBoxToActiveStorey();
+                if (!box) {
+                  setStatus(
+                    tx("Add a room or storey outline before using the section box. / 請先加入房間或樓層輪廓，再使用剖切盒。")
+                  );
+                  return;
+                }
+                patchSceneUi((sc) => ({
+                  ...sc,
+                  ui: { ...sc.ui, sectionBox3d: box, sectionBox3dEnabled: true },
+                }));
+              }}
+              onChange={(box) =>
+                patchSceneUi((sc) => ({
+                  ...sc,
+                  ui: { ...sc.ui, sectionBox3d: box, sectionBox3dEnabled: true },
+                }))
+              }
+            />
+          </div>
+        )}
       <div className="editor-view-cluster">
         <div className="editor-viewbar" role="toolbar" aria-label={tx("View and fullscreen / 視圖與全螢幕")}>
           {viewTabs.map(({ mode, label, icon }) => (
@@ -7714,6 +7798,30 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 ? tx("Orthographic / 正交")
                 : tx("Perspective / 透視")}
             </button>
+          )}
+          {viewMode === "persp3d" && (
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary !py-1.5 !px-3 !text-xs"
+                aria-pressed={scene.ui.sectionBox3dEnabled === true}
+                title={tx("Clip the 3D view to a section box / 用剖切盒裁切 3D 視圖")}
+                onClick={() => toggleSectionBox3d()}
+              >
+                {tx("Section box / 剖切盒")}
+              </button>
+              {scene.ui.sectionBox3dEnabled === true && scene.ui.sectionBox3d && (
+                <button
+                  type="button"
+                  className="btn btn-secondary !py-1.5 !px-3 !text-xs"
+                  aria-expanded={sectionBoxPopoverOpen}
+                  title={tx("Edit section box size / 編輯剖切盒尺寸")}
+                  onClick={() => setSectionBoxPopoverOpen((v) => !v)}
+                >
+                  {tx("Box size / 盒尺寸")}
+                </button>
+              )}
+            </>
           )}
           <button
             type="button"
@@ -8326,6 +8434,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onFalseColorFieldReady={markScaleFieldReady}
           viewQueryApiRef={scene3dViewQueryApiRef}
           orthographic={scene.ui.orthographic3d === true}
+          sectionBoxEnabled={scene.ui.sectionBox3dEnabled === true}
+          sectionBox={scene.ui.sectionBox3d ?? null}
           selectedTiltedCalcSurfaceId={selectedTiltedCalcSurfaceId}
           onSelectTiltedCalcSurface={setSelectedTiltedCalcSurfaceId}
           selectedFurnitureId={selectedFurnitureId}

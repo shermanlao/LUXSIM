@@ -15,6 +15,7 @@ import type {
   Display3dMode,
   DxfEntity,
   FalseColorScale,
+  OfficialSectionBox3d,
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
@@ -22,6 +23,7 @@ import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureO
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
+import { sectionBoxWorldPlanes } from "@/lib/section-box-3d";
 import { OrbitViewBridge, type Scene3dViewQueryApi } from "./OrbitViewBridge";
 import { PlanUnderlay3D } from "./PlanUnderlay3D";
 import { LuminaireBodyMesh } from "./LuminaireBody";
@@ -568,6 +570,35 @@ function OrthographicProjectionSync({
   return null;
 }
 
+
+function SectionBoxClip({
+  enabled,
+  box,
+  mirrorPivotX,
+}: {
+  enabled: boolean;
+  box: OfficialSectionBox3d | null | undefined;
+  mirrorPivotX: number;
+}) {
+  const { gl } = useThree();
+  const boxKey = box
+    ? [box.minX, box.maxX, box.minY, box.maxY, box.minZ, box.maxZ].join(",")
+    : "";
+  useLayoutEffect(() => {
+    if (!enabled || !box) {
+      gl.clippingPlanes = [];
+      return;
+    }
+    gl.clippingPlanes = sectionBoxWorldPlanes(box, mirrorPivotX);
+    return () => {
+      gl.clippingPlanes = [];
+    };
+    // boxKey tracks the numeric extents; box is read for the plane build.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gl, enabled, boxKey, mirrorPivotX]);
+  return null;
+}
+
 function ViewportSync() {
   const { gl, camera, set } = useThree();
   useLayoutEffect(() => {
@@ -656,6 +687,8 @@ export function BuildingScene3D({
   onViewReady,
   onFalseColorFieldReady,
   readOnly = false,
+  sectionBoxEnabled = false,
+  sectionBox = null,
   orthographic = false,
   viewQueryApiRef,
   selectedTiltedCalcSurfaceId = null,
@@ -695,6 +728,9 @@ export function BuildingScene3D({
   onFalseColorFieldReady?: () => void;
   readOnly?: boolean;
   /** Optional API for Calc current view — live camera frustum. */
+  /** Clip the 3D view to an axis-aligned section box (plan XY, world height Z). */
+  sectionBoxEnabled?: boolean;
+  sectionBox?: OfficialSectionBox3d | null;
   orthographic?: boolean;
   viewQueryApiRef?: React.MutableRefObject<Scene3dViewQueryApi | null>;
   selectedTiltedCalcSurfaceId?: string | null;
@@ -943,6 +979,11 @@ export function BuildingScene3D({
         {orthographic && (
           <OrthographicProjectionSync viewRef={viewRef} />
         )}
+        <SectionBoxClip
+          enabled={sectionBoxEnabled}
+          box={sectionBox}
+          mirrorPivotX={projectionStartTarget[0]}
+        />
         <ViewReadySignal
           active={active}
           generation={viewReadyGeneration}
