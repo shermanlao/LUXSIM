@@ -5818,6 +5818,54 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     }
   }
 
+  // Clipboard image import: Ctrl+V / Cmd+V with an image on the clipboard imports
+  // it as the active storey's plan underlay, through the same path as Import plan.
+  const clipboardPlanImportRef = useRef<(file: File) => void>(() => {});
+  clipboardPlanImportRef.current = (file) => {
+    if (readOnly) {
+      setStatus("View only · plans cannot be imported / 唯讀 · 不能匯入圖則");
+      return;
+    }
+    if (uploading) {
+      setStatus("A plan import is already running. / 圖則匯入正在進行中。");
+      return;
+    }
+    void importPlan(file);
+  };
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (isTypingField(e.target)) return;
+      const dt = e.clipboardData;
+      if (!dt) return;
+      let file: File | null = null;
+      for (const item of Array.from(dt.items ?? [])) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          file = item.getAsFile();
+          if (file) break;
+        }
+      }
+      if (!file) {
+        for (const f of Array.from(dt.files ?? [])) {
+          if (f.type.startsWith("image/")) {
+            file = f;
+            break;
+          }
+        }
+      }
+      if (!file) return;
+      e.preventDefault();
+      const ext =
+        file.type === "image/jpeg" ? "jpg" : file.type === "image/webp" ? "webp" : "png";
+      const named =
+        file.name && /\.(png|jpe?g|webp)$/i.test(file.name)
+          ? file
+          : new File([file], `clipboard-plan.${ext}`, { type: file.type || "image/png" });
+      clipboardPlanImportRef.current(named);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
   function cadSourceEntitiesFromAsset(assetId?: string | null): DxfEntity[] {
     if (!assetId) return [];
     const cached = cadSourceEntitiesByAssetRef.current.get(assetId);
