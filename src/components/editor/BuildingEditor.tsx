@@ -1748,6 +1748,82 @@ export function BuildingEditor({
   }
 
 
+  const [purgingUnused, setPurgingUnused] = useState(false);
+
+  async function purgeUnusedPlanFiles() {
+    if (readOnly || purgingUnused) return;
+    setPurgingUnused(true);
+    try {
+      const saved = await save();
+      if (!saved) {
+        setStatus(
+          "Save the project before purging unused plan files. / 請先儲存專案，再清除未使用的圖則檔案。"
+        );
+        return;
+      }
+      const keep = new Set<string>(collectReferencedAssetIds(latestRef.current.scene));
+      for (const snap of undoStackRef.current.entries()) {
+        for (const aid of collectReferencedAssetIds(snap.scene)) keep.add(aid);
+      }
+      const keepAssetIds = [...keep];
+      const previewRes = await fetch(assetApiBase + "/assets/purge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dryRun: true, keepAssetIds }),
+      });
+      const preview = (await previewRes.json()) as {
+        count?: number;
+        fileNames?: string[];
+        error?: string;
+      };
+      if (!previewRes.ok) {
+        setStatus(preview.error || "Could not check unused plan files. / 無法檢查未使用的圖則檔案。");
+        return;
+      }
+      const count = preview.count ?? 0;
+      if (count === 0) {
+        setStatus("No unused plan files to purge. / 沒有未使用的圖則檔案可清除。");
+        return;
+      }
+      const names = (preview.fileNames ?? []).slice(0, 8).join(", ");
+      const more = count > 8 ? " …" : "";
+      const ok = window.confirm(
+        tx(
+          "Delete " +
+            count +
+            " unused plan file(s) permanently? " +
+            names +
+            more +
+            " / 永久刪除 " +
+            count +
+            " 個未使用的圖則檔案？" +
+            names +
+            more
+        )
+      );
+      if (!ok) return;
+      const res = await fetch(assetApiBase + "/assets/purge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keepAssetIds }),
+      });
+      const data = (await res.json()) as { count?: number; removedIds?: string[]; error?: string };
+      if (!res.ok) {
+        setStatus(data.error || "Purge failed. / 清除失敗。");
+        return;
+      }
+      const removed = new Set(data.removedIds ?? []);
+      setAssets((rows) => rows.filter((row) => !removed.has(row.id)));
+      setStatus(
+        "Purged " + (data.count ?? removed.size) + " unused plan file(s). / 已清除 " + (data.count ?? removed.size) + " 個未使用的圖則檔案。"
+      );
+    } catch {
+      setStatus("Purge failed. / 清除失敗。");
+    } finally {
+      setPurgingUnused(false);
+    }
+  }
+
   async function save(nextScene = scene, nextResults = results, nextName = name): Promise<boolean> {
     if (readOnly || holdServerPersist) return false;
     if (saveInFlight.current) {
@@ -8589,6 +8665,23 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               {tx("Same building plan as the DXF export, written as a real AutoCAD 2000 DWG (AC1015) on the server with LibreDWG. If the server has no DWG converter, the export stops with a message and no file is downloaded. / 與 DXF 匯出相同的建築平面，由伺服器以 LibreDWG 寫成真正的 AutoCAD 2000 DWG（AC1015）。如伺服器沒有 DWG 轉換程式，匯出會停止並顯示訊息，不會下載任何檔案。")}
             </p>
 
+            {!readOnly && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary w-full"
+                  disabled={purgingUnused || saving}
+                  onClick={() => void purgeUnusedPlanFiles()}
+                >
+                  {purgingUnused
+                    ? tx("Purging… / 正在清除…")
+                    : tx("Purge unused plan files / 清除未使用的圖則檔案")}
+                </button>
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx("Saves the project, then deletes uploaded plan files that no storey, saved version, or undo/redo step still uses. / 先儲存專案，再刪除沒有任何樓層、已儲存版本或復原／重做步驟仍在使用的已上載圖則檔案。")}
+                </p>
+              </>
+            )}
             {!readOnly && (
             <>
             <button

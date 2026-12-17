@@ -5,6 +5,8 @@ export type UndoStack<T> = {
   canUndo(): boolean;
   canRedo(): boolean;
   clear(): void;
+  /** Snapshots currently held for undo or redo (not including the live state). */
+  entries(): T[];
 };
 
 export function createUndoStack<T>(limit = 50): UndoStack<T> {
@@ -35,6 +37,7 @@ export function createUndoStack<T>(limit = 50): UndoStack<T> {
       past.length = 0;
       future.length = 0;
     },
+    entries: () => [...past, ...future],
   };
 }
 
