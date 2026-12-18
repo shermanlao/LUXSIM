@@ -5,6 +5,7 @@ import {
   type OfficialObjectVisibility,
 } from "@/lib/official-object-visibility";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Scene3dBackground } from "@/components/editor/Scene3dBackground";
 import { OrbitControls, Edges, OrthographicCamera } from "@react-three/drei";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -1000,7 +1001,7 @@ export function BuildingScene3D({
         />
         <ViewportSync />
         <MirroredFrontFace />
-        <color attach="background" args={[EDITOR_BG]} />
+        <Scene3dBackground scene={scene} />
         <group position={[startView.target[0], 0, 0]}>
           <group scale={[-1, 1, 1]}>
             <group position={[-startView.target[0], 0, 0]}>

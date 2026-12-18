@@ -999,6 +999,10 @@ export interface ProjectSceneV2 {
     showFixtures?: boolean;
     /** Full PDF Lighting Plan: draw a labelled measuring grid for on-site locating (default off). */
     reportMeasuringGrid?: boolean;
+    /** Display-only 3D view background: default, clear, overcast, dusk, or image. */
+    view3dBackground?: "default" | "clear" | "overcast" | "dusk" | "image";
+    /** Display-only custom 3D background image (PNG/JPEG/WebP data URL). */
+    view3dBackgroundImage?: string;
     /** Full PDF company identity: company name on the cover and page footers. */
     reportCompanyName?: string;
     /** Full PDF company identity: company logo (PNG/JPEG data URL) on the cover and page footers. */

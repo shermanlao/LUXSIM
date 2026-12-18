@@ -20,6 +20,10 @@ import { officialNormalizeFurniture } from "./official-furniture";
 import { officialNormalizeDisplayModels } from "./official-display-models";
 import { officialNormalizeReportImages } from "./official-report-images";
 import {
+  normalizeOfficial3dBackground,
+  normalizeOfficial3dBackgroundImage,
+} from "./official-3d-background";
+import {
   normalizeOfficialReportCompanyName,
   normalizeOfficialReportLogo,
 } from "./official-report-identity";
@@ -348,6 +352,12 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
           : {}),
         ...(normalizeOfficialReportLogo(scene.ui?.reportCompanyLogo) !== undefined
           ? { reportCompanyLogo: normalizeOfficialReportLogo(scene.ui?.reportCompanyLogo) }
+          : {}),
+        ...(normalizeOfficial3dBackground(scene.ui?.view3dBackground) !== undefined
+          ? { view3dBackground: normalizeOfficial3dBackground(scene.ui?.view3dBackground) }
+          : {}),
+        ...(normalizeOfficial3dBackgroundImage(scene.ui?.view3dBackgroundImage) !== undefined
+          ? { view3dBackgroundImage: normalizeOfficial3dBackgroundImage(scene.ui?.view3dBackgroundImage) }
           : {}),
         ...(scene.ui?.reportMeasuringGrid === true ? { reportMeasuringGrid: true } : {}),
         ...(normalizeOfficialMeasuringGridSpacingM(scene.ui?.reportMeasuringGridSpacingM) !== undefined

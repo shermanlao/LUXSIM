@@ -1950,3 +1950,13 @@ export {
   OFFICIAL_REPORT_COMPANY_NAME_MAX,
   OFFICIAL_REPORT_LOGO_MAX_CHARS,
 } from "./official-report-identity";
+
+export {
+  OFFICIAL_3D_BACKGROUNDS,
+  OFFICIAL_3D_BACKGROUND_LABELS,
+  OFFICIAL_3D_BACKGROUND_IMAGE_MAX_CHARS,
+  normalizeOfficial3dBackground,
+  normalizeOfficial3dBackgroundImage,
+  official3dBackgroundOf,
+  type Official3dBackground,
+} from "./official-3d-background";

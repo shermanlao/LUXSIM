@@ -425,6 +425,11 @@ import {
   type EditorWorkflowMode,
   officialReportCompanyName,
   officialReportLogo,
+  OFFICIAL_3D_BACKGROUNDS,
+  OFFICIAL_3D_BACKGROUND_LABELS,
+  official3dBackgroundOf,
+  normalizeOfficial3dBackgroundImage,
+  OFFICIAL_3D_BACKGROUND_IMAGE_MAX_CHARS,
   normalizeOfficialReportLogo,
   OFFICIAL_REPORT_COMPANY_NAME_MAX,
   OFFICIAL_REPORT_LOGO_MAX_CHARS,
@@ -916,6 +921,7 @@ export function BuildingEditor({
   const [selectedDisplayModelId, setSelectedDisplayModelId] = useState<string | null>(null);
   const displayModelFileRef = useRef<HTMLInputElement | null>(null);
   const reportLogoFileRef = useRef<HTMLInputElement | null>(null);
+  const view3dBackgroundFileRef = useRef<HTMLInputElement | null>(null);
   const pendingDisplayModelRef = useRef<{
     fileName: string;
     mesh: OfficialDisplayModelMesh;
@@ -1583,6 +1589,49 @@ export function BuildingEditor({
       setStatus("Company logo saved for the Full PDF. / 已儲存完整 PDF 用的公司標誌。");
     } catch {
       setStatus("The logo image could not be read. / 無法讀取標誌影像。");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function onView3dBackgroundImageChosen(file: File | null) {
+    if (!file) return;
+    if (!/^(image\/png|image\/jpeg|image\/webp)$/i.test(file.type) && !/\.(png|jpe?g|webp)$/i.test(file.name)) {
+      setStatus("Choose a PNG, JPEG, or WebP image for the 3D background. / 請選擇 PNG、JPEG 或 WebP 圖片作為 3D 背景。");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("image"));
+        el.src = url;
+      });
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!(w > 0 && h > 0)) throw new Error("size");
+      const scale = Math.min(1, 2048 / Math.max(w, h));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("canvas");
+      const png = /png$/i.test(file.type) || /\.png$/i.test(file.name);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = png ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.88);
+      if (!normalizeOfficial3dBackgroundImage(dataUrl) || dataUrl.length > OFFICIAL_3D_BACKGROUND_IMAGE_MAX_CHARS) {
+        setStatus("The background image is too large to store. Use a smaller image. / 背景圖片太大，無法儲存。請使用較小的圖片。");
+        return;
+      }
+      endCoalesce();
+      patchScene((sc) => ({
+        ...sc,
+        ui: { ...sc.ui, view3dBackgroundImage: dataUrl, view3dBackground: "image" },
+      }));
+      setStatus("3D background image set (display only). / 已設定 3D 背景圖片（僅供顯示）。");
+    } catch {
+      setStatus("The background image could not be read. / 無法讀取背景圖片。");
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -8365,6 +8414,65 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               ? tx("Exit fullscreen / 退出全螢幕")
               : tx("Fullscreen / 全螢幕")}
           </button>
+          )}
+          {viewMode === "persp3d" && (
+            <>
+              <label className="flex items-center gap-1 text-xs" data-view3d-background="">
+                <span>{tx("Background / 背景")}</span>
+                <select
+                  className="input !py-1 !text-xs"
+                  value={official3dBackgroundOf(scene)}
+                  title={tx("3D view background (display only, not used in calculation or the Full PDF) / 3D 視圖背景（僅供顯示，不用於計算或完整 PDF）")}
+                  onChange={(e) => {
+                    const v = e.target.value as (typeof OFFICIAL_3D_BACKGROUNDS)[number];
+                    if (v === "image" && !normalizeOfficial3dBackgroundImage(scene.ui.view3dBackgroundImage)) {
+                      view3dBackgroundFileRef.current?.click();
+                      return;
+                    }
+                    endCoalesce();
+                    patchScene((sc) => ({
+                      ...sc,
+                      ui: { ...sc.ui, view3dBackground: v === "default" ? undefined : v },
+                    }));
+                  }}
+                >
+                  {OFFICIAL_3D_BACKGROUNDS.filter(
+                    (b) => b !== "image" || !!normalizeOfficial3dBackgroundImage(scene.ui.view3dBackgroundImage)
+                  ).map((b) => (
+                    <option key={b} value={b}>
+                      {tx(OFFICIAL_3D_BACKGROUND_LABELS[b])}
+                    </option>
+                  ))}
+                  {!normalizeOfficial3dBackgroundImage(scene.ui.view3dBackgroundImage) && (
+                    <option value="image">{tx("Custom image… / 自訂圖片…")}</option>
+                  )}
+                </select>
+              </label>
+              <input
+                ref={view3dBackgroundFileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                data-view3d-background-file=""
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  void onView3dBackgroundImageChosen(file);
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary !py-1.5 !px-3 !text-xs"
+                title={tx("Choose a custom 3D background image (display only) / 選擇自訂 3D 背景圖片（僅供顯示）")}
+                onClick={() => view3dBackgroundFileRef.current?.click()}
+              >
+                {tx(
+                  normalizeOfficial3dBackgroundImage(scene.ui.view3dBackgroundImage)
+                    ? "Replace background image… / 更換背景圖片…"
+                    : "Background image… / 背景圖片…"
+                )}
+              </button>
+            </>
           )}
           {viewMode === "persp3d" && (
             <button
