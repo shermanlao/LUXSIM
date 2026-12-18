@@ -7,6 +7,13 @@ import {
   officialEscapeRoutesOf,
   officialFurnitureKindOf,
   officialFurnitureOf,
+  officialDisplayModelsOf,
+  officialPlaceDisplayModelAt,
+  officialUpdateDisplayModel,
+  officialValidDisplayModelMesh,
+  officialDisplayModelUnitOf,
+  officialDisplayModelUpAxisOf,
+  officialNormalizeDisplayModelRotationDeg,
   officialLightingSensorsForRoom,
   officialSkylightsOf,
   officialTaskAreasOf,
@@ -21,6 +28,7 @@ import {
   type OfficialEscapeRoute,
   type OfficialFurniture,
   type OfficialFurnitureKind,
+  type OfficialDisplayModel,
   type OfficialLightingSensor,
   type OfficialSkylight,
   type OfficialTaskArea,
@@ -61,6 +69,19 @@ export type CrossProjectFurnitureClip = {
   reflectance: number;
 };
 
+/** Display-only imported 3D model. The mesh travels with the clip; display only, not calculated. */
+export type CrossProjectDisplayModelClip = {
+  name: string;
+  fileName: string;
+  center: { x: number; y: number };
+  baseHeightM: number;
+  rotationDeg: number;
+  scale: number;
+  upAxis: OfficialDisplayModel["upAxis"];
+  unit: OfficialDisplayModel["unit"];
+  mesh: OfficialDisplayModel["mesh"];
+};
+
 export type CrossProjectRoomClip = {
   name: string;
   polygon: Vec2[];
@@ -71,6 +92,7 @@ export type CrossProjectRoomClip = {
   energy?: RoomV2["energy"];
   fixtures: CrossProjectFixtureClip[];
   furniture: CrossProjectFurnitureClip[];
+  displayModels?: CrossProjectDisplayModelClip[];
   windows: OfficialWindow[];
   doors: OfficialDoor[];
   skylights: OfficialSkylight[];
@@ -89,6 +111,7 @@ export type CrossProjectClipboard = {
   fixtures: CrossProjectFixtureClip[];
   furniture: CrossProjectFurnitureClip[];
   rooms: CrossProjectRoomClip[];
+  displayModels?: CrossProjectDisplayModelClip[];
 };
 
 export function emptyCrossProjectClipboard(): CrossProjectClipboard {
@@ -98,12 +121,56 @@ export function emptyCrossProjectClipboard(): CrossProjectClipboard {
     fixtures: [],
     furniture: [],
     rooms: [],
+    displayModels: [],
   };
 }
 
 export function crossProjectClipboardCount(clip: CrossProjectClipboard | null): number {
   if (!clip) return 0;
-  return clip.fixtures.length + clip.furniture.length + clip.rooms.length;
+  return (
+    clip.fixtures.length +
+    clip.furniture.length +
+    clip.rooms.length +
+    (clip.displayModels?.length ?? 0)
+  );
+}
+
+export function displayModelToCrossProjectClip(m: OfficialDisplayModel): CrossProjectDisplayModelClip {
+  return {
+    name: m.name,
+    fileName: m.fileName,
+    center: { ...m.center },
+    baseHeightM: m.baseHeightM,
+    rotationDeg: m.rotationDeg,
+    scale: m.scale,
+    upAxis: m.upAxis,
+    unit: m.unit,
+    mesh: { positions: m.mesh.positions.slice(), indices: m.mesh.indices.slice() },
+  };
+}
+
+function parseDisplayModelClip(row: unknown): CrossProjectDisplayModelClip | null {
+  if (!row || typeof row !== "object") return null;
+  const r = row as Record<string, unknown>;
+  const mesh = officialValidDisplayModelMesh(r.mesh);
+  if (!mesh) return null;
+  const c = r.center as Record<string, unknown> | undefined;
+  const cx = asFiniteNumber(c?.x);
+  const cy = asFiniteNumber(c?.y);
+  if (cx == null || cy == null) return null;
+  const base = asFiniteNumber(r.baseHeightM);
+  const scale = asFiniteNumber(r.scale);
+  return {
+    name: typeof r.name === "string" ? r.name : "",
+    fileName: typeof r.fileName === "string" ? r.fileName : "",
+    center: { x: cx, y: cy },
+    baseHeightM: base != null && base >= 0 ? base : 0,
+    rotationDeg: officialNormalizeDisplayModelRotationDeg(r.rotationDeg),
+    scale: scale != null && scale > 0 ? scale : 1,
+    upAxis: officialDisplayModelUpAxisOf(r.upAxis),
+    unit: officialDisplayModelUnitOf(r.unit),
+    mesh,
+  };
 }
 
 function asFiniteNumber(v: unknown): number | null {
@@ -219,6 +286,9 @@ function parseRoomClip(row: unknown): CrossProjectRoomClip | null {
       : {}),
     fixtures,
     furniture,
+    displayModels: (Array.isArray(r.displayModels) ? r.displayModels : [])
+      .map(parseDisplayModelClip)
+      .filter((x): x is CrossProjectDisplayModelClip => !!x),
     windows: Array.isArray(r.windows) ? (structuredClone(r.windows) as OfficialWindow[]) : [],
     doors: Array.isArray(r.doors) ? (structuredClone(r.doors) as OfficialDoor[]) : [],
     skylights: Array.isArray(r.skylights) ? (structuredClone(r.skylights) as OfficialSkylight[]) : [],
@@ -257,13 +327,17 @@ export function parseCrossProjectClipboard(raw: unknown): CrossProjectClipboard 
   const rooms = (Array.isArray(o.rooms) ? o.rooms : [])
     .map(parseRoomClip)
     .filter((x): x is CrossProjectRoomClip => !!x);
-  if (!fixtures.length && !furniture.length && !rooms.length) return null;
+  const displayModels = (Array.isArray(o.displayModels) ? o.displayModels : [])
+    .map(parseDisplayModelClip)
+    .filter((x): x is CrossProjectDisplayModelClip => !!x);
+  if (!fixtures.length && !furniture.length && !rooms.length && !displayModels.length) return null;
   return {
     version: o.version === 2 ? 2 : 1,
     kind: "luxsim-cross-project-objects",
     fixtures,
     furniture,
     rooms,
+    displayModels,
   };
 }
 
@@ -347,6 +421,9 @@ export function roomToCrossProjectClip(scene: ProjectSceneV2, room: RoomV2): Cro
     furniture: officialFurnitureOf(scene)
       .filter((f) => f.roomId === roomId)
       .map(furnitureToCrossProjectClip),
+    displayModels: officialDisplayModelsOf(scene)
+      .filter((m) => m.roomId === roomId)
+      .map(displayModelToCrossProjectClip),
     windows: officialWindowsOf(scene)
       .filter((w) => w.hostKind === "room" && w.hostId === roomId)
       .map((w) => ({ ...w })),
@@ -409,6 +486,8 @@ export type PasteCrossProjectResult = {
   pastedFixtures: number;
   pastedFurniture: number;
   pastedRooms: number;
+  pastedDisplayModels: number;
+  skippedDisplayModels: number;
   skippedMissingLuminaire: number;
   skippedNoRoom: number;
   skippedFurniture: number;
@@ -510,10 +589,19 @@ function pasteRoomClip(
   ok: boolean;
   skippedMissingLuminaire: number;
   pastedFurniture: number;
+  pastedDisplayModels: number;
+  skippedDisplayModels: number;
 } {
   const geom = validateStretchedRoomPolygon(roomClip.polygon);
   if (!geom.ok) {
-    return { scene, ok: false, skippedMissingLuminaire: 0, pastedFurniture: 0 };
+    return {
+      scene,
+      ok: false,
+      skippedMissingLuminaire: 0,
+      pastedFurniture: 0,
+      pastedDisplayModels: 0,
+      skippedDisplayModels: 0,
+    };
   }
   const newRoomId = prefixedId("room");
   const ugrUserObservers = (roomClip.calc.ugrUserObservers ?? []).map((o) => ({
@@ -677,7 +765,53 @@ function pasteRoomClip(
     fixtureLibraryIds: [...libraryIds],
   };
 
-  return { scene: nextScene, ok: true, skippedMissingLuminaire, pastedFurniture };
+  let pastedDisplayModels = 0;
+  let skippedDisplayModels = 0;
+  for (const dm of roomClip.displayModels ?? []) {
+    const out = pasteDisplayModelClip(nextScene, dm, storeyId, newRoomId);
+    if (out.ok) {
+      nextScene = out.scene;
+      pastedDisplayModels += 1;
+    } else {
+      skippedDisplayModels += 1;
+    }
+  }
+
+  return {
+    scene: nextScene,
+    ok: true,
+    skippedMissingLuminaire,
+    pastedFurniture,
+    pastedDisplayModels,
+    skippedDisplayModels,
+  };
+}
+
+/** Place one copied display model; keeps its name and placement values. Display only. */
+function pasteDisplayModelClip(
+  scene: ProjectSceneV2,
+  clip: CrossProjectDisplayModelClip,
+  storeyId: string,
+  preferRoomId?: string | null
+): { scene: ProjectSceneV2; ok: boolean } {
+  const placed = officialPlaceDisplayModelAt(scene, {
+    id: prefixedId("model3d"),
+    storeyId,
+    point: clip.center,
+    preferRoomId,
+    fileName: clip.fileName || clip.name,
+    mesh: clip.mesh,
+    upAxis: clip.upAxis,
+    unit: clip.unit,
+  });
+  if (!placed.ok) return { scene, ok: false };
+  const updated = officialUpdateDisplayModel(placed.scene, placed.model.id, {
+    ...(clip.name ? { name: clip.name } : {}),
+    baseHeightM: clip.baseHeightM,
+    rotationDeg: clip.rotationDeg,
+    scale: clip.scale,
+  });
+  return { scene: updated.ok ? updated.scene : placed.scene, ok: true };
 }
 
 /**
@@ -703,6 +837,8 @@ export function pasteCrossProjectClipboard(
   let skippedNoRoom = 0;
   let skippedFurniture = 0;
   let skippedRooms = 0;
+  let pastedDisplayModels = 0;
+  let skippedDisplayModels = 0;
 
   const fx = pasteStandaloneFixtures(
     nextScene,
@@ -727,6 +863,16 @@ export function pasteCrossProjectClipboard(
   pastedFurniture += furn.pasted;
   skippedFurniture += furn.skipped;
 
+  for (const dm of clip.displayModels ?? []) {
+    const out = pasteDisplayModelClip(nextScene, dm, storeyId);
+    if (!out.ok) {
+      skippedDisplayModels += 1;
+      continue;
+    }
+    nextScene = out.scene;
+    pastedDisplayModels += 1;
+  }
+
   for (const roomClip of clip.rooms ?? []) {
     const out = pasteRoomClip(
       nextScene,
@@ -746,6 +892,8 @@ export function pasteCrossProjectClipboard(
     const nestedOk = roomClip.fixtures.length - out.skippedMissingLuminaire;
     if (nestedOk > 0) pastedFixtures += nestedOk;
     pastedFurniture += out.pastedFurniture;
+    pastedDisplayModels += out.pastedDisplayModels;
+    skippedDisplayModels += out.skippedDisplayModels;
   }
 
   const nextResults =
@@ -759,6 +907,8 @@ export function pasteCrossProjectClipboard(
     pastedFixtures,
     pastedFurniture,
     pastedRooms,
+    pastedDisplayModels,
+    skippedDisplayModels,
     skippedMissingLuminaire,
     skippedNoRoom,
     skippedFurniture,

@@ -1893,6 +1893,7 @@ export {
   officialUpdateDisplayModel,
   officialDeleteDisplayModel,
   officialNormalizeDisplayModels,
+  officialValidDisplayModelMesh,
   OFFICIAL_DISPLAY_MODEL_MAX_TRIANGLES,
   OFFICIAL_DISPLAY_MODEL_UNIT_TO_M,
   DISPLAY_MODEL_ONLY_NOTE,

@@ -607,6 +607,7 @@ import {
   emptyCrossProjectClipboard,
   fixtureToCrossProjectClip,
   furnitureToCrossProjectClip,
+  displayModelToCrossProjectClip,
   roomToCrossProjectClip,
   loadCrossProjectClipboard,
   pasteCrossProjectClipboard,
@@ -8030,12 +8031,17 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       const furn = (scene.furniture ?? []).find((f) => f.id === selectedFurnitureId);
       if (furn) clip.furniture.push(furnitureToCrossProjectClip(furn));
     }
-    // Room copy only when no fixture/furniture is selected: the active room and its nested objects.
-    if (!clip.fixtures.length && !clip.furniture.length && scene.ui.activeRoomId) {
+    if (selectedDisplayModelId) {
+      const model = officialDisplayModelsOf(scene).find((m) => m.id === selectedDisplayModelId);
+      if (model) clip.displayModels = [displayModelToCrossProjectClip(model)];
+    }
+    const displayModelCount = clip.displayModels?.length ?? 0;
+    // Room copy only when no fixture/furniture/3D model is selected: the active room and its nested objects.
+    if (!clip.fixtures.length && !clip.furniture.length && !displayModelCount && scene.ui.activeRoomId) {
       const room = scene.rooms.find((r) => r.id === scene.ui.activeRoomId);
       if (room) clip.rooms.push(roomToCrossProjectClip(scene, room));
     }
-    if (!clip.fixtures.length && !clip.furniture.length && !clip.rooms.length) return null;
+    if (!clip.fixtures.length && !clip.furniture.length && !clip.rooms.length && !displayModelCount) return null;
     return clip;
   }
 
@@ -8045,21 +8051,21 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (!clip) {
       setStatus(
         tx(
-          "Select a lighting fixture, furniture object, or active room first. / 請先選取燈具、家具，或目前房間。"
+          "Select a lighting fixture, furniture object, imported 3D model, or active room first. / 請先選取燈具、家具、匯入的 3D 模型，或目前房間。"
         )
       );
       return;
     }
     saveCrossProjectClipboard(clip);
     setCrossProjectClipCount(crossProjectClipboardCount(clip));
-    const n = clip.fixtures.length + clip.furniture.length + clip.rooms.length;
+    const n = crossProjectClipboardCount(clip);
     setStatus(
       tx(
         "Copied " +
           n +
-          " item(s) for other projects (fixture, furniture, and/or room). / 已複製 " +
+          " item(s) for other projects (fixture, furniture, imported 3D model, and/or room). / 已複製 " +
           n +
-          " 項到其他專案用剪貼簿（燈具、家具及／或房間）。"
+          " 項到其他專案用剪貼簿（燈具、家具、匯入的 3D 模型及／或房間）。"
       )
     );
   }
@@ -8070,14 +8076,15 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     if (!clip || crossProjectClipboardCount(clip) === 0) {
       setStatus(
         tx(
-          "Nothing to paste. Copy a fixture, furniture, or room in another project first. / 沒有可貼上的內容。請先在另一個專案複製燈具、家具或房間。"
+          "Nothing to paste. Copy a fixture, furniture, imported 3D model, or room in another project first. / 沒有可貼上的內容。請先在另一個專案複製燈具、家具、匯入的 3D 模型或房間。"
         )
       );
       return;
     }
     const known = new Set(library.map((l) => l.id));
     const out = pasteCrossProjectClipboard(scene, results, clip, known);
-    const pasted = out.pastedFixtures + out.pastedFurniture + out.pastedRooms;
+    const pasted =
+      out.pastedFixtures + out.pastedFurniture + out.pastedRooms + out.pastedDisplayModels;
     if (pasted === 0) {
       const parts: string[] = [];
       if (out.skippedMissingLuminaire)
@@ -8116,6 +8123,15 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               " 個房間輪廓無效"
           )
         );
+      if (out.skippedDisplayModels)
+        parts.push(
+          tx(
+            out.skippedDisplayModels +
+              " imported 3D model(s) have no room under their centre on this storey / " +
+              out.skippedDisplayModels +
+              " 個匯入的 3D 模型在此樓層中心位置下沒有房間"
+          )
+        );
       setStatus(parts.join("; ") || tx("Paste failed. / 貼上失敗。"));
       return;
     }
@@ -8134,18 +8150,25 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       out.skippedMissingLuminaire +
       out.skippedNoRoom +
       out.skippedFurniture +
-      out.skippedRooms;
+      out.skippedRooms +
+      out.skippedDisplayModels;
     setStatus(
       tx(
         "Pasted " +
           pasted +
           " item(s) from other projects" +
           (out.pastedRooms ? " (" + out.pastedRooms + " room(s))" : "") +
+          (out.pastedDisplayModels
+            ? " (" + out.pastedDisplayModels + " imported 3D model(s), display only)"
+            : "") +
           (skip ? "; " + skip + " skipped" : "") +
           ". / 已從其他專案貼上 " +
           pasted +
           " 項" +
           (out.pastedRooms ? "（其中 " + out.pastedRooms + " 個房間）" : "") +
+          (out.pastedDisplayModels
+            ? "（其中 " + out.pastedDisplayModels + " 個匯入的 3D 模型，僅供顯示）"
+            : "") +
           (skip ? "；略過 " + skip + " 項" : "") +
           "。"
       )
@@ -9169,8 +9192,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               <button
                 type="button"
                 className="btn btn-secondary !text-xs"
-                disabled={!selectedId && !selectedFurnitureId && !scene.ui.activeRoomId}
-                title={tx("Copy the selected fixture or furniture, or the active room with its nested objects, for paste in another project (Ctrl+Shift+C) / 複製所選燈具或家具，或目前房間及其內嵌物件，以便在另一專案貼上（Ctrl+Shift+C）")}
+                disabled={!selectedId && !selectedFurnitureId && !selectedDisplayModelId && !scene.ui.activeRoomId}
+                title={tx("Copy the selected fixture, furniture, or imported 3D model, or the active room with its nested objects, for paste in another project (Ctrl+Shift+C) / 複製所選燈具、家具或匯入的 3D 模型，或目前房間及其內嵌物件，以便在另一專案貼上（Ctrl+Shift+C）")}
                 onClick={() => copySelectionForOtherProjects()}
               >
                 {tx("Copy for other projects / 複製到其他專案")}
@@ -9179,7 +9202,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 type="button"
                 className="btn btn-secondary !text-xs"
                 disabled={crossProjectClipCount < 1}
-                title={tx("Paste fixtures, furniture, or rooms copied from another project (Ctrl+Shift+V) / 貼上從另一專案複製的燈具、家具或房間（Ctrl+Shift+V）")}
+                title={tx("Paste fixtures, furniture, imported 3D models, or rooms copied from another project (Ctrl+Shift+V) / 貼上從另一專案複製的燈具、家具、匯入的 3D 模型或房間（Ctrl+Shift+V）")}
                 onClick={() => pasteFromOtherProjects()}
               >
                 {tx("Paste from other projects / 從其他專案貼上")}

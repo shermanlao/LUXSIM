@@ -442,7 +442,7 @@ export function officialDeleteDisplayModel(
   return { scene: { ...scene, displayModels: next }, status: DISPLAY_MODEL_DELETED_STATUS, deleted: true };
 }
 
-function validMesh(raw: unknown): OfficialDisplayModelMesh | null {
+export function officialValidDisplayModelMesh(raw: unknown): OfficialDisplayModelMesh | null {
   if (!raw || typeof raw !== "object") return null;
   const m = raw as Partial<OfficialDisplayModelMesh>;
   if (!Array.isArray(m.positions) || !Array.isArray(m.indices)) return null;
@@ -473,7 +473,7 @@ export function officialNormalizeDisplayModels(raw: unknown, scene: ProjectScene
     const rec = row as Partial<OfficialDisplayModel> & { center?: Partial<Vec2> };
     const id = typeof rec.id === "string" ? rec.id.trim() : "";
     if (!id || used.has(id)) continue;
-    const mesh = validMesh(rec.mesh);
+    const mesh = officialValidDisplayModelMesh(rec.mesh);
     if (!mesh) continue;
     const cx = Number(rec.center?.x);
     const cy = Number(rec.center?.y);
