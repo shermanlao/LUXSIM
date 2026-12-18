@@ -727,6 +727,11 @@ import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
 import { OfficialSkylightPanel } from "@/components/editor/OfficialSkylightPanel";
 import { OfficialFurniturePanel } from "@/components/editor/OfficialFurniturePanel";
 import { OfficialDisplayModelPanel } from "@/components/editor/OfficialDisplayModelPanel";
+import {
+  officialDisplayModelFormatOf,
+  parseOfficialDisplayModelFile,
+  OFFICIAL_DISPLAY_MODEL_ACCEPT,
+} from "@/lib/official-display-model-formats";
 import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
 import { OFFICIAL_WAIT_COPY, officialWaitAfterPaint, officialWaitBeforeWork, officialWaitYield } from "@/lib/official-wait-dialog";
 import { officialPickSaveDestination, officialSaveBlob, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
@@ -907,6 +912,7 @@ export function BuildingEditor({
     fileName: string;
     mesh: OfficialDisplayModelMesh;
     unit: OfficialDisplayModelUnit;
+    upAxis: "y" | "z";
   } | null>(null);
   const [selectedDoorId, setSelectedDoorId] = useState<string | null>(null);
   const [selectedTaskAreaId, setSelectedTaskAreaId] = useState<string | null>(null);
@@ -3099,30 +3105,60 @@ export function BuildingEditor({
 
   async function onDisplayModelFileChosen(file: File | null) {
     if (readOnly || !file) return;
-    if (!/\.obj$/i.test(file.name)) {
-      setStatus("Choose an OBJ file (.obj). Other 3D formats are not imported. / 請選擇 OBJ 檔案（.obj）。不會匯入其他 3D 格式。");
+    const format = officialDisplayModelFormatOf(file.name);
+    if (!format) {
+      setStatus(
+        "Choose an OBJ, STL, glTF, GLB, DAE, or FBX file. Other 3D formats are not imported. / 請選擇 OBJ、STL、glTF、GLB、DAE 或 FBX 檔案。不會匯入其他 3D 格式。"
+      );
       return;
     }
-    let text = "";
-    try {
-      text = await file.text();
-    } catch {
-      setStatus("The OBJ file could not be read. / 無法讀取 OBJ 檔案。");
-      return;
-    }
-    const parsed = parseOfficialObjMesh(text);
-    if (!parsed.ok) {
-      setStatus(parsed.status);
-      return;
+    let mesh: OfficialDisplayModelMesh;
+    let triangleCount: number;
+    let unit: OfficialDisplayModelUnit;
+    let upAxis: "y" | "z" = "y";
+    if (format === "obj") {
+      let text = "";
+      try {
+        text = await file.text();
+      } catch {
+        setStatus("The OBJ file could not be read. / 無法讀取 OBJ 檔案。");
+        return;
+      }
+      const parsed = parseOfficialObjMesh(text);
+      if (!parsed.ok) {
+        setStatus(parsed.status);
+        return;
+      }
+      mesh = parsed.mesh;
+      triangleCount = parsed.triangleCount;
+      unit = guessOfficialDisplayModelUnit(parsed.mesh);
+    } else {
+      let buffer: ArrayBuffer;
+      try {
+        buffer = await file.arrayBuffer();
+      } catch {
+        setStatus("The 3D model file could not be read. / 無法讀取 3D 模型檔案。");
+        return;
+      }
+      const parsed = await parseOfficialDisplayModelFile(format, buffer);
+      if (!parsed.ok) {
+        setStatus(parsed.status);
+        return;
+      }
+      mesh = parsed.mesh;
+      triangleCount = parsed.triangleCount;
+      unit = parsed.unit ?? guessOfficialDisplayModelUnit(parsed.mesh);
+      upAxis = parsed.upAxis;
     }
     pendingDisplayModelRef.current = {
       fileName: file.name,
-      mesh: parsed.mesh,
-      unit: guessOfficialDisplayModelUnit(parsed.mesh),
+      mesh,
+      unit,
+      upAxis,
     };
     selectEditorTool("placeDisplayModel");
     setStatus(
-      `${file.name}: ${parsed.triangleCount} triangles. ${PLACE_DISPLAY_MODEL_HINT_STATUS}`
+      `${file.name}: ${triangleCount} triangles. ${PLACE_DISPLAY_MODEL_HINT_STATUS}`
     );
   }
 
@@ -3130,7 +3166,7 @@ export function BuildingEditor({
     if (readOnly) return;
     const pending = pendingDisplayModelRef.current;
     if (!pending) {
-      setStatus("Choose an OBJ file first. / 請先選擇 OBJ 檔案。");
+      setStatus("Choose a 3D model file first. / 請先選擇 3D 模型檔案。");
       selectEditorTool("select");
       return;
     }
@@ -3143,7 +3179,7 @@ export function BuildingEditor({
         preferRoomId: s.ui.activeRoomId,
         fileName: pending.fileName,
         mesh: pending.mesh,
-        upAxis: "y",
+        upAxis: pending.upAxis,
         unit: pending.unit,
       });
       setStatus(result.status);
@@ -9698,7 +9734,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 ["addDoor", "Add door / 加門", "tool.addDoor", IconAddDoor] as const,
                 ["addSkylight", "Add skylight / 加天窗", "tool.addSkylight", IconAddSkylight] as const,
                 ["addFurniture", "Add furniture / 加家具", "tool.addFurniture", IconAddFurniture] as const,
-                ["placeDisplayModel", "Import 3D model (OBJ) / 匯入 3D 模型（OBJ）", null, IconAddFurniture] as const,
+                ["placeDisplayModel", "Import 3D model (OBJ / STL / glTF / DAE / FBX) / 匯入 3D 模型（OBJ／STL／glTF／DAE／FBX）", null, IconAddFurniture] as const,
                 ["calibrate", "Calibrate scale / 校正比例", null, IconCalibrate] as const,
               ] as const
             ).map(([tool, label, helpKey, Icon]) => (
@@ -9845,7 +9881,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             <input
               ref={displayModelFileRef}
               type="file"
-              accept=".obj,model/obj,text/plain"
+              accept={OFFICIAL_DISPLAY_MODEL_ACCEPT}
               className="hidden"
               data-display-model-file=""
               onChange={(e) => {

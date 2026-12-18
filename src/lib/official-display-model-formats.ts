@@ -1,0 +1,315 @@
+/**
+ * Display-only 3D model import formats beyond OBJ: STL, glTF / GLB, Collada DAE, FBX.
+ *
+ * Each format is converted to the same stored mesh (source coordinates +
+ * triangle indices) that the OBJ path stores, so placement, views, saving,
+ * and the display-only rule are unchanged. Imported models are NOT used by
+ * the lighting calculation.
+ *
+ * Axis / unit handling:
+ * - STL: kept in file coordinates; STL is usually Z-up, so Z-up is the default.
+ * - glTF / GLB: the glTF specification is Y-up and uses metres; node transforms
+ *   are applied and the unit is metres.
+ * - Collada DAE: the loader turns a Z-up file into Y-up and applies the file
+ *   unit, so the stored mesh is Y-up in metres.
+ * - FBX: kept in file coordinates; the file up axis is read when present, and
+ *   the FBX unit scale (centimetres per unit) is applied so the mesh is metres.
+ */
+import * as THREE from "three";
+import {
+  OFFICIAL_DISPLAY_MODEL_MAX_TRIANGLES,
+  type OfficialDisplayModelMesh,
+  type OfficialDisplayModelUnit,
+  type OfficialDisplayModelUpAxis,
+  type OfficialObjParseResult,
+} from "@luxsim/project-io";
+
+export type OfficialDisplayModelFormat = "obj" | "stl" | "gltf" | "glb" | "dae" | "fbx";
+
+export const OFFICIAL_DISPLAY_MODEL_ACCEPT =
+  ".obj,.stl,.gltf,.glb,.dae,.fbx,model/obj,model/gltf+json,model/gltf-binary,model/vnd.collada+xml";
+
+export const OFFICIAL_DISPLAY_MODEL_MAX_FILE_BYTES = 40_000_000;
+
+export type OfficialDisplayModelFormatResult =
+  | {
+      ok: true;
+      mesh: OfficialDisplayModelMesh;
+      triangleCount: number;
+      /** Default up axis for this file. */
+      upAxis: OfficialDisplayModelUpAxis;
+      /** Known file unit, or null to guess from the model size. */
+      unit: OfficialDisplayModelUnit | null;
+    }
+  | { ok: false; status: string };
+
+export function officialDisplayModelFormatOf(fileName: string): OfficialDisplayModelFormat | null {
+  const m = /\.([a-z0-9]+)$/i.exec(fileName.trim());
+  const ext = m ? m[1]!.toLowerCase() : "";
+  if (ext === "obj" || ext === "stl" || ext === "gltf" || ext === "glb" || ext === "dae" || ext === "fbx") {
+    return ext;
+  }
+  return null;
+}
+
+const FORMAT_LABEL: Record<OfficialDisplayModelFormat, string> = {
+  obj: "OBJ",
+  stl: "STL",
+  gltf: "glTF",
+  glb: "GLB",
+  dae: "DAE",
+  fbx: "FBX",
+};
+
+function fail(format: OfficialDisplayModelFormat, en: string, zh: string): OfficialDisplayModelFormatResult {
+  const label = FORMAT_LABEL[format];
+  return { ok: false, status: `${label}: ${en} / ${label}：${zh}` };
+}
+
+function tooMany(format: OfficialDisplayModelFormat): OfficialDisplayModelFormatResult {
+  return fail(
+    format,
+    `the model has more than ${OFFICIAL_DISPLAY_MODEL_MAX_TRIANGLES} triangles. Simplify it before importing.`,
+    `模型超過 ${OFFICIAL_DISPLAY_MODEL_MAX_TRIANGLES} 個三角形，請先簡化再匯入。`
+  );
+}
+
+function finish(
+  format: OfficialDisplayModelFormat,
+  positions: number[],
+  indices: number[],
+  upAxis: OfficialDisplayModelUpAxis,
+  unit: OfficialDisplayModelUnit | null
+): OfficialDisplayModelFormatResult {
+  if (!positions.length || !indices.length) {
+    return fail(format, "no mesh faces were found in the file.", "檔案中找不到網格面。");
+  }
+  for (const v of positions) {
+    if (!Number.isFinite(v)) return fail(format, "the file has an invalid vertex.", "檔案有無效的頂點。");
+  }
+  const triangles = indices.length / 3;
+  if (triangles > OFFICIAL_DISPLAY_MODEL_MAX_TRIANGLES) return tooMany(format);
+  return { ok: true, mesh: { positions, indices }, triangleCount: triangles, upAxis, unit };
+}
+
+function looksLikeBinaryStl(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 84) return false;
+  const view = new DataView(buffer);
+  const count = view.getUint32(80, true);
+  return 84 + count * 50 === buffer.byteLength;
+}
+
+/** Parse ASCII or binary STL. STL is a triangle soup; identical vertices are merged. */
+export function parseOfficialStlMesh(buffer: ArrayBuffer): OfficialDisplayModelFormatResult {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const seen = new Map<string, number>();
+  const addVertex = (x: number, y: number, z: number) => {
+    const key = `${x},${y},${z}`;
+    let idx = seen.get(key);
+    if (idx == null) {
+      idx = positions.length / 3;
+      positions.push(x, y, z);
+      seen.set(key, idx);
+    }
+    indices.push(idx);
+  };
+  if (looksLikeBinaryStl(buffer)) {
+    const view = new DataView(buffer);
+    const count = view.getUint32(80, true);
+    if (count > OFFICIAL_DISPLAY_MODEL_MAX_TRIANGLES) return tooMany("stl");
+    for (let t = 0; t < count; t++) {
+      const base = 84 + t * 50 + 12;
+      for (let v = 0; v < 3; v++) {
+        const o = base + v * 12;
+        addVertex(view.getFloat32(o, true), view.getFloat32(o + 4, true), view.getFloat32(o + 8, true));
+      }
+    }
+  } else {
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(buffer);
+    if (!/^\s*solid\b/i.test(text) && !/\bfacet\b/i.test(text)) {
+      return fail("stl", "the file is not a valid STL file.", "檔案不是有效的 STL 檔案。");
+    }
+    const re = /vertex\s+([^\s]+)\s+([^\s]+)\s+([^\s]+)/gi;
+    let m: RegExpExecArray | null;
+    let pending = 0;
+    while ((m = re.exec(text))) {
+      const x = Number(m[1]);
+      const y = Number(m[2]);
+      const z = Number(m[3]);
+      if (![x, y, z].every(Number.isFinite)) {
+        return fail("stl", "the file has an invalid vertex.", "檔案有無效的頂點。");
+      }
+      addVertex(x, y, z);
+      pending++;
+      if (pending === 3) {
+        pending = 0;
+        if (indices.length / 3 > OFFICIAL_DISPLAY_MODEL_MAX_TRIANGLES) return tooMany("stl");
+      }
+    }
+    if (pending !== 0) return fail("stl", "the file has an incomplete triangle.", "檔案有不完整的三角形。");
+  }
+  return finish("stl", positions, indices, "z", null);
+}
+
+/** Collect triangles from a loaded three.js scene, applying world transforms. */
+function meshFromObject3D(
+  format: OfficialDisplayModelFormat,
+  root: THREE.Object3D,
+  scale: number,
+  upAxis: OfficialDisplayModelUpAxis,
+  unit: OfficialDisplayModelUnit | null
+): OfficialDisplayModelFormatResult {
+  root.updateMatrixWorld(true);
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const v = new THREE.Vector3();
+  let tooBig = false;
+  root.traverse((obj) => {
+    if (tooBig) return;
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    const pos = mesh.geometry.getAttribute("position");
+    if (!pos) return;
+    const index = mesh.geometry.getIndex();
+    const triCount = Math.floor((index ? index.count : pos.count) / 3);
+    if (indices.length / 3 + triCount > OFFICIAL_DISPLAY_MODEL_MAX_TRIANGLES) {
+      tooBig = true;
+      return;
+    }
+    const base = positions.length / 3;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos as THREE.BufferAttribute, i).applyMatrix4(mesh.matrixWorld);
+      positions.push(v.x * scale, v.y * scale, v.z * scale);
+    }
+    for (let t = 0; t < triCount * 3; t++) {
+      indices.push(base + (index ? index.getX(t) : t));
+    }
+  });
+  if (tooBig) return tooMany(format);
+  return finish(format, positions, indices, upAxis, unit);
+}
+
+function parseGltf(format: "gltf" | "glb", buffer: ArrayBuffer): Promise<OfficialDisplayModelFormatResult> {
+  return import("three/examples/jsm/loaders/GLTFLoader.js").then(
+    ({ GLTFLoader }) =>
+      new Promise<OfficialDisplayModelFormatResult>((resolve) => {
+        let data: ArrayBuffer | string = buffer;
+        if (format === "gltf") {
+          data = new TextDecoder().decode(buffer);
+          try {
+            const json = JSON.parse(data as string) as {
+              buffers?: { uri?: string }[];
+              extensionsRequired?: string[];
+            };
+            const external = (json.buffers ?? []).some(
+              (b) => typeof b.uri === "string" && !b.uri.startsWith("data:")
+            );
+            if (external) {
+              resolve(
+                fail(
+                  format,
+                  "this .gltf refers to separate files. Export it as a single .glb file and import that.",
+                  "此 .gltf 引用了其他獨立檔案。請匯出為單一 .glb 檔案再匯入。"
+                )
+              );
+              return;
+            }
+          } catch {
+            resolve(fail(format, "the file is not valid glTF JSON.", "檔案不是有效的 glTF JSON。"));
+            return;
+          }
+        }
+        try {
+          new GLTFLoader().parse(
+            data,
+            "",
+            (gltf) => resolve(meshFromObject3D(format, gltf.scene, 1, "y", "m")),
+            () =>
+              resolve(
+                fail(
+                  format,
+                  "the file could not be read. Compressed glTF (Draco / meshopt) is not supported; export an uncompressed file.",
+                  "無法讀取檔案。不支援壓縮的 glTF（Draco／meshopt），請匯出未壓縮的檔案。"
+                )
+              )
+          );
+        } catch {
+          resolve(fail(format, "the file could not be read.", "無法讀取檔案。"));
+        }
+      })
+  );
+}
+
+async function parseDae(buffer: ArrayBuffer): Promise<OfficialDisplayModelFormatResult> {
+  const text = new TextDecoder().decode(buffer);
+  if (!/<COLLADA[\s>]/i.test(text)) return fail("dae", "the file is not a Collada file.", "檔案不是 Collada 檔案。");
+  try {
+    const { ColladaLoader } = await import("three/examples/jsm/loaders/ColladaLoader.js");
+    const result = new ColladaLoader().parse(text, "");
+    if (!result?.scene) return fail("dae", "the file could not be read.", "無法讀取檔案。");
+    // The loader already applies the up axis (to Y-up) and the file unit (to metres).
+    return meshFromObject3D("dae", result.scene, 1, "y", "m");
+  } catch {
+    return fail("dae", "the file could not be read.", "無法讀取檔案。");
+  }
+}
+
+function fbxUpAxis(buffer: ArrayBuffer): OfficialDisplayModelUpAxis {
+  // ASCII FBX: P: "UpAxis", "int", "Integer", "",2  (2 = Z). Binary FBX stores the same property.
+  const head = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 20));
+  const isBinary = String.fromCharCode(...head.slice(0, 18)) === "Kaydara FBX Binary";
+  if (!isBinary) {
+    const text = new TextDecoder().decode(buffer);
+    const m = /"UpAxis"\s*,\s*"int"\s*,\s*"Integer"\s*,\s*""\s*,\s*(\d)/.exec(text);
+    if (m) return m[1] === "2" ? "z" : "y";
+    return "y";
+  }
+  const bytes = new Uint8Array(buffer);
+  const needle = new TextEncoder().encode("UpAxis");
+  outer: for (let i = 0; i + needle.length < bytes.length; i++) {
+    for (let j = 0; j < needle.length; j++) if (bytes[i + j] !== needle[j]) continue outer;
+    // Search a short window after the name for an int32 property value ('I' type code).
+    const end = Math.min(bytes.length - 5, i + needle.length + 80);
+    for (let k = i + needle.length; k < end; k++) {
+      if (bytes[k] === 0x49 /* 'I' */) {
+        const val = new DataView(buffer).getInt32(k + 1, true);
+        if (val === 0 || val === 1 || val === 2) return val === 2 ? "z" : "y";
+        break;
+      }
+    }
+    break;
+  }
+  return "y";
+}
+
+async function parseFbx(buffer: ArrayBuffer): Promise<OfficialDisplayModelFormatResult> {
+  try {
+    const { FBXLoader } = await import("three/examples/jsm/loaders/FBXLoader.js");
+    const group = new FBXLoader().parse(buffer, "");
+    const factor = (group.userData as { unitScaleFactor?: number }).unitScaleFactor;
+    const known = typeof factor === "number" && Number.isFinite(factor) && factor > 0;
+    // FBX UnitScaleFactor is centimetres per file unit.
+    const scale = known ? factor! / 100 : 1;
+    return meshFromObject3D("fbx", group, scale, fbxUpAxis(buffer), known ? "m" : null);
+  } catch {
+    return fail("fbx", "the file could not be read.", "無法讀取檔案。");
+  }
+}
+
+/** Convert a non-OBJ display model file to the stored mesh. */
+export async function parseOfficialDisplayModelFile(
+  format: Exclude<OfficialDisplayModelFormat, "obj">,
+  buffer: ArrayBuffer
+): Promise<OfficialDisplayModelFormatResult> {
+  if (!buffer.byteLength) return fail(format, "the file is empty.", "檔案是空的。");
+  if (buffer.byteLength > OFFICIAL_DISPLAY_MODEL_MAX_FILE_BYTES) {
+    return fail(format, "the file is too large to import.", "檔案太大，無法匯入。");
+  }
+  if (format === "stl") return parseOfficialStlMesh(buffer);
+  if (format === "gltf" || format === "glb") return parseGltf(format, buffer);
+  if (format === "dae") return parseDae(buffer);
+  return parseFbx(buffer);
+}
+
+export type { OfficialObjParseResult };
