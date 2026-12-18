@@ -728,6 +728,7 @@ import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
 import { OfficialSkylightPanel } from "@/components/editor/OfficialSkylightPanel";
 import { OfficialFurniturePanel } from "@/components/editor/OfficialFurniturePanel";
 import { OfficialDisplayModelPanel } from "@/components/editor/OfficialDisplayModelPanel";
+import { officialLuminaireScheduleCsv, officialRoomResultsCsv } from "@/lib/official-csv-export";
 import {
   officialDisplayModelFormatOf,
   parseOfficialDisplayModelFile,
@@ -1534,6 +1535,34 @@ export function BuildingEditor({
     });
   }
 
+
+  async function exportOfficialCsv(kind: "schedule" | "rooms") {
+    const base = name.replace(/[^\w\-]+/g, "_") || "luxsim-project";
+    const csvName = `${base}-${kind === "schedule" ? "luminaire-schedule" : "room-results"}.csv`;
+    const csvType = { description: "CSV", accept: { "text/csv": [".csv"] } };
+    const picked = await officialPickSaveDestination({ suggestedName: csvName, types: [csvType] });
+    if (picked.kind === "cancelled") return;
+    const schedule = kind === "schedule" ? officialLuminaireScheduleCsv(scene, luminaireNameMap()) : null;
+    const rooms = kind === "rooms" ? officialRoomResultsCsv(scene, results) : null;
+    const text = schedule ? schedule.text : rooms!.text;
+    const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    const result = await officialSaveBlob(blob, {
+      suggestedName: csvName,
+      types: [csvType],
+      destination: picked.destination,
+    });
+    if (result === "cancelled") return;
+    if (kind === "schedule") {
+      setStatus(
+        `Luminaire schedule CSV saved (${schedule?.rowCount ?? 0} fixtures). / 已儲存燈具表 CSV（${schedule?.rowCount ?? 0} 個燈具）。`
+      );
+    } else {
+      const calc = rooms?.calculatedCount ?? 0;
+      setStatus(
+        `Room results CSV saved (${rooms?.rowCount ?? 0} rooms, ${calc} with results). / 已儲存房間結果 CSV（${rooms?.rowCount ?? 0} 個房間，其中 ${calc} 個有結果）。`
+      );
+    }
+  }
 
   async function exportOfficialCadDxf() {
     const dxfName = `${name.replace(/[^\w\-]+/g, "_") || "luxsim-project"}-plan.dxf`;
@@ -9459,6 +9488,27 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             </button>
             <p className="text-[10px] text-[var(--muted)]">
               {tx("Same building plan as the DXF export, written as a real AutoCAD 2000 DWG (AC1015) on the server with LibreDWG. If the server has no DWG converter, the export stops with a message and no file is downloaded. / 與 DXF 匯出相同的建築平面，由伺服器以 LibreDWG 寫成真正的 AutoCAD 2000 DWG（AC1015）。如伺服器沒有 DWG 轉換程式，匯出會停止並顯示訊息，不會下載任何檔案。")}
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialCsv("schedule")}
+              data-export-csv-schedule=""
+            >
+              {tx("Export luminaire schedule (CSV) / 匯出燈具表（CSV）")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialCsv("rooms")}
+              data-export-csv-rooms=""
+            >
+              {tx("Export room results (CSV) / 匯出房間結果（CSV）")}
+            </button>
+            <p className="text-[10px] text-[var(--muted)]">
+              {tx("Spreadsheet files (UTF-8 CSV, opens in Excel): one row per placed fixture with storey, room, luminaire, position, mounting height, and rotation; or one row per room with area, fixture count, maintenance factor, and stored workplane results. Rooms without results leave the result columns empty. / 試算表檔案（UTF-8 CSV，可用 Excel 開啟）：每個已放置燈具一列，列出樓層、房間、燈具型號、位置、安裝高度及旋轉；或每個房間一列，列出面積、燈具數量、維護係數及已儲存的工作面結果。未計算的房間，結果欄留空。")}
             </p>
             {isSiteAdmin && !readOnly && !embed && (
               <>
