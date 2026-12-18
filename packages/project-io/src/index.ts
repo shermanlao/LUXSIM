@@ -1930,3 +1930,13 @@ export type {
   OfficialReportImageAnchor,
   OfficialReportImageSide,
 } from "./official-report-images";
+
+export {
+  officialMeasuringGridEnabled,
+  officialMeasuringGridSpacingM,
+  normalizeOfficialMeasuringGridSpacingM,
+  officialMeasuringGridLines,
+  formatMeasuringGridLabel,
+  OFFICIAL_MEASURING_GRID_SPACINGS_M,
+  OFFICIAL_MEASURING_GRID_DEFAULT_SPACING_M,
+} from "./official-measuring-grid";

@@ -9,6 +9,12 @@ import {
 } from "./report-model";
 import type { FixtureInstance, ProjectSceneV2, RoomV2, Storey, Vec2 } from "./types";
 import { reportChrome, reportMountingHeightLabel, reportScaleLabel, type ReportLang } from "./report-lang";
+import {
+  officialMeasuringGridEnabled,
+  officialMeasuringGridSpacingM,
+  officialMeasuringGridLines,
+  formatMeasuringGridLabel,
+} from "./official-measuring-grid";
 import { wrapOfficialPdfText } from "./official-table-wrap";
 
 export const STANDARD_PLAN_SCALES = [50, 100, 125, 150, 200, 250, 300, 400, 500, 1000] as const;
@@ -620,6 +626,20 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
     closePolygon(doc, pts, "FD");
   }
 
+  if (officialMeasuringGridEnabled(scene)) {
+    drawMeasuringGrid(doc, {
+      bounds,
+      toPaper,
+      originX,
+      originY,
+      planW,
+      planH,
+      spacing: officialMeasuringGridSpacingM(scene),
+      lang,
+      fontName,
+    });
+  }
+
   const occupied: Occupied[] = [];
 
   // Fixture symbols first so room names can dodge them.
@@ -928,3 +948,73 @@ export const lightingPlanInternals = {
   TYPIFY,
   pickScaleBarLengthM,
 };
+
+/**
+ * Measuring grid over the drawn lighting plan: lines at multiples of the spacing
+ * in project coordinates, labelled with their X (below) and Y (left) coordinate
+ * in metres. Every 5th line is stronger. Drawn before rooms so walls and symbols
+ * stay on top.
+ */
+function drawMeasuringGrid(
+  doc: jsPDF,
+  args: {
+    bounds: PlanBounds;
+    toPaper: (x: number, y: number) => Vec2;
+    originX: number;
+    originY: number;
+    planW: number;
+    planH: number;
+    spacing: number;
+    lang: ReportLang;
+    fontName: string;
+  }
+) {
+  const { bounds, toPaper, originX, originY, planW, planH, spacing } = args;
+  const xs = officialMeasuringGridLines(bounds.minX, bounds.maxX, spacing);
+  const ys = officialMeasuringGridLines(bounds.minY, bounds.maxY, spacing);
+  const top = originY;
+  const bottom = originY + planH;
+  const left = originX;
+  const right = originX + planW;
+  doc.saveGraphicsState?.();
+  for (const line of xs) {
+    const p = toPaper(line.value, bounds.minY);
+    doc.setDrawColor(line.major ? 120 : 175, line.major ? 140 : 190, line.major ? 165 : 205);
+    doc.setLineWidth(line.major ? 0.18 : 0.08);
+    doc.line(p.x, top, p.x, bottom);
+  }
+  for (const line of ys) {
+    const p = toPaper(bounds.minX, line.value);
+    doc.setDrawColor(line.major ? 120 : 175, line.major ? 140 : 190, line.major ? 165 : 205);
+    doc.setLineWidth(line.major ? 0.18 : 0.08);
+    doc.line(left, p.y, right, p.y);
+  }
+  doc.restoreGraphicsState?.();
+
+  planFont(doc, args.fontName, "normal");
+  doc.setFontSize(5.2);
+  doc.setTextColor(70, 90, 110);
+  // Skip labels that would overlap the previous label.
+  let lastX = -Infinity;
+  for (const line of xs) {
+    const p = toPaper(line.value, bounds.minY);
+    const text = formatMeasuringGridLabel(line.value);
+    const w = doc.getTextWidth(text);
+    if (p.x - w / 2 < lastX + 0.8) continue;
+    doc.text(text, p.x, bottom + 2.4, { align: "center" });
+    lastX = p.x + w / 2;
+  }
+  let lastY = Infinity;
+  for (const line of ys.slice().reverse()) {
+    const p = toPaper(bounds.minX, line.value);
+    if (p.y + 1 > lastY - 1.2) continue;
+    doc.text(formatMeasuringGridLabel(line.value), left - 0.8, p.y + 0.7, { align: "right" });
+    lastY = p.y;
+  }
+  const unit = args.lang === "zh" ? "格柵座標（米）" : "Grid coordinates (m)";
+  doc.setFontSize(5);
+  doc.text(unit, right, bottom + 2.4 + 2.4, { align: "right" });
+  doc.setTextColor(0);
+  doc.setDrawColor(0);
+  doc.setLineWidth(0.2);
+}

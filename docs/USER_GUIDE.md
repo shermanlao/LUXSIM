@@ -398,6 +398,16 @@ For each image you can change the name and caption, and choose its position: **B
 
 If the chosen chapter is left out of the export, the image is still placed where that chapter would be. An image placed after a room that is not in the report goes after the last room pages. A project can hold up to 30 report images. View-only / embed can see the image list but cannot add, change, or remove images. Older projects without report images produce the same report as before.
 
+## 文件測量格柵 / Measuring grid in documentation
+
+在 **Documentation** 模式左側 **Documentation & export / 文件與匯出**，勾選 **Measuring grid on Lighting Plan / 燈光平面圖測量格柵**（在報告圖片按鈕之下；預設不勾選）。勾選後會出現 **Grid spacing / 格柵間距**，可選 500、1000、2000 或 5000 mm（預設 1000 mm）。
+
+勾選後，完整 PDF 每個樓層的 **Lighting Plan／燈光平面圖** 會加上測量格柵，方便在現場定位。格柵線依專案座標（與燈具座標附錄相同的 X／Y），下方標示每條垂直線的 X 座標（米），左方標示每條水平線的 Y 座標（米），因此可由專案原點（X = 0、Y = 0）量度位置。每第 5 條線較粗。格柵畫在房間填色之上、燈具符號及名稱之下。此設定會隨專案儲存。不勾選時，燈光平面圖與先前相同。唯讀／嵌入可看到設定，但不能更改。格柵只加在完整 PDF 的燈光平面圖，不會改變計算，也不會加在編輯器視圖或其他頁面。
+
+In **Documentation** mode, in the left **Documentation & export** panel, tick **Measuring grid on Lighting Plan** (below the Report images button; off by default). When it is ticked, **Grid spacing** appears, with 500, 1000, 2000, or 5000 mm (default 1000 mm).
+
+When ticked, the **Lighting Plan** of each storey in the Full PDF gets a measuring grid to help locate positions on site. Grid lines follow the project coordinates (the same X / Y as the luminaire schedule appendix); the X coordinate of each vertical line is printed below the plan and the Y coordinate of each horizontal line is printed to its left, in metres, so positions can be measured from the project origin (X = 0, Y = 0). Every 5th line is stronger. The grid is drawn over the room fills and under the fixture symbols and names. The setting is saved with the project. When unticked, the Lighting Plan is the same as before. View-only / embed can see the setting but cannot change it. The grid is added only to the Lighting Plan of the Full PDF; it does not change the calculation and is not added to the editor views or other pages.
+
 ## 門 / Doors
 
 ![在牆上加門 / Add a door on a wall](/docs/guide/add-door.svg)

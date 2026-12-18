@@ -993,6 +993,10 @@ export interface ProjectSceneV2 {
     showWorkplane?: boolean;
     /** Show lighting fixture symbols on Top, Front, Side, and 3D (default shown). */
     showFixtures?: boolean;
+    /** Full PDF Lighting Plan: draw a labelled measuring grid for on-site locating (default off). */
+    reportMeasuringGrid?: boolean;
+    /** Measuring grid spacing in metres: 0.5, 1, 2, or 5 (default 1). */
+    reportMeasuringGridSpacingM?: number;
     /** Show furniture / objects on Top, Front, Side, and 3D (default shown). Display only. */
     showFurniture?: boolean;
     /** Show windows, doors, and skylights on Top, Front, Side, and 3D (default shown). Display only. */

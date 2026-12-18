@@ -163,6 +163,9 @@ import {
   officialDeleteReportImage,
   officialMoveReportImage,
   officialReportImagesOf,
+  officialMeasuringGridEnabled,
+  officialMeasuringGridSpacingM,
+  OFFICIAL_MEASURING_GRID_SPACINGS_M,
   PLACE_DISPLAY_MODEL_HINT_STATUS,
   OFFICIAL_FURNITURE_KIND_DEFAULTS,
   OFFICIAL_FURNITURE_KINDS,
@@ -9296,6 +9299,52 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               {tx("Report images / 報告圖片")}
               {officialReportImagesOf(scene).length ? ` (${officialReportImagesOf(scene).length})` : ""}
             </button>
+            <div className="space-y-1" data-report-measuring-grid="">
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={officialMeasuringGridEnabled(scene)}
+                  disabled={readOnly}
+                  onChange={(e) => {
+                    if (readOnly) return;
+                    const on = e.target.checked;
+                    endCoalesce();
+                    patchScene((s) => ({ ...s, ui: { ...s.ui, reportMeasuringGrid: on } }));
+                  }}
+                />
+                {tx("Measuring grid on Lighting Plan / 燈光平面圖測量格柵")}
+              </label>
+              {officialMeasuringGridEnabled(scene) && (
+                <div className="pl-5 space-y-1">
+                  <label className="label" htmlFor="reportMeasuringGridSpacing">
+                    {tx("Grid spacing / 格柵間距")}
+                  </label>
+                  <select
+                    id="reportMeasuringGridSpacing"
+                    className="input"
+                    disabled={readOnly}
+                    value={String(officialMeasuringGridSpacingM(scene))}
+                    onChange={(e) => {
+                      if (readOnly) return;
+                      const spacing = Number(e.target.value);
+                      endCoalesce();
+                      patchScene((s) => ({ ...s, ui: { ...s.ui, reportMeasuringGridSpacingM: spacing } }));
+                    }}
+                  >
+                    {OFFICIAL_MEASURING_GRID_SPACINGS_M.map((v) => (
+                      <option key={v} value={String(v)}>
+                        {Math.round(v * 1000)} mm
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-[var(--muted)]">
+                    {tx(
+                      "Draws a grid on the Full PDF Lighting Plan for each storey. Lines follow the project coordinates and are labelled in metres, so positions can be measured on site from the project origin (X = 0, Y = 0). Every 5th line is stronger. / 在完整 PDF 每個樓層的燈光平面圖上畫格柵。格柵線依專案座標，並以米標示，方便在現場由專案原點（X = 0、Y = 0）量度位置。每第 5 條線較粗。"
+                    )}
+                  </p>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               className="btn btn-secondary w-full"
