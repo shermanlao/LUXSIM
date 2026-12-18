@@ -426,6 +426,10 @@ import {
   officialReportCompanyName,
   officialReportLogo,
   OFFICIAL_3D_BACKGROUNDS,
+  normalizeOfficialContextModifierSteps,
+  getAssistTemplate,
+  officialApplyContextModifier,
+  officialShiftIlluminanceBySteps,
   OFFICIAL_3D_BACKGROUND_LABELS,
   official3dBackgroundOf,
   normalizeOfficial3dBackgroundImage,
@@ -1283,6 +1287,7 @@ export function BuildingEditor({
     if (!activeRoom || !activeResults) return null;
     return evaluateEn12464({
       templateId: activeRoom.calc.en12464TemplateId,
+      contextModifierSteps: activeRoom.calc.contextModifierSteps,
       standardId: lightingStandardFromUi(scene.ui),
       maintenanceFactor: activeRoom.calc.maintenanceFactor,
       mfBreakdown: activeRoom.calc.mfBreakdown,
@@ -8143,6 +8148,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
     mobileReview && reviewStripRoom && reviewStripResults
       ? evaluateEn12464({
           templateId: reviewStripRoom.calc.en12464TemplateId,
+          contextModifierSteps: reviewStripRoom.calc.contextModifierSteps,
           standardId: lightingStandardFromUi(scene.ui),
           maintenanceFactor: reviewStripRoom.calc.maintenanceFactor,
           mfBreakdown: reviewStripRoom.calc.mfBreakdown,
@@ -11626,6 +11632,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                         const target = electric
                           ? evaluateEn12464({
                               templateId: sensorRoom.calc.en12464TemplateId,
+                              contextModifierSteps: sensorRoom.calc.contextModifierSteps,
                               standardId: lightingStandardFromUi(scene.ui),
                               maintenanceFactor: sensorRoom.calc.maintenanceFactor,
                               mfBreakdown: sensorRoom.calc.mfBreakdown,
@@ -14328,6 +14335,58 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               <p className="text-[10px] text-[var(--muted)] leading-snug">
                 {tx("Assist only — not certification. / 僅為輔助，不是認證。")}
               </p>
+              {(() => {
+                const baseTemplate = getAssistTemplate(
+                  lightingStandardFromUi(scene.ui),
+                  activeRoom.calc.en12464TemplateId
+                );
+                if (!baseTemplate || !(baseTemplate.em > 0)) return null;
+                const steps = normalizeOfficialContextModifierSteps(activeRoom.calc.contextModifierSteps);
+                const modified = officialShiftIlluminanceBySteps(baseTemplate.em, steps);
+                return (
+                  <div className="space-y-1" data-context-modifier="">
+                    <label className="label" htmlFor="contextModifierSteps">
+                      {tx("Context modifier (design assist) / 情境修正（設計輔助）")}
+                    </label>
+                    <OfficialMaybeSelect
+                      readOnly={readOnly}
+                      id="contextModifierSteps"
+                      className="select"
+                      value={String(steps)}
+                      onChange={(e) => {
+                        if (readOnly) return;
+                        const next = normalizeOfficialContextModifierSteps(Number(e.target.value));
+                        endCoalesce();
+                        patchScene((s) => ({
+                          ...s,
+                          rooms: s.rooms.map((r) => {
+                            if (r.id !== activeRoom.id) return r;
+                            const calc = { ...r.calc };
+                            if (next) calc.contextModifierSteps = next;
+                            else delete calc.contextModifierSteps;
+                            return { ...r, calc };
+                          }),
+                        }));
+                      }}
+                    >
+                      {[-2, -1, 0, 1, 2].map((v) => (
+                        <option key={v} value={String(v)}>
+                          {v === 0
+                            ? tx("0 — template value / 0 — 範本數值")
+                            : tx(
+                                `${v > 0 ? "+" : ""}${v} step${Math.abs(v) > 1 ? "s" : ""} on the illuminance scale / 照度等級${v > 0 ? "提高" : "降低"} ${Math.abs(v)} 級`
+                              )}
+                        </option>
+                      ))}
+                    </OfficialMaybeSelect>
+                    <p className="text-[10px] text-[var(--muted)] leading-snug">
+                      {tx(
+                        `Template Ēm ${baseTemplate.em} lx → modified Ēm ${modified} lx. Moves the target along the illuminance scale (… 200, 300, 500, 750 …). Used by the assist check, automatic placement target, and energy target. Design assist only — not certification. / 範本 Ēm ${baseTemplate.em} lx → 修正後 Ēm ${modified} lx。沿照度等級（… 200、300、500、750 …）調整目標。用於輔助檢查、自動佈燈目標及能源目標。僅為設計輔助，不是認證。`
+                      )}
+                    </p>
+                  </div>
+                );
+              })()}
               {en12464Check && (
                 <div className="text-xs space-y-1 pt-1 border-t border-[var(--line)]">
                   <p className="text-[var(--muted)]">

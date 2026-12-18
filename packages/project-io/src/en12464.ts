@@ -7,6 +7,7 @@ import {
 } from "./maintenance-factor";
 
 import { getAssistTemplate, type LightingAssistTemplate } from "./lighting-standards";
+import { officialApplyContextModifier } from "./official-context-modifier";
 
 export {
   EN12464_TEMPLATES,
@@ -52,10 +53,15 @@ export type En12464EvaluateInput = {
   /** Optional second grid (not computed by v2 editor today) */
   surroundingResults?: CalcResults | null;
   backgroundResults?: CalcResults | null;
+  /** Room context-modifier steps on the illuminance scale. Omitted or 0 = template value. */
+  contextModifierSteps?: number | null;
 };
 
 export function evaluateEn12464(input: En12464EvaluateInput): En12464Check | null {
-  const template = getAssistTemplate(input.standardId, input.templateId);
+  const template = officialApplyContextModifier(
+    getAssistTemplate(input.standardId, input.templateId),
+    input.contextModifierSteps
+  );
   if (!template) return null;
 
   const { mf, breakdown } = resolveMaintenanceFactor({
@@ -181,6 +187,8 @@ export type PlaneAssistEvaluateInput = {
   maintenanceFactor?: number | null;
   mfBreakdown?: Partial<MfBreakdown> | null;
   summary: { eave: number; emin: number; uo: number };
+  /** Room context-modifier steps on the illuminance scale. Omitted or 0 = template value. */
+  contextModifierSteps?: number | null;
 };
 
 /**
@@ -189,7 +197,10 @@ export type PlaneAssistEvaluateInput = {
  * the room has no template (same as evaluateEn12464).
  */
 export function evaluatePlaneAssist(input: PlaneAssistEvaluateInput): PlaneAssistCheck | null {
-  const template = getAssistTemplate(input.standardId, input.templateId);
+  const template = officialApplyContextModifier(
+    getAssistTemplate(input.standardId, input.templateId),
+    input.contextModifierSteps
+  );
   if (!template) return null;
 
   const { mf } = resolveMaintenanceFactor({

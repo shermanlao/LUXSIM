@@ -599,6 +599,8 @@ export interface RoomV2 {
     maintenanceFactor?: number;
     /** Assist template id for the project's lighting standard; see lighting-standards.ts */
     en12464TemplateId?: string;
+    /** EN 12464-1 context-modifier assist: steps on the illuminance scale (-2..2). Omitted or 0 = none. */
+    contextModifierSteps?: number;
     /** CIE 97-style MF components (product overrides overall MF when set) */
     mfBreakdown?: Partial<MfBreakdown>;
     /**

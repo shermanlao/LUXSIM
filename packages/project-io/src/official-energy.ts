@@ -16,6 +16,7 @@ import {
   getAssistTemplate,
   lightingStandardFromUi,
 } from "./lighting-standards";
+import { officialApplyContextModifier } from "./official-context-modifier";
 import { resolveMaintenanceFactor } from "./maintenance-factor";
 import { roomAreaM2 } from "./geometry";
 import type {
@@ -2851,7 +2852,10 @@ export function officialMaintainedTargetLuxForRoom(
   const standard = lightingStandardFromUi({
     lightingStandard: lightingStandardId ?? undefined,
   });
-  const template = getAssistTemplate(standard, room.calc.en12464TemplateId);
+  const template = officialApplyContextModifier(
+    getAssistTemplate(standard, room.calc.en12464TemplateId),
+    room.calc.contextModifierSteps
+  );
   if (template && typeof template.em === "number" && Number.isFinite(template.em) && template.em > 0) {
     return template.em;
   }

@@ -73,6 +73,7 @@ export function calcSurfaceResultFromCalc(
   };
   const assistCheck = evaluatePlaneAssist({
     templateId: room.calc.en12464TemplateId,
+    contextModifierSteps: room.calc.contextModifierSteps,
     standardId,
     maintenanceFactor: room.calc.maintenanceFactor,
     mfBreakdown: room.calc.mfBreakdown,

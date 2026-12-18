@@ -1,4 +1,4 @@
-import { getAssistTemplate, pointInPolygon, roomAreaM2, type RoomV2, type Vec2 } from "@luxsim/project-io";
+import { officialApplyContextModifier, getAssistTemplate, pointInPolygon, roomAreaM2, type RoomV2, type Vec2 } from "@luxsim/project-io";
 import {
   pointOnClosedPolygonOutline,
   type ArrayParams,
@@ -139,7 +139,10 @@ export function automaticPlacementDefaultsFromRoom(
   room: RoomV2,
   standardId?: string | null
 ): AutomaticPlacementDefaults {
-  const template = getAssistTemplate(standardId, room.calc.en12464TemplateId);
+  const template = officialApplyContextModifier(
+    getAssistTemplate(standardId, room.calc.en12464TemplateId),
+    room.calc.contextModifierSteps
+  );
   if (template && template.em > 0) {
     return {
       targetEmMaintainedLx: template.em,

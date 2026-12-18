@@ -2285,6 +2285,7 @@ class ReportPdfBuilder {
       const target = electric
         ? evaluateEn12464({
             templateId: room.calc.en12464TemplateId,
+            contextModifierSteps: room.calc.contextModifierSteps,
             standardId: lightingStandardFromUi(scene.ui),
             maintenanceFactor: room.calc.maintenanceFactor,
             mfBreakdown: room.calc.mfBreakdown,

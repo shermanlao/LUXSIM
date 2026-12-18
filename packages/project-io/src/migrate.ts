@@ -19,6 +19,7 @@ import { officialNormalizeSkylights } from "./official-skylights";
 import { officialNormalizeFurniture } from "./official-furniture";
 import { officialNormalizeDisplayModels } from "./official-display-models";
 import { officialNormalizeReportImages } from "./official-report-images";
+import { normalizeOfficialContextModifierSteps } from "./official-context-modifier";
 import {
   normalizeOfficial3dBackground,
   normalizeOfficial3dBackgroundImage,
@@ -275,6 +276,9 @@ function normalizeRoomCalc(calc: RoomV2["calc"] | undefined): RoomV2["calc"] {
     computeUgr: calc?.computeUgr ?? true,
     maintenanceFactor: calc?.maintenanceFactor ?? defaultMaintenanceFactor(),
     en12464TemplateId: calc?.en12464TemplateId ?? "",
+    ...(normalizeOfficialContextModifierSteps(calc?.contextModifierSteps) !== 0
+      ? { contextModifierSteps: normalizeOfficialContextModifierSteps(calc?.contextModifierSteps) }
+      : {}),
     mfBreakdown: calc?.mfBreakdown ? normalizeMfBreakdown(calc.mfBreakdown) : undefined,
   };
   if (calc?.ugrViewMode === "heading") {

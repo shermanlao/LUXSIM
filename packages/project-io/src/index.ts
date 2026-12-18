@@ -1960,3 +1960,12 @@ export {
   official3dBackgroundOf,
   type Official3dBackground,
 } from "./official-3d-background";
+
+export {
+  OFFICIAL_ILLUMINANCE_SCALE,
+  OFFICIAL_CONTEXT_MODIFIER_MIN_STEPS,
+  OFFICIAL_CONTEXT_MODIFIER_MAX_STEPS,
+  normalizeOfficialContextModifierSteps,
+  officialShiftIlluminanceBySteps,
+  officialApplyContextModifier,
+} from "./official-context-modifier";
