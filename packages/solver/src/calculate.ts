@@ -1,5 +1,6 @@
 import { estimateFlux, totalDirectIlluminance } from "./direct";
 import { WORKPLANE_CLEARANCE_M, clampGridSpacingM } from "./grid-spacing";
+import { shiftedGridAxis } from "./grid-offset";
 import {
   gatherIndirectAtPoint,
   illuminanceFromApertures,
@@ -21,8 +22,13 @@ export function calculate(options: CalcOptions): CalcResults {
 
   const xs: number[] = [];
   const ys: number[] = [];
-  for (let x = margin; x < room.width - 1e-9; x += spacing) xs.push(x);
-  for (let y = margin; y < room.depth - 1e-9; y += spacing) ys.push(y);
+  if (grid.offsetXM || grid.offsetYM) {
+    xs.push(...shiftedGridAxis(room.width, spacing, grid.offsetXM));
+    ys.push(...shiftedGridAxis(room.depth, spacing, grid.offsetYM));
+  } else {
+    for (let x = margin; x < room.width - 1e-9; x += spacing) xs.push(x);
+    for (let y = margin; y < room.depth - 1e-9; y += spacing) ys.push(y);
+  }
   if (xs.length === 0) xs.push(room.width / 2);
   if (ys.length === 0) ys.push(room.depth / 2);
 

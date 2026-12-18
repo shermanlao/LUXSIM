@@ -588,6 +588,10 @@ export interface RoomV2 {
   reflectance: { floor: number; ceiling: number; walls: number };
   calc: {
     gridSpacing: number;
+    /** Shift of the room workplane grid along project X, metres. Omitted or 0 = default grid. */
+    gridOffsetXM?: number;
+    /** Shift of the room workplane grid along project Y, metres. Omitted or 0 = default grid. */
+    gridOffsetYM?: number;
     interreflection: boolean;
     bounces: number;
     computeUgr: boolean;

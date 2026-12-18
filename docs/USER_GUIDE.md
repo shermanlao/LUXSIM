@@ -408,6 +408,16 @@ In **Documentation** mode, in the left **Documentation & export** panel, tick **
 
 When ticked, the **Lighting Plan** of each storey in the Full PDF gets a measuring grid to help locate positions on site. Grid lines follow the project coordinates (the same X / Y as the luminaire schedule appendix); the X coordinate of each vertical line is printed below the plan and the Y coordinate of each horizontal line is printed to its left, in metres, so positions can be measured from the project origin (X = 0, Y = 0). Every 5th line is stronger. The grid is drawn over the room fills and under the fixture symbols and names. The setting is saved with the project. When unticked, the Lighting Plan is the same as before. View-only / embed can see the setting but cannot change it. The grid is added only to the Lighting Plan of the Full PDF; it does not change the calculation and is not added to the editor views or other pages.
 
+## 手動移動工作面網格 / Move the workplane grid
+
+在 **Calculation** 分頁選取房間，右側計算屬性的網格間距下方有 **Move workplane grid (mm) / 移動工作面網格（毫米）**，內有 **Shift X / X 方向** 及 **Shift Y / Y 方向** 兩個欄位（毫米；預設 0）。輸入後按 Enter 或離開欄位即生效。正數 X 向專案 +X 移動，正數 Y 向專案 +Y 移動；負數則向相反方向。
+
+預設網格的第一條線在房間外框最小值內側半個網格間距。移動後，該房間工作面的所有網格點會一齊沿 X／Y 平移，方便令網格點對齊現場量度點。移動一個完整網格間距會得到相同的網格（例如間距 500 mm 時移動 600 mm 等於移動 100 mm）。網格線仍保持在房間外框範圍內。日光網格使用同一移動量，因此組合結果仍在相同的點上。**Reset grid position / 重設網格位置** 會把兩個值回復 0（有移動時才顯示）。更改移動量會立即清除此房間的已計算結果，需重新計算。作業區、計算面、室外區域、道路、防恐慌區域及運動場區仍使用各自的網格，不受影響。設定會隨專案儲存；舊專案沒有移動量時，網格與先前相同。唯讀／嵌入不能更改。
+
+On the **Calculation** tab, select a room. In the right calculation properties, below the grid spacing, **Move workplane grid (mm)** has **Shift X** and **Shift Y** fields (millimetres; default 0). The value applies when you press Enter or leave the field. A positive X moves towards project +X and a positive Y towards project +Y; negative values move the other way.
+
+By default the first grid line is half a grid spacing inside the minimum of the room’s bounding box. After a shift, all workplane grid points of that room move together along X / Y, so grid points can line up with on-site measurement points. A shift of one full grid spacing gives the same grid (for example, with 500 mm spacing, a shift of 600 mm is the same as 100 mm). Grid lines stay inside the room’s bounding box. The daylight grid uses the same shift, so combined results stay on the same points. **Reset grid position** sets both values back to 0 (shown only when a shift is set). Changing the shift clears that room’s calculated results straight away, and the room must be calculated again. Task areas, calculation surfaces, outdoor areas, roads, anti-panic areas, and sports areas keep their own grids and are not affected. The setting is saved with the project; older projects without a shift keep the same grid as before. View-only / embed cannot change it.
+
 ## 門 / Doors
 
 ![在牆上加門 / Add a door on a wall](/docs/guide/add-door.svg)

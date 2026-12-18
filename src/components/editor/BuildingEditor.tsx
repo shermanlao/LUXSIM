@@ -12137,6 +12137,73 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   if (spacingChanged) clearResultsForRoomSettingChange(activeRoom.id, false);
                 }}
                />
+              <div className="space-y-1" data-workplane-grid-offset="">
+                <label className="label">{tx("Move workplane grid (mm) / 移動工作面網格（毫米）")}</label>
+                <div className="grid grid-cols-2 gap-1">
+                  {(["gridOffsetXM", "gridOffsetYM"] as const).map((key) => (
+                    <div key={key}>
+                      <label className="label" htmlFor={"room-" + key}>
+                        {key === "gridOffsetXM" ? tx("Shift X / X 方向") : tx("Shift Y / Y 方向")}
+                      </label>
+                      <OfficialMaybeInput
+                        readOnly={readOnly}
+                        id={"room-" + key}
+                        className="input"
+                        defaultValue={String(Math.round(mToMm(activeRoom.calc[key] ?? 0)))}
+                        key={`${key}-${activeRoom.id}-${activeRoom.calc[key] ?? 0}`}
+                        onBlur={(e) => {
+                          if (readOnly) return;
+                          const raw = e.currentTarget.value.trim();
+                          const mm = raw === "" ? 0 : Number(raw);
+                          if (!Number.isFinite(mm)) return;
+                          const metres = Math.round(mm) / 1000;
+                          const prev = activeRoom.calc[key] ?? 0;
+                          if (Math.abs(prev - metres) < 1e-9) return;
+                          endCoalesce();
+                          patchScene((s) => ({
+                            ...s,
+                            rooms: s.rooms.map((r) => {
+                              if (r.id !== activeRoom.id) return r;
+                              const calc = { ...r.calc };
+                              if (metres === 0) delete calc[key];
+                              else calc[key] = metres;
+                              return { ...r, calc };
+                            }),
+                          }));
+                          clearResultsForRoomSettingChange(activeRoom.id, false);
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                {((activeRoom.calc.gridOffsetXM ?? 0) !== 0 || (activeRoom.calc.gridOffsetYM ?? 0) !== 0) && !readOnly && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary w-full !text-xs"
+                    onClick={() => {
+                      endCoalesce();
+                      patchScene((s) => ({
+                        ...s,
+                        rooms: s.rooms.map((r) => {
+                          if (r.id !== activeRoom.id) return r;
+                          const calc = { ...r.calc };
+                          delete calc.gridOffsetXM;
+                          delete calc.gridOffsetYM;
+                          return { ...r, calc };
+                        }),
+                      }));
+                      clearResultsForRoomSettingChange(activeRoom.id, false);
+                    }}
+                  >
+                    {tx("Reset grid position / 重設網格位置")}
+                  </button>
+                )}
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx(
+                    "Moves this room's workplane calculation grid along project X and Y so grid points can line up with on-site measurement points. Positive X moves towards project +X, positive Y towards project +Y. A shift of one full grid spacing gives the same grid. 0 / 0 is the default grid. Changing the shift clears this room's calculated results; calculate again. Task areas and calculation surfaces keep their own grids. / 沿專案 X、Y 方向移動此房間的工作面計算網格，使網格點可對齊現場量度點。X 為正數時向專案 +X 移動，Y 為正數時向專案 +Y 移動。移動一個完整網格間距會得到相同的網格。0／0 為預設網格。更改移動量會清除此房間的已計算結果，需重新計算。作業區及計算面仍使用各自的網格。"
+                  )}
+                </p>
+              </div>
                 </div>
               </details>
               <details

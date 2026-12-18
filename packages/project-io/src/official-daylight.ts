@@ -1,3 +1,4 @@
+import { roomWorkplaneGridOffsets } from "./official-grid-offset";
 import {
   calculateDaylight,
   DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
@@ -289,7 +290,10 @@ export function officialRoomDaylightOptions(
     },
     windows: specs,
     skylights: skySpecs,
-    grid: { spacing: room.calc.gridSpacing },
+    grid: {
+      spacing: room.calc.gridSpacing,
+      ...(roomWorkplaneGridOffsets(room) ?? {}),
+    },
     designOutdoorHorizontalLux:
       settings.designOutdoorHorizontalLux ?? DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
     skyType: settings.skyType,
@@ -345,7 +349,10 @@ function fallbackDaylightOptions(room: RoomV2): DaylightCalcOptions {
     },
     windows: [],
     skylights: [],
-    grid: { spacing: room.calc.gridSpacing },
+    grid: {
+      spacing: room.calc.gridSpacing,
+      ...(roomWorkplaneGridOffsets(room) ?? {}),
+    },
     designOutdoorHorizontalLux: DEFAULT_DESIGN_OUTDOOR_HORIZONTAL_LUX,
     bounces: room.calc?.bounces ?? 2,
   };

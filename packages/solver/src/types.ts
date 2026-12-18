@@ -45,6 +45,10 @@ export interface LuminaireInstance {
 
 export interface GridSettings {
   spacing: number; // m
+  /** Optional shift of the grid lines along X, metres (taken modulo spacing). */
+  offsetXM?: number;
+  /** Optional shift of the grid lines along Y, metres (taken modulo spacing). */
+  offsetYM?: number;
 }
 
 export interface CalcOptions {

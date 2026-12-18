@@ -1,3 +1,4 @@
+import { roomWorkplaneGridOffsets } from "./official-grid-offset";
 import type {
   CalcOptions,
   CalcResults,
@@ -109,7 +110,10 @@ export function roomToCalcOptions(
   return {
     room: roomSpecFromV2(room),
     luminaires,
-    grid: { spacing: room.calc.gridSpacing },
+    grid: {
+      spacing: room.calc.gridSpacing,
+      ...(roomWorkplaneGridOffsets(room) ?? {}),
+    },
     interreflection: room.calc.interreflection,
     bounces: room.calc.bounces,
     polygon: localPolygon,

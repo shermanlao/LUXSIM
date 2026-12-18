@@ -256,6 +256,12 @@ function normalizeCamera3d(
 function normalizeRoomCalc(calc: RoomV2["calc"] | undefined): RoomV2["calc"] {
   const next: RoomV2["calc"] = {
     gridSpacing: calc?.gridSpacing ?? 0.5,
+    ...(typeof calc?.gridOffsetXM === "number" && Number.isFinite(calc.gridOffsetXM) && calc.gridOffsetXM !== 0
+      ? { gridOffsetXM: calc.gridOffsetXM }
+      : {}),
+    ...(typeof calc?.gridOffsetYM === "number" && Number.isFinite(calc.gridOffsetYM) && calc.gridOffsetYM !== 0
+      ? { gridOffsetYM: calc.gridOffsetYM }
+      : {}),
     interreflection: calc?.interreflection ?? true,
     bounces: calc?.bounces ?? 2,
     computeUgr: calc?.computeUgr ?? true,
