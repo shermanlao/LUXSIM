@@ -158,6 +158,11 @@ import {
   officialUpdateDisplayModel,
   officialDeleteDisplayModel,
   DISPLAY_MODEL_ONLY_NOTE,
+  officialAddReportImage,
+  officialUpdateReportImage,
+  officialDeleteReportImage,
+  officialMoveReportImage,
+  officialReportImagesOf,
   PLACE_DISPLAY_MODEL_HINT_STATUS,
   OFFICIAL_FURNITURE_KIND_DEFAULTS,
   OFFICIAL_FURNITURE_KINDS,
@@ -724,6 +729,7 @@ import { OFFICIAL_WAIT_COPY, officialWaitAfterPaint, officialWaitBeforeWork, off
 import { officialPickSaveDestination, officialSaveBlob, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
 import { runOfficialFullPdfExport } from "@/lib/official-full-pdf-export";
 import { OfficialFullPdfExportDialog } from "@/components/editor/OfficialFullPdfExportDialog";
+import { OfficialReportImagesDialog } from "@/components/editor/OfficialReportImagesDialog";
 import type { OfficialFullPdfSelection } from "@luxsim/project-io";
 import { officialFormatPlanUploadAt } from "@/lib/official-plan-upload-label";
 import { officialPlanAssetFileUrl } from "@/lib/official-content-disposition";
@@ -944,6 +950,7 @@ export function BuildingEditor({
   const [status, setStatus] = useState<string | null>(null);
   const officialWait = useOfficialWaitDialog();
   const [fullPdfPickerOpen, setFullPdfPickerOpen] = useState(false);
+  const [reportImagesOpen, setReportImagesOpen] = useState(false);
   const [calculating, setCalculating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingDiscard, setPendingDiscard] = useState<PendingDiscard | null>(null);
@@ -8969,6 +8976,48 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   return (
     <div className={`cad-editor${readOnly ? " cad-editor--view-only" : ""}${embed ? " cad-editor--embed" : ""}${mobileReview ? " cad-editor--review" : ""}`}>
       {officialWait.dialog}
+      <OfficialReportImagesDialog
+        open={reportImagesOpen}
+        scene={scene}
+        readOnly={readOnly}
+        onClose={() => setReportImagesOpen(false)}
+        onAdd={(image) => {
+          if (readOnly) return;
+          endCoalesce();
+          const id = nid("reportimg");
+          patchScene((s) => {
+            const result = officialAddReportImage(s, {
+              id,
+              name: image.name || "Image",
+              caption: "",
+              dataUrl: image.dataUrl,
+              widthPx: image.widthPx,
+              heightPx: image.heightPx,
+              anchor: "cover",
+              side: "after",
+              roomId: null,
+            });
+            setStatus(result.status);
+            return result.ok ? result.scene : s;
+          });
+        }}
+        onUpdate={(id, patch) => {
+          if (readOnly) return;
+          endCoalesce();
+          patchScene((s) => officialUpdateReportImage(s, id, patch));
+        }}
+        onDelete={(id) => {
+          if (readOnly) return;
+          endCoalesce();
+          patchScene((s) => officialDeleteReportImage(s, id));
+          setStatus("Report image removed. / 已移除報告圖片。");
+        }}
+        onMove={(id, dir) => {
+          if (readOnly) return;
+          endCoalesce();
+          patchScene((s) => officialMoveReportImage(s, id, dir));
+        }}
+      />
       <OfficialFullPdfExportDialog
         open={fullPdfPickerOpen}
         scene={scene}
@@ -9237,6 +9286,15 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               onClick={() => void exportFullPdf()}
             >
               {tx("Full PDF report / 完整 PDF 報告")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              data-report-images-open=""
+              onClick={() => setReportImagesOpen(true)}
+            >
+              {tx("Report images / 報告圖片")}
+              {officialReportImagesOf(scene).length ? ` (${officialReportImagesOf(scene).length})` : ""}
             </button>
             <button
               type="button"

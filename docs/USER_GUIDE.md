@@ -384,6 +384,20 @@ Imported 3D models are **display only**: they are drawn in Top (plan outline and
 
 Click a model on Top and drag to move it (its centre must stay inside a room; dragging it into another room moves it to that room). In the **Construction** right Properties you can change the name, centre X / Y, base height above the floor (mm), rotation (°), scale factor, file unit (millimetres / centimetres / metres), and the file up axis (Y up or Z up). The file unit is guessed from the model size and can be corrected if the size is wrong. Delete / Backspace removes the selected model, as does **Delete 3D model** in Properties. Models are shown or hidden together with the furniture category in Show / hide objects. Each model may have up to 30,000 triangles. View-only / embed shows the models but cannot import or edit them. Older projects without imported models load unchanged. Imported models are not included in cross-project copy, IFC, CAD export, or the Full PDF.
 
+## 報告圖片 / Report images
+
+在 **Documentation** 模式左側 **Documentation & export / 文件與匯出**，按 **Report images / 報告圖片**（在完整 PDF 報告按鈕之下；按鈕會顯示已加入的圖片數目）。在對話框按 **Add images… / 加入圖片…** 選擇一張或多張 PNG 或 JPEG 圖片。較大的圖片會先縮小（長邊最多 1600 像素）再存入專案。
+
+每張圖片可改名稱及說明文字，並選擇位置：**Before / 之前** 或 **After / 之後**，以及章節（封面、目錄、專案摘要、燈具列表、房間列表、計算物件、燈光平面圖、3D 視圖、3D 等照度線、房間頁、產品資料頁、燈具座標附錄）。選「房間頁」及「之後」時，還可選在某個房間的頁面之後，或所有房間頁之後。每張圖片在完整 PDF 中獨立成一頁（直向），圖片按比例放入頁面，說明文字印在圖片下方。**Move up / 上移**、**Move down / 下移** 可調整同一位置多張圖片的次序；**Remove / 移除** 刪除圖片。圖片會隨專案儲存，包括 Save .lxm／Open .lxm、版本歷史及共同編輯同步。
+
+如果匯出時沒有包含所選章節，圖片仍會放在該章節原本的位置。如果圖片放在報告中沒有的房間之後，會放在最後的房間頁之後。每個專案最多 30 張報告圖片。唯讀／嵌入可查看圖片列表，但不能加入、修改或移除。舊專案沒有報告圖片時，報告與先前相同。
+
+In **Documentation** mode, in the left **Documentation & export** panel, click **Report images** (below the Full PDF report button; the button shows how many images are added). In the dialog, click **Add images…** and choose one or more PNG or JPEG images. Large images are scaled down first (longest side at most 1600 pixels) before they are stored in the project.
+
+For each image you can change the name and caption, and choose its position: **Before** or **After**, and the chapter (Cover, Contents, Project summary, Luminaire list, Room list, Calculation objects, Lighting plan, 3D views, 3D isolines, Room pages, Product data sheets, Luminaire schedule). With “Room pages” and “After”, you can also choose after a particular room’s pages or after all room pages. Each image gets its own portrait page in the Full PDF, fitted to the page with its aspect ratio kept, with the caption printed below it. **Move up** and **Move down** change the order of several images at the same position; **Remove** deletes an image. Images are saved with the project, including Save .lxm / Open .lxm, version history, and co-editing sync.
+
+If the chosen chapter is left out of the export, the image is still placed where that chapter would be. An image placed after a room that is not in the report goes after the last room pages. A project can hold up to 30 report images. View-only / embed can see the image list but cannot add, change, or remove images. Older projects without report images produce the same report as before.
+
 ## 門 / Doors
 
 ![在牆上加門 / Add a door on a wall](/docs/guide/add-door.svg)

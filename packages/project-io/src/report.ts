@@ -157,6 +157,12 @@ import { evaluateEn12464 } from "./en12464";
 import { lightingStandardFromUi } from "./lighting-standards";
 import { officialDaylightSensorControlAssist } from "./official-lighting-sensors";
 import { officialFurnitureOf } from "./official-furniture";
+import {
+  officialReportImagesOf,
+  type OfficialReportImage,
+  type OfficialReportImageAnchor,
+  type OfficialReportImageSide,
+} from "./official-report-images";
 import { officialFixtureAimTiltDeg } from "./official-aim-tilt";
 import { officialFixtureEmergencyMode, officialFixtureEmergencyFluxFactor } from "./emergency-fixtures";
 import {
@@ -798,6 +804,48 @@ class ReportPdfBuilder {
     }
   }
 
+  private reportImagesInserted = new Set<string>();
+
+  private reportImageTitle(): string {
+    return this.reportLang() === "zh" ? "圖片" : "Image";
+  }
+
+  /** User images placed directly before / after a report chapter, each on its own page. */
+  private insertReportImages(anchor: OfficialReportImageAnchor, side: OfficialReportImageSide) {
+    const images = officialReportImagesOf(this.input.scene).filter(
+      (img) => img.anchor === anchor && img.side === side && !(anchor === "perRoomSummary" && side === "after" && img.roomId)
+    );
+    for (const img of images) this.drawReportImagePage(img);
+  }
+
+  /** User images placed after one room's pages. Images whose room is not in this report go after all room pages. */
+  private insertReportImagesAfterRoom(roomId: string) {
+    const rooms = new Set(this.input.scene.rooms.map((r) => r.id));
+    const lastRoomId = this.input.scene.rooms[this.input.scene.rooms.length - 1]?.id;
+    const images = officialReportImagesOf(this.input.scene).filter((img) => {
+      if (img.anchor !== "perRoomSummary" || img.side !== "after" || !img.roomId) return false;
+      if (img.roomId === roomId) return true;
+      return !rooms.has(img.roomId) && roomId === lastRoomId;
+    });
+    for (const img of images) this.drawReportImagePage(img);
+  }
+
+  private drawReportImagePage(img: OfficialReportImage) {
+    if (this.reportImagesInserted.has(img.id)) return;
+    this.reportImagesInserted.add(img.id);
+    this.beginSectionPage("portrait");
+    const title = img.name?.trim() || this.reportImageTitle();
+    let y = this.pageHeader(this.reportImageTitle());
+    const maxH = this.footerY() - 14 - y - (img.caption?.trim() ? 12 : 0);
+    y = this.drawFittedImage(img.dataUrl, MARGIN, y, this.contentWidth(), Math.max(20, maxH));
+    if (img.caption?.trim()) {
+      this.font("normal", TYPE.caption);
+      this.doc.text(img.caption.trim(), MARGIN, y + 6, { maxWidth: this.contentWidth() });
+    }
+    this.finishPage(title);
+    this.font("normal", TYPE.body);
+  }
+
   build(): jsPDF {
     return this.buildSync();
   }
@@ -813,49 +861,68 @@ class ReportPdfBuilder {
     await stage("Preparing fonts…", "正在準備字型…");
     this.applyFonts(await loadReportFonts(lang, reportNeedsCjkFont(this.input, lang)));
     await yieldTo();
+    this.insertReportImages("cover", "before");
     if (this.includes("cover")) {
       await stage("Writing the cover…", "正在寫入封面…");
       this.cover();
       await yieldTo();
     }
+    this.insertReportImages("cover", "after");
+    this.insertReportImages("contents", "before");
     await stage("Writing the contents…", "正在寫入目錄…");
     this.contents();
     await yieldTo();
+    this.insertReportImages("contents", "after");
+    this.insertReportImages("projectSummary", "before");
     if (this.includes("projectSummary")) {
       await stage("Writing the project summary…", "正在寫入專案摘要…");
       this.projectSummary();
       await yieldTo();
     }
+    this.insertReportImages("projectSummary", "after");
+    this.insertReportImages("luminaireList", "before");
     if (this.includes("luminaireList")) {
       await stage("Writing the luminaire list…", "正在寫入燈具列表…");
       this.luminaireList();
       await yieldTo();
     }
+    this.insertReportImages("luminaireList", "after");
+    this.insertReportImages("roomList", "before");
     if (this.includes("roomList")) {
       await stage("Writing the room list…", "正在寫入房間列表…");
       this.roomList();
       await yieldTo();
     }
+    this.insertReportImages("roomList", "after");
+    this.insertReportImages("calculationObjects", "before");
     if (this.includes("calculationObjects")) {
       await stage("Writing calculation objects…", "正在寫入計算物件…");
       this.calculationObjects();
       await yieldTo();
     }
+    this.insertReportImages("calculationObjects", "after");
+    this.insertReportImages("lightingPlan", "before");
     if (this.includes("lightingPlan")) {
       await stage("Writing the lighting plan…", "正在寫入燈光平面圖…");
       this.lightingPlan();
       await yieldTo();
     }
+    this.insertReportImages("lightingPlan", "after");
+    this.insertReportImages("threeDViews", "before");
     if (this.includes("threeDViews")) {
       await stage("Writing 3D views…", "正在寫入 3D 視圖…");
       this.threeDViews();
       await yieldTo();
     }
+    this.insertReportImages("threeDViews", "after");
+    this.insertReportImages("threeDIsolines", "before");
     if (this.includes("threeDIsolines")) {
       await stage("Writing 3D isolines…", "正在寫入 3D 等照度線…");
       this.threeDIsolines();
       await yieldTo();
     }
+    this.insertReportImages("threeDIsolines", "after");
+    this.insertReportImages("perRoomSummary", "before");
     if (this.includes("perRoomSummary")) {
       for (const room of this.input.scene.rooms) {
         await stage(
@@ -865,14 +932,19 @@ class ReportPdfBuilder {
         this.roomSummaryProperties(room);
         this.roomSummaryResults(room);
         this.roomWorkingPlane(room);
+        this.insertReportImagesAfterRoom(room.id);
         await yieldTo();
       }
     }
+    this.insertReportImages("perRoomSummary", "after");
+    this.insertReportImages("productSheets", "before");
     if (this.includes("productSheets")) {
       await stage("Writing product sheets…", "正在寫入產品頁…");
       this.productSheets();
       await yieldTo();
     }
+    this.insertReportImages("productSheets", "after");
+    this.insertReportImages("luminaireSchedule", "before");
     if (this.includes("luminaireSchedule")) {
       await stage("Writing the luminaire schedule…", "正在寫入燈具明細表…");
       this.scheduleAppendix();
@@ -880,40 +952,69 @@ class ReportPdfBuilder {
     } else if (this.page > 0) {
       this.finishPage();
     }
+    this.insertReportImages("luminaireSchedule", "after");
     this.fillContentsPageNumbers();
     return this.doc;
   }
 
   private buildSync(): jsPDF {
     this.applyFonts(loadReportFontsSync());
+    this.insertReportImages("cover", "before");
     if (this.includes("cover")) this.cover();
+    this.insertReportImages("cover", "after");
+    this.insertReportImages("contents", "before");
     this.contents();
+    this.insertReportImages("contents", "after");
+    this.insertReportImages("projectSummary", "before");
     if (this.includes("projectSummary")) this.projectSummary();
+    this.insertReportImages("projectSummary", "after");
+    this.insertReportImages("luminaireList", "before");
     if (this.includes("luminaireList")) this.luminaireList();
+    this.insertReportImages("luminaireList", "after");
+    this.insertReportImages("roomList", "before");
     if (this.includes("roomList")) this.roomList();
+    this.insertReportImages("roomList", "after");
+    this.insertReportImages("calculationObjects", "before");
     if (this.includes("calculationObjects")) this.calculationObjects();
+    this.insertReportImages("calculationObjects", "after");
+    this.insertReportImages("lightingPlan", "before");
     if (this.includes("lightingPlan")) this.lightingPlan();
+    this.insertReportImages("lightingPlan", "after");
+    this.insertReportImages("threeDViews", "before");
     if (this.includes("threeDViews")) this.threeDViews();
+    this.insertReportImages("threeDViews", "after");
+    this.insertReportImages("threeDIsolines", "before");
     if (this.includes("threeDIsolines")) this.threeDIsolines();
+    this.insertReportImages("threeDIsolines", "after");
+    this.insertReportImages("perRoomSummary", "before");
     if (this.includes("perRoomSummary")) {
       for (const room of this.input.scene.rooms) {
         this.roomSummaryProperties(room);
         this.roomSummaryResults(room);
         this.roomWorkingPlane(room);
+        this.insertReportImagesAfterRoom(room.id);
       }
     }
+    this.insertReportImages("perRoomSummary", "after");
+    this.insertReportImages("productSheets", "before");
     if (this.includes("productSheets")) this.productSheets();
+    this.insertReportImages("productSheets", "after");
+    this.insertReportImages("luminaireSchedule", "before");
     if (this.includes("luminaireSchedule")) {
       this.scheduleAppendix();
       this.finishPage(this.chrome("luminaireSchedule"));
     } else if (this.page > 0) {
       this.finishPage();
     }
+    this.insertReportImages("luminaireSchedule", "after");
     this.fillContentsPageNumbers();
     return this.doc;
   }
 
   private cover() {
+    // User images placed before the cover already use the initial page.
+    if (this.page > 0) this.addReportPage("portrait");
+    const coverPage = this.page + 1;
     const { doc, input } = this;
     const date = reportDate(this.reportLang());
     const pageW = this.pageWidth();
@@ -970,7 +1071,7 @@ class ReportPdfBuilder {
     doc.text(reportDesignAssistDisclaimer(this.reportLang()), MARGIN, Math.max(y + 10, 200), { maxWidth: CONTENT_W });
     setReportRgb(doc, "text", INK);
     this.font("normal", TYPE.body);
-    this.page = 1;
+    this.page = coverPage;
     this.markSectionStart("cover");
     this.finishPage(this.chrome("cover"));
   }

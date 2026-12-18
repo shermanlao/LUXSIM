@@ -10,6 +10,7 @@ import type {
 export type { CalcResults, CombinedIlluminanceResults, CombinedIlluminanceSource, DaylightResults, OfficialSkyType };
 import type { EditorWorkflowMode } from "./editor-workflow";
 import type { OfficialDisplayModel } from "./official-display-models";
+import type { OfficialReportImage } from "./official-report-images";
 import type { MfBreakdown } from "./maintenance-factor";
 
 /** @deprecated v1 — use ProjectSceneV2 */
@@ -921,6 +922,11 @@ export interface ProjectSceneV2 {
    * in the first slice — not used by the lighting solver.
    */
   furniture?: OfficialFurniture[];
+  /**
+   * User images inserted into the Full PDF at a chosen position.
+   * Omitted on older projects (treated as none).
+   */
+  reportImages?: OfficialReportImage[];
   /**
    * Display-only imported 3D models (OBJ) placed in rooms.
    * Omitted on older projects (treated as none). Shown in Top, 3D, Front, and

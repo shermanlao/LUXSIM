@@ -18,6 +18,7 @@ import { officialNormalizeDoors } from "./official-doors";
 import { officialNormalizeSkylights } from "./official-skylights";
 import { officialNormalizeFurniture } from "./official-furniture";
 import { officialNormalizeDisplayModels } from "./official-display-models";
+import { officialNormalizeReportImages } from "./official-report-images";
 import { officialNormalizeTaskAreas } from "./official-task-areas";
 import { officialNormalizeOutdoorAreas } from "./official-outdoor-areas";
 import { officialNormalizeRoads } from "./official-roads";
@@ -353,6 +354,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     next.skylights = officialNormalizeSkylights(scene.skylights, next);
     next.furniture = officialNormalizeFurniture(scene.furniture, next);
     next.displayModels = officialNormalizeDisplayModels(scene.displayModels, next);
+    next.reportImages = officialNormalizeReportImages(scene.reportImages);
     next.taskAreas = officialNormalizeTaskAreas(scene.taskAreas, next);
     next.outdoorAreas = officialNormalizeOutdoorAreas(scene.outdoorAreas, next);
     next.roads = officialNormalizeRoads(scene.roads, next);

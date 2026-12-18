@@ -1910,3 +1910,23 @@ export type {
   OfficialDisplayModelResult,
   OfficialObjParseResult,
 } from "./official-display-models";
+
+export {
+  officialReportImagesOf,
+  officialReportImageAnchorOf,
+  officialReportImageSideOf,
+  officialNormalizeReportImages,
+  officialAddReportImage,
+  officialUpdateReportImage,
+  officialDeleteReportImage,
+  officialMoveReportImage,
+  officialReportImagePositionLabel,
+  OFFICIAL_REPORT_IMAGE_ANCHORS,
+  OFFICIAL_REPORT_IMAGE_MAX_COUNT,
+  REPORT_IMAGE_ANCHOR_LABELS,
+} from "./official-report-images";
+export type {
+  OfficialReportImage,
+  OfficialReportImageAnchor,
+  OfficialReportImageSide,
+} from "./official-report-images";
