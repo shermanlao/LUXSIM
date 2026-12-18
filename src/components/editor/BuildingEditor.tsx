@@ -1707,6 +1707,10 @@ export function BuildingEditor({
         partsEn.push(`${exported.escapeCount} escape`);
         partsZh.push(`${exported.escapeCount} 逃生`);
       }
+      if (exported.displayModelCount) {
+        partsEn.push(`${exported.displayModelCount} 3D model outlines (display only)`);
+        partsZh.push(`${exported.displayModelCount} 個 3D 模型輪廓（僅供顯示）`);
+      }
       const detailEn = partsEn.length ? partsEn.join(", ") : "empty plan";
       const detailZh = partsZh.length ? partsZh.join("、") : "空白平面";
       setStatus(`Exported CAD DXF (${detailEn}) / 已匯出 CAD DXF（${detailZh}）`);
@@ -1783,6 +1787,7 @@ export function BuildingEditor({
       add(exported.outdoorCount, "outdoor", "室外");
       add(exported.roadCount, "roads", "道路");
       add(exported.escapeCount, "escape", "逃生");
+      add(exported.displayModelCount, "3D model outlines (display only)", "個 3D 模型輪廓（僅供顯示）");
       setStatus(
         "Exported CAD DWG " + sig + " (" + (counts.length ? counts.join(", ") : "empty plan") +
           ") / 已匯出 CAD DWG " + sig + "（" + (countsZh.length ? countsZh.join("、") : "空白平面") + "）"

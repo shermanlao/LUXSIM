@@ -22,6 +22,11 @@ import { officialSportsAreasOf } from "./official-sports-areas";
 import { officialLightingSensorsOf } from "./official-lighting-sensors";
 import { officialObtrusiveObserversOf } from "./official-obtrusive";
 import { officialUgrUserObserversOf } from "./official-ugr-user-observers";
+import {
+  officialDisplayModelsOf,
+  officialDisplayModelWorld,
+  officialPlanConvexHull,
+} from "./official-display-models";
 
 type PushFn = (...parts: (string | number)[]) => void;
 
@@ -189,6 +194,8 @@ export type CadPlanDxfResult = {
   openingCount: number;
   calcObjectCount: number;
   sensorObserverCount: number;
+  /** Display-only imported 3D model outlines. */
+  displayModelCount: number;
 };
 
 /**
@@ -227,6 +234,7 @@ export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
     ["LUXSIM_OPENINGS", 2],
     ["LUXSIM_CALC_OBJECTS", 30],
     ["LUXSIM_SENSORS", 140],
+    ["LUXSIM_3D_MODELS", 9],
   ]);
   push(0, "ENDSEC");
   push(0, "SECTION", 2, "ENTITIES");
@@ -382,8 +390,21 @@ export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
     sensorObserverCount += 1;
   }
 
+  // Display-only imported 3D models: plan outline (convex hull of the plan
+  // projection) with the name and a display-only note.
+  let displayModelCount = 0;
+  for (const model of officialDisplayModelsOf(scene)) {
+    const world = officialDisplayModelWorld(model);
+    const hull = officialPlanConvexHull(world.plan);
+    if (hull.length < 3) continue;
+    polyline(push, "LUXSIM_3D_MODELS", hull, true);
+    textAt(push, "LUXSIM_3D_MODELS", model.center.x, model.center.y, 0.12, `${model.name} (display only)`);
+    displayModelCount += 1;
+  }
+
   push(0, "ENDSEC", 0, "EOF");
   return {
+    displayModelCount,
     text: lines.join("\n"),
     storeyOutlineCount,
     roomCount: rooms.filter((r) => r.polygon.length >= 3).length,
