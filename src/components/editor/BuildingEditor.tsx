@@ -824,7 +824,7 @@ function assetRowWithoutCadSourceEntities(row: AssetRow): AssetRow {
 
 /** Read native pixel size so plan underlays keep the import aspect ratio. */
 function readImagePixelSize(file: File): Promise<{ width: number; height: number } | null> {
-  if (!file.type.startsWith("image/") && !/\.(png|jpe?g|webp)$/i.test(file.name)) {
+  if (!file.type.startsWith("image/") && !/\.(png|jpe?g|webp|bmp|gif|tiff?)$/i.test(file.name)) {
     return Promise.resolve(null);
   }
   const url = URL.createObjectURL(file);
@@ -6296,9 +6296,19 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
       if (!file) return;
       e.preventDefault();
       const ext =
-        file.type === "image/jpeg" ? "jpg" : file.type === "image/webp" ? "webp" : "png";
+        file.type === "image/jpeg"
+          ? "jpg"
+          : file.type === "image/webp"
+            ? "webp"
+            : file.type === "image/bmp" || file.type === "image/x-ms-bmp"
+              ? "bmp"
+              : file.type === "image/gif"
+                ? "gif"
+                : file.type === "image/tiff"
+                  ? "tif"
+                  : "png";
       const named =
-        file.name && /\.(png|jpe?g|webp)$/i.test(file.name)
+        file.name && /\.(png|jpe?g|webp|bmp|gif|tiff?)$/i.test(file.name)
           ? file
           : new File([file], `clipboard-plan.${ext}`, { type: file.type || "image/png" });
       clipboardPlanImportRef.current(named);
@@ -9492,7 +9502,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               ref={planRef}
               className="sr-only"
               type="file"
-              accept=".png,.jpg,.jpeg,.webp,.pdf,.dxf,.dwg,.ifc"
+              accept=".png,.jpg,.jpeg,.webp,.bmp,.gif,.tif,.tiff,.pdf,.dxf,.dwg,.ifc"
               disabled={uploading}
               tabIndex={-1}
               aria-hidden="true"
@@ -9514,7 +9524,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               {planPickName ?? tx("No file chosen / 未選擇檔案")}
             </p>
             <p className="text-[10px] text-[var(--muted)]">
-              {tx("Image / PDF / DXF / DWG / IFC / 影像／PDF／DXF／DWG／IFC")}
+              {tx("Image (PNG / JPG / WebP / BMP / GIF / TIFF) / PDF / DXF / DWG / IFC / 影像（PNG／JPG／WebP／BMP／GIF／TIFF）／PDF／DXF／DWG／IFC")}
             </p>
             {renderCurrentPlanFile()}
             {renderShowPlanToggle()}

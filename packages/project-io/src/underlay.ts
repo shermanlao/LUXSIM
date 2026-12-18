@@ -4,7 +4,7 @@ import type { DxfEntity, OfficialDxfLayer, Underlay } from "./types";
 export const DEFAULT_PLAN_SPAN_M = 12;
 
 export const PROJECT_ASSET_KIND_EXT: Record<string, string[]> = {
-  image: [".png", ".jpg", ".jpeg", ".webp"],
+  image: [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff"],
   pdf: [".pdf"],
   dxf: [".dxf"],
   dwg: [".dwg"],

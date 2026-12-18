@@ -90,6 +90,7 @@ export async function POST(req: Request, { params }: Params) {
       pageIndex: number;
     } | null = null;
     let pdfBuffer: Buffer | null = null;
+    let storedFileName: string | null = null;
     const pageIndexRaw = form.get("pageIndex");
     const initialPdfPage = Number.isFinite(Number(pageIndexRaw))
       ? Math.max(0, Math.floor(Number(pageIndexRaw)))
@@ -136,10 +137,50 @@ export async function POST(req: Request, { params }: Params) {
       meta.textLabels = parseDxfTextLabels(parsed.dxfText);
       meta.conversion = "dxf";
     } else {
-      const buf = Buffer.from(await file.arrayBuffer());
-      fileKey = await saveBinaryFile("assets", file.name, buf);
+      let buf = Buffer.from(await file.arrayBuffer());
+      let storedName = file.name;
+      const isTiff = kind === "image" && /\.tiff?$/i.test(file.name);
+      if (isTiff) {
+        // Browsers and the server canvas cannot display TIFF, so store a PNG
+        // converted from the first page and keep the original file name.
+        try {
+          const sharp = (await import("sharp")).default;
+          const image = sharp(buf, { page: 0 });
+          const info = await image.metadata();
+          buf = await image.png().toBuffer();
+          storedName = file.name.replace(/\.tiff?$/i, "") + ".png";
+          meta.originalFileName = file.name;
+          meta.convertedFrom = "tiff";
+          if ((info.pages ?? 1) > 1) meta.tiffPages = info.pages;
+          warnings = [
+            ...warnings,
+            (info.pages ?? 1) > 1
+              ? `TIFF converted to PNG for display (first of ${info.pages} pages). / TIFF 已轉為 PNG 以供顯示（共 ${info.pages} 頁，使用第 1 頁）。`
+              : "TIFF converted to PNG for display. / TIFF 已轉為 PNG 以供顯示。",
+          ];
+        } catch {
+          return NextResponse.json(
+            {
+              error:
+                "The TIFF image could not be read. / 無法讀取 TIFF 影像。",
+            },
+            { status: 400 }
+          );
+        }
+      }
+      fileKey = await saveBinaryFile("assets", storedName, buf);
+      if (storedName !== file.name) storedFileName = storedName;
       if (kind === "pdf") {
         pdfBuffer = buf;
+      }
+      if (isTiff) {
+        try {
+          const m = await (await import("sharp")).default(buf).metadata();
+          if (m.width) meta.widthPx = m.width;
+          if (m.height) meta.heightPx = m.height;
+        } catch {
+          /* size stays unknown */
+        }
       }
     }
 
@@ -149,7 +190,7 @@ export async function POST(req: Request, { params }: Params) {
         projectId: id,
         kind,
         fileKey,
-        fileName: file.name,
+        fileName: storedFileName ?? file.name,
         metaJson: JSON.stringify(persistableMeta),
       },
     });
