@@ -19,6 +19,10 @@ import { officialNormalizeSkylights } from "./official-skylights";
 import { officialNormalizeFurniture } from "./official-furniture";
 import { officialNormalizeDisplayModels } from "./official-display-models";
 import { officialNormalizeReportImages } from "./official-report-images";
+import {
+  normalizeOfficialReportCompanyName,
+  normalizeOfficialReportLogo,
+} from "./official-report-identity";
 import { normalizeOfficialMeasuringGridSpacingM } from "./official-measuring-grid";
 import { officialNormalizeTaskAreas } from "./official-task-areas";
 import { officialNormalizeOutdoorAreas } from "./official-outdoor-areas";
@@ -339,6 +343,12 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         planValueLabels: normalizePlanValueLabels(scene.ui?.planValueLabels),
         showWorkplane: scene.ui?.showWorkplane,
         showFixtures: scene.ui?.showFixtures,
+        ...(normalizeOfficialReportCompanyName(scene.ui?.reportCompanyName) !== undefined
+          ? { reportCompanyName: normalizeOfficialReportCompanyName(scene.ui?.reportCompanyName) }
+          : {}),
+        ...(normalizeOfficialReportLogo(scene.ui?.reportCompanyLogo) !== undefined
+          ? { reportCompanyLogo: normalizeOfficialReportLogo(scene.ui?.reportCompanyLogo) }
+          : {}),
         ...(scene.ui?.reportMeasuringGrid === true ? { reportMeasuringGrid: true } : {}),
         ...(normalizeOfficialMeasuringGridSpacingM(scene.ui?.reportMeasuringGridSpacingM) !== undefined
           ? { reportMeasuringGridSpacingM: normalizeOfficialMeasuringGridSpacingM(scene.ui?.reportMeasuringGridSpacingM) }

@@ -999,6 +999,10 @@ export interface ProjectSceneV2 {
     showFixtures?: boolean;
     /** Full PDF Lighting Plan: draw a labelled measuring grid for on-site locating (default off). */
     reportMeasuringGrid?: boolean;
+    /** Full PDF company identity: company name on the cover and page footers. */
+    reportCompanyName?: string;
+    /** Full PDF company identity: company logo (PNG/JPEG data URL) on the cover and page footers. */
+    reportCompanyLogo?: string;
     /** Measuring grid spacing in metres: 0.5, 1, 2, or 5 (default 1). */
     reportMeasuringGridSpacingM?: number;
     /** Show furniture / objects on Top, Front, Side, and 3D (default shown). Display only. */

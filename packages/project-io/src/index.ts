@@ -1941,3 +1941,12 @@ export {
   OFFICIAL_MEASURING_GRID_SPACINGS_M,
   OFFICIAL_MEASURING_GRID_DEFAULT_SPACING_M,
 } from "./official-measuring-grid";
+
+export {
+  normalizeOfficialReportCompanyName,
+  normalizeOfficialReportLogo,
+  officialReportCompanyName,
+  officialReportLogo,
+  OFFICIAL_REPORT_COMPANY_NAME_MAX,
+  OFFICIAL_REPORT_LOGO_MAX_CHARS,
+} from "./official-report-identity";

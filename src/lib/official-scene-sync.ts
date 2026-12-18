@@ -102,6 +102,9 @@ export type OfficialSyncUiPersist = {
   activeLightingSceneId?: string | null;
   falseColorScale?: ProjectSceneV2["ui"]["falseColorScale"];
   falseColorScaleTemplateId?: ProjectSceneV2["ui"]["falseColorScaleTemplateId"];
+  /** Full PDF company identity (project setting). */
+  reportCompanyName?: string;
+  reportCompanyLogo?: string;
 };
 
 export type OfficialSyncUnderlay = Omit<Underlay, "dxfEntities">;
@@ -202,6 +205,8 @@ export function officialUiPersistOf(scene: ProjectSceneV2): OfficialSyncUiPersis
   if (scene.activeLightingSceneId !== undefined) {
     persist.activeLightingSceneId = scene.activeLightingSceneId;
   }
+  if (ui.reportCompanyName !== undefined) persist.reportCompanyName = ui.reportCompanyName;
+  if (ui.reportCompanyLogo !== undefined) persist.reportCompanyLogo = ui.reportCompanyLogo;
   return persist;
 }
 

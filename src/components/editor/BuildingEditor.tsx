@@ -423,6 +423,11 @@ import {
   WORKFLOW_MODES,
   getDialuxPackWarnings,
   type EditorWorkflowMode,
+  officialReportCompanyName,
+  officialReportLogo,
+  normalizeOfficialReportLogo,
+  OFFICIAL_REPORT_COMPANY_NAME_MAX,
+  OFFICIAL_REPORT_LOGO_MAX_CHARS,
 } from "@luxsim/project-io";
 import {
   buildLuxsimProject,
@@ -910,6 +915,7 @@ export function BuildingEditor({
   const [selectedFurnitureId, setSelectedFurnitureId] = useState<string | null>(null);
   const [selectedDisplayModelId, setSelectedDisplayModelId] = useState<string | null>(null);
   const displayModelFileRef = useRef<HTMLInputElement | null>(null);
+  const reportLogoFileRef = useRef<HTMLInputElement | null>(null);
   const pendingDisplayModelRef = useRef<{
     fileName: string;
     mesh: OfficialDisplayModelMesh;
@@ -1535,6 +1541,52 @@ export function BuildingEditor({
     });
   }
 
+
+  async function onReportLogoChosen(file: File | null) {
+    if (readOnly || !file) return;
+    if (!/^(image\/png|image\/jpeg)$/i.test(file.type) && !/\.(png|jpe?g)$/i.test(file.name)) {
+      setStatus("Choose a PNG or JPEG logo. / 請選擇 PNG 或 JPEG 標誌。");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("image"));
+        el.src = url;
+      });
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!(w > 0 && h > 0)) throw new Error("size");
+      const scale = Math.min(1, 600 / Math.max(w, h));
+      const ow = Math.max(1, Math.round(w * scale));
+      const oh = Math.max(1, Math.round(h * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = ow;
+      canvas.height = oh;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("canvas");
+      const png = /png$/i.test(file.type) || /\.png$/i.test(file.name);
+      if (!png) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, ow, oh);
+      }
+      ctx.drawImage(img, 0, 0, ow, oh);
+      const dataUrl = png ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.9);
+      if (!normalizeOfficialReportLogo(dataUrl) || dataUrl.length > OFFICIAL_REPORT_LOGO_MAX_CHARS) {
+        setStatus("The logo image is too large to store. Use a smaller image. / 標誌影像太大，無法儲存。請使用較小的影像。");
+        return;
+      }
+      endCoalesce();
+      patchScene((sc) => ({ ...sc, ui: { ...sc.ui, reportCompanyLogo: dataUrl } }));
+      setStatus("Company logo saved for the Full PDF. / 已儲存完整 PDF 用的公司標誌。");
+    } catch {
+      setStatus("The logo image could not be read. / 無法讀取標誌影像。");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
 
   async function exportOfficialCsv(kind: "schedule" | "rooms") {
     const base = name.replace(/[^\w\-]+/g, "_") || "luxsim-project";
@@ -9388,6 +9440,83 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             >
               {tx("Full PDF report / 完整 PDF 報告")}
             </button>
+            <div className="space-y-1" data-report-company-identity="">
+              <label className="label" htmlFor="reportCompanyName">
+                {tx("Company name on Full PDF / 完整 PDF 公司名稱")}
+              </label>
+              <OfficialMaybeInput
+                readOnly={readOnly}
+                id="reportCompanyName"
+                className="input"
+                maxLength={OFFICIAL_REPORT_COMPANY_NAME_MAX}
+                defaultValue={officialReportCompanyName(scene) ?? ""}
+                key={`reportCompanyName-${officialReportCompanyName(scene) ?? ""}`}
+                onBlur={(e) => {
+                  if (readOnly) return;
+                  const next = e.target.value.replace(/\s+/g, " ").trim().slice(0, OFFICIAL_REPORT_COMPANY_NAME_MAX);
+                  if (next === (officialReportCompanyName(scene) ?? "")) return;
+                  endCoalesce();
+                  patchScene((sc) => {
+                    const ui = { ...sc.ui };
+                    if (next) ui.reportCompanyName = next;
+                    else delete ui.reportCompanyName;
+                    return { ...sc, ui };
+                  });
+                }}
+              />
+              <input
+                ref={reportLogoFileRef}
+                type="file"
+                accept="image/png,image/jpeg"
+                className="hidden"
+                data-report-logo-file=""
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  void onReportLogoChosen(file);
+                }}
+              />
+              <div className="flex items-center gap-2">
+                {officialReportLogo(scene) && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={officialReportLogo(scene)}
+                    alt={tx("Company logo / 公司標誌")}
+                    className="h-8 max-w-[80px] object-contain bg-white"
+                    data-report-logo-preview=""
+                  />
+                )}
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary !text-xs"
+                    onClick={() => reportLogoFileRef.current?.click()}
+                  >
+                    {tx(officialReportLogo(scene) ? "Replace company logo… / 更換公司標誌…" : "Choose company logo… / 選擇公司標誌…")}
+                  </button>
+                )}
+                {!readOnly && officialReportLogo(scene) && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary !text-xs"
+                    onClick={() => {
+                      endCoalesce();
+                      patchScene((sc) => {
+                        const ui = { ...sc.ui };
+                        delete ui.reportCompanyLogo;
+                        return { ...sc, ui };
+                      });
+                      setStatus("Company logo removed. / 已移除公司標誌。");
+                    }}
+                  >
+                    {tx("Remove logo / 移除標誌")}
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] text-[var(--muted)]">
+                {tx("Optional company identity for the Full PDF: the company name and PNG / JPEG logo appear on the cover, and both appear centred in the footer of every page. Saved with the project. / 完整 PDF 的可選公司識別：公司名稱及 PNG／JPEG 標誌會顯示在封面，兩者亦會置中顯示在每頁頁尾。隨專案儲存。")}
+              </p>
+            </div>
             <button
               type="button"
               className="btn btn-secondary w-full"

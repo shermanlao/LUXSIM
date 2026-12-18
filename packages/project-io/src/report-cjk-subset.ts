@@ -40,6 +40,7 @@ export function collectReportUserText(input: {
   };
   add(input.projectName);
   add(input.orgName);
+  add((input.scene as { ui?: { reportCompanyName?: unknown } } | undefined)?.ui?.reportCompanyName);
   add(input.website);
   for (const storey of input.scene?.storeys ?? []) add(storey.name);
   for (const room of input.scene?.rooms ?? []) add(room.name);

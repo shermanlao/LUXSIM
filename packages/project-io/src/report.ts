@@ -181,6 +181,7 @@ import {
   officialFullPdfIncludes,
   type OfficialFullPdfSectionId,
 } from "./official-full-pdf-options";
+import { officialReportCompanyName, officialReportLogo } from "./official-report-identity";
 
 export interface ReportInput {
   projectName: string;
@@ -614,8 +615,45 @@ class ReportPdfBuilder {
       // Plain visible text only — no link annotation that could hide the address.
       doc.text(website, pageW / 2, footerY + 8, { align: "center", maxWidth: contentW });
     }
+    this.drawFooterCompanyIdentity(footerY);
     setReportRgb(doc, "text", INK);
     this.font("normal", TYPE.body);
+  }
+
+  /** Company identity (logo and / or name) centred on the footer rule line, when set. */
+  private drawFooterCompanyIdentity(footerY: number) {
+    const { doc } = this;
+    const company = officialReportCompanyName(this.input.scene);
+    const logo = officialReportLogo(this.input.scene);
+    if (!company && !logo) return;
+    const pageW = this.pageWidth();
+    const logoH = 4.2;
+    let logoW = 0;
+    if (logo) {
+      const info = rasterInfo(logo);
+      const iw = info?.width ?? 1;
+      const ih = info?.height ?? 1;
+      logoW = Math.min(18, (logoH * iw) / Math.max(ih, 1));
+    }
+    this.font("normal", TYPE.footer);
+    const nameW = company ? Math.min(doc.getTextWidth(company), 60) : 0;
+    const gap = logo && company ? 1.5 : 0;
+    const total = logoW + gap + nameW;
+    let x = pageW / 2 - total / 2;
+    const midY = footerY - 6;
+    if (logo) {
+      try {
+        const info = rasterInfo(logo);
+        doc.addImage(logo, info?.format ?? "PNG", x, midY - logoH / 2, logoW, logoH);
+      } catch {
+        /* unreadable logo: name only */
+      }
+      x += logoW + gap;
+    }
+    if (company) {
+      setReportRgb(doc, "text", MUTED);
+      doc.text(company, x, midY + 1, { maxWidth: 60 });
+    }
   }
 
   private pageHeader(sectionTitle: string, contextLine?: string) {
@@ -1020,6 +1058,21 @@ class ReportPdfBuilder {
     const pageW = this.pageWidth();
     setReportRgb(doc, "fill", ACCENT);
     doc.rect(0, 0, pageW, 8, "F");
+    const coverLogo = officialReportLogo(input.scene);
+    if (coverLogo) {
+      // Company logo at the top right of the cover, fitted in a 50 x 22 mm box.
+      const info = rasterInfo(coverLogo);
+      const iw = info?.width ?? 1;
+      const ih = info?.height ?? 1;
+      const sc = Math.min(50 / Math.max(iw, 1), 22 / Math.max(ih, 1));
+      const dw = iw * sc;
+      const dh = ih * sc;
+      try {
+        doc.addImage(coverLogo, info?.format ?? "PNG", pageW - MARGIN - dw, 14 + (22 - dh) / 2, dw, dh);
+      } catch {
+        /* unreadable logo: skip */
+      }
+    }
     this.font("bold", TYPE.coverKicker);
     setReportRgb(doc, "text", ACCENT);
     doc.text("LUXSIM", MARGIN, 28);
@@ -1035,7 +1088,14 @@ class ReportPdfBuilder {
     this.font("normal", TYPE.body);
     setReportRgb(doc, "text", INK);
     let y = 86;
-    if (input.orgName?.trim()) {
+    const coverCompany = officialReportCompanyName(input.scene);
+    if (coverCompany) {
+      this.font("bold", TYPE.body);
+      doc.text(coverCompany, MARGIN, y, { maxWidth: CONTENT_W });
+      this.font("normal", TYPE.body);
+      y += 7;
+    }
+    if (input.orgName?.trim() && input.orgName.trim() !== coverCompany) {
       doc.text(`${this.chrome("organization")}  ${input.orgName.trim()}`, MARGIN, y);
       y += 7;
     }
