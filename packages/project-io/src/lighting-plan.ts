@@ -16,6 +16,11 @@ import {
   formatMeasuringGridLabel,
 } from "./official-measuring-grid";
 import { wrapOfficialPdfText } from "./official-table-wrap";
+import {
+  officialDisplayModelsOf,
+  officialDisplayModelWorld,
+  officialPlanConvexHull,
+} from "./official-display-models";
 
 export const STANDARD_PLAN_SCALES = [50, 100, 125, 150, 200, 250, 300, 400, 500, 1000] as const;
 
@@ -624,6 +629,31 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
   for (const room of drawRooms) {
     const pts = room.polygon.map((p) => toPaper(p.x, p.y));
     closePolygon(doc, pts, "FD");
+  }
+
+  // Display-only imported 3D models: dashed plan outline (convex hull) with a
+  // display-only label. Not used by the lighting calculation.
+  const displayModels = officialDisplayModelsOf(scene).filter(
+    (m) => storeyIds.has(m.storeyId) || roomIds.has(m.roomId)
+  );
+  if (displayModels.length) {
+    doc.setLineWidth(0.2);
+    doc.setDrawColor(120, 128, 136);
+    doc.setLineDashPattern([1.2, 0.8], 0);
+    planFont(doc, fontName, "normal");
+    doc.setFontSize(5.5);
+    doc.setTextColor(110, 118, 126);
+    for (const model of displayModels) {
+      const hull = officialPlanConvexHull(officialDisplayModelWorld(model).plan);
+      if (hull.length < 3) continue;
+      closePolygon(doc, hull.map((p) => toPaper(p.x, p.y)), "S");
+      // Label just above the outline so the dashed lines do not cross the text.
+      const topY = Math.max(...hull.map((p) => p.y));
+      const c = toPaper(model.center.x, topY);
+      const note = lang === "zh" ? "僅供顯示" : "display only";
+      doc.text(`${model.name} (${note})`, c.x, c.y - 1.2, { align: "center", maxWidth: 40 });
+    }
+    doc.setLineDashPattern([], 0);
   }
 
   if (officialMeasuringGridEnabled(scene)) {
