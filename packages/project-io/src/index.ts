@@ -1875,3 +1875,38 @@ export {
   officialEmergencyPointsAlongEscapeRoute,
   officialEmergencyGridInAntiPanicArea,
 } from "./official-emergency-placement";
+
+export {
+  parseOfficialObjMesh,
+  guessOfficialDisplayModelUnit,
+  officialDisplayModelsOf,
+  officialDisplayModelsOnStorey,
+  officialNormalizeDisplayModelRotationDeg,
+  officialDisplayModelUnitOf,
+  officialDisplayModelUpAxisOf,
+  officialDisplayModelLocalVertices,
+  officialDisplayModelWorld,
+  officialDisplayModelSizeM,
+  officialMeshEdges,
+  officialPlanConvexHull,
+  officialPlaceDisplayModelAt,
+  officialUpdateDisplayModel,
+  officialDeleteDisplayModel,
+  officialNormalizeDisplayModels,
+  OFFICIAL_DISPLAY_MODEL_MAX_TRIANGLES,
+  OFFICIAL_DISPLAY_MODEL_UNIT_TO_M,
+  DISPLAY_MODEL_ONLY_NOTE,
+  PLACE_DISPLAY_MODEL_HINT_STATUS,
+  DISPLAY_MODEL_PLACED_STATUS,
+  DISPLAY_MODEL_DELETED_STATUS,
+} from "./official-display-models";
+export type {
+  OfficialDisplayModel,
+  OfficialDisplayModelMesh,
+  OfficialDisplayModelUnit,
+  OfficialDisplayModelUpAxis,
+  OfficialDisplayModelPatch,
+  OfficialDisplayModelWorld,
+  OfficialDisplayModelResult,
+  OfficialObjParseResult,
+} from "./official-display-models";

@@ -19,13 +19,14 @@ import type {
   ProjectSceneV2,
   ResultsV2,
 } from "@luxsim/project-io";
-import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf, officialAntiPanicAreasOf, officialOutdoorAreasOf, officialRoadsOf, officialRoadCarriagewayPolygon, officialRoadLaneDividerSegments, officialSportsAreasOf, officialCalcSurfacesOf, officialTaskAreasOf, officialVerticalCalcSurfacesOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
+import { editorRoomCamera, officialDisplayIlluminanceResults, officialFurnitureOnStorey, officialDisplayModelsOnStorey, officialLightingSensorsOf, officialObtrusiveObserversOf, officialEscapeRouteOutlinePolygon, officialEscapeRoutesOf, officialAntiPanicAreasOf, officialOutdoorAreasOf, officialRoadsOf, officialRoadCarriagewayPolygon, officialRoadLaneDividerSegments, officialSportsAreasOf, officialCalcSurfacesOf, officialTaskAreasOf, officialVerticalCalcSurfacesOf, officialDoorPlanEnds, officialDoorsForHost, officialSkylightPlanRect, officialSkylightsForRoom, officialStoreyOutlineRing, officialTiltedCalcSurfacesOf, officialWindowPlanEnds, officialWindowsForHost, officialUgrUserObserversOf, officialUgrViewHeadingDeg, officialUnderlayDisplayVisible, polygonCentroid, resolveEditorCamera, roomBounds, UGR_EYE_HEIGHT_M } from "@luxsim/project-io";
 import { FalseColorPlane } from "./FalseColorPlane";
 import { FalseColorWalls } from "./FalseColorWalls";
 import { TiltedCalcSurfaces3D } from "./TiltedCalcSurfaces3D";
 import { sectionBoxWorldPlanes } from "@/lib/section-box-3d";
 import { OrbitViewBridge, type Scene3dViewQueryApi } from "./OrbitViewBridge";
 import { PlanUnderlay3D } from "./PlanUnderlay3D";
+import { DisplayModel3D } from "./DisplayModel3D";
 import { LuminaireBodyMesh } from "./LuminaireBody";
 import { FixtureEmissionGizmo } from "./FixtureEmissionGizmo";
 import { Scene3dIsoluxOverlay } from "./Scene3dIsoluxOverlay";
@@ -695,6 +696,8 @@ export function BuildingScene3D({
   onSelectTiltedCalcSurface,
   selectedFurnitureId = null,
   onSelectFurniture,
+  selectedDisplayModelId = null,
+  onSelectDisplayModel,
 }: {
   scene: ProjectSceneV2;
   results: ResultsV2 | null;
@@ -737,6 +740,8 @@ export function BuildingScene3D({
   onSelectTiltedCalcSurface?: (id: string | null) => void;
   selectedFurnitureId?: string | null;
   onSelectFurniture?: (id: string | null) => void;
+  selectedDisplayModelId?: string | null;
+  onSelectDisplayModel?: (id: string | null) => void;
 }) {
   const storeyId = scene.ui.activeStoreyId;
   const storey = scene.storeys.find((s) => s.id === storeyId);
@@ -1664,6 +1669,23 @@ export function BuildingScene3D({
             </group>
           );
         })}
+        {(objectVisibility.furniture
+          ? officialDisplayModelsOnStorey(scene, storeyId ?? "").filter((m) =>
+              isolateId ? m.roomId === isolateId : true
+            )
+          : []
+        ).map((model) => (
+          <DisplayModel3D
+            key={model.id}
+            model={model}
+            storeyElevationM={elev}
+            selected={model.id === selectedDisplayModelId}
+            onSelect={(id) => {
+              onSelectDisplayModel?.(id);
+              onSelect(null);
+            }}
+          />
+        ))}
             </group>
           </group>
         </group>

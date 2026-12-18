@@ -30,6 +30,9 @@ import {
   officialVerticalCalcSurfacesOf,
   officialFurnitureOnStorey,
   officialFurniturePlanCorners,
+  officialDisplayModelsOnStorey,
+  officialDisplayModelWorld,
+  officialMeshEdges,
   officialTiltedCalcSurfacesOf,
   officialTiltedCalcSurfaceCentroid,
   officialTiltedCalcSurfaceNormal,
@@ -459,6 +462,34 @@ export function ElevationView2D({
               />
             );
           }))}
+          {objectVisibility.furniture && officialDisplayModelsOnStorey(scene, storeyId ?? "").map((model) => {
+            const world = officialDisplayModelWorld(model);
+            const edges = officialMeshEdges(world.indices);
+            const edgeStep = Math.max(1, Math.ceil(edges.length / 6000));
+            let d = "";
+            for (let i = 0; i < edges.length; i += edgeStep) {
+              const [a, b] = edges[i]!;
+              const pa = world.plan[a];
+              const pb = world.plan[b];
+              if (!pa || !pb) continue;
+              const sa = toScreen(mode === "front" ? pa.x : pa.y, elev + (world.z[a] ?? 0));
+              const sb = toScreen(mode === "front" ? pb.x : pb.y, elev + (world.z[b] ?? 0));
+              d += `M${sa.x.toFixed(1)},${sa.y.toFixed(1)}L${sb.x.toFixed(1)},${sb.y.toFixed(1)}`;
+            }
+            if (!d) return null;
+            return (
+              <path
+                key={"elev-display-model-" + model.id}
+                data-elevation-display-model=""
+                d={d}
+                fill="none"
+                stroke="#6fb3d2"
+                strokeWidth={0.9}
+                opacity={0.9}
+                style={{ pointerEvents: "none" }}
+              />
+            );
+          })}
           {objectVisibility.calcObjects && ((() => {
             // Horizontal stored areas project onto an elevation as a horizontal segment at their
             // calculation height, spanning the area's extent along this view's axis.

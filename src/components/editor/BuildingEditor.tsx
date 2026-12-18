@@ -151,6 +151,14 @@ import {
   officialUpdateSkylight,
   officialSkylightsOf,
   ADD_FURNITURE_HINT_STATUS,
+  parseOfficialObjMesh,
+  guessOfficialDisplayModelUnit,
+  officialDisplayModelsOf,
+  officialPlaceDisplayModelAt,
+  officialUpdateDisplayModel,
+  officialDeleteDisplayModel,
+  DISPLAY_MODEL_ONLY_NOTE,
+  PLACE_DISPLAY_MODEL_HINT_STATUS,
   OFFICIAL_FURNITURE_KIND_DEFAULTS,
   OFFICIAL_FURNITURE_KINDS,
   officialAddFurnitureAt,
@@ -372,6 +380,9 @@ import {
   type OfficialFromPlanAiFailReason,
   type FalseColorScale,
   type ProjectSceneV2,
+  type OfficialDisplayModelMesh,
+  type OfficialDisplayModelUnit,
+  type OfficialDisplayModelPatch,
   type ResultsV2,
   type Vec2,
   type ViewMode,
@@ -707,6 +718,7 @@ import { useOfficialSceneSync } from "@/lib/useOfficialSceneSync";
 import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
 import { OfficialSkylightPanel } from "@/components/editor/OfficialSkylightPanel";
 import { OfficialFurniturePanel } from "@/components/editor/OfficialFurniturePanel";
+import { OfficialDisplayModelPanel } from "@/components/editor/OfficialDisplayModelPanel";
 import { OfficialDoorPanel } from "@/components/editor/OfficialDoorPanel";
 import { OFFICIAL_WAIT_COPY, officialWaitAfterPaint, officialWaitBeforeWork, officialWaitYield } from "@/lib/official-wait-dialog";
 import { officialPickSaveDestination, officialSaveBlob, OFFICIAL_SAVE_TYPES } from "@/lib/official-save-file";
@@ -880,6 +892,13 @@ export function BuildingEditor({
   const [selectedWindowId, setSelectedWindowId] = useState<string | null>(null);
   const [selectedSkylightId, setSelectedSkylightId] = useState<string | null>(null);
   const [selectedFurnitureId, setSelectedFurnitureId] = useState<string | null>(null);
+  const [selectedDisplayModelId, setSelectedDisplayModelId] = useState<string | null>(null);
+  const displayModelFileRef = useRef<HTMLInputElement | null>(null);
+  const pendingDisplayModelRef = useRef<{
+    fileName: string;
+    mesh: OfficialDisplayModelMesh;
+    unit: OfficialDisplayModelUnit;
+  } | null>(null);
   const [selectedDoorId, setSelectedDoorId] = useState<string | null>(null);
   const [selectedTaskAreaId, setSelectedTaskAreaId] = useState<string | null>(null);
   const [selectedOutdoorAreaId, setSelectedOutdoorAreaId] = useState<string | null>(null);
@@ -2265,6 +2284,7 @@ export function BuildingEditor({
     if (tool === "addDoor") setStatus(ADD_DOOR_HINT_STATUS);
     if (tool === "addSkylight") setStatus(ADD_SKYLIGHT_HINT_STATUS);
     if (tool === "addFurniture") setStatus(ADD_FURNITURE_HINT_STATUS);
+    if (tool !== "placeDisplayModel") pendingDisplayModelRef.current = null;
     if (tool === "placeUgrObserver") {
       if (!scene.ui.activeRoomId) {
         setStatus(
@@ -3065,6 +3085,122 @@ export function BuildingEditor({
     }
     patchScene(apply);
     clearMoved();
+  }
+
+  async function onDisplayModelFileChosen(file: File | null) {
+    if (readOnly || !file) return;
+    if (!/\.obj$/i.test(file.name)) {
+      setStatus("Choose an OBJ file (.obj). Other 3D formats are not imported. / 請選擇 OBJ 檔案（.obj）。不會匯入其他 3D 格式。");
+      return;
+    }
+    let text = "";
+    try {
+      text = await file.text();
+    } catch {
+      setStatus("The OBJ file could not be read. / 無法讀取 OBJ 檔案。");
+      return;
+    }
+    const parsed = parseOfficialObjMesh(text);
+    if (!parsed.ok) {
+      setStatus(parsed.status);
+      return;
+    }
+    pendingDisplayModelRef.current = {
+      fileName: file.name,
+      mesh: parsed.mesh,
+      unit: guessOfficialDisplayModelUnit(parsed.mesh),
+    };
+    selectEditorTool("placeDisplayModel");
+    setStatus(
+      `${file.name}: ${parsed.triangleCount} triangles. ${PLACE_DISPLAY_MODEL_HINT_STATUS}`
+    );
+  }
+
+  function placeDisplayModelAtPoint(point: { x: number; y: number }) {
+    if (readOnly) return;
+    const pending = pendingDisplayModelRef.current;
+    if (!pending) {
+      setStatus("Choose an OBJ file first. / 請先選擇 OBJ 檔案。");
+      selectEditorTool("select");
+      return;
+    }
+    const id = nid("model3d");
+    patchScene((s) => {
+      const result = officialPlaceDisplayModelAt(s, {
+        id,
+        storeyId: s.ui.activeStoreyId,
+        point,
+        preferRoomId: s.ui.activeRoomId,
+        fileName: pending.fileName,
+        mesh: pending.mesh,
+        upAxis: "y",
+        unit: pending.unit,
+      });
+      setStatus(result.status);
+      if (!result.ok) return s;
+      setSelectedDisplayModelId(result.model.id);
+      setSelectedFurnitureId(null);
+      setSelectedSkylightId(null);
+      setSelectedWindowId(null);
+      setSelectedDoorId(null);
+      setSelectedId(null);
+      return result.scene;
+    });
+  }
+
+  function updateSelectedDisplayModel(patch: OfficialDisplayModelPatch) {
+    if (readOnly || !selectedDisplayModelId) return;
+    const id = selectedDisplayModelId;
+    endCoalesce();
+    patchScene((s) => {
+      const result = officialUpdateDisplayModel(s, id, patch);
+      if (!result.ok) {
+        setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    });
+  }
+
+  function moveDisplayModelCenter(
+    modelId: string,
+    center: { x: number; y: number },
+    opts?: { discrete?: boolean }
+  ) {
+    if (readOnly) return;
+    const apply = (s: ProjectSceneV2) => {
+      const result = officialUpdateDisplayModel(s, modelId, { center });
+      if (!result.ok) {
+        if (opts?.discrete) setStatus(result.status);
+        return s;
+      }
+      return result.scene;
+    };
+    if (opts?.discrete) {
+      endCoalesce();
+      patchScene(apply);
+      return;
+    }
+    if (coalesceRef.current !== "drag") {
+      beginCoalesce("drag");
+      const end = () => {
+        if (coalesceRef.current === "drag") coalesceRef.current = null;
+        window.removeEventListener("mouseup", end);
+      };
+      window.addEventListener("mouseup", end);
+    }
+    patchScene(apply);
+  }
+
+  function deleteDisplayModelById(modelId: string) {
+    if (readOnly) return;
+    endCoalesce();
+    patchScene((s) => {
+      const result = officialDeleteDisplayModel(s, modelId);
+      setStatus(result.status);
+      return result.deleted ? result.scene : s;
+    });
+    setSelectedDisplayModelId((id) => (id === modelId ? null : id));
   }
 
   function deleteFurnitureById(furnitureId: string) {
@@ -7619,6 +7755,8 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
   const showRightDoor = workflow === "construction" && !!selectedDoor;
   const showRightSkylight = workflow === "construction" && !!selectedSkylight;
   const showRightFurniture = workflow === "construction" && !!selectedFurniture;
+  const selectedDisplayModel = officialDisplayModelsOf(scene).find((m) => m.id === selectedDisplayModelId) ?? null;
+  const showRightDisplayModel = workflow === "construction" && !!selectedDisplayModel;
   const showRightCalculationRoom = workflow === "calculation" && !!activeRoom;
   const showRightFixtureProps = workflow === "light" && !!selected;
   const showRightFixtureLibrary = workflow === "light";
@@ -7638,6 +7776,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
         showRightDoor ||
         showRightSkylight ||
         showRightFurniture ||
+        showRightDisplayModel ||
         showRightCalculationRoom ||
         showRightFixtureProps ||
         showRightFixtureLibrary ||
@@ -8323,12 +8462,14 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               setSelectedDoorId(null);
               setSelectedSkylightId(null);
               setSelectedFurnitureId(null);
+              setSelectedDisplayModelId(null);
             }
           }}
           selectedWindowId={selectedWindowId}
           onSelectWindow={(id) => {
             setSelectedWindowId(id);
             if (id) {
+              setSelectedDisplayModelId(null);
               setSelectedId(null);
               setSelectedDoorId(null);
               setSelectedSkylightId(null);
@@ -8343,6 +8484,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onSelectDoor={(id) => {
             setSelectedDoorId(id);
             if (id) {
+              setSelectedDisplayModelId(null);
               setSelectedId(null);
               setSelectedWindowId(null);
               setSelectedSkylightId(null);
@@ -8362,17 +8504,34 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               setSelectedWindowId(null);
               setSelectedDoorId(null);
               setSelectedSkylightId(null);
+              setSelectedDisplayModelId(null);
             }
           }}
           onAddFurnitureAt={addFurnitureAtPoint}
           onMoveFurnitureCenter={moveFurnitureCenter}
           onDeleteFurniture={deleteFurnitureById}
           onCancelAddFurniture={() => selectEditorTool("select")}
+          selectedDisplayModelId={selectedDisplayModelId}
+          onSelectDisplayModel={(id) => {
+            setSelectedDisplayModelId(id);
+            if (id) {
+              setSelectedFurnitureId(null);
+              setSelectedId(null);
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+            }
+          }}
+          onPlaceDisplayModelAt={placeDisplayModelAtPoint}
+          onMoveDisplayModelCenter={moveDisplayModelCenter}
+          onDeleteDisplayModel={deleteDisplayModelById}
+          onCancelPlaceDisplayModel={() => selectEditorTool("select")}
           selectedTaskAreaId={selectedTaskAreaId}
           selectedCalcSurfaceId={selectedCalcSurfaceId}
           onSelectSkylight={(id) => {
             setSelectedSkylightId(id);
             if (id) {
+              setSelectedDisplayModelId(null);
               setSelectedId(null);
               setSelectedWindowId(null);
               setSelectedDoorId(null);
@@ -8728,6 +8887,18 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
           onSelectFurniture={(id) => {
             setSelectedFurnitureId(id);
             if (id) {
+              setSelectedId(null);
+              setSelectedWindowId(null);
+              setSelectedDoorId(null);
+              setSelectedSkylightId(null);
+              setSelectedDisplayModelId(null);
+            }
+          }}
+          selectedDisplayModelId={selectedDisplayModelId}
+          onSelectDisplayModel={(id) => {
+            setSelectedDisplayModelId(id);
+            if (id) {
+              setSelectedFurnitureId(null);
               setSelectedId(null);
               setSelectedWindowId(null);
               setSelectedDoorId(null);
@@ -9420,6 +9591,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 ["addDoor", "Add door / 加門", "tool.addDoor", IconAddDoor] as const,
                 ["addSkylight", "Add skylight / 加天窗", "tool.addSkylight", IconAddSkylight] as const,
                 ["addFurniture", "Add furniture / 加家具", "tool.addFurniture", IconAddFurniture] as const,
+                ["placeDisplayModel", "Import 3D model (OBJ) / 匯入 3D 模型（OBJ）", null, IconAddFurniture] as const,
                 ["calibrate", "Calibrate scale / 校正比例", null, IconCalibrate] as const,
               ] as const
             ).map(([tool, label, helpKey, Icon]) => (
@@ -9430,7 +9602,13 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                   className={`btn w-full !text-xs justify-start ${
                     scene.ui.tool === tool ? "btn-accent" : "btn-secondary"
                   }`}
-                  onClick={() => selectEditorTool(tool)}
+                  onClick={() => {
+                    if (tool === "placeDisplayModel") {
+                      displayModelFileRef.current?.click();
+                      return;
+                    }
+                    selectEditorTool(tool);
+                  }}
                 >
                   <Icon className="w-4 h-4 shrink-0 opacity-90" />
                   {tx(label)}
@@ -9555,6 +9733,27 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 <p className="text-[10px] text-[var(--muted)]">
                   {tx(ADD_DOOR_HINT_STATUS)}
                 </p>
+              </div>
+            )}
+            <input
+              ref={displayModelFileRef}
+              type="file"
+              accept=".obj,model/obj,text/plain"
+              className="hidden"
+              data-display-model-file=""
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                e.target.value = "";
+                void onDisplayModelFileChosen(file);
+              }}
+            />
+            {scene.ui.tool === "placeDisplayModel" && pendingDisplayModelRef.current && (
+              <div className="space-y-1" data-place-display-model="">
+                <p className="text-[10px] text-[var(--muted)]">
+                  {pendingDisplayModelRef.current.fileName}
+                </p>
+                <p className="text-[10px] text-[#9fd8f0]">{tx(DISPLAY_MODEL_ONLY_NOTE)}</p>
+                <p className="text-[10px] text-[var(--muted)]">{tx(PLACE_DISPLAY_MODEL_HINT_STATUS)}</p>
               </div>
             )}
             {scene.ui.tool === "addFurniture" && (
@@ -11177,7 +11376,16 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               onDelete={() => deleteFurnitureById(selectedFurniture.id)}
             />
           )}
-          {showRightConstructionRoom && !showRightWindow && !showRightDoor && !showRightSkylight && !showRightFurniture && (
+          {showRightDisplayModel && selectedDisplayModel && !showRightFurniture && !showRightWindow && !showRightDoor && !showRightSkylight && (
+            <OfficialDisplayModelPanel
+              model={selectedDisplayModel}
+              scene={scene}
+              readOnly={readOnly}
+              onChange={updateSelectedDisplayModel}
+              onDelete={() => deleteDisplayModelById(selectedDisplayModel.id)}
+            />
+          )}
+          {showRightConstructionRoom && !showRightWindow && !showRightDoor && !showRightSkylight && !showRightFurniture && !showRightDisplayModel && (
             <div className="cad-props-card space-y-2" data-construction-room-props="">
               <p className="text-xs font-semibold">{activeRoom.name}</p>
               <div className="flex items-center justify-between">

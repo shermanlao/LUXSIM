@@ -16,6 +16,7 @@ import type {
   OfficialAntiPanicArea,
   AntiPanicAreaResult,
   OfficialSportsArea,
+  OfficialDisplayModel,
   OfficialLightingSensor,
   OfficialLightingScene,
   OfficialObtrusiveObserver,
@@ -52,6 +53,7 @@ export const OFFICIAL_SYNC_COLLECTIONS = [
   "doors",
   "skylights",
   "furniture",
+  "displayModels",
   "taskAreas",
   "outdoorAreas",
   "roads",
@@ -111,6 +113,8 @@ export type OfficialSyncDocument = {
   doors: OfficialDoor[];
   skylights: OfficialSkylight[];
   furniture: OfficialFurniture[];
+  /** Optional: documents from older editors may omit display-only imported 3D models. */
+  displayModels?: OfficialDisplayModel[];
   taskAreas: OfficialTaskArea[];
   outdoorAreas: OfficialOutdoorArea[];
   roads: OfficialRoad[];
@@ -213,6 +217,7 @@ export function officialSyncDocumentFrom(input: {
     doors: scene.doors ?? [],
     skylights: scene.skylights ?? [],
     furniture: scene.furniture ?? [],
+    displayModels: scene.displayModels ?? [],
     taskAreas: scene.taskAreas ?? [],
     outdoorAreas: scene.outdoorAreas ?? [],
     roads: scene.roads ?? [],
@@ -256,6 +261,7 @@ export function officialApplySyncDocumentToScene(
     doors: doc.doors,
     skylights: doc.skylights,
     furniture: doc.furniture,
+    displayModels: doc.displayModels ?? local.displayModels,
     taskAreas: doc.taskAreas,
     outdoorAreas: doc.outdoorAreas,
     roads: doc.roads,
@@ -301,6 +307,7 @@ function officialSyncDocWithNewerCollections(
 ): OfficialSyncDocument {
   if (
     doc.sportsAreas &&
+    doc.displayModels &&
     doc.lightingSensors &&
     doc.lightingScenes &&
     doc.obtrusiveObservers
@@ -310,6 +317,7 @@ function officialSyncDocWithNewerCollections(
   return {
     ...doc,
     sportsAreas: doc.sportsAreas ?? fallback.sportsAreas ?? [],
+    displayModels: doc.displayModels ?? fallback.displayModels ?? [],
     lightingSensors: doc.lightingSensors ?? fallback.lightingSensors ?? [],
     lightingScenes: doc.lightingScenes ?? fallback.lightingScenes ?? [],
     obtrusiveObservers: doc.obtrusiveObservers ?? fallback.obtrusiveObservers ?? [],
@@ -465,6 +473,7 @@ export function officialMergeSyncDocuments(args: {
     const fill = (doc: OfficialSyncDocument): OfficialSyncDocument => ({
       ...doc,
       sportsAreas: doc.sportsAreas ?? args.current.sportsAreas ?? [],
+      displayModels: doc.displayModels ?? args.current.displayModels ?? [],
       lightingSensors: doc.lightingSensors ?? args.current.lightingSensors ?? [],
       lightingScenes: doc.lightingScenes ?? args.current.lightingScenes ?? [],
       obtrusiveObservers: doc.obtrusiveObservers ?? args.current.obtrusiveObservers ?? [],
@@ -694,6 +703,7 @@ export function officialMergeSyncDocuments(args: {
     doors: mergeList("doors", (row: OfficialDoor) => row.id, "doors"),
     skylights: mergeList("skylights", (row: OfficialSkylight) => row.id, "skylights"),
     furniture: mergeList("furniture", (row: OfficialFurniture) => row.id, "furniture"),
+    displayModels: mergeList("displayModels", (row: OfficialDisplayModel) => row.id, "displayModels"),
     taskAreas: mergeList("taskAreas", (row: OfficialTaskArea) => row.id, "taskAreas"),
     outdoorAreas: mergeList("outdoorAreas", (row: OfficialOutdoorArea) => row.id, "outdoorAreas"),
     roads: mergeList("roads", (row: OfficialRoad) => row.id, "roads"),
@@ -912,6 +922,8 @@ export function officialSyncValueAt(
       return doc.skylights.find((row) => row.id === id) ?? { __deleted: true };
     case "furniture":
       return doc.furniture.find((row) => row.id === id) ?? { __deleted: true };
+    case "displayModels":
+      return (doc.displayModels ?? []).find((row) => row.id === id) ?? { __deleted: true };
     case "taskAreas":
       return doc.taskAreas.find((row) => row.id === id) ?? { __deleted: true };
     case "outdoorAreas":
@@ -1061,6 +1073,7 @@ export function officialPutSyncValue(
     escapeRoutes: doc.escapeRoutes.slice(),
     antiPanicAreas: doc.antiPanicAreas.slice(),
     sportsAreas: doc.sportsAreas ? doc.sportsAreas.slice() : undefined,
+    displayModels: doc.displayModels ? doc.displayModels.slice() : undefined,
     lightingSensors: doc.lightingSensors ? doc.lightingSensors.slice() : undefined,
     lightingScenes: doc.lightingScenes ? doc.lightingScenes.slice() : undefined,
     obtrusiveObservers: doc.obtrusiveObservers ? doc.obtrusiveObservers.slice() : undefined,
@@ -1299,6 +1312,9 @@ case "antiPanicAreaResults":
     case "furniture":
       next.furniture = replace(next.furniture, (row) => row.id);
       return next;
+    case "displayModels":
+      next.displayModels = replace(next.displayModels ?? [], (row) => row.id);
+      return next;
     case "taskAreas":
       next.taskAreas = replace(next.taskAreas, (row) => row.id);
       return next;
@@ -1375,6 +1391,7 @@ export function officialSyncCollectionLabel(collection: OfficialSyncCollection):
     doors: "Door / 門",
     skylights: "Skylight / 天窗",
     furniture: "Furniture / 家具",
+    displayModels: "Imported 3D model / 匯入的 3D 模型",
     taskAreas: "Task area / 作業區",
     outdoorAreas: "Outdoor area / 室外區域",
     outdoorAreaResults: "Outdoor area results / 室外區域結果",

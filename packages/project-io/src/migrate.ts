@@ -17,6 +17,7 @@ import { officialNormalizeWindows } from "./official-windows";
 import { officialNormalizeDoors } from "./official-doors";
 import { officialNormalizeSkylights } from "./official-skylights";
 import { officialNormalizeFurniture } from "./official-furniture";
+import { officialNormalizeDisplayModels } from "./official-display-models";
 import { officialNormalizeTaskAreas } from "./official-task-areas";
 import { officialNormalizeOutdoorAreas } from "./official-outdoor-areas";
 import { officialNormalizeRoads } from "./official-roads";
@@ -283,7 +284,7 @@ function normalizeRoom(room: RoomV2): RoomV2 {
   };
 }
 
-const EDITOR_TOOLS = new Set(["select", "drawRoom", "drawStoreyContour", "calibrate", "addWindow", "addDoor", "addSkylight", "addFurniture"]);
+const EDITOR_TOOLS = new Set(["select", "drawRoom", "drawStoreyContour", "calibrate", "addWindow", "addDoor", "addSkylight", "addFurniture", "placeDisplayModel"]);
 
 function normalizeEditorTool(raw: unknown): ProjectSceneV2["ui"]["tool"] {
   if (typeof raw === "string" && EDITOR_TOOLS.has(raw)) {
@@ -351,6 +352,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
     next.doors = officialNormalizeDoors(scene.doors, next);
     next.skylights = officialNormalizeSkylights(scene.skylights, next);
     next.furniture = officialNormalizeFurniture(scene.furniture, next);
+    next.displayModels = officialNormalizeDisplayModels(scene.displayModels, next);
     next.taskAreas = officialNormalizeTaskAreas(scene.taskAreas, next);
     next.outdoorAreas = officialNormalizeOutdoorAreas(scene.outdoorAreas, next);
     next.roads = officialNormalizeRoads(scene.roads, next);

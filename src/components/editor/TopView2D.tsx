@@ -60,6 +60,10 @@ import {
   officialWindowEdge,
   officialSkylightsOnStorey,
   officialFurnitureOnStorey,
+  officialDisplayModelsOnStorey,
+  officialDisplayModelWorld,
+  officialMeshEdges,
+  officialPlanConvexHull,
   officialFurniturePlanCorners,
   officialSkylightPlanRect,
   officialDoorsOnStorey,
@@ -292,6 +296,17 @@ type Props = {
   ) => void;
   onDeleteFurniture?: (furnitureId: string) => void;
   onCancelAddFurniture?: () => void;
+  /** Display-only imported 3D models (OBJ). */
+  selectedDisplayModelId?: string | null;
+  onSelectDisplayModel?: (id: string | null) => void;
+  onPlaceDisplayModelAt?: (point: Vec2) => void;
+  onMoveDisplayModelCenter?: (
+    modelId: string,
+    center: { x: number; y: number },
+    opts?: { discrete?: boolean }
+  ) => void;
+  onDeleteDisplayModel?: (modelId: string) => void;
+  onCancelPlaceDisplayModel?: () => void;
   selectedTaskAreaId?: string | null;
   onSelectTaskArea?: (id: string | null) => void;
   onDeleteTaskArea?: (taskAreaId: string) => void;
@@ -449,6 +464,12 @@ export function TopView2D({
   onMoveFurnitureCenter,
   onDeleteFurniture,
   onCancelAddFurniture,
+  selectedDisplayModelId = null,
+  onSelectDisplayModel,
+  onPlaceDisplayModelAt,
+  onMoveDisplayModelCenter,
+  onDeleteDisplayModel,
+  onCancelPlaceDisplayModel,
   selectedTaskAreaId = null,
   onSelectTaskArea,
   onDeleteTaskArea,
@@ -817,6 +838,7 @@ export function TopView2D({
   const storeyWindows = officialWindowsOnStorey(scene, storeyId);
   const storeySkylights = officialSkylightsOnStorey(scene, storeyId);
   const storeyFurniture = officialFurnitureOnStorey(scene, storeyId);
+  const storeyDisplayModels = officialDisplayModelsOnStorey(scene, storeyId);
   const storeyTaskAreas = useMemo(
     () => officialTaskAreasOf(scene).filter((t) => t.storeyId === storeyId),
     [scene.taskAreas, storeyId]
@@ -1313,6 +1335,11 @@ export function TopView2D({
         onCancelAddSkylight?.();
         return;
       }
+      if (e.key === "Escape" && scene.ui.tool === "placeDisplayModel") {
+        e.preventDefault();
+        onCancelPlaceDisplayModel?.();
+        return;
+      }
       if (e.key === "Escape" && scene.ui.tool === "addFurniture") {
         e.preventDefault();
         onCancelAddFurniture?.();
@@ -1386,6 +1413,16 @@ export function TopView2D({
       ) {
         e.preventDefault();
         onDeleteFurniture(selectedFurnitureId);
+        return;
+      }
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        selectedDisplayModelId &&
+        onDeleteDisplayModel &&
+        !readOnly
+      ) {
+        e.preventDefault();
+        onDeleteDisplayModel(selectedDisplayModelId);
         return;
       }
       if (
@@ -2556,6 +2593,10 @@ export function TopView2D({
             onAddFurnitureAt(w);
             return;
           }
+          if (scene.ui.tool === "placeDisplayModel" && onPlaceDisplayModelAt && !readOnly) {
+            onPlaceDisplayModelAt(w);
+            return;
+          }
           if (scene.ui.tool === "placeUgrObserver" && onPlaceUgrUserObserverAt && !readOnly) {
             onPlaceUgrUserObserverAt(w);
             return;
@@ -2574,6 +2615,7 @@ export function TopView2D({
           onSelectWindow?.(null);
           onSelectDoor?.(null);
           onSelectFurniture?.(null);
+          onSelectDisplayModel?.(null);
         }}
         onMouseMove={(e) => {
           if (panningRef.current) return;
@@ -2695,6 +2737,12 @@ export function TopView2D({
                   e.stopPropagation();
                   const snapped = snappedWorldAt(e.clientX, e.clientY);
                   onAddFurnitureAt({ x: snapped.x, y: snapped.y });
+                  return;
+                }
+                if (scene.ui.tool === "placeDisplayModel" && onPlaceDisplayModelAt && !readOnly) {
+                  e.stopPropagation();
+                  const snapped = snappedWorldAt(e.clientX, e.clientY);
+                  onPlaceDisplayModelAt({ x: snapped.x, y: snapped.y });
                   return;
                 }
                 if (scene.ui.tool === "placeUgrObserver" && onPlaceUgrUserObserverAt && !readOnly) {
@@ -3880,6 +3928,104 @@ export function TopView2D({
             </g>
           );
         }))}
+
+        {objectVisibility.furniture && storeyDisplayModels.map((model) => {
+          const world = officialDisplayModelWorld(model);
+          const hull = officialPlanConvexHull(world.plan);
+          if (hull.length < 2) return null;
+          const selected = model.id === selectedDisplayModelId;
+          const stroke = selected ? "#7fd4ff" : "#6fb3d2";
+          const pts = hull
+            .map((p) => {
+              const sc = toScreen(p.x, p.y);
+              return `${sc.x},${sc.y}`;
+            })
+            .join(" ");
+          const edges = officialMeshEdges(world.indices);
+          const edgeStep = Math.max(1, Math.ceil(edges.length / 6000));
+          let d = "";
+          for (let i = 0; i < edges.length; i += edgeStep) {
+            const [a, b] = edges[i]!;
+            const pa = world.plan[a];
+            const pb = world.plan[b];
+            if (!pa || !pb) continue;
+            const sa = toScreen(pa.x, pa.y);
+            const sb = toScreen(pb.x, pb.y);
+            d += `M${sa.x.toFixed(1)},${sa.y.toFixed(1)}L${sb.x.toFixed(1)},${sb.y.toFixed(1)}`;
+          }
+          const label = toScreen(model.center.x, model.center.y);
+          return (
+            <g
+              key={model.id}
+              data-official-display-model={model.id}
+              data-official-display-model-selected={selected ? "true" : undefined}
+              style={{ cursor: "pointer" }}
+              onMouseDown={(e) => {
+                if (e.button !== 0 || panningRef.current) return;
+                e.stopPropagation();
+                onSelectDisplayModel?.(model.id);
+                onSelect(null);
+                onSelectWindow?.(null);
+                onSelectDoor?.(null);
+                onSelectSkylight?.(null);
+                onSelectFurniture?.(null);
+                if (readOnly || scene.ui.tool !== "select") return;
+                if (!onMoveDisplayModelCenter) return;
+                const startWorld = toWorld(e.clientX, e.clientY);
+                const origin = { ...model.center };
+                const onMove = (ev: MouseEvent) => {
+                  const now = toWorld(ev.clientX, ev.clientY);
+                  onMoveDisplayModelCenter(model.id, {
+                    x: origin.x + (now.x - startWorld.x),
+                    y: origin.y + (now.y - startWorld.y),
+                  });
+                };
+                const finish = (ev: MouseEvent) => {
+                  window.removeEventListener("mousemove", onMove);
+                  window.removeEventListener("mouseup", finish);
+                  const now = toWorld(ev.clientX, ev.clientY);
+                  onMoveDisplayModelCenter(
+                    model.id,
+                    {
+                      x: origin.x + (now.x - startWorld.x),
+                      y: origin.y + (now.y - startWorld.y),
+                    },
+                    { discrete: true }
+                  );
+                };
+                window.addEventListener("mousemove", onMove);
+                window.addEventListener("mouseup", finish);
+              }}
+            >
+              <polygon
+                points={pts}
+                fill={selected ? "rgba(127,212,255,0.16)" : "rgba(111,179,210,0.08)"}
+                stroke="transparent"
+                strokeWidth={10}
+              />
+              <path d={d} fill="none" stroke={stroke} strokeWidth={selected ? 1.2 : 0.8} opacity={0.85} style={{ pointerEvents: "none" }} />
+              <polygon
+                points={pts}
+                fill="none"
+                stroke={stroke}
+                strokeWidth={selected ? 2 : 1.4}
+                strokeDasharray="6 3"
+                style={{ pointerEvents: "none" }}
+              />
+              <text
+                x={label.x}
+                y={label.y}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fill={stroke}
+                fontSize={11}
+                style={{ pointerEvents: "none", userSelect: "none" }}
+              >
+                {model.name.split(" / ")[0]}
+              </text>
+            </g>
+          );
+        })}
 
         {objectVisibility.openings && (storeyWindows.map((windowItem) => {
           const polygon = officialWindowHostPolygon(scene, windowItem);

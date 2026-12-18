@@ -9,6 +9,7 @@ import type {
 } from "../../solver/src/types";
 export type { CalcResults, CombinedIlluminanceResults, CombinedIlluminanceSource, DaylightResults, OfficialSkyType };
 import type { EditorWorkflowMode } from "./editor-workflow";
+import type { OfficialDisplayModel } from "./official-display-models";
 import type { MfBreakdown } from "./maintenance-factor";
 
 /** @deprecated v1 — use ProjectSceneV2 */
@@ -921,6 +922,12 @@ export interface ProjectSceneV2 {
    */
   furniture?: OfficialFurniture[];
   /**
+   * Display-only imported 3D models (OBJ) placed in rooms.
+   * Omitted on older projects (treated as none). Shown in Top, 3D, Front, and
+   * Side and saved in the project; never used by the lighting calculation.
+   */
+  displayModels?: OfficialDisplayModel[];
+  /**
    * Official user-drawn horizontal calculation surfaces at a chosen height.
    * Omitted on older projects (treated as none). Distinct from task areas.
    */
@@ -955,7 +962,7 @@ export interface ProjectSceneV2 {
     activeStoreyId: string;
     activeRoomId: string | null;
     viewMode: ViewMode;
-    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "addFurniture" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawAntiPanicArea" | "placeObtrusiveObserver" | "placeLightingSensor" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver" | "drawSportsArea";
+    tool: "select" | "drawRoom" | "drawStoreyContour" | "calibrate" | "addWindow" | "addDoor" | "addSkylight" | "addFurniture" | "placeDisplayModel" | "drawTaskArea" | "drawOutdoorArea" | "drawRoad" | "drawEscapeRoute" | "drawAntiPanicArea" | "placeObtrusiveObserver" | "placeLightingSensor" | "drawCalcSurface" | "drawVerticalCalcSurface" | "drawTiltedCalcSurface" | "placeUgrObserver" | "drawSportsArea";
     /** Workflow mode bar (Construction → Light → Calculation → Export) */
     workflowMode?: EditorWorkflowMode;
     /** Orthographic projection in the 3D view. Omitted or false means the perspective camera. */
