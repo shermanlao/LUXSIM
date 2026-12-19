@@ -28,16 +28,26 @@ function round(n: number | null | undefined, digits: number): string {
   return n.toFixed(digits);
 }
 
+export type OfficialSheetCell = string | number | null;
+
+export type OfficialSheetTable = {
+  /** Bilingual sheet name (English / 中文). */
+  name: string;
+  rows: OfficialSheetCell[][];
+  /** Zero-based indexes of columns whose data cells are numeric. */
+  numericColumns: number[];
+};
+
 function storeyName(scene: ProjectSceneV2, storeyId: string): string {
   return scene.storeys.find((s) => s.id === storeyId)?.name ?? storeyId;
 }
 
 /** One row per placed lighting fixture, ordered by storey, room, then placement order. */
-export function officialLuminaireScheduleCsv(
+export function officialLuminaireScheduleTable(
   scene: ProjectSceneV2,
   luminaireNames: Record<string, string>
-): { text: string; rowCount: number } {
-  const rows: (string | number | null)[][] = [
+): OfficialSheetTable & { rowCount: number } {
+  const rows: OfficialSheetCell[][] = [
     [
       "Storey / 樓層",
       "Room / 房間",
@@ -100,15 +110,28 @@ export function officialLuminaireScheduleCsv(
     ]);
     rowCount++;
   }
-  return { text: officialCsvText(rows), rowCount };
+  return {
+    name: "Luminaire schedule / 燈具表",
+    rows,
+    numericColumns: [4, 5, 6, 7],
+    rowCount,
+  };
+}
+
+export function officialLuminaireScheduleCsv(
+  scene: ProjectSceneV2,
+  luminaireNames: Record<string, string>
+): { text: string; rowCount: number } {
+  const table = officialLuminaireScheduleTable(scene, luminaireNames);
+  return { text: officialCsvText(table.rows), rowCount: table.rowCount };
 }
 
 /** One row per room with its stored workplane results (empty when not calculated). */
-export function officialRoomResultsCsv(
+export function officialRoomResultsTable(
   scene: ProjectSceneV2,
   results: ResultsV2
-): { text: string; rowCount: number; calculatedCount: number } {
-  const rows: (string | number | null)[][] = [
+): OfficialSheetTable & { rowCount: number; calculatedCount: number } {
+  const rows: OfficialSheetCell[][] = [
     [
       "Storey / 樓層",
       "Room / 房間",
@@ -158,5 +181,24 @@ export function officialRoomResultsCsv(
     ]);
     rowCount++;
   }
-  return { text: officialCsvText(rows), rowCount, calculatedCount };
+  return {
+    name: "Room results / 房間結果",
+    rows,
+    numericColumns: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    rowCount,
+    calculatedCount,
+  };
 }
+
+export function officialRoomResultsCsv(
+  scene: ProjectSceneV2,
+  results: ResultsV2
+): { text: string; rowCount: number; calculatedCount: number } {
+  const table = officialRoomResultsTable(scene, results);
+  return {
+    text: officialCsvText(table.rows),
+    rowCount: table.rowCount,
+    calculatedCount: table.calculatedCount,
+  };
+}
+

@@ -742,7 +742,13 @@ import { OfficialWindowPanel } from "@/components/editor/OfficialWindowPanel";
 import { OfficialSkylightPanel } from "@/components/editor/OfficialSkylightPanel";
 import { OfficialFurniturePanel } from "@/components/editor/OfficialFurniturePanel";
 import { OfficialDisplayModelPanel } from "@/components/editor/OfficialDisplayModelPanel";
-import { officialLuminaireScheduleCsv, officialRoomResultsCsv } from "@/lib/official-csv-export";
+import {
+  officialLuminaireScheduleCsv,
+  officialLuminaireScheduleTable,
+  officialRoomResultsCsv,
+  officialRoomResultsTable,
+} from "@/lib/official-csv-export";
+import { OFFICIAL_XLSX_MIME, officialXlsxWorkbook } from "@/lib/official-xlsx-export";
 import {
   officialDisplayModelFormatOf,
   parseOfficialDisplayModelFile,
@@ -1666,6 +1672,46 @@ export function BuildingEditor({
       const calc = rooms?.calculatedCount ?? 0;
       setStatus(
         `Room results CSV saved (${rooms?.rowCount ?? 0} rooms, ${calc} with results). / 已儲存房間結果 CSV（${rooms?.rowCount ?? 0} 個房間，其中 ${calc} 個有結果）。`
+      );
+    }
+  }
+
+  async function exportOfficialXlsx(kind: "schedule" | "rooms" | "all") {
+    const base = name.replace(/[^\w\-]+/g, "_") || "luxsim-project";
+    const suffix =
+      kind === "schedule" ? "luminaire-schedule" : kind === "rooms" ? "room-results" : "spreadsheets";
+    const xlsxName = `${base}-${suffix}.xlsx`;
+    const xlsxType = { description: "Excel workbook", accept: { [OFFICIAL_XLSX_MIME]: [".xlsx"] } };
+    const picked = await officialPickSaveDestination({ suggestedName: xlsxName, types: [xlsxType] });
+    if (picked.kind === "cancelled") return;
+    const schedule = kind !== "rooms" ? officialLuminaireScheduleTable(scene, luminaireNameMap()) : null;
+    const rooms = kind !== "schedule" ? officialRoomResultsTable(scene, results) : null;
+    let bytes: Uint8Array;
+    try {
+      bytes = await officialXlsxWorkbook([schedule, rooms].filter((t) => t != null));
+    } catch {
+      setStatus("XLSX export failed; no file was saved. / XLSX 匯出失敗，沒有儲存任何檔案。");
+      return;
+    }
+    const blob = new Blob([bytes as BlobPart], { type: OFFICIAL_XLSX_MIME });
+    const result = await officialSaveBlob(blob, {
+      suggestedName: xlsxName,
+      types: [xlsxType],
+      destination: picked.destination,
+    });
+    if (result === "cancelled") return;
+    if (kind === "schedule") {
+      setStatus(
+        `Luminaire schedule XLSX saved (${schedule?.rowCount ?? 0} fixtures). / 已儲存燈具表 XLSX（${schedule?.rowCount ?? 0} 個燈具）。`
+      );
+    } else if (kind === "rooms") {
+      const calc = rooms?.calculatedCount ?? 0;
+      setStatus(
+        `Room results XLSX saved (${rooms?.rowCount ?? 0} rooms, ${calc} with results). / 已儲存房間結果 XLSX（${rooms?.rowCount ?? 0} 個房間，其中 ${calc} 個有結果）。`
+      );
+    } else {
+      setStatus(
+        `Workbook XLSX saved (${schedule?.rowCount ?? 0} fixtures, ${rooms?.rowCount ?? 0} rooms). / 已儲存活頁簿 XLSX（${schedule?.rowCount ?? 0} 個燈具，${rooms?.rowCount ?? 0} 個房間）。`
       );
     }
   }
@@ -9755,8 +9801,37 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
             >
               {tx("Export room results (CSV) / 匯出房間結果（CSV）")}
             </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialXlsx("schedule")}
+              data-export-xlsx-schedule=""
+            >
+              {tx("Export luminaire schedule (XLSX) / 匯出燈具表（XLSX）")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialXlsx("rooms")}
+              data-export-xlsx-rooms=""
+            >
+              {tx("Export room results (XLSX) / 匯出房間結果（XLSX）")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialXlsx("all")}
+              data-export-xlsx-workbook=""
+            >
+              {tx("Export workbook (XLSX, both sheets) / 匯出活頁簿（XLSX，兩個工作表）")}
+            </button>
             <p className="text-[10px] text-[var(--muted)]">
               {tx("Spreadsheet files (UTF-8 CSV, opens in Excel): one row per placed fixture with storey, room, luminaire, position, mounting height, and rotation; or one row per room with area, fixture count, maintenance factor, and stored workplane results. Rooms without results leave the result columns empty. / 試算表檔案（UTF-8 CSV，可用 Excel 開啟）：每個已放置燈具一列，列出樓層、房間、燈具型號、位置、安裝高度及旋轉；或每個房間一列，列出面積、燈具數量、維護係數及已儲存的工作面結果。未計算的房間，結果欄留空。")}
+              {" "}
+              {tx("The XLSX buttons save the same columns and values as Excel workbooks (.xlsx), with numbers stored as numbers: one file per table, or one workbook with a luminaire schedule sheet and a room results sheet. / XLSX 按鈕以 Excel 活頁簿（.xlsx）儲存相同的欄位及數值，數字以數值儲存：可每個表格各一個檔案，或一個活頁簿包含燈具表及房間結果兩個工作表。")}
             </p>
             {isSiteAdmin && !readOnly && !embed && (
               <>
