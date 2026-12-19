@@ -1,5 +1,5 @@
 /**
- * Display-only 3D model import formats beyond OBJ: STL, glTF / GLB, Collada DAE, FBX, ASE.
+ * Display-only 3D model import formats beyond OBJ: STL, glTF / GLB, Collada DAE, FBX, ASE, PLY, 3MF.
  *
  * Each format is converted to the same stored mesh (source coordinates +
  * triangle indices) that the OBJ path stores, so placement, views, saving,
@@ -20,6 +20,10 @@
  *   in world coordinates (the node transform is already applied), so the
  *   vertices are used as written and *NODE_TM is not applied again; objects
  *   keep their relative placement.
+ * - PLY: see official-display-model-ply-3mf.ts. No unit (guessed from size);
+ *   no standard up axis, Z-up default.
+ * - 3MF: see official-display-model-ply-3mf.ts. Build / component transforms
+ *   applied; model unit converted to metres; Z-up default.
  */
 import * as THREE from "three";
 import {
@@ -29,11 +33,21 @@ import {
   type OfficialDisplayModelUpAxis,
   type OfficialObjParseResult,
 } from "@luxsim/project-io";
+import { parse3mfToMesh, parsePlyToMesh } from "@/lib/official-display-model-ply-3mf";
 
-export type OfficialDisplayModelFormat = "obj" | "stl" | "gltf" | "glb" | "dae" | "fbx" | "ase";
+export type OfficialDisplayModelFormat =
+  | "obj"
+  | "stl"
+  | "gltf"
+  | "glb"
+  | "dae"
+  | "fbx"
+  | "ase"
+  | "ply"
+  | "3mf";
 
 export const OFFICIAL_DISPLAY_MODEL_ACCEPT =
-  ".obj,.stl,.gltf,.glb,.dae,.fbx,.ase,model/obj,model/gltf+json,model/gltf-binary,model/vnd.collada+xml";
+  ".obj,.stl,.gltf,.glb,.dae,.fbx,.ase,.ply,.3mf,model/obj,model/gltf+json,model/gltf-binary,model/vnd.collada+xml,model/3mf";
 
 export const OFFICIAL_DISPLAY_MODEL_MAX_FILE_BYTES = 40_000_000;
 
@@ -59,7 +73,9 @@ export function officialDisplayModelFormatOf(fileName: string): OfficialDisplayM
     ext === "glb" ||
     ext === "dae" ||
     ext === "fbx" ||
-    ext === "ase"
+    ext === "ase" ||
+    ext === "ply" ||
+    ext === "3mf"
   ) {
     return ext;
   }
@@ -74,6 +90,8 @@ const FORMAT_LABEL: Record<OfficialDisplayModelFormat, string> = {
   dae: "DAE",
   fbx: "FBX",
   ase: "ASE",
+  ply: "PLY",
+  "3mf": "3MF",
 };
 
 function fail(format: OfficialDisplayModelFormat, en: string, zh: string): OfficialDisplayModelFormatResult {
@@ -460,6 +478,24 @@ export async function parseOfficialDisplayModelFile(
   if (format === "gltf" || format === "glb") return parseGltf(format, buffer);
   if (format === "dae") return parseDae(buffer);
   if (format === "ase") return parseOfficialAseMesh(buffer);
+  if (format === "ply") {
+    try {
+      const r = parsePlyToMesh(buffer);
+      if (!r.ok) return fail("ply", r.en, r.zh);
+      return finish("ply", r.positions, r.indices, "z", null);
+    } catch {
+      return fail("ply", "the file could not be read.", "無法讀取檔案。");
+    }
+  }
+  if (format === "3mf") {
+    try {
+      const r = parse3mfToMesh(buffer);
+      if (!r.ok) return fail("3mf", r.en, r.zh);
+      return finish("3mf", r.positions, r.indices, "z", "m");
+    } catch {
+      return fail("3mf", "the file could not be read.", "無法讀取檔案。");
+    }
+  }
   return parseFbx(buffer);
 }
 

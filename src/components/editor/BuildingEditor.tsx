@@ -3295,7 +3295,7 @@ export function BuildingEditor({
     const format = officialDisplayModelFormatOf(file.name);
     if (!format) {
       setStatus(
-        "Choose an OBJ, STL, glTF, GLB, DAE, FBX, or ASE file. Other 3D formats are not imported. / 請選擇 OBJ、STL、glTF、GLB、DAE、FBX 或 ASE 檔案。不會匯入其他 3D 格式。"
+        "Choose an OBJ, STL, glTF, GLB, DAE, FBX, ASE, PLY, or 3MF file. Other 3D formats are not imported. / 請選擇 OBJ、STL、glTF、GLB、DAE、FBX、ASE、PLY 或 3MF 檔案。不會匯入其他 3D 格式。"
       );
       return;
     }
@@ -10140,7 +10140,7 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
                 ["addDoor", "Add door / 加門", "tool.addDoor", IconAddDoor] as const,
                 ["addSkylight", "Add skylight / 加天窗", "tool.addSkylight", IconAddSkylight] as const,
                 ["addFurniture", "Add furniture / 加家具", "tool.addFurniture", IconAddFurniture] as const,
-                ["placeDisplayModel", "Import 3D model (OBJ / STL / glTF / DAE / FBX / ASE) / 匯入 3D 模型（OBJ／STL／glTF／DAE／FBX／ASE）", null, IconAddFurniture] as const,
+                ["placeDisplayModel", "Import 3D model (OBJ / STL / glTF / DAE / FBX / ASE / PLY / 3MF) / 匯入 3D 模型（OBJ／STL／glTF／DAE／FBX／ASE／PLY／3MF）", null, IconAddFurniture] as const,
                 ["calibrate", "Calibrate scale / 校正比例", null, IconCalibrate] as const,
               ] as const
             ).map(([tool, label, helpKey, Icon]) => (
