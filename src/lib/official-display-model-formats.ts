@@ -1,5 +1,5 @@
 /**
- * Display-only 3D model import formats beyond OBJ: STL, glTF / GLB, Collada DAE, FBX.
+ * Display-only 3D model import formats beyond OBJ: STL, glTF / GLB, Collada DAE, FBX, ASE.
  *
  * Each format is converted to the same stored mesh (source coordinates +
  * triangle indices) that the OBJ path stores, so placement, views, saving,
@@ -14,6 +14,12 @@
  *   unit, so the stored mesh is Y-up in metres.
  * - FBX: kept in file coordinates; the file up axis is read when present, and
  *   the FBX unit scale (centimetres per unit) is applied so the mesh is metres.
+ * - ASE (3ds Max ASCII Scene Export): kept in file coordinates. 3ds Max is Z-up,
+ *   so Z-up is the default. ASE does not record a scene unit, so the unit is
+ *   guessed from the model size (like STL / OBJ). 3ds Max writes mesh vertices
+ *   in world coordinates (the node transform is already applied), so the
+ *   vertices are used as written and *NODE_TM is not applied again; objects
+ *   keep their relative placement.
  */
 import * as THREE from "three";
 import {
@@ -24,10 +30,10 @@ import {
   type OfficialObjParseResult,
 } from "@luxsim/project-io";
 
-export type OfficialDisplayModelFormat = "obj" | "stl" | "gltf" | "glb" | "dae" | "fbx";
+export type OfficialDisplayModelFormat = "obj" | "stl" | "gltf" | "glb" | "dae" | "fbx" | "ase";
 
 export const OFFICIAL_DISPLAY_MODEL_ACCEPT =
-  ".obj,.stl,.gltf,.glb,.dae,.fbx,model/obj,model/gltf+json,model/gltf-binary,model/vnd.collada+xml";
+  ".obj,.stl,.gltf,.glb,.dae,.fbx,.ase,model/obj,model/gltf+json,model/gltf-binary,model/vnd.collada+xml";
 
 export const OFFICIAL_DISPLAY_MODEL_MAX_FILE_BYTES = 40_000_000;
 
@@ -46,7 +52,15 @@ export type OfficialDisplayModelFormatResult =
 export function officialDisplayModelFormatOf(fileName: string): OfficialDisplayModelFormat | null {
   const m = /\.([a-z0-9]+)$/i.exec(fileName.trim());
   const ext = m ? m[1]!.toLowerCase() : "";
-  if (ext === "obj" || ext === "stl" || ext === "gltf" || ext === "glb" || ext === "dae" || ext === "fbx") {
+  if (
+    ext === "obj" ||
+    ext === "stl" ||
+    ext === "gltf" ||
+    ext === "glb" ||
+    ext === "dae" ||
+    ext === "fbx" ||
+    ext === "ase"
+  ) {
     return ext;
   }
   return null;
@@ -59,6 +73,7 @@ const FORMAT_LABEL: Record<OfficialDisplayModelFormat, string> = {
   glb: "GLB",
   dae: "DAE",
   fbx: "FBX",
+  ase: "ASE",
 };
 
 function fail(format: OfficialDisplayModelFormat, en: string, zh: string): OfficialDisplayModelFormatResult {
@@ -297,6 +312,141 @@ async function parseFbx(buffer: ArrayBuffer): Promise<OfficialDisplayModelFormat
   }
 }
 
+
+type AseBlock = { name: string; start: number; end: number };
+
+/** Direct child `{ ... }` blocks of text[from, to), with their keyword names. */
+function aseChildBlocks(text: string, from: number, to: number): AseBlock[] {
+  const out: AseBlock[] = [];
+  let i = from;
+  while (i < to) {
+    const c = text[i]!;
+    if (c === '"') {
+      const q = text.indexOf('"', i + 1);
+      i = q < 0 ? to : q + 1;
+      continue;
+    }
+    if (c === "*") {
+      let j = i + 1;
+      while (j < to && /[A-Za-z0-9_]/.test(text[j]!)) j++;
+      const name = text.slice(i + 1, j).toUpperCase();
+      let k = j;
+      while (k < to && (text[k] === " " || text[k] === "\t" || text[k] === "\r" || text[k] === "\n")) k++;
+      if (text[k] === "{") {
+        let depth = 1;
+        let e = k + 1;
+        while (e < to && depth > 0) {
+          const d = text[e]!;
+          if (d === '"') {
+            const q = text.indexOf('"', e + 1);
+            e = q < 0 ? to : q + 1;
+            continue;
+          }
+          if (d === "{") depth++;
+          else if (d === "}") depth--;
+          e++;
+        }
+        if (depth !== 0) return out.concat([{ name, start: k + 1, end: to }]);
+        out.push({ name, start: k + 1, end: e - 1 });
+        i = e;
+        continue;
+      }
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return out;
+}
+
+function looksBinary(bytes: Uint8Array): boolean {
+  const n = Math.min(bytes.length, 65536);
+  let odd = 0;
+  for (let i = 0; i < n; i++) {
+    const b = bytes[i]!;
+    if (b === 0) return true;
+    if (b < 0x09 || (b > 0x0d && b < 0x20)) odd++;
+  }
+  return n > 0 && odd / n > 0.01;
+}
+
+/**
+ * Parse ASCII ASE (3ds Max ASCII Scene Export). Mesh vertices are stored in
+ * world coordinates, so they are kept as written (NODE_TM is not applied
+ * again). Materials, textures, colours, normals, shapes, and animation are ignored.
+ */
+export function parseOfficialAseMesh(buffer: ArrayBuffer): OfficialDisplayModelFormatResult {
+  const bytes = new Uint8Array(buffer);
+  let offset = 0;
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) offset = 3;
+  if (looksBinary(bytes.subarray(offset))) {
+    return fail("ase", "the file is binary, not an ASCII ASE scene.", "檔案是二進位檔，不是 ASCII ASE 場景。");
+  }
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(offset));
+  if (!/^\s*\*3DSMAX_ASCIIEXPORT\b/i.test(text)) {
+    return fail("ase", "the file is not a 3ds Max ASCII (ASE) scene.", "檔案不是 3ds Max ASCII（ASE）場景。");
+  }
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const top = aseChildBlocks(text, 0, text.length);
+  for (const obj of top) {
+    if (obj.name !== "GEOMOBJECT") continue;
+    for (const mesh of aseChildBlocks(text, obj.start, obj.end)) {
+      // Only the static *MESH block; *MESH_ANIMATION and others are ignored.
+      if (mesh.name !== "MESH") continue;
+      const verts = new Map<number, [number, number, number]>();
+      const faces: [number, number, number][] = [];
+      for (const part of aseChildBlocks(text, mesh.start, mesh.end)) {
+        const body = text.slice(part.start, part.end);
+        if (part.name === "MESH_VERTEX_LIST") {
+          const re = /\*MESH_VERTEX\s+(\d+)\s+(\S+)\s+(\S+)\s+(\S+)/gi;
+          let m: RegExpExecArray | null;
+          while ((m = re.exec(body))) {
+            const x = Number(m[2]);
+            const y = Number(m[3]);
+            const z = Number(m[4]);
+            if (![x, y, z].every(Number.isFinite)) {
+              return fail("ase", "the file has an invalid vertex.", "檔案有無效的頂點。");
+            }
+            verts.set(Number(m[1]), [x, y, z]);
+          }
+        } else if (part.name === "MESH_FACE_LIST") {
+          const re = /\*MESH_FACE\b([^\n\r]*)/gi;
+          let m: RegExpExecArray | null;
+          while ((m = re.exec(body))) {
+            const f = /\bA:\s*(\d+)\s+B:\s*(\d+)\s+C:\s*(\d+)/i.exec(m[1]!);
+            if (!f) return fail("ase", "the file has an invalid face.", "檔案有無效的面。");
+            faces.push([Number(f[1]), Number(f[2]), Number(f[3])]);
+            if (indices.length / 3 + faces.length > OFFICIAL_DISPLAY_MODEL_MAX_TRIANGLES) return tooMany("ase");
+          }
+        }
+      }
+      if (!faces.length) continue;
+      const remap = new Map<number, number>();
+      const localIndex = (v: number): number | null => {
+        let idx = remap.get(v);
+        if (idx != null) return idx;
+        const p = verts.get(v);
+        if (!p) return null;
+        idx = positions.length / 3;
+        positions.push(p[0], p[1], p[2]);
+        remap.set(v, idx);
+        return idx;
+      };
+      for (const f of faces) {
+        for (const v of f) {
+          const idx = localIndex(v);
+          if (idx == null) {
+            return fail("ase", "a face refers to a vertex that is not in the file.", "有面引用了檔案中不存在的頂點。");
+          }
+          indices.push(idx);
+        }
+      }
+    }
+  }
+  return finish("ase", positions, indices, "z", null);
+}
+
 /** Convert a non-OBJ display model file to the stored mesh. */
 export async function parseOfficialDisplayModelFile(
   format: Exclude<OfficialDisplayModelFormat, "obj">,
@@ -309,6 +459,7 @@ export async function parseOfficialDisplayModelFile(
   if (format === "stl") return parseOfficialStlMesh(buffer);
   if (format === "gltf" || format === "glb") return parseGltf(format, buffer);
   if (format === "dae") return parseDae(buffer);
+  if (format === "ase") return parseOfficialAseMesh(buffer);
   return parseFbx(buffer);
 }
 
