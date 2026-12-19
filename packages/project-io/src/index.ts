@@ -1889,6 +1889,8 @@ export {
   officialDisplayModelSizeM,
   officialMeshEdges,
   officialPlanConvexHull,
+  officialDisplayModelPlanDetailEdges,
+  OFFICIAL_DISPLAY_MODEL_PLAN_DETAIL_MAX_EDGES,
   officialPlaceDisplayModelAt,
   officialUpdateDisplayModel,
   officialDeleteDisplayModel,

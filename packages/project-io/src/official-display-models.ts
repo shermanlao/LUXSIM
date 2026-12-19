@@ -313,6 +313,105 @@ export function officialPlanConvexHull(points: Vec2[]): Vec2[] {
   return lower.concat(upper);
 }
 
+/**
+ * Maximum number of unique projected plan edges drawn as plan detail for one
+ * imported 3D model in the CAD DXF / DWG export and the Full PDF Lighting
+ * Plan. A model with more unique projected edges than this is drawn as its
+ * plan outline (convex hull) only, to keep the exported file size reasonable.
+ */
+export const OFFICIAL_DISPLAY_MODEL_PLAN_DETAIL_MAX_EDGES = 20000;
+
+/** Plan positions closer than this (metres, 0.1 mm) are treated as the same point. */
+const PLAN_DETAIL_TOLERANCE_M = 1e-4;
+
+export type OfficialDisplayModelPlanEdge = { a: Vec2; b: Vec2 };
+
+export type OfficialDisplayModelPlanDetail = {
+  /** Unique projected triangle edges that are not degenerate and not on the outline. */
+  edges: OfficialDisplayModelPlanEdge[];
+  /** Unique non-degenerate projected triangle edges before the threshold check. */
+  edgeCount: number;
+  /** True when edgeCount exceeds the threshold, so only the outline is drawn (edges is empty). */
+  outlineOnly: boolean;
+};
+
+/**
+ * Plan detail of a display-only imported 3D model: the stored mesh triangles
+ * projected onto the plan, using the same world transform as the plan outline
+ * (file unit, scale, up axis, plan rotation, and placement centre).
+ *
+ * Shared triangle edges are drawn once, and edges that project onto the same
+ * plan segment (for example a vertical edge seen from above, or the top and
+ * bottom of a wall) are merged. Edges that run along the convex-hull outline
+ * are left out because the outline is drawn already. When there are more than
+ * OFFICIAL_DISPLAY_MODEL_PLAN_DETAIL_MAX_EDGES unique edges, outlineOnly is
+ * true and no detail edges are returned. Display only: not used by calculation.
+ */
+export function officialDisplayModelPlanDetailEdges(
+  model: OfficialDisplayModel,
+  world: OfficialDisplayModelWorld = officialDisplayModelWorld(model),
+  hull: Vec2[] = officialPlanConvexHull(world.plan)
+): OfficialDisplayModelPlanDetail {
+  const tol = PLAN_DETAIL_TOLERANCE_M;
+  const plan = world.plan;
+  const indices = world.indices;
+  const keyOf = (p: Vec2) => `${Math.round(p.x / tol)},${Math.round(p.y / tol)}`;
+  const seenIndex = new Set<string>();
+  const seenGeom = new Set<string>();
+  const edges: OfficialDisplayModelPlanEdge[] = [];
+  let overLimit = false;
+
+  const onOutline = (a: Vec2, b: Vec2): boolean => {
+    if (hull.length < 2) return false;
+    for (let i = 0; i < hull.length; i++) {
+      const h0 = hull[i]!;
+      const h1 = hull[(i + 1) % hull.length]!;
+      const dx = h1.x - h0.x;
+      const dy = h1.y - h0.y;
+      const len = Math.hypot(dx, dy);
+      if (len < tol) continue;
+      const dist = (p: Vec2) => Math.abs(dx * (p.y - h0.y) - dy * (p.x - h0.x)) / len;
+      if (dist(a) > tol || dist(b) > tol) continue;
+      const ta = ((a.x - h0.x) * dx + (a.y - h0.y) * dy) / (len * len);
+      const tb = ((b.x - h0.x) * dx + (b.y - h0.y) * dy) / (len * len);
+      const lo = Math.min(ta, tb);
+      const hi = Math.max(ta, tb);
+      if (lo >= -tol / len && hi <= 1 + tol / len) return true;
+    }
+    return false;
+  };
+
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const tri = [indices[i]!, indices[i + 1]!, indices[i + 2]!];
+    for (let e = 0; e < 3; e++) {
+      const ia = tri[e]!;
+      const ib = tri[(e + 1) % 3]!;
+      const ikey = ia < ib ? `${ia}_${ib}` : `${ib}_${ia}`;
+      if (seenIndex.has(ikey)) continue;
+      seenIndex.add(ikey);
+      const a = plan[ia];
+      const b = plan[ib];
+      if (!a || !b) continue;
+      if (!Number.isFinite(a.x) || !Number.isFinite(a.y) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) continue;
+      if (Math.hypot(b.x - a.x, b.y - a.y) < tol) continue; // projects to a point (vertical edge)
+      const ka = keyOf(a);
+      const kb = keyOf(b);
+      const gkey = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+      if (seenGeom.has(gkey)) continue;
+      seenGeom.add(gkey);
+      if (onOutline(a, b)) continue;
+      edges.push({ a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } });
+      if (edges.length > OFFICIAL_DISPLAY_MODEL_PLAN_DETAIL_MAX_EDGES) {
+        overLimit = true;
+        break;
+      }
+    }
+    if (overLimit) break;
+  }
+  if (overLimit) return { edges: [], edgeCount: edges.length, outlineOnly: true };
+  return { edges, edgeCount: edges.length, outlineOnly: false };
+}
+
 function pickRoomAtPoint(scene: ProjectSceneV2, storeyId: string, point: Vec2, preferRoomId?: string | null): RoomV2 | null {
   const rooms = scene.rooms.filter((r) => r.storeyId === storeyId);
   if (preferRoomId) {

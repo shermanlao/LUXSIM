@@ -19,6 +19,7 @@ import { wrapOfficialPdfText } from "./official-table-wrap";
 import {
   officialDisplayModelsOf,
   officialDisplayModelWorld,
+  officialDisplayModelPlanDetailEdges,
   officialPlanConvexHull,
 } from "./official-display-models";
 
@@ -631,8 +632,10 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
     closePolygon(doc, pts, "FD");
   }
 
-  // Display-only imported 3D models: dashed plan outline (convex hull) with a
-  // display-only label. Not used by the lighting calculation.
+  // Display-only imported 3D models: dashed plan outline (convex hull) with
+  // the projected mesh triangle edges inside it as plan detail (outline only
+  // when the model has very many edges), plus a display-only label. Not used
+  // by the lighting calculation.
   const displayModels = officialDisplayModelsOf(scene).filter(
     (m) => storeyIds.has(m.storeyId) || roomIds.has(m.roomId)
   );
@@ -644,9 +647,15 @@ export function drawLightingPlan(doc: jsPDF, args: DrawLightingPlanArgs): number
     doc.setFontSize(5.5);
     doc.setTextColor(110, 118, 126);
     for (const model of displayModels) {
-      const hull = officialPlanConvexHull(officialDisplayModelWorld(model).plan);
+      const world = officialDisplayModelWorld(model);
+      const hull = officialPlanConvexHull(world.plan);
       if (hull.length < 3) continue;
       closePolygon(doc, hull.map((p) => toPaper(p.x, p.y)), "S");
+      for (const edge of officialDisplayModelPlanDetailEdges(model, world, hull).edges) {
+        const a = toPaper(edge.a.x, edge.a.y);
+        const b = toPaper(edge.b.x, edge.b.y);
+        doc.line(a.x, a.y, b.x, b.y);
+      }
       // Label just above the outline so the dashed lines do not cross the text.
       const topY = Math.max(...hull.map((p) => p.y));
       const c = toPaper(model.center.x, topY);

@@ -25,6 +25,7 @@ import { officialUgrUserObserversOf } from "./official-ugr-user-observers";
 import {
   officialDisplayModelsOf,
   officialDisplayModelWorld,
+  officialDisplayModelPlanDetailEdges,
   officialPlanConvexHull,
 } from "./official-display-models";
 
@@ -391,13 +392,18 @@ export function buildCadPlanDxf(scene: ProjectSceneV2): CadPlanDxfResult {
   }
 
   // Display-only imported 3D models: plan outline (convex hull of the plan
-  // projection) with the name and a display-only note.
+  // projection) with the projected mesh triangle edges inside it as plan
+  // detail (outline only when the model has very many edges), plus the name
+  // and a display-only note.
   let displayModelCount = 0;
   for (const model of officialDisplayModelsOf(scene)) {
     const world = officialDisplayModelWorld(model);
     const hull = officialPlanConvexHull(world.plan);
     if (hull.length < 3) continue;
     polyline(push, "LUXSIM_3D_MODELS", hull, true);
+    for (const edge of officialDisplayModelPlanDetailEdges(model, world, hull).edges) {
+      line(push, "LUXSIM_3D_MODELS", edge.a, edge.b);
+    }
     textAt(push, "LUXSIM_3D_MODELS", model.center.x, model.center.y, 0.12, `${model.name} (display only)`);
     displayModelCount += 1;
   }
