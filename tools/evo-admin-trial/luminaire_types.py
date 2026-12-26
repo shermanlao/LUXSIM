@@ -401,13 +401,7 @@ def _split_control_groups(
         else:
             by_type[lid].append((le, data))
 
-    base_oid = _proto_object_id(st, proto_of[types[0]])
-    base_parts = split_args(base_cg.args)
-    for i in range(len(base_parts) - 1, -1, -1):
-        if base_parts[i].startswith("'") and ("Type%" in base_parts[i] or "GroupCode%" in base_parts[i]):
-            base_parts[i] = "'" + _control_group_creation_name(base_oid) + "'"
-            break
-    base_cg.args = ", ".join(base_parts)
+    # Keep the donor ControlGroup CreationName unchanged (including its GroupCode).
 
     def _rewrite_rae(rae: Any, cg_eid: str, typed_pairs: List[tuple]) -> None:
         parts = split_args(rae.args)
@@ -505,13 +499,14 @@ def _split_control_groups(
         _rewrite_rae(new_rae, new_cg.eid, typed_pairs)
         created[lid] = new_cg.eid
 
+        # Native/donor files register the ControlGroup in InstanceObject, but not
+        # its RelArrangesElements or supporting geometry entities.
         try:
-            collection_append(om, "InstanceObject", "#%s, #%s" % (new_cg.eid, new_rae.eid))
+            collection_append(om, "InstanceObject", "#%s" % new_cg.eid)
         except Exception:
             inst = _om_list(om.args, "InstanceObject") or []
-            for eid in (new_cg.eid, new_rae.eid):
-                if eid not in inst:
-                    inst.append(eid)
+            if new_cg.eid not in inst:
+                inst.append(new_cg.eid)
             om.args = _om_set_list(om.args, "InstanceObject", inst)
 
         if lg_rae is not None and not re.search(r"\(#%s,\s*\$\)" % re.escape(new_cg.eid), lg_rae.args):
@@ -524,6 +519,16 @@ def _split_control_groups(
                 spatial.args,
                 count=1,
             )
+
+    # Align ObjectManager high-water mark with study.take_oid() (donor.py uses
+    # set_next_object_id(_next_oid - 1) at save time; keep OM >= last taken id).
+    if hasattr(st, "_next_oid"):
+        om_parts = split_args(om.args)
+        if om_parts and re.fullmatch(r"-?\d+", om_parts[0]):
+            last = int(st._next_oid) - 1
+            if last > int(om_parts[0]):
+                om_parts[0] = str(last)
+                om.args = ", ".join(om_parts)
 
     return {
         "control_groups": len(created),
