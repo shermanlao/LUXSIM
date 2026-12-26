@@ -153,43 +153,75 @@ def _proto_graph(st: Any, proto_eid: str) -> List[Any]:
 
 
 def _scale_prototype_body(graph: List[Any], length_m: float, width_m: float, height_m: float) -> None:
-    """Scale donor circle body so each type has distinct geometry (native files differ per type).
+    """Give each prototype its own emitting shape and body size.
 
-    The admin-trial donor uses a TruncatedCone body (~0.3 m across). DimensionsPropertySet
-    alone does not change that mesh; DIALux then treats every cloned prototype as the same
-    product and the project tree collapses all fixtures into one group. Scale XY by the
-    ratio of the target footprint to the donor footprint, and Z by height ratio.
+    Native multi-type files differ per type in LightEmittingPartGeometryInfo, PolyPoint3D,
+    Surface3D and the body representation. The admin-trial donor is one TruncatedCone circle
+    (~0.3 m body, LEP Circle 0.255). DimensionsPropertySet alone is not enough: if LEP and
+    mesh stay identical, DIALux collapses every fixture into one product group in the tree.
+    Scale body/LEP points anisotropically to the target L x W, and write LEP shape/size.
     """
+    import math
+
     from evobuild.step import fmt_float
 
-    donor_xy = 0.3  # approximate donor circle diameter in the template
+    # Donor body ring diameter (~PolyPoint3D / TruncatedCone extent).
+    donor_body_d = 0.3
+    # Donor LightEmittingPartGeometryInfo / Surface3D circle diameter.
+    donor_lep_d = 0.25499999523162842
+    donor_lep_area = 0.0044510885509716821
     donor_z = 0.005
-    sx = (max(length_m, 1e-6) / donor_xy)
-    sy = (max(width_m, 1e-6) / donor_xy)
-    sz = (max(height_m, 1e-6) / donor_z) if donor_z else 1.0
-    # Uniform XY scale from mean footprint so circles stay round; rectangles get mean size.
-    sxy = (sx + sy) / 2.0
+    L = max(float(length_m), 1e-6)
+    W = max(float(width_m), 1e-6)
+    H = max(float(height_m), 1e-6)
+    sx_body = L / donor_body_d
+    sy_body = W / donor_body_d
+    sx_lep = L / donor_lep_d
+    sy_lep = W / donor_lep_d
+    sz = H / donor_z if donor_z else 1.0
+    area_factor = donor_lep_area / (math.pi * (donor_lep_d / 2.0) ** 2)
 
-    def scale_tuple(text: str, use_z: bool = True) -> str:
+    def scale_points(text: str, sx: float, sy: float, use_z: bool = True) -> str:
         def repl_point(m: "re.Match[str]") -> str:
             x, y, z = float(m.group(1)), float(m.group(2)), float(m.group(3))
             return "(%s, %s, %s)" % (
-                fmt_float(x * sxy),
-                fmt_float(y * sxy),
+                fmt_float(x * sx),
+                fmt_float(y * sy),
                 fmt_float(z * sz) if use_z else fmt_float(z),
             )
+
         return re.sub(
             r"\((%s),\s*(%s),\s*(%s)\)" % (NUM, NUM, NUM),
             repl_point,
             text,
         )
 
+    # Square downlights stay Circle; rectangular / square troffers use Rectangle.
+    if abs(L - W) < 1e-9 and L <= 0.2:
+        lep_shape = ".Circle."
+        lep_a, lep_b = L, W
+        lep_area = math.pi * (L / 2.0) ** 2 * area_factor
+    else:
+        # Native Rectangle args are (width, length) matching Y then X extents on the mesh.
+        lep_shape = ".Rectangle."
+        lep_a, lep_b = W, L
+        lep_area = L * W * area_factor
+    lep_args = "%s, %s, %s, 0., 0., 0., 0., %s" % (
+        lep_shape,
+        fmt_float(lep_a),
+        fmt_float(lep_b),
+        fmt_float(lep_area),
+    )
+
     for e in graph:
         if e.etype == "TruncatedConeRepresentationDataPart":
-            # args contain many (x,y,z) rings; scale them
-            e.args = scale_tuple(e.args, use_z=True)
-        elif e.etype == "LightEmittingSurfaceGeometry":
-            pass
+            e.args = scale_points(e.args, sx_body, sy_body, use_z=True)
+        elif e.etype == "PolyPoint3D":
+            e.args = scale_points(e.args, sx_body, sy_body, use_z=True)
+        elif e.etype == "Surface3D":
+            e.args = scale_points(e.args, sx_lep, sy_lep, use_z=True)
+        elif e.etype == "LightEmittingPartGeometryInfo":
+            e.args = lep_args
 
 
 def apply_photometry_to_prototype(st: Any, proto_eid: str, photo: Any, photo_spec: Dict[str, Any]) -> None:
