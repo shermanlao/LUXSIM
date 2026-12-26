@@ -344,6 +344,125 @@ def _fit_calc_surfaces_to_polygon(st: Any, pts: List[Tuple[float, float]]) -> No
         fit_calc_surfaces_for_space(st, e.eid, list(pts))
 
 
+
+def _fit_saved_floor_plan_camera(st):
+    """Place the saved floor-plan camera over the storey so the file opens fitted.
+
+    The donor camera sits at about (83, 111). The Kam Tin storey is about
+    0..40 m, so that saved view opens on empty space until View all.
+    """
+    from evobuild.util import split_args
+    from evobuild.step import fmt_float
+
+    xs = []
+    ys = []
+    for e in st.step.of_type("StoreyContourRepresentationData"):
+        for x, y in re.findall(r"\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)", e.args):
+            xs.append(float(x))
+            ys.append(float(y))
+    if not xs:
+        return
+    cx = (min(xs) + max(xs)) / 2.0
+    cy = (min(ys) + max(ys)) / 2.0
+    span = max(max(xs) - min(xs), max(ys) - min(ys), 1.0)
+    vert = span * 1.25
+    horiz = vert * (167.04246581597437 / 94.619259746445749)
+
+    for view in st.step.of_type("ViewElement"):
+        for rid in re.findall(r"#(\d+)", view.args):
+            cs = st.step.by_id.get(rid)
+            if cs is None or cs.etype != "CoordSys3D":
+                continue
+            parts = split_args(cs.args)
+            if not parts:
+                continue
+            nums = [v.strip() for v in parts[0].strip("()").split(",")]
+            if len(nums) < 3:
+                continue
+            try:
+                z = float(nums[2])
+            except ValueError:
+                z = 20000.0
+            parts[0] = "(%s, %s, %s)" % (fmt_float(cx), fmt_float(cy), fmt_float(z))
+            cs.args = ", ".join(parts)
+
+    for rep in st.step.of_type("ViewElementRepresentationData"):
+        parts = split_args(rep.args)
+        if len(parts) > 20 and parts[6] == ".FloorPlan.":
+            parts[17] = fmt_float(vert)
+            parts[19] = fmt_float(horiz)
+            parts[20] = fmt_float(vert)
+            rep.args = ", ".join(parts)
+
+
+PRISMATIC_SCHEMA = """  <PersistenceObject Name="PrismaticVolumeRepresentationDataPart">
+    <Member Name="ContainingRepresentationData" IndexInObject="0">
+      <Type Name="Dial.Dialux.ProjectData.RepresentationData.RepresentationDataWithParts" IsGeneric="false" />
+    </Member>
+    <Member Name="PartId" IndexInObject="1">
+      <Type Name="System.Int32" IsGeneric="false" />
+    </Member>
+    <Member Name="LocalCoordSys" IndexInObject="2">
+      <Type Name="CoordSys3D" IsGeneric="false" />
+    </Member>
+    <Member Name="ExtrusionVector" IndexInObject="3">
+      <Type Name="System.Collections.Generic.IEnumerable`1" IsGeneric="true" CountGenericParameter="1">
+        <Type Name="System.Double" IsGeneric="false" />
+      </Type>
+    </Member>
+    <Member Name="StartMaterial" IndexInObject="4">
+      <Type Name="Dial.Dialux.ProjectData.Interfaces.IPersistentMaterial" IsGeneric="false" />
+    </Member>
+    <Member Name="EndMaterial" IndexInObject="5">
+      <Type Name="Dial.Dialux.ProjectData.Interfaces.IPersistentMaterial" IsGeneric="false" />
+    </Member>
+    <Member Name="PositiveInfiniteLength" IndexInObject="6">
+      <Type Name="System.Boolean" IsGeneric="false" />
+    </Member>
+    <Member Name="NegativeInfiniteLength" IndexInObject="7">
+      <Type Name="System.Boolean" IsGeneric="false" />
+    </Member>
+    <Member Name="PolyPoints" IndexInObject="8">
+      <Type Name="System.Collections.Generic.IEnumerable`1" IsGeneric="true" CountGenericParameter="1">
+        <Type Name="PolyPoint3D" IsGeneric="false" />
+      </Type>
+    </Member>
+    <Member Name="ItemType" IndexInObject="9">
+      <Type Name="Dial.Dialux.GeometryInitData.Interfaces.RepresentationItemType" IsGeneric="false" />
+    </Member>
+  </PersistenceObject>
+"""
+
+
+def _ensure_prismatic_schema(out):
+    """Register PrismaticVolumeRepresentationDataPart in ProjectData.xml when used."""
+    xml_name = "Project/ProjectData/ProjectData.xml"
+    dat_name = "Project/ProjectData/ProjectData.dat"
+    with zipfile.ZipFile(out, "r") as zin:
+        names = zin.namelist()
+        if xml_name not in names or dat_name not in names:
+            return
+        xml = zin.read(xml_name).decode("utf-8")
+        dat = zin.read(dat_name).decode("utf-8", "replace")
+        others = [(item, zin.read(item.filename)) for item in zin.infolist()]
+    if "PrismaticVolumeRepresentationDataPart" not in dat:
+        return
+    if 'PersistenceObject Name="PrismaticVolumeRepresentationDataPart"' in xml:
+        return
+    if "</MetaInfo>" in xml:
+        xml = xml.replace("</MetaInfo>", PRISMATIC_SCHEMA + "</MetaInfo>", 1)
+    else:
+        xml = xml + PRISMATIC_SCHEMA
+    tmp = Path(str(out) + ".schema.tmp")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item, data in others:
+            if item.filename == xml_name:
+                zout.writestr(item, xml.encode("utf-8"))
+            else:
+                zout.writestr(item, data)
+    os.replace(tmp, out)
+
+
 def _strip_scenegraph(out: Path) -> None:
     """Drop Project/ScenegraphScene so DIALux rebuilds the scene from the STEP data."""
     tmp = out.with_suffix(out.suffix + ".tmp")
@@ -504,11 +623,13 @@ def main() -> int:
 
             assign_luminaire_types(st, layout_fixtures, photo_by_id, _photometry_from_spec)
 
+        _fit_saved_floor_plan_camera(st)
         st.set_project_info(name, "LUXSIM", "admin-trial")
         st._resized_polygons = []
         st._resized_rooms = []
         problems, dropped = st.save(str(out), strict=False)
         _strip_scenegraph(out)
+        _ensure_prismatic_schema(out)
         print(
             json.dumps(
                 {

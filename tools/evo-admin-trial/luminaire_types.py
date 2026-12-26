@@ -224,6 +224,96 @@ def _scale_prototype_body(graph: List[Any], length_m: float, width_m: float, hei
             e.args = lep_args
 
 
+
+
+def _rectangular_emitting_surface(graph: List[Any], length_m: float, width_m: float) -> None:
+    """Replace the 12-point elliptical emitting-surface outline with four corners.
+
+    DIALux draws the plan symbol from Surface3D. The donor surface is a circle,
+    and anisotropic scaling leaves an oval even after the body becomes a prism.
+    """
+    from evobuild.step import fmt_float
+
+    L = abs(float(length_m))
+    W = abs(float(width_m))
+    hx, hy = L / 2.0, W / 2.0
+    corners = [(-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)]
+    for e in graph:
+        if e.etype != "Surface3D":
+            continue
+        z = -0.1
+        m = re.search(r",\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*\)", e.args)
+        if m:
+            try:
+                z = float(m.group(1))
+            except ValueError:
+                pass
+        owner = e.args.split(",", 1)[0].strip()
+        pts = ", ".join(
+            "(%s, %s, %s)" % (fmt_float(x), fmt_float(y), fmt_float(z)) for x, y in corners
+        )
+        tail = ".Default."
+        if e.args.rstrip().endswith(".Default."):
+            tail = ".Default."
+        e.args = "%s, (%s), %s" % (owner, pts, tail)
+
+
+def _rectangular_body_as_prism(graph: List[Any], length_m: float, width_m: float, height_m: float) -> None:
+    """Replace the donor truncated-cone body with a rectangular prism.
+
+    The donor body is a 12-point circle. Scaling it anisotropically keeps an
+    elliptical outline, so DIALux draws oval plan symbols. Native rectangular
+    luminaires use PrismaticVolumeRepresentationDataPart with four corners.
+    """
+    from evobuild.step import fmt_float
+    from evobuild.util import split_args
+
+    L = abs(float(length_m))
+    W = abs(float(width_m))
+    H = abs(float(height_m)) or 0.005
+    hx, hy = L / 2.0, W / 2.0
+    corners = [(-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)]
+
+    cones = [e for e in graph if e.etype == "TruncatedConeRepresentationDataPart"]
+    for cone in cones:
+        parts = split_args(cone.args)
+        if len(parts) < 6:
+            continue
+        point_ids = _refs(parts[5])
+        z = -0.1
+        for i, pid in enumerate(point_ids[:4]):
+            ent = None
+            for g in graph:
+                if g.eid == pid:
+                    ent = g
+                    break
+            if ent is None:
+                continue
+            pp = split_args(ent.args)
+            if len(pp) >= 2:
+                old = pp[1].strip("()")
+                nums = [v.strip() for v in old.split(",")]
+                if len(nums) >= 3:
+                    try:
+                        z = float(nums[2])
+                    except ValueError:
+                        pass
+            x, y = corners[i]
+            owner = pp[0] if pp else "#0"
+            ent.args = "%s, (%s, %s, %s)" % (owner, fmt_float(x), fmt_float(y), fmt_float(z))
+        use = point_ids[:4]
+        cone.etype = "PrismaticVolumeRepresentationDataPart"
+        cone.args = "%s, %s, %s, (0., 0., %s), %s, %s, False, False, (%s), .PhysicalObject." % (
+            parts[0],
+            parts[1],
+            parts[2],
+            fmt_float(-H),
+            parts[3],
+            parts[4],
+            ", ".join("#" + pid for pid in use),
+        )
+
+
 def apply_photometry_to_prototype(st: Any, proto_eid: str, photo: Any, photo_spec: Dict[str, Any]) -> None:
     """Write one photometry into one prototype only (mirrors the single-type path)."""
     from evobuild.step import fmt_float
@@ -258,6 +348,12 @@ def apply_photometry_to_prototype(st: Any, proto_eid: str, photo: Any, photo_spe
                 parts[4] = f"({fmt_float(-L / 2)}, {fmt_float(-W / 2)}, {fmt_float(-H)})"
                 e.args = ", ".join(parts)
     _scale_prototype_body(graph, photo.length_m, photo.width_m, photo.height_m)
+    L = abs(float(photo.length_m))
+    W = abs(float(photo.width_m))
+    # Square downlights stay circular. Rectangular and square troffers become prisms.
+    if not (abs(L - W) < 1e-9 and L <= 0.2):
+        _rectangular_body_as_prism(graph, photo.length_m, photo.width_m, photo.height_m)
+        _rectangular_emitting_surface(graph, photo.length_m, photo.width_m)
     article = step_str(photo.name)
     desc = step_str(
         str(photo_spec.get("description") or photo_spec.get("catalogNumber") or photo.name)
