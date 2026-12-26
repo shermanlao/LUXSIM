@@ -570,6 +570,271 @@ def _split_control_groups(
     }
 
 
+
+def _rewrite_rel_aggregates(rel: Any, owner_eid: str, pairs: List[tuple]) -> None:
+    """Rewrite RelAggregates to only the given (LuminaireElement, PositionData|$) pairs."""
+    from evobuild.util import split_args
+
+    parts = split_args(rel.args)
+    oid = parts[0]
+    guid = parts[1] if len(parts) > 1 and parts[1].startswith("'") else "'" + str(uuid.uuid4()) + "'"
+    body_bits = []
+    for le, pos in pairs:
+        if pos:
+            body_bits.append("(#%s, #%s)" % (le, pos))
+        else:
+            body_bits.append("(#%s, $)" % le)
+    body = ", ".join(body_bits)
+    rel.args = "%s, %s, #%s, (%s)" % (oid, guid, owner_eid, body)
+
+
+def _set_field_counts(field: Any, n: int, room_span: float = 40.085) -> None:
+    """Update FieldArrangementRepresentationData ElementCountX/Y for n fixtures in 1 row."""
+    from evobuild.util import split_args
+    from evobuild.step import fmt_float
+
+    if field is None or n < 1:
+        return
+    p = split_args(field.args)
+    if len(p) > 9:
+        p[8] = str(n)
+        p[9] = "1"
+    if len(p) > 10:
+        p[10] = "(%s, %s)" % (fmt_float(room_span), fmt_float(room_span))
+    if len(p) > 17:
+        span_x = 0.0 if n < 2 else room_span * (n - 1) / max(n, 1)
+        p[17] = "(%s, 0.)" % fmt_float(span_x)
+    hx = room_span / 2.0
+    if len(p) > 18:
+        p[18] = "((%s, %s), (%s, %s), (%s, %s), (%s, %s))" % (
+            fmt_float(-hx),
+            fmt_float(-hx),
+            fmt_float(hx),
+            fmt_float(-hx),
+            fmt_float(hx),
+            fmt_float(hx),
+            fmt_float(-hx),
+            fmt_float(hx),
+        )
+    field.args = ", ".join(p)
+
+
+def _split_field_arrangements_by_type(
+    st: Any,
+    layout_fixtures: List[Dict[str, Any]],
+    types: List[str],
+    proto_of: Dict[str, str],
+) -> Dict[str, Any]:
+    """One LuminaireArrangement / FieldArrangement per luminaire type.
+
+    Native multi-type files (Moser, LWK) have FieldArrangementRepresentationData
+    count 0. Our export put every fixture into one FieldArrangement under one
+    LuminaireArrangement with a single DefaultPrototype, and DIALux showed one
+    tree row for all fixtures. Split so each type owns its arrangement and
+    RelAssociatesGeometricArrangementDefaultPrototype.
+    """
+    if len(types) <= 1:
+        return {"arrangements": 0}
+
+    step = st.step
+    from evobuild.util import split_args, collection_append
+
+    arrs = st.arrangements()
+    if not arrs:
+        return {"arrangements": 0, "error": "no_arrangement"}
+    base = arrs[0]
+    base_arr = base.arr
+    base_rel = base.rel
+    base_field = base.field
+
+    elems = [elem for elem, _pos in base.pairs]
+    n = min(len(elems), len(layout_fixtures))
+    elem_type: Dict[str, str] = {}
+    for k in range(n):
+        lid = str(layout_fixtures[k].get("luminaireId") or "")
+        if lid in proto_of:
+            elem_type[elems[k].eid] = lid
+
+    by_type: Dict[str, List[tuple]] = {lid: [] for lid in types}
+    for elem, pos in base.pairs:
+        lid = elem_type.get(elem.eid, types[0])
+        by_type[lid].append((elem.eid, pos.eid if pos is not None else None))
+
+    room_span = 40.085
+    if base_field is not None:
+        fp = split_args(base_field.args)
+        if len(fp) > 10:
+            try:
+                room_span = float(fp[10].strip("()").split(",")[0])
+            except Exception:
+                pass
+
+    base_dp = None
+    for dp in step.of_type("RelAssociatesGeometricArrangementDefaultPrototype"):
+        refs = _refs(dp.args)
+        if refs and refs[0] == base_arr.eid:
+            base_dp = dp
+            break
+
+    _rewrite_rel_aggregates(base_rel, base_arr.eid, by_type[types[0]])
+    for i, (_le, pos_eid) in enumerate(by_type[types[0]]):
+        if not pos_eid:
+            continue
+        pos_ent = step.by_id.get(pos_eid)
+        if pos_ent is None:
+            continue
+        pos_ent.args = "#%s, %d, 0" % (base_rel.eid, i)
+    _set_field_counts(base_field, max(1, len(by_type[types[0]])), room_span=room_span)
+    if base_dp is not None:
+        bp = split_args(base_dp.args)
+        if len(bp) >= 2:
+            bp[-1] = "#" + proto_of[types[0]]
+            base_dp.args = ", ".join(bp)
+
+    spatial = None
+    for rel in step.of_type("RelContainedInSpatialStructure"):
+        if re.search(r"\(#%s,\s*\$\)" % re.escape(base_arr.eid), rel.args):
+            spatial = rel
+            break
+
+    om = step.by_id["1"]
+    created = {types[0]: base_arr.eid}
+    base_parts = split_args(base_arr.args)
+    prop_refs = _refs(base_parts[2]) if len(base_parts) > 2 else []
+
+    for lid in types[1:]:
+        typed = by_type.get(lid) or []
+        if not typed:
+            continue
+
+        arr_oid = st.take_oid()
+        arr_guid = str(uuid.uuid4())
+
+        new_props = []
+        for pref in prop_refs:
+            src = step.by_id.get(pref)
+            if src is None:
+                continue
+            new_args = src.args
+            if re.match(r"\s*-?\d+,\s*'[0-9a-fA-F-]{36}'", src.args):
+                new_args = re.sub(
+                    r"^\s*-?\d+,\s*'[0-9a-fA-F-]{36}'",
+                    "%d, '%s'" % (st.take_oid(), str(uuid.uuid4())),
+                    new_args,
+                    count=1,
+                )
+            new_args = re.sub(
+                r"#%s(?!\d)" % re.escape(base_arr.eid),
+                "#__ARR__",
+                new_args,
+            )
+            new_ps = step.add(src.etype, new_args)
+            new_props.append(new_ps)
+
+        cs_eid = base_parts[3].lstrip("#") if len(base_parts) > 3 else None
+        new_cs = None
+        if cs_eid and step.by_id.get(cs_eid):
+            new_cs = step.add(step.by_id[cs_eid].etype, step.by_id[cs_eid].args)
+
+        new_field = None
+        guide_eids = []
+        if base_field is not None:
+            fp = split_args(base_field.args)
+            for idx in (21, 22):
+                if len(fp) > idx and fp[idx].startswith("#"):
+                    ge = fp[idx].lstrip("#")
+                    gent = step.by_id.get(ge)
+                    if gent is not None:
+                        g2 = step.add(gent.etype, gent.args)
+                        guide_eids.append((idx, g2.eid))
+            new_field = step.add("FieldArrangementRepresentationData", base_field.args)
+
+        new_igr = step.add("InstanceGeometricRepresentation", "#__ARR__, #__FIELD__")
+        prop_tuple = ", ".join("#%s" % p.eid for p in new_props)
+        arr_args = "%d, '%s', (%s), #%s, #%s, $" % (
+            arr_oid,
+            arr_guid,
+            prop_tuple,
+            new_cs.eid if new_cs is not None else (cs_eid or "0"),
+            new_igr.eid,
+        )
+        new_arr = step.add("LuminaireArrangement", arr_args)
+        created[lid] = new_arr.eid
+
+        for ps in new_props:
+            ps.args = ps.args.replace("#__ARR__", "#%s" % new_arr.eid)
+
+        new_rel = step.add(
+            "RelAggregates",
+            "%d, '%s', #%s, ()" % (st.take_oid(), str(uuid.uuid4()), new_arr.eid),
+        )
+        _rewrite_rel_aggregates(new_rel, new_arr.eid, typed)
+
+        for i, (_le, pos_eid) in enumerate(typed):
+            if not pos_eid:
+                continue
+            pos_ent = step.by_id.get(pos_eid)
+            if pos_ent is None:
+                continue
+            pos_ent.args = "#%s, %d, 0" % (new_rel.eid, i)
+
+        if new_field is not None:
+            fp = split_args(new_field.args)
+            fp[0] = "#" + new_arr.eid
+            for idx, geid in guide_eids:
+                if len(fp) > idx:
+                    fp[idx] = "#" + geid
+            new_field.args = ", ".join(fp)
+            _set_field_counts(new_field, max(1, len(typed)), room_span=room_span)
+            new_igr.args = "#%s, #%s" % (new_arr.eid, new_field.eid)
+        else:
+            new_igr.args = "#%s, $" % new_arr.eid
+
+        new_dp = step.add(
+            "RelAssociatesGeometricArrangementDefaultPrototype",
+            "%d, '%s', #%s, #%s"
+            % (st.take_oid(), str(uuid.uuid4()), new_arr.eid, proto_of[lid]),
+        )
+
+        # Register arrangement and its relations in ObjectManager (required for DIALux load).
+        for key, eid in (
+            ("InstanceObject", new_arr.eid),
+            ("RelAggregates", new_rel.eid),
+            ("RelAssociatesGeometricArrangementDefaultPrototype", new_dp.eid),
+        ):
+            try:
+                collection_append(om, key, "#%s" % eid)
+            except Exception:
+                lst = _om_list(om.args, key) or []
+                if eid not in lst:
+                    lst.append(eid)
+                om.args = _om_set_list(om.args, key, lst)
+
+        if spatial is not None and not re.search(
+            r"#%s(?!\d)" % re.escape(new_arr.eid), spatial.args
+        ):
+            spatial.args = re.sub(
+                r"\(#%s,\s*\$\)" % re.escape(base_arr.eid),
+                "(#%s, $), (#%s, $)" % (base_arr.eid, new_arr.eid),
+                spatial.args,
+                count=1,
+            )
+
+    if hasattr(st, "_next_oid"):
+        om_parts = split_args(om.args)
+        if om_parts and re.fullmatch(r"-?\d+", om_parts[0]):
+            last = int(st._next_oid) - 1
+            if last > int(om_parts[0]):
+                om_parts[0] = str(last)
+                om.args = ", ".join(om_parts)
+
+    return {
+        "arrangements": len(created),
+        "arrangement_counts": {lid: len(by_type.get(lid) or []) for lid in types},
+        "arrangement_ids": created,
+    }
+
+
 def assign_luminaire_types(
     st: Any,
     layout_fixtures: List[Dict[str, Any]],
@@ -659,6 +924,8 @@ def assign_luminaire_types(
     for rel in rel_of.values():
         _compact_rel_defines(rel)
     cg_info = _split_control_groups(st, types, proto_of)
+    arr_info = _split_field_arrangements_by_type(st, layout_fixtures, types, proto_of)
     out = {"types": types, "prototypes": proto_of, "moved": moved}
     out.update(cg_info)
+    out.update(arr_info)
     return out
