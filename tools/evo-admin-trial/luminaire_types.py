@@ -290,6 +290,249 @@ def _set_prototype_article_id(graph: List[Any], article_id: str) -> int:
     return n
 
 
+
+
+def _proto_object_id(st: Any, proto_eid: str) -> int:
+    from evobuild.util import split_args
+
+    parts = split_args(st.step.by_id[proto_eid].args)
+    return int(parts[0])
+
+
+def _control_group_creation_name(proto_object_id: int, channels: str = "WarmWhite") -> str:
+    """CreationName for one placed type.
+
+    Native files use GroupCode{base64:FNV-1a}_Type(protoObjectId)_Controller_Channels.
+    The FNV input is not public, so this does not copy the donor hash onto new
+    groups. Each group gets a fresh 8-byte token in that slot, and Type() carries
+    the prototype object id that separates groups in native multi-type files.
+    """
+    import base64
+    import os
+
+    token = base64.b64encode(os.urandom(8)).decode("ascii")
+    return (
+        "GroupCode%%28{%s:FNV-1a}%%29_Type%%28%d%%29_Controller%%2816%%29_Channels%%28%s%%29"
+        % (token, proto_object_id, channels)
+    )
+
+
+def _find_luminaire_control_group(st: Any) -> Optional[Any]:
+    """The Normal/WarmWhite ControlGroup that holds placed luminaires."""
+    step = st.step
+    from evobuild.util import split_args
+
+    for rae in step.of_type("RelArrangesElements"):
+        if not re.search(r"\(#\d+,\s*#\d+\)", rae.args):
+            continue
+        parts = split_args(rae.args)
+        for p in parts:
+            m = re.fullmatch(r"#(\d+)", p.strip())
+            if not m:
+                continue
+            ent = step.by_id.get(m.group(1))
+            if ent is not None and ent.etype == "ControlGroup":
+                if "Meet_DL" in ent.args:
+                    continue
+                return ent
+    for cg in step.of_type("ControlGroup"):
+        if "Meet_DL" in cg.args:
+            continue
+        if "Type%" in cg.args or "GroupCode%" in cg.args or "WarmWhite" in cg.args:
+            return cg
+    return None
+
+
+def _rae_owned_by_control_group(st: Any, cg_eid: str) -> Optional[Any]:
+    """RelArrangesElements whose owner argument is this ControlGroup."""
+    from evobuild.util import split_args
+
+    step = st.step
+    for rae in step.of_type("RelArrangesElements"):
+        parts = split_args(rae.args)
+        for p in parts:
+            if p.strip() == "#" + cg_eid:
+                return rae
+    return None
+
+
+def _split_control_groups(
+    st: Any,
+    types: List[str],
+    proto_of: Dict[str, str],
+) -> Dict[str, Any]:
+    """One ControlGroup per placed luminaire type, as in native multi-type files.
+
+    evo-builder grows every cloned LuminaireElement into the donor ControlGroup,
+    so the project tree collapses to one 'N x <donor product>' row. After
+    RelDefinesByPrototype already splits the types, move each type's luminaires
+    onto their own ControlGroup / RelArrangesElements.
+    """
+    if len(types) <= 1:
+        return {"control_groups": 0}
+
+    step = st.step
+    from evobuild.util import split_args, collection_append
+
+    base_cg = _find_luminaire_control_group(st)
+    if base_cg is None:
+        return {"control_groups": 0, "error": "no_control_group"}
+    base_rae = _rae_owned_by_control_group(st, base_cg.eid)
+    if base_rae is None:
+        return {"control_groups": 0, "error": "no_rel_arranges"}
+
+    elem_type: Dict[str, str] = {}
+    for lid, proto_eid in proto_of.items():
+        for rel in step.of_type("RelDefinesByPrototype"):
+            refs = _refs(rel.args)
+            if not refs or refs[-1] != proto_eid:
+                continue
+            for a, _b in re.findall(r"\(#(\d+),\s*#(\d+)\)", rel.args):
+                elem_type[a] = lid
+
+    pairs = re.findall(r"\(#(\d+),\s*#(\d+)\)", base_rae.args)
+    by_type: Dict[str, List[tuple]] = {lid: [] for lid in types}
+    unknown = 0
+    for le, data in pairs:
+        lid = elem_type.get(le)
+        if lid is None:
+            unknown += 1
+            by_type[types[0]].append((le, data))
+        else:
+            by_type[lid].append((le, data))
+
+    base_oid = _proto_object_id(st, proto_of[types[0]])
+    base_parts = split_args(base_cg.args)
+    for i in range(len(base_parts) - 1, -1, -1):
+        if base_parts[i].startswith("'") and ("Type%" in base_parts[i] or "GroupCode%" in base_parts[i]):
+            base_parts[i] = "'" + _control_group_creation_name(base_oid) + "'"
+            break
+    base_cg.args = ", ".join(base_parts)
+
+    def _rewrite_rae(rae: Any, cg_eid: str, typed_pairs: List[tuple]) -> None:
+        parts = split_args(rae.args)
+        oid = parts[0]
+        guid = parts[1] if len(parts) > 1 and parts[1].startswith("'") else "'" + str(uuid.uuid4()) + "'"
+        body = ", ".join("(#%s, #%s)" % (a, b) for a, b in typed_pairs)
+        rae.args = "%s, %s, #%s, (%s)" % (oid, guid, cg_eid, body)
+        for _le, data_eid in typed_pairs:
+            data_ent = step.by_id.get(data_eid)
+            if data_ent is None or data_ent.etype != "LuminaireInControlGroupData":
+                continue
+            data_ent.args = "#%s, (1)" % rae.eid
+
+    _rewrite_rae(base_rae, base_cg.eid, by_type[types[0]])
+
+    base_parts = split_args(base_cg.args)
+    common_eid = _refs(base_parts[2])[0] if len(base_parts) > 2 else None
+    coordsys_eid = base_parts[3].lstrip("#") if len(base_parts) > 3 else None
+    georep_eid = base_parts[4].lstrip("#") if len(base_parts) > 4 else None
+    mat_eid = base_parts[5].lstrip("#") if len(base_parts) > 5 else None
+    rep_data_eid = None
+    if georep_eid and step.by_id.get(georep_eid):
+        gr_refs = _refs(step.by_id[georep_eid].args)
+        if len(gr_refs) >= 2:
+            rep_data_eid = gr_refs[1]
+
+    om = step.by_id["1"]
+    created = {types[0]: base_cg.eid}
+
+    lg_rae = None
+    for rae in step.of_type("RelArrangesElements"):
+        if rae.eid == base_rae.eid:
+            continue
+        if re.search(r"\(#%s,\s*\$\)" % re.escape(base_cg.eid), rae.args):
+            lg_rae = rae
+            break
+
+    spatial = None
+    for rel in step.of_type("RelContainedInSpatialStructure"):
+        if re.search(r"#%s(?!\d)" % re.escape(base_cg.eid), rel.args):
+            spatial = rel
+            break
+
+    for lid in types[1:]:
+        typed_pairs = by_type.get(lid) or []
+        if not typed_pairs:
+            continue
+        proto_oid = _proto_object_id(st, proto_of[lid])
+        cg_oid = st.take_oid()
+        cg_guid = str(uuid.uuid4())
+        name = _control_group_creation_name(proto_oid)
+
+        new_common = None
+        if common_eid and step.by_id.get(common_eid):
+            new_common = step.add(
+                step.by_id[common_eid].etype,
+                "%d, '%s', #__CG__, $, $, $" % (st.take_oid(), str(uuid.uuid4())),
+            )
+        new_coordsys = None
+        if coordsys_eid and step.by_id.get(coordsys_eid):
+            new_coordsys = step.add(step.by_id[coordsys_eid].etype, step.by_id[coordsys_eid].args)
+        new_rep_data = None
+        if rep_data_eid and step.by_id.get(rep_data_eid):
+            new_rep_data = step.add(step.by_id[rep_data_eid].etype, step.by_id[rep_data_eid].args)
+        new_georep = None
+        if georep_eid and step.by_id.get(georep_eid) and new_rep_data is not None:
+            new_georep = step.add(
+                "InstanceGeometricRepresentation",
+                "#__CG__, #%s" % new_rep_data.eid,
+            )
+        new_mat = step.add("PersistentObjectMaterialAssociation", "%d, (), ()" % cg_oid)
+
+        cg_args_parts = [str(cg_oid), "'" + cg_guid + "'"]
+        if new_common is not None:
+            cg_args_parts.append("(#%s)" % new_common.eid)
+        if new_coordsys is not None:
+            cg_args_parts.append("#%s" % new_coordsys.eid)
+        if new_georep is not None:
+            cg_args_parts.append("#%s" % new_georep.eid)
+        cg_args_parts.append("#%s" % new_mat.eid)
+        cg_args_parts.append("'" + name + "'")
+        new_cg = step.add("ControlGroup", ", ".join(cg_args_parts))
+
+        if new_common is not None:
+            new_common.args = new_common.args.replace("#__CG__", "#%s" % new_cg.eid)
+        if new_georep is not None and new_rep_data is not None:
+            new_georep.args = "#%s, #%s" % (new_cg.eid, new_rep_data.eid)
+        if new_rep_data is not None:
+            new_rep_data.args = re.sub(r"^#\d+", "#%s" % new_cg.eid, new_rep_data.args, count=1)
+
+        new_rae = step.add(
+            "RelArrangesElements",
+            "%d, '%s', #%s, ()" % (st.take_oid(), str(uuid.uuid4()), new_cg.eid),
+        )
+        _rewrite_rae(new_rae, new_cg.eid, typed_pairs)
+        created[lid] = new_cg.eid
+
+        try:
+            collection_append(om, "InstanceObject", "#%s, #%s" % (new_cg.eid, new_rae.eid))
+        except Exception:
+            inst = _om_list(om.args, "InstanceObject") or []
+            for eid in (new_cg.eid, new_rae.eid):
+                if eid not in inst:
+                    inst.append(eid)
+            om.args = _om_set_list(om.args, "InstanceObject", inst)
+
+        if lg_rae is not None and not re.search(r"\(#%s,\s*\$\)" % re.escape(new_cg.eid), lg_rae.args):
+            lg_rae.args = re.sub(r"\)\s*$", ", (#%s, $))" % new_cg.eid, lg_rae.args, count=1)
+
+        if spatial is not None and not re.search(r"#%s(?!\d)" % re.escape(new_cg.eid), spatial.args):
+            spatial.args = re.sub(
+                r"\(#%s,\s*\$\)" % re.escape(base_cg.eid),
+                "(#%s, $), (#%s, $)" % (base_cg.eid, new_cg.eid),
+                spatial.args,
+                count=1,
+            )
+
+    return {
+        "control_groups": len(created),
+        "by_type_counts": {lid: len(by_type.get(lid) or []) for lid in types},
+        "groups": created,
+        "unknown_pairs": unknown,
+    }
+
+
 def assign_luminaire_types(
     st: Any,
     layout_fixtures: List[Dict[str, Any]],
@@ -378,4 +621,7 @@ def assign_luminaire_types(
         )
     for rel in rel_of.values():
         _compact_rel_defines(rel)
-    return {"types": types, "prototypes": proto_of, "moved": moved}
+    cg_info = _split_control_groups(st, types, proto_of)
+    out = {"types": types, "prototypes": proto_of, "moved": moved}
+    out.update(cg_info)
+    return out
