@@ -76,6 +76,10 @@ export function reportMountingHeightLabel(
 export const REPORT_CHROME = {
   lightingReport: ["Lighting Report", "照明報告"],
   organization: ["Organization", "機構"],
+  client: ["Client", "客戶"],
+  projectReference: ["Project no.", "項目編號"],
+  preparedBy: ["Prepared by", "擬備"],
+  checkedBy: ["Checked by", "覆核"],
   date: ["Date", "日期"],
   viewThisProject: ["View this project", "檢視此專案"],
   qrBrowseHint: [

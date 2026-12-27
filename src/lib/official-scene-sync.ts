@@ -105,6 +105,12 @@ export type OfficialSyncUiPersist = {
   /** Full PDF company identity (project setting). */
   reportCompanyName?: string;
   reportCompanyLogo?: string;
+  /** Full PDF report layout fields (project setting). */
+  reportClientName?: string;
+  reportProjectReference?: string;
+  reportPreparedBy?: string;
+  reportCheckedBy?: string;
+  reportFooterNote?: string;
 };
 
 export type OfficialSyncUnderlay = Omit<Underlay, "dxfEntities">;
@@ -207,6 +213,11 @@ export function officialUiPersistOf(scene: ProjectSceneV2): OfficialSyncUiPersis
   }
   if (ui.reportCompanyName !== undefined) persist.reportCompanyName = ui.reportCompanyName;
   if (ui.reportCompanyLogo !== undefined) persist.reportCompanyLogo = ui.reportCompanyLogo;
+  if (ui.reportClientName !== undefined) persist.reportClientName = ui.reportClientName;
+  if (ui.reportProjectReference !== undefined) persist.reportProjectReference = ui.reportProjectReference;
+  if (ui.reportPreparedBy !== undefined) persist.reportPreparedBy = ui.reportPreparedBy;
+  if (ui.reportCheckedBy !== undefined) persist.reportCheckedBy = ui.reportCheckedBy;
+  if (ui.reportFooterNote !== undefined) persist.reportFooterNote = ui.reportFooterNote;
   return persist;
 }
 
@@ -293,10 +304,23 @@ export function officialApplySyncDocumentToScene(
     fixtureLibraryIds: doc.fixtureLibraryIds,
     fixtureCodeMap: doc.fixtureCodeMap,
     rcpProposals: doc.rcpProposals,
-    ui: {
-      ...local.ui,
-      ...officialUiPersistWithoutSceneFields(doc.uiPersist),
-    },
+    ui: (() => {
+      // Cleared report identity fields are omitted from uiPersist. Drop the
+      // local copies first so a remote clear does not keep the old value.
+      const ui = { ...local.ui };
+      for (const key of [
+        "reportCompanyName",
+        "reportCompanyLogo",
+        "reportClientName",
+        "reportProjectReference",
+        "reportPreparedBy",
+        "reportCheckedBy",
+        "reportFooterNote",
+      ] as const) {
+        delete ui[key];
+      }
+      return { ...ui, ...officialUiPersistWithoutSceneFields(doc.uiPersist) };
+    })(),
     ...(doc.uiPersist.activeLightingSceneId !== undefined
       ? { activeLightingSceneId: doc.uiPersist.activeLightingSceneId }
       : {}),

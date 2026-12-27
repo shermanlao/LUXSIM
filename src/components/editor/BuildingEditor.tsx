@@ -437,6 +437,9 @@ import {
   normalizeOfficialReportLogo,
   OFFICIAL_REPORT_COMPANY_NAME_MAX,
   OFFICIAL_REPORT_LOGO_MAX_CHARS,
+  officialReportLayoutText,
+  officialReportLayoutFieldMax,
+  type OfficialReportLayoutField,
 } from "@luxsim/project-io";
 import {
   buildLuxsimProject,
@@ -9681,6 +9684,51 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               <p className="text-[10px] text-[var(--muted)]">
                 {tx("Optional company identity for the Full PDF: the company name and PNG / JPEG logo appear on the cover, and both appear centred in the footer of every page. Saved with the project. / 完整 PDF 的可選公司識別：公司名稱及 PNG／JPEG 標誌會顯示在封面，兩者亦會置中顯示在每頁頁尾。隨專案儲存。")}
               </p>
+              <div className="space-y-1 pt-1" data-report-layout-fields="">
+                {(
+                  [
+                    ["reportClientName", "Client / customer on Full PDF / 完整 PDF 客戶名稱"],
+                    ["reportProjectReference", "Project no. / reference on Full PDF / 完整 PDF 項目編號"],
+                    ["reportPreparedBy", "Prepared by on Full PDF / 完整 PDF 擬備"],
+                    ["reportCheckedBy", "Checked by on Full PDF / 完整 PDF 覆核"],
+                    ["reportFooterNote", "Footer note on Full PDF / 完整 PDF 頁尾備註"],
+                  ] as [OfficialReportLayoutField, string][]
+                )
+                  .map(([field, label]) => {
+                    const current = officialReportLayoutText(scene, field) ?? "";
+                    return (
+                      <div key={field} className="space-y-1">
+                        <label className="label" htmlFor={field}>
+                          {tx(label)}
+                        </label>
+                        <OfficialMaybeInput
+                          readOnly={readOnly}
+                          id={field}
+                          className="input"
+                          maxLength={officialReportLayoutFieldMax(field)}
+                          defaultValue={current}
+                          key={`${field}-${current}`}
+                          onBlur={(e) => {
+                            if (readOnly) return;
+                            const max = officialReportLayoutFieldMax(field);
+                            const next = e.target.value.replace(/\s+/g, " ").trim().slice(0, max).trim();
+                            if (next === current) return;
+                            endCoalesce();
+                            patchScene((sc) => {
+                              const ui = { ...sc.ui };
+                              if (next) ui[field] = next;
+                              else delete ui[field];
+                              return { ...sc, ui };
+                            });
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                <p className="text-[10px] text-[var(--muted)]">
+                  {tx("Optional report layout for the Full PDF: client, project no. / reference, prepared by, and checked by appear on the cover; the footer note appears centred above the footer line of every page. Empty fields are not shown. Saved with the project. / 完整 PDF 的可選報告版面：客戶、項目編號、擬備及覆核會顯示在封面；頁尾備註會置中顯示在每頁頁尾橫線上方。空白欄位不會顯示。隨專案儲存。")}
+                </p>
+              </div>
             </div>
             <button
               type="button"

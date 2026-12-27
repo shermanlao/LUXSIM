@@ -1009,6 +1009,16 @@ export interface ProjectSceneV2 {
     reportCompanyName?: string;
     /** Full PDF company identity: company logo (PNG/JPEG data URL) on the cover and page footers. */
     reportCompanyLogo?: string;
+    /** Full PDF report layout: client / customer name on the cover. */
+    reportClientName?: string;
+    /** Full PDF report layout: project number or reference on the cover. */
+    reportProjectReference?: string;
+    /** Full PDF report layout: prepared by on the cover. */
+    reportPreparedBy?: string;
+    /** Full PDF report layout: checked by on the cover. */
+    reportCheckedBy?: string;
+    /** Full PDF report layout: custom footer note above the footer rule of every page. */
+    reportFooterNote?: string;
     /** Measuring grid spacing in metres: 0.5, 1, 2, or 5 (default 1). */
     reportMeasuringGridSpacingM?: number;
     /** Show furniture / objects on Top, Front, Side, and 3D (default shown). Display only. */

@@ -41,6 +41,16 @@ export function collectReportUserText(input: {
   add(input.projectName);
   add(input.orgName);
   add((input.scene as { ui?: { reportCompanyName?: unknown } } | undefined)?.ui?.reportCompanyName);
+  const layoutUi = (input.scene as { ui?: Record<string, unknown> } | undefined)?.ui;
+  for (const key of [
+    "reportClientName",
+    "reportProjectReference",
+    "reportPreparedBy",
+    "reportCheckedBy",
+    "reportFooterNote",
+  ]) {
+    add(layoutUi?.[key]);
+  }
   add(input.website);
   for (const storey of input.scene?.storeys ?? []) add(storey.name);
   for (const room of input.scene?.rooms ?? []) add(room.name);

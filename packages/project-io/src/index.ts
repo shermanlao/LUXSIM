@@ -1951,6 +1951,14 @@ export {
   officialReportLogo,
   OFFICIAL_REPORT_COMPANY_NAME_MAX,
   OFFICIAL_REPORT_LOGO_MAX_CHARS,
+  normalizeOfficialReportLayoutText,
+  officialReportLayoutText,
+  officialReportLayoutFieldMax,
+  normalizedOfficialReportLayoutFields,
+  OFFICIAL_REPORT_LAYOUT_FIELDS,
+  OFFICIAL_REPORT_LAYOUT_TEXT_MAX,
+  OFFICIAL_REPORT_FOOTER_NOTE_MAX,
+  type OfficialReportLayoutField,
 } from "./official-report-identity";
 
 export {

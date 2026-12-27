@@ -27,6 +27,7 @@ import {
 import {
   normalizeOfficialReportCompanyName,
   normalizeOfficialReportLogo,
+  normalizedOfficialReportLayoutFields,
 } from "./official-report-identity";
 import { normalizeOfficialMeasuringGridSpacingM } from "./official-measuring-grid";
 import { officialNormalizeTaskAreas } from "./official-task-areas";
@@ -357,6 +358,7 @@ export function normalizeScene(scene: unknown): ProjectSceneV2 {
         ...(normalizeOfficialReportLogo(scene.ui?.reportCompanyLogo) !== undefined
           ? { reportCompanyLogo: normalizeOfficialReportLogo(scene.ui?.reportCompanyLogo) }
           : {}),
+        ...normalizedOfficialReportLayoutFields(scene.ui),
         ...(normalizeOfficial3dBackground(scene.ui?.view3dBackground) !== undefined
           ? { view3dBackground: normalizeOfficial3dBackground(scene.ui?.view3dBackground) }
           : {}),

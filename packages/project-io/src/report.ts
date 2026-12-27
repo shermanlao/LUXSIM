@@ -181,7 +181,11 @@ import {
   officialFullPdfIncludes,
   type OfficialFullPdfSectionId,
 } from "./official-full-pdf-options";
-import { officialReportCompanyName, officialReportLogo } from "./official-report-identity";
+import {
+  officialReportCompanyName,
+  officialReportLayoutText,
+  officialReportLogo,
+} from "./official-report-identity";
 
 export interface ReportInput {
   projectName: string;
@@ -616,6 +620,7 @@ class ReportPdfBuilder {
       doc.text(website, pageW / 2, footerY + 8, { align: "center", maxWidth: contentW });
     }
     this.drawFooterCompanyIdentity(footerY);
+    this.drawFooterNote(footerY);
     setReportRgb(doc, "text", INK);
     this.font("normal", TYPE.body);
   }
@@ -654,6 +659,30 @@ class ReportPdfBuilder {
       setReportRgb(doc, "text", MUTED);
       doc.text(company, x, midY + 1, { maxWidth: 60 });
     }
+  }
+
+  /**
+   * Custom footer note, centred just above the footer rule, when set. It stays
+   * below the content limit (footerY - 14) and above the rule, so it does not
+   * overlap the page number, section title, context line, website, or the
+   * centred company identity on the rule. Long notes are shortened with an ellipsis.
+   */
+  private drawFooterNote(footerY: number) {
+    const { doc } = this;
+    const note = officialReportLayoutText(this.input.scene, "reportFooterNote");
+    if (!note) return;
+    const pageW = this.pageWidth();
+    // Leave room at the right for a page number drawn above the rule.
+    const maxW = pageW - MARGIN * 2 - 24;
+    this.font("normal", TYPE.footer);
+    let text = note;
+    if (doc.getTextWidth(text) > maxW) {
+      const chars = Array.from(note);
+      while (chars.length > 1 && doc.getTextWidth(chars.join("") + "…") > maxW) chars.pop();
+      text = chars.join("").trimEnd() + "…";
+    }
+    setReportRgb(doc, "text", MUTED);
+    doc.text(text, pageW / 2, footerY - 9, { align: "center" });
   }
 
   private pageHeader(sectionTitle: string, contextLine?: string) {
@@ -1108,6 +1137,7 @@ class ReportPdfBuilder {
       doc.text(reportGeneratedWith(this.reportLang()), MARGIN, y);
       y += 7;
     }
+    y = this.drawCoverLayoutFields(y);
     const shareUrl = input.shareUrl?.trim();
     if (shareUrl) {
       y += 14;
@@ -1134,6 +1164,38 @@ class ReportPdfBuilder {
     this.page = coverPage;
     this.markSectionStart("cover");
     this.finishPage(this.chrome("cover"));
+  }
+
+  /**
+   * Optional report layout rows on the cover: client, project reference,
+   * prepared by, and checked by. Only rows that are set are drawn, with the
+   * values aligned in one column. Nothing set leaves the cover unchanged.
+   */
+  private drawCoverLayoutFields(y: number): number {
+    const { doc } = this;
+    const scene = this.input.scene;
+    const rows: { label: string; value: string }[] = [];
+    const add = (label: string, value: string | undefined) => {
+      if (value) rows.push({ label, value });
+    };
+    add(this.chrome("client"), officialReportLayoutText(scene, "reportClientName"));
+    add(this.chrome("projectReference"), officialReportLayoutText(scene, "reportProjectReference"));
+    add(this.chrome("preparedBy"), officialReportLayoutText(scene, "reportPreparedBy"));
+    add(this.chrome("checkedBy"), officialReportLayoutText(scene, "reportCheckedBy"));
+    if (!rows.length) return y;
+    this.font("normal", TYPE.body);
+    setReportRgb(doc, "text", INK);
+    const labelW = Math.max(...rows.map((row) => doc.getTextWidth(row.label)));
+    const valueX = MARGIN + Math.max(labelW, 28) + 6;
+    for (const row of rows) {
+      setReportRgb(doc, "text", MUTED);
+      doc.text(row.label, MARGIN, y);
+      setReportRgb(doc, "text", INK);
+      const lines = doc.splitTextToSize(row.value, MARGIN + CONTENT_W - valueX) as string[];
+      doc.text(lines, valueX, y);
+      y += 7 + Math.max(0, lines.length - 1) * 5;
+    }
+    return y;
   }
 
   private contents() {
