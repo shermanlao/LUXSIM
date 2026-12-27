@@ -752,6 +752,8 @@ import {
   officialRoomResultsTable,
 } from "@/lib/official-csv-export";
 import { OFFICIAL_XLSX_MIME, officialXlsxWorkbook } from "@/lib/official-xlsx-export";
+import { OFFICIAL_DOCX_MIME, officialDocxDocument } from "@/lib/official-docx-export";
+import { OFFICIAL_PPTX_MIME, officialPptxPresentation } from "@/lib/official-pptx-export";
 import {
   officialDisplayModelFormatOf,
   parseOfficialDisplayModelFile,
@@ -1678,6 +1680,64 @@ export function BuildingEditor({
       );
     }
   }
+
+  async function exportOfficialOffice(
+    format: "docx" | "pptx",
+    kind: "schedule" | "rooms" | "all"
+  ) {
+    const base = name.replace(/[^\w\-]+/g, "_") || "luxsim-project";
+    const suffix =
+      kind === "schedule" ? "luminaire-schedule" : kind === "rooms" ? "room-results" : "tables";
+    const ext = format;
+    const fileName = `${base}-${suffix}.${ext}`;
+    const mime = format === "docx" ? OFFICIAL_DOCX_MIME : OFFICIAL_PPTX_MIME;
+    const label = format === "docx" ? "Word document" : "PowerPoint presentation";
+    const fileType = { description: label, accept: { [mime]: [`.${ext}`] } };
+    const picked = await officialPickSaveDestination({ suggestedName: fileName, types: [fileType] });
+    if (picked.kind === "cancelled") return;
+    const schedule = kind !== "rooms" ? officialLuminaireScheduleTable(scene, luminaireNameMap()) : null;
+    const rooms = kind !== "schedule" ? officialRoomResultsTable(scene, results) : null;
+    let bytes: Uint8Array;
+    try {
+      const tables = [schedule, rooms].filter((t) => t != null);
+      bytes =
+        format === "docx"
+          ? await officialDocxDocument(tables)
+          : await officialPptxPresentation(tables);
+    } catch {
+      setStatus(
+        format === "docx"
+          ? "DOCX export failed; no file was saved. / DOCX 匯出失敗，沒有儲存任何檔案。"
+          : "PPTX export failed; no file was saved. / PPTX 匯出失敗，沒有儲存任何檔案。"
+      );
+      return;
+    }
+    const blob = new Blob([bytes as BlobPart], { type: mime });
+    const result = await officialSaveBlob(blob, {
+      suggestedName: fileName,
+      types: [fileType],
+      destination: picked.destination,
+    });
+    if (result === "cancelled") return;
+    const tag = format.toUpperCase();
+    if (kind === "schedule") {
+      setStatus(
+        `Luminaire schedule ${tag} saved (${schedule?.rowCount ?? 0} fixtures). / 已儲存燈具表 ${tag}（${schedule?.rowCount ?? 0} 個燈具）。`
+      );
+    } else if (kind === "rooms") {
+      const calc = rooms?.calculatedCount ?? 0;
+      setStatus(
+        `Room results ${tag} saved (${rooms?.rowCount ?? 0} rooms, ${calc} with results). / 已儲存房間結果 ${tag}（${rooms?.rowCount ?? 0} 個房間，其中 ${calc} 個有結果）。`
+      );
+    } else {
+      setStatus(
+        format === "docx"
+          ? `Document DOCX saved (${schedule?.rowCount ?? 0} fixtures, ${rooms?.rowCount ?? 0} rooms). / 已儲存文件 DOCX（${schedule?.rowCount ?? 0} 個燈具，${rooms?.rowCount ?? 0} 個房間）。`
+          : `Presentation PPTX saved (${schedule?.rowCount ?? 0} fixtures, ${rooms?.rowCount ?? 0} rooms). / 已儲存簡報 PPTX（${schedule?.rowCount ?? 0} 個燈具，${rooms?.rowCount ?? 0} 個房間）。`
+      );
+    }
+  }
+
 
   async function exportOfficialXlsx(kind: "schedule" | "rooms" | "all") {
     const base = name.replace(/[^\w\-]+/g, "_") || "luxsim-project";
@@ -9875,6 +9935,60 @@ function drawCalcSurfacePolygon(points: Vec2[]) {
               data-export-xlsx-workbook=""
             >
               {tx("Export workbook (XLSX, both sheets) / 匯出活頁簿（XLSX，兩個工作表）")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialOffice("docx", "schedule")}
+              data-export-docx-schedule=""
+            >
+              {tx("Export luminaire schedule (DOCX) / 匯出燈具表（DOCX）")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialOffice("docx", "rooms")}
+              data-export-docx-rooms=""
+            >
+              {tx("Export room results (DOCX) / 匯出房間結果（DOCX）")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialOffice("docx", "all")}
+              data-export-docx-both=""
+            >
+              {tx("Export document (DOCX, both tables) / 匯出文件（DOCX，兩個表格）")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialOffice("pptx", "schedule")}
+              data-export-pptx-schedule=""
+            >
+              {tx("Export luminaire schedule (PPTX) / 匯出燈具表（PPTX）")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialOffice("pptx", "rooms")}
+              data-export-pptx-rooms=""
+            >
+              {tx("Export room results (PPTX) / 匯出房間結果（PPTX）")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary w-full"
+              disabled={officialWait.waiting}
+              onClick={() => void exportOfficialOffice("pptx", "all")}
+              data-export-pptx-both=""
+            >
+              {tx("Export presentation (PPTX, both tables) / 匯出簡報（PPTX，兩個表格）")}
             </button>
             <p className="text-[10px] text-[var(--muted)]">
               {tx("Spreadsheet files (UTF-8 CSV, opens in Excel): one row per placed fixture with storey, room, luminaire, position, mounting height, and rotation; or one row per room with area, fixture count, maintenance factor, and stored workplane results. Rooms without results leave the result columns empty. / 試算表檔案（UTF-8 CSV，可用 Excel 開啟）：每個已放置燈具一列，列出樓層、房間、燈具型號、位置、安裝高度及旋轉；或每個房間一列，列出面積、燈具數量、維護係數及已儲存的工作面結果。未計算的房間，結果欄留空。")}
